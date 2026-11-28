@@ -60,6 +60,21 @@ jobs:
         with:
           name: orb-web-${{ github.sha }}
           path: apps/web/dist
+      - name: Build and package federated module
+        env:
+          MODULE_SHA: ${{ github.sha }}
+          MODULE_ORIGIN: https://orb.migos.club
+        run: |
+          pnpm --filter @orb/web add -D --save-exact @module-federation/vite@1.25.1
+          pnpm --filter @orb/web exec vite build --config vite.federation.config.mts
+          node scripts/package-module.mjs
+      - name: Archive module
+        uses: actions/upload-artifact@v4
+        with:
+          name: orb-module-${{ github.sha }}
+          path: apps/web/dist/modules/orb/
+          retention-days: 30
+          if-no-files-found: error
       - name: Deploy frontend
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
