@@ -8,8 +8,15 @@ export function Previews() {
     <PreviewDashboard
       status={search.status}
       filter={search.q}
-      onStatusChange={(status) => void navigate({ search: previous => ({ ...previous, status }) })}
-      onFilterChange={(q) => void navigate({ search: previous => ({ ...previous, q }), replace: true })}
+      onStatusChange={(status) =>
+        void navigate({ search: (previous) => ({ ...previous, status }) })
+      }
+      onFilterChange={(q) =>
+        void navigate({
+          search: (previous) => ({ ...previous, q }),
+          replace: true,
+        })
+      }
     />
   );
 }

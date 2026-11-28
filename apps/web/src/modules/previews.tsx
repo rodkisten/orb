@@ -29,7 +29,13 @@ export type PreviewDashboardProps = {
   onFilterChange: (filter: string) => void;
 };
 
-export function PreviewDashboard({ endpoint = "/v1/previews", status: selectedStatus, filter, onStatusChange, onFilterChange }: PreviewDashboardProps) {
+export function PreviewDashboard({
+  endpoint = "/v1/previews",
+  status: selectedStatus,
+  filter,
+  onStatusChange,
+  onFilterChange,
+}: PreviewDashboardProps) {
   const query = useQuery({
     queryKey: ["previews", endpoint],
     queryFn: () => load(endpoint),
