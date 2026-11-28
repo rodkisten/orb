@@ -1,4 +1,5 @@
-import { createAppAuth } from "@octokit/auth-app";
+import { createPrivateKey } from "node:crypto";
+import { importPKCS8, SignJWT } from "jose";
 
 export type GitHubCredentials = {
   ORB_GITHUB_APP_ID?: string;
@@ -27,14 +28,43 @@ export async function githubToken(env: GitHubCredentials): Promise<string> {
       const installationId = Number(env.ORB_GITHUB_APP_INSTALLATION_ID);
       if (!Number.isSafeInteger(installationId) || installationId <= 0)
         throw Error("Invalid GitHub installation ID");
-      stage = "create_app_auth";
-      const auth = createAppAuth({
-        appId: env.ORB_GITHUB_APP_ID!,
-        privateKey: env.ORB_GITHUB_APP_PRIVATE_KEY!.replace(/\\n/g, "\n"),
-        installationId,
-      });
+      stage = "private_key_import";
+      const pem = env.ORB_GITHUB_APP_PRIVATE_KEY!.replace(/\\n/g, "\n").trim();
+      const pkcs8 = pem.includes("BEGIN RSA PRIVATE KEY")
+        ? createPrivateKey(pem).export({ type: "pkcs8", format: "pem" }).toString()
+        : pem;
+      const key = await importPKCS8(pkcs8, "RS256");
+      stage = "app_jwt_sign";
+      const now = Math.floor(Date.now() / 1000);
+      const jwt = await new SignJWT({})
+        .setProtectedHeader({ alg: "RS256" })
+        .setIssuer(env.ORB_GITHUB_APP_ID!.trim())
+        .setIssuedAt(now - 60)
+        .setExpirationTime(now + 540)
+        .sign(key);
       stage = "installation_token";
-      const result = await auth({ type: "installation" });
+      const response = await fetch(
+        `https://api.github.com/app/installations/${installationId}/access_tokens`,
+        {
+          method: "POST",
+          redirect: "error",
+          headers: {
+            Authorization: `Bearer ${jwt}`,
+            Accept: "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "orb-api",
+          },
+        },
+      );
+      if (!response.ok) {
+        throw Object.assign(new Error("GitHub installation token request failed"), {
+          status: response.status,
+        });
+      }
+      stage = "installation_token_decode";
+      const result = (await response.json()) as { token?: unknown };
+      if (typeof result.token !== "string" || !result.token)
+        throw Error("Invalid GitHub installation token response");
       return result.token;
     } catch (error) {
       const status =
