@@ -2,7 +2,7 @@ name: 🪐 ORB · Production
 
 on:
   workflow_run:
-    workflows: ["CI"] # <-- Coloque aqui o campo "name:" exato do seu ci.yml
+    workflows: ["🪐 ORB · CI"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
