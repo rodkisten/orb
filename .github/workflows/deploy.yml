@@ -42,7 +42,7 @@ jobs:
       ci_targets: ${{ inputs.target == 'all' && 'api,web,workspace,parser' || inputs.target }}
     steps:
       - name: Check deployment target
-        run: | 
+        run: |
           echo "Deploying SHA ${{ github.event.workflow_run.head_sha || github.sha }} (targets: ${{ inputs.target || 'auto' }})"
 
   verify-manual:
