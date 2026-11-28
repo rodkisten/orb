@@ -1,4 +1,13 @@
 name: "🪐 ORB · CI"
+
+run-name: >
+  🪐 ORB · CI · ${{
+    inputs.targets && inputs.targets != 'api,web,workspace,parser' && inputs.targets ||
+    github.event.head_commit.message ||
+    github.event.pull_request.title ||
+    github.ref_name
+  }}
+
 on:
   push:
     branches: [main]
