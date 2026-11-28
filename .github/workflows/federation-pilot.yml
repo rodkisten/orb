@@ -1,0 +1,31 @@
+name: 🪐 ORB · Federation pilot
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - apps/web/vite.federation.config.mts
+      - apps/web/src/modules/**
+      - .github/workflows/federation-pilot.yml
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Install federation pilot dependency
+        run: pnpm --filter @orb/web add -D --save-exact @module-federation/vite@1.25.1
+      - name: Build remote
+        env:
+          MODULE_SHA: ${{ github.sha }}
+        run: |
+          pnpm --filter @orb/web exec vite build --config vite.federation.config.mts
+          test -s apps/web/dist-module/mf-manifest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orb-federation-${{ github.sha }}
+          path: apps/web/dist-module
