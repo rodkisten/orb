@@ -1,11 +1,5 @@
 name: 🪐 ORB · Production
-
-run-name: >
-  🪐 ORB · Production · ${{
-    github.event_name == 'workflow_dispatch' &&
-    format('Manual ({0})', inputs.target) ||
-    format('Auto · {0}', github.event.workflow_run.head_commit.message)
-  }}
+run-name: "🪐 ORB · Production · ${{ github.event_name == 'workflow_dispatch' && format('Manual ({0})', inputs.target) || format('Auto · {0}', github.event.workflow_run.head_commit.message) }}"
 
 on:
   workflow_run:
