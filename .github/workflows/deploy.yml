@@ -67,7 +67,15 @@ jobs:
         run: |
           pnpm --filter @orb/web add -D --save-exact @module-federation/vite@1.25.1
           pnpm --filter @orb/web exec vite build --config vite.federation.config.mts
-          node scripts/package-module.mjs
+      - name: Package federated module
+        uses: rodkisten/github/package-module@18c298aa9b6753c0798c63c7ce8a3d8cd7951c68
+        with:
+          module: orb
+          name: rod_orb
+          origin: https://orb.migos.club
+          source: apps/web/dist-module
+          destination: apps/web/dist
+          exposes: '["./Previews"]'
       - name: Archive module
         uses: actions/upload-artifact@v4
         with:
