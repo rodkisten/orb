@@ -1,4 +1,45 @@
-import { createAppAuth } from "@octokit/auth-app";
+import { importPKCS8, SignJWT } from "jose";
+
+// Wrap an RSA PKCS#1 DER key in the standard PKCS#8 PrivateKeyInfo envelope.
+function normalizePrivateKey(pem: string): string {
+  if (!pem.includes("BEGIN RSA PRIVATE KEY")) return pem;
+  const der = Uint8Array.from(
+    atob(
+      pem.replace(
+        /-----BEGIN RSA PRIVATE KEY-----|-----END RSA PRIVATE KEY-----|\s/g,
+        "",
+      ),
+    ),
+    (char) => char.charCodeAt(0),
+  );
+  function tlv(tag: number, bytes: Uint8Array): Uint8Array {
+    const length: number[] = [];
+    let remaining = bytes.length;
+    while (remaining > 0) {
+      length.unshift(remaining % 256);
+      remaining = Math.floor(remaining / 256);
+    }
+    const header =
+      bytes.length < 128
+        ? [tag, bytes.length]
+        : [tag, 128 + length.length, ...length];
+    return Uint8Array.from([...header, ...bytes]);
+  }
+  const algorithm = [
+    0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01,
+    0x01, 0x05, 0x00,
+  ];
+  const wrapped = tlv(
+    0x30,
+    Uint8Array.from([0x02, 0x01, 0x00, ...algorithm, ...tlv(0x04, der)]),
+  );
+  const base64 = btoa(
+    Array.from(wrapped, (byte) => String.fromCharCode(byte)).join(""),
+  );
+  return (
+    "-----BEGIN PRIVATE KEY-----\n" + base64 + "\n-----END PRIVATE KEY-----"
+  );
+}
 
 export type GitHubCredentials = {
   ORB_GITHUB_APP_ID?: string;
@@ -27,14 +68,44 @@ export async function githubToken(env: GitHubCredentials): Promise<string> {
       const installationId = Number(env.ORB_GITHUB_APP_INSTALLATION_ID);
       if (!Number.isSafeInteger(installationId) || installationId <= 0)
         throw Error("Invalid GitHub installation ID");
-      stage = "create_app_auth";
-      const auth = createAppAuth({
-        appId: env.ORB_GITHUB_APP_ID!,
-        privateKey: env.ORB_GITHUB_APP_PRIVATE_KEY!.replace(/\\n/g, "\n"),
-        installationId,
-      });
+      stage = "private_key_import";
+      const pem = env.ORB_GITHUB_APP_PRIVATE_KEY!.replace(/\\n/g, "\n").trim();
+      const pkcs8 = normalizePrivateKey(pem);
+      const key = await importPKCS8(pkcs8, "RS256");
+      stage = "app_jwt_sign";
+      const now = Math.floor(Date.now() / 1000);
+      const jwt = await new SignJWT({})
+        .setProtectedHeader({ alg: "RS256" })
+        .setIssuer(env.ORB_GITHUB_APP_ID!.trim())
+        .setIssuedAt(now - 60)
+        .setExpirationTime(now + 540)
+        .sign(key);
       stage = "installation_token";
-      const result = await auth({ type: "installation" });
+      const response = await fetch(
+        `https://api.github.com/app/installations/${installationId}/access_tokens`,
+        {
+          method: "POST",
+          redirect: "error",
+          headers: {
+            Authorization: `Bearer ${jwt}`,
+            Accept: "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "orb-api",
+          },
+        },
+      );
+      if (!response.ok) {
+        throw Object.assign(
+          new Error("GitHub installation token request failed"),
+          {
+            status: response.status,
+          },
+        );
+      }
+      stage = "installation_token_decode";
+      const result = (await response.json()) as { token?: unknown };
+      if (typeof result.token !== "string" || !result.token)
+        throw Error("Invalid GitHub installation token response");
       return result.token;
     } catch (error) {
       const status =
