@@ -47,7 +47,13 @@ const root = createRootRoute({
           <Link to="/events" search={{}} activeProps={{ className: "active" }}>
             Events
           </Link>
-          <Link to="/previews" search={{}} activeProps={{ className: "active" }}>Previews</Link>
+          <Link
+            to="/previews"
+            search={{}}
+            activeProps={{ className: "active" }}
+          >
+            Previews
+          </Link>
           <Link to="/connectors" activeProps={{ className: "active" }}>
             Connectors
           </Link>
@@ -101,12 +107,21 @@ const previews = createRoute({
   getParentRoute: () => root,
   path: "/previews",
   validateSearch: z.object({
-    status: z.enum(["all", "building", "ready", "failed", "removed"]).catch("all"),
+    status: z
+      .enum(["all", "building", "ready", "failed", "removed"])
+      .catch("all"),
     q: z.string().catch(""),
   }),
   component: Previews,
 });
-const routeTree = root.addChildren([home, events, connectors, api, workspace, previews]);
+const routeTree = root.addChildren([
+  home,
+  events,
+  connectors,
+  api,
+  workspace,
+  previews,
+]);
 const router = createRouter({ routeTree, defaultPreload: "intent" });
 declare module "@tanstack/react-router" {
   interface Register {
