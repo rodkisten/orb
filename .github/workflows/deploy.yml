@@ -23,12 +23,7 @@ concurrency:
 
 jobs:
   gate:
-    if: >
-      github.event_name == 'workflow_dispatch' ||
-      (
-        github.event.workflow_run.conclusion == 'success' &&
-        contains(github.event.workflow_run.head_commit.message, '[deploy]')
-      )
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && contains(github.event.workflow_run.head_commit.message, '[deploy]'))
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -48,11 +43,7 @@ jobs:
 
   api:
     needs: [gate, verify-manual]
-    if: >
-      always() &&
-      needs.gate.result == 'success' &&
-      (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped') &&
-      inputs.target != 'web'
+    if: always() && needs.gate.result == 'success' && (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped') && inputs.target != 'web'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 20
@@ -83,12 +74,7 @@ jobs:
 
   web:
     needs: [gate, verify-manual, api]
-    if: >
-      always() &&
-      needs.gate.result == 'success' &&
-      (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped') &&
-      (needs.api.result == 'success' || needs.api.result == 'skipped') &&
-      inputs.target != 'api'
+    if: always() && needs.gate.result == 'success' && (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped') && (needs.api.result == 'success' || needs.api.result == 'skipped') && inputs.target != 'api'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 15
