@@ -7,10 +7,10 @@ on:
   workflow_call:
     inputs:
       targets:
-        description: 'Comma-separated targets to verify (e.g. api,web)'
+        description: "Comma-separated targets to verify (e.g. api,web)"
         required: false
         type: string
-        default: 'api,web,workspace,parser'
+        default: "api,web,workspace,parser"
 
 permissions:
   contents: read
