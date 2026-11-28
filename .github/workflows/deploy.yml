@@ -1,5 +1,12 @@
 name: 🪐 ORB · Production
 
+run-name: >
+  🪐 ORB · Production · ${{
+    github.event_name == 'workflow_dispatch' &&
+    format('Manual ({0})', inputs.target) ||
+    format('Auto · {0}', github.event.workflow_run.head_commit.message)
+  }}
+
 on:
   workflow_run:
     workflows: ["🪐 ORB · CI"]
@@ -14,14 +21,13 @@ on:
 
 permissions:
   contents: read
-  actions: read # Necessário para baixar artefatos de outro workflow (ci.yml)
+  actions: read
 
 concurrency:
   group: orb-production
   cancel-in-progress: false
 
 jobs:
-  # 1. Decide se o deploy deve rodar e resolve qual commit (SHA) será implantado
   gate:
     if: >
       github.event_name == 'workflow_dispatch' ||
@@ -33,19 +39,19 @@ jobs:
     outputs:
       sha: ${{ github.event.workflow_run.head_sha || github.sha }}
       ci_run_id: ${{ github.event.workflow_run.id }}
+      ci_targets: ${{ inputs.target == 'all' && 'api,web,workspace,parser' || inputs.target }}
     steps:
       - name: Check deployment target
-        run: |
-          echo "Event: ${{ github.event_name }}"
-          echo "Target SHA: ${{ github.event.workflow_run.head_sha || github.sha }}"
+        run: | 
+          echo "Deploying SHA ${{ github.event.workflow_run.head_sha || github.sha }} (targets: ${{ inputs.target || 'auto' }})"
 
-  # 2. Caso seja disparo manual (workflow_dispatch), ainda precisamos rodar o CI para gerar o build
   verify-manual:
     needs: gate
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/ci.yml
+    with:
+      targets: ${{ needs.gate.outputs.ci_targets }}
 
-  # 3. Deploy da API
   api:
     needs: [gate, verify-manual]
     if: >
@@ -81,7 +87,6 @@ jobs:
           ORB_GITHUB_APP_PRIVATE_KEY: ${{ secrets.ORB_GITHUB_APP_PRIVATE_KEY }}
         run: node scripts/api-deploy.mjs
 
-  # 4. Deploy do Web (reaproveitando o artefato do CI)
   web:
     needs: [gate, verify-manual, api]
     if: >
@@ -100,7 +105,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
 
-      # Baixa o artefato do workflow ci.yml (quando disparado via [deploy])
       - name: Download artifact from CI workflow
         if: github.event_name == 'workflow_run'
         uses: actions/download-artifact@v4
@@ -110,7 +114,6 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ needs.gate.outputs.ci_run_id }}
 
-      # Baixa o artefato local (quando disparado manualmente via workflow_dispatch)
       - name: Download artifact from manual run
         if: github.event_name == 'workflow_dispatch'
         uses: actions/download-artifact@v4
