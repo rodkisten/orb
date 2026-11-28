@@ -4,7 +4,12 @@ import { importPKCS8, SignJWT } from "jose";
 function normalizePrivateKey(pem: string): string {
   if (!pem.includes("BEGIN RSA PRIVATE KEY")) return pem;
   const der = Uint8Array.from(
-    atob(pem.replace(/-----BEGIN RSA PRIVATE KEY-----|-----END RSA PRIVATE KEY-----|\s/g, "")),
+    atob(
+      pem.replace(
+        /-----BEGIN RSA PRIVATE KEY-----|-----END RSA PRIVATE KEY-----|\s/g,
+        "",
+      ),
+    ),
     (char) => char.charCodeAt(0),
   );
   function tlv(tag: number, bytes: Uint8Array): Uint8Array {
@@ -14,13 +19,26 @@ function normalizePrivateKey(pem: string): string {
       length.unshift(remaining % 256);
       remaining = Math.floor(remaining / 256);
     }
-    const header = bytes.length < 128 ? [tag, bytes.length] : [tag, 128 + length.length, ...length];
+    const header =
+      bytes.length < 128
+        ? [tag, bytes.length]
+        : [tag, 128 + length.length, ...length];
     return Uint8Array.from([...header, ...bytes]);
   }
-  const algorithm = [0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00];
-  const wrapped = tlv(0x30, Uint8Array.from([0x02, 0x01, 0x00, ...algorithm, ...tlv(0x04, der)]));
-  const base64 = btoa(Array.from(wrapped, (byte) => String.fromCharCode(byte)).join(""));
-  return "-----BEGIN PRIVATE KEY-----\n" + base64 + "\n-----END PRIVATE KEY-----";
+  const algorithm = [
+    0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01,
+    0x01, 0x05, 0x00,
+  ];
+  const wrapped = tlv(
+    0x30,
+    Uint8Array.from([0x02, 0x01, 0x00, ...algorithm, ...tlv(0x04, der)]),
+  );
+  const base64 = btoa(
+    Array.from(wrapped, (byte) => String.fromCharCode(byte)).join(""),
+  );
+  return (
+    "-----BEGIN PRIVATE KEY-----\n" + base64 + "\n-----END PRIVATE KEY-----"
+  );
 }
 
 export type GitHubCredentials = {
@@ -77,9 +95,12 @@ export async function githubToken(env: GitHubCredentials): Promise<string> {
         },
       );
       if (!response.ok) {
-        throw Object.assign(new Error("GitHub installation token request failed"), {
-          status: response.status,
-        });
+        throw Object.assign(
+          new Error("GitHub installation token request failed"),
+          {
+            status: response.status,
+          },
+        );
       }
       stage = "installation_token_decode";
       const result = (await response.json()) as { token?: unknown };
