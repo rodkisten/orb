@@ -1,4 +1,4 @@
-name: 🪐 ORB · CI
+name: "🪐 ORB · CI"
 on:
   push:
     branches: [main]
