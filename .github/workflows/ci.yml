@@ -5,14 +5,25 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      targets:
+        description: 'Comma-separated targets to verify (e.g. api,web)'
+        required: false
+        type: string
+        default: 'api,web,workspace,parser'
+
 permissions:
   contents: read
+
 concurrency:
   group: orb-ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
+
 jobs:
   verify:
     name: Verify · ${{ matrix.target }}
+    # Roda tudo em push/PR, ou filtra pela string separada por vírgula no workflow_call
+    if: contains(inputs.targets || 'api,web,workspace,parser', matrix.target)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -51,7 +62,7 @@ jobs:
           mkdir -p node_modules
           ln -s ../.parser-probe/node_modules/@actions node_modules/@actions
           ln -s ../.parser-probe/node_modules/web-tree-sitter node_modules/web-tree-sitter
-           .parser-probe/node_modules/.bin/esbuild scripts/workflow-parser-probe.mjs --bundle --platform=node --format=esm --banner:js='import {createRequire} from "node:module"; const require = createRequire(import.meta.url);' --external:web-tree-sitter --outfile=.parser-probe/probe.mjs
+          .parser-probe/node_modules/.bin/esbuild scripts/workflow-parser-probe.mjs --bundle --platform=node --format=esm --banner:js='import {createRequire} from "node:module"; const require = createRequire(import.meta.url);' --external:web-tree-sitter --outfile=.parser-probe/probe.mjs
           node .parser-probe/probe.mjs
       - name: Upload verified web bundle
         if: matrix.target == 'web'
