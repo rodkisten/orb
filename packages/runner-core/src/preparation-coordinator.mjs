@@ -32,7 +32,8 @@ export function createPreparationCoordinator(prepare) {
 
   return {
     run(input, signal) {
-      if (stopping) return Promise.reject(new Error("Preparation coordinator stopped"));
+      if (stopping)
+        return Promise.reject(new Error("Preparation coordinator stopped"));
       const key = input.repository.toLowerCase() + "@" + input.sha;
       let entry = pending.get(key);
       if (!entry) {

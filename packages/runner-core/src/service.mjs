@@ -130,15 +130,19 @@ export async function startService(env = process.env) {
         ensureImage,
         execute: (input, options) =>
           executePreparedImage(input, { ...options, dockerHost, dockerConfig }),
-        prepare: (input, signal) =>
-          preparationCoordinator.run(input, signal),
+        prepare: (input, signal) => preparationCoordinator.run(input, signal),
       }),
     );
     pool = createWorkerPool({
       workers,
       onError: () => console.error("Runner slot failed"),
     });
-    server = createRunnerServer({ queue, worker: pool, logs, token: config.token });
+    server = createRunnerServer({
+      queue,
+      worker: pool,
+      logs,
+      token: config.token,
+    });
     await new Promise((resolve, reject) => {
       server.once("error", reject);
       server.listen(config.port, "127.0.0.1", resolve);
