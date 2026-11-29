@@ -8,6 +8,7 @@ import {
 import { Button } from "../components/ui/button";
 import { FileRelationshipGraph } from "./file-relationship-graph";
 import { FileNavigation } from "./file-navigation";
+import { FilePreview } from "./file-preview";
 export type FileQuery = {
   repository: string;
   path: string;
@@ -123,6 +124,9 @@ export function FileIntelligenceExplorer({
             onChange({ ...value, path, ref: data?.sha ?? value.ref })
           }
         />
+      )}
+      {/^[\w.-]+\/[\w.-]+$/.test(value.repository) && (
+        <FilePreview key={value.repository + ":" + (data?.sha ?? value.ref)} repo={value.repository} revision={data?.sha ?? value.ref} path={value.path} onOpen={path => onChange({...value,path,ref:data?.sha ?? value.ref})}/>
       )}
       {query.isError && (
         <p role="alert" className="error">
