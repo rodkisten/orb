@@ -1,0 +1,207 @@
+import { spawn } from "node:child_process";
+import { mkdir, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { inspectProject, createPlan } from "./planner.mjs";
+import {
+  infisicalEnvironment,
+  wrapWithInfisical,
+} from "./infisical.mjs";
+import { publishRelease } from "./artifacts.mjs";
+import { notifyTerminal } from "./notifier.mjs";
+
+function normalizeRepositoryUrl(value) {
+  return String(value)
+    .trim()
+    .replace(/^git@github\.com:/, "")
+    .replace(/^https?:\/\/github\.com\//, "")
+    .replace(/\.git$/, "")
+    .toLowerCase();
+}
+
+function spawnCommand(argv, { cwd, env, signal, onOutput, capture = false }) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(argv[0], argv.slice(1), {
+      cwd,
+      env,
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const stdout = [];
+    const stderr = [];
+    let aborted = false;
+    const abort = () => {
+      aborted = true;
+      try {
+        process.kill(-child.pid, "SIGTERM");
+      } catch {}
+      setTimeout(() => {
+        try {
+          process.kill(-child.pid, "SIGKILL");
+        } catch {}
+      }, 3000).unref();
+    };
+    if (signal?.aborted) abort();
+    else signal?.addEventListener("abort", abort, { once: true });
+    child.stdout.on("data", (chunk) => {
+      if (capture) stdout.push(chunk);
+      onOutput?.("stdout", chunk);
+    });
+    child.stderr.on("data", (chunk) => {
+      if (capture) stderr.push(chunk);
+      onOutput?.("stderr", chunk);
+    });
+    child.once("error", reject);
+    child.once("close", (code) => {
+      signal?.removeEventListener("abort", abort);
+      if (aborted) return reject(new Error("Command canceled"));
+      if (code !== 0)
+        return reject(
+          new Error(
+            argv[0] +
+              " exited with " +
+              code +
+              (capture && stderr.length
+                ? ": " +
+                  Buffer.concat(stderr).toString("utf8").trim().slice(0, 300)
+                : ""),
+          ),
+        );
+      resolve(capture ? Buffer.concat(stdout).toString("utf8").trim() : undefined);
+    });
+  });
+}
+
+async function gitUpdate(project, options) {
+  const run = (argv, capture = false) =>
+    spawnCommand(argv, { ...options, cwd: project.directory, capture });
+  const dirty = await run(["git", "status", "--porcelain"], true);
+  if (dirty) throw new Error("Working tree is dirty");
+  const remote = await run(["git", "remote", "get-url", "origin"], true);
+  if (normalizeRepositoryUrl(remote) !== project.repository.toLowerCase())
+    throw new Error("Repository origin mismatch");
+  await run(["git", "fetch", "--prune", "origin", project.branch]);
+  await run(["git", "switch", project.branch]);
+  await run(["git", "pull", "--ff-only", "origin", project.branch]);
+  return run(["git", "rev-parse", "HEAD"], true);
+}
+
+async function writeVerified(dataDirectory, project, value) {
+  const directory = join(dataDirectory, "verified");
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  const target = join(directory, project.name + ".json");
+  const temporary = target + ".tmp-" + process.pid;
+  await writeFile(temporary, JSON.stringify(value, null, 2) + "\n", {
+    mode: 0o600,
+  });
+  await rename(temporary, target);
+}
+
+export async function executeHostJob(
+  { project, recipe },
+  {
+    dataDirectory,
+    stateDirectory,
+    path,
+    env = process.env,
+    signal,
+    onOutput,
+  },
+) {
+  const startedAt = Date.now();
+  await notifyTerminal(
+    stateDirectory,
+    { project: project.name, recipe, status: "started" },
+    env,
+  ).catch(() => {});
+
+  const baseEnv = { ...env, PATH: path, CI: "1", NO_COLOR: "1" };
+
+  try {
+    const sha = await gitUpdate(project, {
+      env: baseEnv,
+      signal,
+      onOutput,
+    });
+    const context = await inspectProject(project.directory);
+    const plan = createPlan(context, recipe);
+    const projectEnv = await infisicalEnvironment(project, baseEnv);
+
+    const runProject = async (argv, detail = {}) => {
+      onOutput?.(
+        "stderr",
+        Buffer.from(
+          "[orb-host] " +
+            JSON.stringify({ stage: "command", name: detail.name, argv }) +
+            "\n",
+        ),
+      );
+      return spawnCommand(wrapWithInfisical(project, argv), {
+        cwd: project.directory,
+        env: projectEnv,
+        signal,
+        onOutput,
+        capture: detail.capture ?? false,
+      });
+    };
+
+    for (const step of plan.steps)
+      await runProject(step.argv, { name: step.name });
+
+    let release = null;
+    if (plan.producesBuild) {
+      release = await publishRelease({
+        project,
+        sha,
+        dataDirectory,
+        context,
+        run: runProject,
+      });
+    }
+
+    const finishedAt = Date.now();
+    const verified = {
+      project: project.name,
+      repository: project.repository,
+      directory: project.directory,
+      branch: project.branch,
+      sha,
+      recipe,
+      verifiedAt: new Date(finishedAt).toISOString(),
+      durationMs: finishedAt - startedAt,
+      steps: plan.steps.map((step) => step.name),
+      release,
+    };
+    await writeVerified(dataDirectory, project, verified);
+    await notifyTerminal(
+      stateDirectory,
+      {
+        project: project.name,
+        recipe,
+        status: "succeeded",
+        durationMs: finishedAt - startedAt,
+        sha,
+      },
+      env,
+    ).catch(() => {});
+    return { status: "succeeded", ...verified };
+  } catch (error) {
+    const finishedAt = Date.now();
+    const canceled = signal?.aborted || /canceled/i.test(String(error?.message));
+    await notifyTerminal(
+      stateDirectory,
+      {
+        project: project.name,
+        recipe,
+        status: canceled ? "canceled" : "failed",
+        durationMs: finishedAt - startedAt,
+      },
+      env,
+    ).catch(() => {});
+    return {
+      status: canceled ? "canceled" : "failed",
+      reason: canceled ? "canceled" : "execution_failed",
+      message: String(error?.message ?? error).slice(0, 500),
+      durationMs: finishedAt - startedAt,
+    };
+  }
+}
