@@ -7,6 +7,68 @@ import { publishRelease } from "./artifacts.mjs";
 import { notifyTerminal } from "./notifier.mjs";
 import { syncProjectCheckout } from "./git-sync.mjs";
 
+export function spawnCommand(
+  argv,
+  { cwd, env, signal, onOutput, capture = false },
+) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(argv[0], argv.slice(1), {
+      cwd,
+      env,
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const stdout = [];
+    const stderr = [];
+    let aborted = false;
+
+    const abort = () => {
+      aborted = true;
+      try {
+        process.kill(-child.pid, "SIGTERM");
+      } catch {}
+      setTimeout(() => {
+        try {
+          process.kill(-child.pid, "SIGKILL");
+        } catch {}
+      }, 3000).unref();
+    };
+
+    if (signal?.aborted) abort();
+    else signal?.addEventListener("abort", abort, { once: true });
+
+    child.stdout.on("data", (chunk) => {
+      if (capture) stdout.push(chunk);
+      onOutput?.("stdout", chunk);
+    });
+    child.stderr.on("data", (chunk) => {
+      if (capture) stderr.push(chunk);
+      onOutput?.("stderr", chunk);
+    });
+
+    child.once("error", reject);
+    child.once("close", (code) => {
+      signal?.removeEventListener("abort", abort);
+      if (aborted) return reject(new Error("Command canceled"));
+      if (code !== 0)
+        return reject(
+          new Error(
+            argv[0] +
+              " exited with " +
+              code +
+              (capture && stderr.length
+                ? ": " +
+                  Buffer.concat(stderr).toString("utf8").trim().slice(0, 300)
+                : ""),
+          ),
+        );
+      resolve(
+        capture ? Buffer.concat(stdout).toString("utf8").trim() : undefined,
+      );
+    });
+  });
+}
+
 async function writeVerified(dataDirectory, project, value) {
   const directory = join(dataDirectory, "verified");
   await mkdir(directory, { recursive: true, mode: 0o700 });
