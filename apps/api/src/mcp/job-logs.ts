@@ -53,7 +53,10 @@ export async function readJobLogs(
     )
       return reply({ error: "Unrecognized log storage host" }, true);
     // The signed URL is used once, without GitHub credentials, and is never returned.
-    const download = await fetch(url.toString(), { redirect: "manual", signal });
+    const download = await fetch(url.toString(), {
+      redirect: "manual",
+      signal,
+    });
     if (!download.ok || !download.body)
       return reply(
         { error: "Log download failed", status: download.status },
@@ -67,7 +70,10 @@ export async function readJobLogs(
     let scanned = 0;
     let scanLimitReached = false;
     let carry = "";
-    const evidence = new Map<string, ReturnType<typeof failureEvidence>[number]>();
+    const evidence = new Map<
+      string,
+      ReturnType<typeof failureEvidence>[number]
+    >();
     function collect(text: string) {
       for (const item of failureEvidence(redactDiagnostic(text, [token]))) {
         if (evidence.size < 32 || evidence.has(item.message))
@@ -120,8 +126,21 @@ export async function readJobLogs(
     }
     logs = redactDiagnostic(logs, [token]);
     if (tail) collect(carry + "\n" + logs);
-    return reply({ jobId, stepNumber, bytes, truncated, logs,
-      ...(tail ? { scannedBytes: scanned, scanLimitReached, evidence: [...evidence.values()].sort((a,b) => Number(!a.code) - Number(!b.code)).slice(0, 8) } : {}),
+    return reply({
+      jobId,
+      stepNumber,
+      bytes,
+      truncated,
+      logs,
+      ...(tail
+        ? {
+            scannedBytes: scanned,
+            scanLimitReached,
+            evidence: [...evidence.values()]
+              .sort((a, b) => Number(!a.code) - Number(!b.code))
+              .slice(0, 8),
+          }
+        : {}),
     });
   } catch {
     return reply({ error: "Unable to retrieve job logs" }, true);

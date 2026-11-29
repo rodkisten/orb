@@ -172,12 +172,20 @@ async function diagnose(
                 signal,
                 true,
               );
-              const detail = JSON.parse(result.content[0]!.text) as { logs?: string; error?: string; truncated?: boolean; status?: number; evidence?: ReturnType<typeof failureEvidence> };
+              const detail = JSON.parse(result.content[0]!.text) as {
+                logs?: string;
+                error?: string;
+                truncated?: boolean;
+                status?: number;
+                evidence?: ReturnType<typeof failureEvidence>;
+              };
               return {
                 jobId: j.id,
                 job: j.name,
                 url: run.html_url + "/job/" + j.id,
-                failedSteps: j.steps?.filter((step) => step.conclusion === "failure"),
+                failedSteps: j.steps?.filter(
+                  (step) => step.conclusion === "failure",
+                ),
                 evidenceStatus: detail.error ? "unavailable" : "retrieved",
                 evidence: detail.evidence ?? failureEvidence(detail.logs ?? ""),
                 result: detail,
@@ -230,7 +238,17 @@ async function diagnose(
       scope: "latest observed run per workflow; PR runs matched by head SHA",
     });
   } catch (error) {
-    return reply({ error: "CI diagnosis unavailable", repository: repo, reason: error instanceof Error && /^GitHub status \d+$/.test(error.message) ? error.message : "transport_or_decode_failure" }, true);
+    return reply(
+      {
+        error: "CI diagnosis unavailable",
+        repository: repo,
+        reason:
+          error instanceof Error && /^GitHub status \d+$/.test(error.message)
+            ? error.message
+            : "transport_or_decode_failure",
+      },
+      true,
+    );
   }
 }
 export function registerCiDiagnosis(server: McpServer, env: McpEnv) {
