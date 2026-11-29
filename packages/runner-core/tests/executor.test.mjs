@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createExecutionPlan } from "../src/index.mjs";
+import { containerArguments } from "../src/executor.mjs";
+
+const plan = createExecutionPlan(
+  { repository: "rodkisten/orb", sha: "a".repeat(40), task: "test" },
+  ["rodkisten/orb"],
+);
+test("requires pinned image and applies isolation flags", () => {
+  const args = containerArguments(
+    plan,
+    "orb-prepared@sha256:" + "b".repeat(64),
+    "orb-run-abc",
+  );
+  for (const flag of [
+    "--network=none",
+    "--read-only",
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges",
+    "--pull=never",
+  ])
+    assert.ok(args.includes(flag));
+  assert.deepEqual(args.slice(-1), ["test"]);
+  assert.ok(args.includes("PNPM_CONFIG_CACHE_DIR=/opt/pnpm-cache"));
+  const shell = args[args.indexOf("-c") + 1];
+  assert.match(shell, /--exclude='\.\/node_modules'/);
+  assert.match(
+    shell,
+    /ln -s \/workspace\/node_modules \/scratch\/node_modules/,
+  );
+  assert.doesNotMatch(shell, /cp -R \/workspace\/\./);
+  assert.throws(() => containerArguments(plan, "node:latest", "orb-run-abc"));
+});

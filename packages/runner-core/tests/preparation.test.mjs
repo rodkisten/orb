@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createPreparationPlan,
+  preparationDockerfile,
+  registerPreparation,
+} from "../src/preparation.mjs";
+import { openPreparedImages } from "../src/prepared-images.mjs";
+
+const repository = "rodkisten/orb";
+const sha = "a".repeat(40);
+const base = "node@sha256:" + "b".repeat(64);
+const plan = (commit = sha, lock = "lock") =>
+  createPreparationPlan(
+    {
+      repository,
+      sha: commit,
+      profile: "typescript",
+      packageManagerVersion: "12.22.0",
+    },
+    [repository],
+    base,
+    Buffer.from(lock),
+  );
+
+test("dependency cache is stable across commits but changes with lockfile", () => {
+  assert.equal(plan().cacheKey, plan("c".repeat(40)).cacheKey);
+  assert.notEqual(plan().cacheKey, plan(sha, "other").cacheKey);
+  assert.match(
+    preparationDockerfile(plan()),
+    /--frozen-lockfile --ignore-scripts/,
+  );
+  assert.throws(() =>
+    createPreparationPlan(
+      { repository, sha },
+      [repository],
+      "node:latest",
+      Buffer.from("lock"),
+    ),
+  );
+});
+
+test("registry accepts only matching preparation provenance", () => {
+  const registry = openPreparedImages(":memory:");
+  try {
+    const p = plan();
+    const result = {
+      repository,
+      sha,
+      lockDigest: p.lockDigest,
+      image: "orb@sha256:" + "d".repeat(64),
+    };
+    assert.throws(() =>
+      registerPreparation(registry, p, { ...result, sha: "e".repeat(40) }),
+    );
+    assert.equal(registerPreparation(registry, p, result), true);
+    assert.equal(registry.resolve(repository, sha), result.image);
+  } finally {
+    registry.close();
+  }
+});
+
+test("typescript preparation pins the exact pnpm version into the image", () => {
+  const plan = createPreparationPlan(
+    {
+      repository: "rodkisten/orb",
+      sha: "a".repeat(40),
+      profile: "typescript",
+      packageManagerVersion: "12.22.0",
+    },
+    ["rodkisten/orb"],
+    "node@sha256:" + "b".repeat(64),
+    Buffer.from("lock"),
+  );
+  const dockerfile = preparationDockerfile(plan);
+  assert.match(dockerfile, /npm install --global pnpm@12\.22\.0/);
+  assert.match(dockerfile, /PNPM_CONFIG_CACHE_DIR=\/opt\/pnpm-cache/);
+  assert.match(
+    dockerfile,
+    /mkdir -p \/workspace \/opt\/cargo \/opt\/pnpm-cache/,
+  );
+  assert.throws(() =>
+    createPreparationPlan(
+      {
+        repository: "rodkisten/orb",
+        sha: "a".repeat(40),
+        profile: "typescript",
+      },
+      ["rodkisten/orb"],
+      "node@sha256:" + "b".repeat(64),
+      Buffer.from("lock"),
+    ),
+  );
+});

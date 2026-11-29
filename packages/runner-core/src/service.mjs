@@ -1,0 +1,149 @@
+import { dockerEnvironment } from "./docker-env.mjs";
+import { executePreparedImage } from "./executor.mjs";
+import { stat } from "node:fs/promises";
+import { mkdir, open, unlink } from "node:fs/promises";
+import { join, isAbsolute } from "node:path";
+import { openQueue } from "./queue.mjs";
+import { openLogs } from "./logs.mjs";
+import { openPreparedImages } from "./prepared-images.mjs";
+import { createWorker } from "./worker.mjs";
+import { createRunnerServer } from "./http.mjs";
+import { prepareCommit } from "./builder.mjs";
+import { createGitCheckout } from "./git-checkout.mjs";
+import { createBuildkitAdapter } from "./buildkit.mjs";
+import { createImagePuller } from "./image-pull.mjs";
+
+export function readConfig(env) {
+  const repositories = (env.ORB_RUNNER_REPOSITORIES ?? "")
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+  const port = Number(env.ORB_RUNNER_PORT ?? 8789);
+  if (
+    !repositories.length ||
+    repositories.some((v) => !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(v)) ||
+    !Number.isInteger(port) ||
+    port < 1 ||
+    port > 65535 ||
+    !isAbsolute(env.ORB_RUNNER_DATA ?? "") ||
+    (env.ORB_RUNNER_TOKEN ?? "").length < 32
+  )
+    throw new Error("Invalid runner configuration");
+  return {
+    repositories,
+    port,
+    data: env.ORB_RUNNER_DATA,
+    token: env.ORB_RUNNER_TOKEN,
+  };
+}
+
+export async function startService(env = process.env) {
+  const config = readConfig(env);
+  const dockerHost = env.ORB_RUNNER_DOCKER_HOST;
+  const dockerConfig = env.ORB_RUNNER_DOCKER_CONFIG;
+  if (!dockerHost || !dockerConfig)
+    throw new Error("Dedicated Docker configuration required");
+  dockerEnvironment({ dockerHost, dockerConfig });
+  const socket = await stat(dockerHost.slice("unix://".length));
+  if (!socket.isSocket() || socket.uid !== process.getuid())
+    throw new Error("Runner must own its rootless Docker socket");
+  const checkout = createGitCheckout({
+    allowedRepositories: config.repositories,
+    token: env.ORB_RUNNER_GIT_TOKEN,
+  });
+  const build = createBuildkitAdapter({
+    builder: env.ORB_RUNNER_BUILDER ?? "",
+    registryPrefix: env.ORB_RUNNER_REGISTRY ?? "",
+    dockerConfig,
+    dockerHost,
+  });
+  const ensureImage = createImagePuller({ dockerConfig, dockerHost });
+  if (
+    !/^[a-z0-9][a-z0-9./:_-]*@sha256:[a-f0-9]{64}$/.test(
+      env.ORB_RUNNER_BASE_IMAGE ?? "",
+    )
+  )
+    throw new Error("Digest-pinned base image required");
+  const baseImages = {
+    typescript: env.ORB_RUNNER_BASE_IMAGE,
+    rust: env.ORB_RUNNER_RUST_IMAGE,
+    python: env.ORB_RUNNER_PYTHON_IMAGE,
+    npm: env.ORB_RUNNER_NPM_IMAGE ?? env.ORB_RUNNER_BASE_IMAGE,
+  };
+  await mkdir(config.data, { recursive: true, mode: 0o700 });
+  const lockPath = join(config.data, "runner.lock");
+  const lock = await open(lockPath, "wx", 0o600);
+  const resources = [];
+  let server;
+  let worker;
+  let timer;
+  let active;
+  let stopping = false;
+  let shutdown;
+  const stop = () =>
+    (shutdown ??= (async () => {
+      stopping = true;
+      clearTimeout(timer);
+      worker?.stop();
+      if (server?.listening) {
+        const closed = new Promise((resolve) => server.close(resolve));
+        server.closeAllConnections();
+        await closed;
+      }
+      await active;
+      for (const resource of resources.reverse()) resource.close();
+      await lock.close();
+      await unlink(lockPath);
+    })());
+  try {
+    const queue = openQueue(
+      join(config.data, "jobs.sqlite"),
+      config.repositories,
+    );
+    resources.push(queue);
+    const logs = openLogs(join(config.data, "logs.sqlite"));
+    resources.push(logs);
+    const images = openPreparedImages(join(config.data, "images.sqlite"));
+    resources.push(images);
+    // Interrupted jobs require explicit operator recovery after orphan cleanup.
+    worker = createWorker({
+      queue,
+      logs,
+      images,
+      allowedRepositories: config.repositories,
+      ensureImage,
+      execute: (input, options) =>
+        executePreparedImage(input, { ...options, dockerHost, dockerConfig }),
+      prepare: (input, signal) =>
+        prepareCommit(input, {
+          checkout,
+          build,
+          registry: images,
+          allowedRepositories: config.repositories,
+          baseImages,
+          signal,
+        }),
+    });
+    server = createRunnerServer({ queue, worker, logs, token: config.token });
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(config.port, "127.0.0.1", resolve);
+    });
+    const tick = () => {
+      if (stopping) return;
+      active = worker
+        .tick()
+        .catch(() => {
+          console.error("Runner tick failed");
+        })
+        .finally(() => {
+          if (!stopping) timer = setTimeout(tick, 500);
+        });
+    };
+    tick();
+    return { stop, address: server.address() };
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}

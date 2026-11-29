@@ -22,6 +22,10 @@ const projectRepositories = [
   "rodkisten/rodlog",
   "rodkisten/zsh",
 ];
+process.env.ORB_RUNNER_URL ||= "https://runner.orb.migos.club";
+process.env.ORB_RUNNER_ACCESS_ID ||= process.env.CF_ACCESS_CLIENT_ID;
+process.env.ORB_RUNNER_ACCESS_SECRET ||= process.env.CF_ACCESS_CLIENT_SECRET;
+
 process.env.ORB_CI_REPOSITORIES = [
   ...new Set([
     ...projectRepositories,
@@ -43,6 +47,10 @@ const workerKeys = [
   "ORB_WEBHOOK_SECRET",
   "ORB_CI_READ_TOKEN",
   "ORB_CI_REPOSITORIES",
+  "ORB_RUNNER_URL",
+  "ORB_RUNNER_TOKEN",
+  "ORB_RUNNER_ACCESS_ID",
+  "ORB_RUNNER_ACCESS_SECRET",
 ];
 const githubKeys = [
   "ORB_GITHUB_APP_ID",
@@ -205,6 +213,44 @@ async function smoke(ctx) {
   throw Error("Protected Orb health check did not pass");
 }
 
+async function smokeRunner(ctx) {
+  const base = process.env.ORB_RUNNER_URL;
+  const id = "00000000-0000-4000-8000-000000000000";
+  const accessHeaders = {
+    "CF-Access-Client-Id": process.env.ORB_RUNNER_ACCESS_ID,
+    "CF-Access-Client-Secret": process.env.ORB_RUNNER_ACCESS_SECRET,
+  };
+
+  for (let attempt = 0; attempt < 12; attempt++) {
+    ctx.update(`tentativa ${attempt + 1}/12`);
+
+    const accessOnly = await fetch(base + "/jobs/" + id, {
+      headers: accessHeaders,
+      redirect: "manual",
+      signal: AbortSignal.timeout(6000),
+    }).catch(() => null);
+
+    const authenticated = await fetch(base + "/jobs/" + id, {
+      headers: {
+        ...accessHeaders,
+        Authorization: "Bearer " + process.env.ORB_RUNNER_TOKEN,
+      },
+      redirect: "manual",
+      signal: AbortSignal.timeout(6000),
+    }).catch(() => null);
+
+    ctx.update(
+      `tentativa ${attempt + 1}/12 · access-only=${accessOnly?.status ?? "network error"} · full=${authenticated?.status ?? "network error"}`,
+    );
+
+    if (accessOnly?.status === 401 && authenticated?.status === 404) return;
+    await accessOnly?.body?.cancel().catch(() => {});
+    await authenticated?.body?.cancel().catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+  }
+
+  throw Error("Protected Orb Runner health check did not pass");
+}
 function runWrangler(...args) {
   try {
     execFileSync(
@@ -428,6 +474,7 @@ async function deploy() {
     });
 
     await log.step(`Verify health check (${host})`, (ctx) => smoke(ctx));
+    await log.step("Verify protected Orb Runner", (ctx) => smokeRunner(ctx));
 
     log.summary();
   } finally {

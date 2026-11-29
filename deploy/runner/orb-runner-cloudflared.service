@@ -1,0 +1,18 @@
+[Unit]
+Description=Orb Runner Cloudflare Tunnel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=orb-runner
+Group=orb-runner
+EnvironmentFile=/etc/orb-runner-tunnel.env
+ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate run --token ${ORB_RUNNER_TUNNEL_TOKEN}
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

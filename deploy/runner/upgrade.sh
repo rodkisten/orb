@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+[[ $EUID == 0 ]] || { echo "Run with sudo" >&2; exit 1; }
+root=$(cd "$(dirname "$0")/../.." && pwd)
+node=/opt/orb/runtime/bin/node
+backup=$(mktemp -d /opt/orb/runner-backup.XXXXXX)
+was_active=false
+desired_running=false
+
+cleanup() {
+  rm -rf "$backup"
+}
+trap cleanup EXIT
+
+if systemctl is-active --quiet orb-runner; then
+  was_active=true
+fi
+if [[ "$was_active" == true ]] || systemctl is-enabled --quiet orb-runner; then
+  desired_running=true
+fi
+
+echo "━━━ RUNNER TESTS ━━━"
+"$node" --test "$root"/packages/runner-core/tests/*.test.mjs
+
+echo "━━━ SNAPSHOT ━━━"
+if [[ -d /opt/orb/packages/runner-core/src ]]; then
+  cp -a /opt/orb/packages/runner-core/src "$backup/src"
+fi
+if [[ -f /etc/systemd/system/orb-runner.service ]]; then
+  cp -a /etc/systemd/system/orb-runner.service "$backup/orb-runner.service"
+fi
+if [[ -f /opt/orb/bin/orb-runner ]]; then
+  cp -a /opt/orb/bin/orb-runner "$backup/control.sh"
+fi
+
+rollback() {
+  echo "Upgrade failed; rolling back" >&2
+  systemctl stop orb-runner 2>/dev/null || true
+  if [[ -d "$backup/src" ]]; then
+    rm -rf /opt/orb/packages/runner-core/src
+    cp -a "$backup/src" /opt/orb/packages/runner-core/src
+  fi
+  if [[ -f "$backup/orb-runner.service" ]]; then
+    cp -a "$backup/orb-runner.service" /etc/systemd/system/orb-runner.service
+  fi
+  if [[ -f "$backup/control.sh" ]]; then
+    install -m 0755 "$backup/control.sh" /opt/orb/bin/orb-runner
+  fi
+  systemctl daemon-reload
+  if [[ "$desired_running" == true ]]; then
+    systemctl start orb-runner || true
+  fi
+}
+trap rollback ERR
+
+if [[ "$was_active" == true ]]; then
+  systemctl stop orb-runner
+fi
+
+bash "$root/deploy/runner/install.sh"
+
+if [[ "$desired_running" == true ]]; then
+  systemctl start orb-runner
+  for _ in {1..20}; do
+    code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8789/jobs || true)
+    if [[ "$code" == 401 ]]; then
+      trap - ERR
+      echo "Runner upgrade healthy"
+      exit 0
+    fi
+    printf 'Waiting for runner health... %s/20\r' "$((_ + 1))"
+    sleep 0.5
+  done
+  printf '\n'
+  journalctl -u orb-runner -n 40 --no-pager >&2 || true
+  false
+fi
+
+trap - ERR
+echo "Runner upgraded; service remains intentionally stopped"
