@@ -16,6 +16,7 @@ on:
 permissions:
   contents: read
   actions: read
+  pull-requests: read
 
 concurrency:
   group: orb-production
@@ -23,7 +24,7 @@ concurrency:
 
 jobs:
   gate:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && contains(github.event.workflow_run.head_commit.message, '[deploy]'))
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.workflow_run.conclusion == 'success' && contains(github.event.workflow_run.head_commit.message, '[deploy]'))
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -31,8 +32,11 @@ jobs:
       ci_targets: ${{ inputs.target == 'all' && 'api,web,workspace,parser' || inputs.target }}
     steps:
       - name: Check deployment target
+        env:
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          TARGET: ${{ inputs.target || 'auto' }}
         run: |
-          echo "Deploying SHA ${{ github.event.workflow_run.head_sha || github.sha }} (targets: ${{ inputs.target || 'auto' }})"
+          echo "Deploying SHA $DEPLOY_SHA (targets: $TARGET)"
 
   verify-manual:
     needs: gate
