@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildDependencyGraph, walkDependencies, discoverTests } from "./dependencies.mjs";
+import {
+  buildDependencyGraph,
+  walkDependencies,
+  discoverTests,
+} from "./dependencies.mjs";
 
 test("resolves aliases, reexports and indirect tests without revisiting cycles", () => {
   const graph = buildDependencyGraph(
@@ -12,7 +16,10 @@ test("resolves aliases, reexports and indirect tests without revisiting cycles",
     ],
     { "@/": "src" },
   );
-  assert.deepEqual(walkDependencies(graph, "src/core.ts").map((entry) => entry.path), ["src/index.ts", "tests/core.test.ts"]);
+  assert.deepEqual(
+    walkDependencies(graph, "src/core.ts").map((entry) => entry.path),
+    ["src/index.ts", "tests/core.test.ts"],
+  );
   const tests = discoverTests(graph, "src/core.ts");
   assert.equal(tests[0].distance, 2);
   assert.equal(tests[0].confirmed, true);
@@ -20,7 +27,10 @@ test("resolves aliases, reexports and indirect tests without revisiting cycles",
 });
 
 test("rejects traversal outside repository and reports unresolved references", () => {
-  const graph = buildDependencyGraph(["a.ts"], [{ from: "a.ts", specifier: "../a" }]);
+  const graph = buildDependencyGraph(
+    ["a.ts"],
+    [{ from: "a.ts", specifier: "../a" }],
+  );
   assert.equal(graph.unresolved.length, 1);
   assert.equal(graph.outgoing.get("a.ts").size, 0);
   assert.throws(() => walkDependencies(graph, "a.ts", "incoming", 6));

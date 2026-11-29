@@ -1,4 +1,8 @@
-import { buildDependencyGraph, discoverTests, walkDependencies } from "./dependencies.mjs";
+import {
+  buildDependencyGraph,
+  discoverTests,
+  walkDependencies,
+} from "./dependencies.mjs";
 
 /** Inject the installed TypeScript compiler from the runner; never execute source. */
 export function extractReferences(ts, path, source) {
@@ -8,30 +12,49 @@ export function extractReferences(ts, path, source) {
   function add(node, kind) {
     if (!node || !ts.isStringLiteralLike(node)) return;
     const position = file.getLineAndCharacterOfPosition(node.getStart(file));
-    references.push({ from: path, specifier: node.text, kind, line: position.line + 1 });
+    references.push({
+      from: path,
+      specifier: node.text,
+      kind,
+      line: position.line + 1,
+    });
   }
   function visit(node) {
     if (ts.isImportDeclaration(node)) add(node.moduleSpecifier, "import");
     else if (ts.isExportDeclaration(node)) add(node.moduleSpecifier, "export");
-    else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) add(node.moduleReference.expression, "import");
-    else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) add(node.argument.literal, "type");
+    else if (
+      ts.isImportEqualsDeclaration(node) &&
+      ts.isExternalModuleReference(node.moduleReference)
+    )
+      add(node.moduleReference.expression, "import");
+    else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument))
+      add(node.argument.literal, "type");
     else if (ts.isCallExpression(node)) {
       if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-        if (node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) add(node.arguments[0], "dynamic_import");
+        if (node.arguments[0] && ts.isStringLiteralLike(node.arguments[0]))
+          add(node.arguments[0], "dynamic_import");
         else warnings.push({ path, reason: "nonliteral_dynamic_import" });
-      } else if (ts.isIdentifier(node.expression) && node.expression.text === "require") {
-        if (node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) add(node.arguments[0], "require");
+      } else if (
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === "require"
+      ) {
+        if (node.arguments[0] && ts.isStringLiteralLike(node.arguments[0]))
+          add(node.arguments[0], "require");
         else warnings.push({ path, reason: "nonliteral_require" });
       }
     }
     ts.forEachChild(node, visit);
   }
   visit(file);
-  for (const diagnostic of file.parseDiagnostics ?? []) warnings.push({ path, reason: "parse_diagnostic", code: diagnostic.code });
+  for (const diagnostic of file.parseDiagnostics ?? [])
+    warnings.push({ path, reason: "parse_diagnostic", code: diagnostic.code });
   return { references, warnings };
 }
 
-export function analyzeFileContext(ts, { files, path, aliases = {}, depth = 3 }) {
+export function analyzeFileContext(
+  ts,
+  { files, path, aliases = {}, depth = 3 },
+) {
   if (!Object.hasOwn(files, path)) throw new Error("Target file unavailable");
   const references = [];
   const warnings = [];

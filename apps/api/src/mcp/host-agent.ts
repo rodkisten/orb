@@ -25,9 +25,15 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
         Authorization: "Bearer " + config.ORB_HOST_AGENT_TOKEN,
         "Content-Type": "application/json",
       });
-      if (config.ORB_HOST_AGENT_ACCESS_ID && config.ORB_HOST_AGENT_ACCESS_SECRET) {
+      if (
+        config.ORB_HOST_AGENT_ACCESS_ID &&
+        config.ORB_HOST_AGENT_ACCESS_SECRET
+      ) {
         headers.set("CF-Access-Client-Id", config.ORB_HOST_AGENT_ACCESS_ID);
-        headers.set("CF-Access-Client-Secret", config.ORB_HOST_AGENT_ACCESS_SECRET);
+        headers.set(
+          "CF-Access-Client-Secret",
+          config.ORB_HOST_AGENT_ACCESS_SECRET,
+        );
       }
       const response = await fetch(new URL(path, base).toString(), {
         method: body === undefined ? "GET" : "POST",
@@ -37,7 +43,10 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
         signal: AbortSignal.timeout(10000),
       });
       if (!response.ok)
-        return reply({ error: "Host Agent request failed", status: response.status }, true);
+        return reply(
+          { error: "Host Agent request failed", status: response.status },
+          true,
+        );
       return reply(await response.json());
     } catch {
       return reply({ error: "Host Agent unavailable" }, true);
@@ -47,19 +56,33 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
   const id = z.string().uuid();
   const project = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/);
   const recipe = z.enum([
-    "update", "verify", "build", "typecheck", "prettier", "oxlint", "oxfmt",
-    "cargo", "go", "npm", "pnpm",
+    "update",
+    "verify",
+    "build",
+    "typecheck",
+    "prettier",
+    "oxlint",
+    "oxfmt",
+    "cargo",
+    "go",
+    "npm",
+    "pnpm",
   ]);
 
   server.registerTool(
     "host_info",
-    { description: "Read trusted Host Agent projects and recipes", inputSchema: {}, annotations },
+    {
+      description: "Read trusted Host Agent projects and recipes",
+      inputSchema: {},
+      annotations,
+    },
     async () => call("/info"),
   );
   server.registerTool(
     "host_run",
     {
-      description: "Queue an allowlisted trusted recipe in a real VPS checkout outside Docker",
+      description:
+        "Queue an allowlisted trusted recipe in a real VPS checkout outside Docker",
       inputSchema: { project, recipe },
       annotations: writeAnnotations,
     },
@@ -67,7 +90,11 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
   );
   server.registerTool(
     "host_status",
-    { description: "Read Host Agent job status and verified release metadata", inputSchema: { id }, annotations },
+    {
+      description: "Read Host Agent job status and verified release metadata",
+      inputSchema: { id },
+      annotations,
+    },
     async ({ id }) => call("/jobs/" + id),
   );
   server.registerTool(
@@ -81,7 +108,11 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
   );
   server.registerTool(
     "host_cancel",
-    { description: "Cancel a queued or running Host Agent job", inputSchema: { id }, annotations: writeAnnotations },
+    {
+      description: "Cancel a queued or running Host Agent job",
+      inputSchema: { id },
+      annotations: writeAnnotations,
+    },
     async ({ id }) => call("/jobs/" + id + "/cancel", {}),
   );
 }

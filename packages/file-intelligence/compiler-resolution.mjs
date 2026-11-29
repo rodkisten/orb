@@ -5,7 +5,9 @@ import { walkDependencies, discoverTests } from "./dependencies.mjs";
 export function analyzeCompilerContext(ts, { files, path, depth = 3 }) {
   if (!Object.hasOwn(files, path)) throw new Error("Target file unavailable");
   const absolute = (name) => "/" + name.replace(/^\/+/, "");
-  const sources = new Map(Object.entries(files).map(([name, value]) => [absolute(name), value]));
+  const sources = new Map(
+    Object.entries(files).map(([name, value]) => [absolute(name), value]),
+  );
   const directories = new Set(["/"]);
   for (const name of sources.keys()) {
     const parts = name.split("/");
@@ -34,9 +36,18 @@ export function analyzeCompilerContext(ts, { files, path, depth = 3 }) {
       if (sources.has(config)) {
         if (!configs.has(config)) {
           const parsed = ts.readConfigFile(config, host.readFile);
-          const result = ts.parseJsonConfigFileContent(parsed.config ?? {}, host, directory, undefined, config);
-          for (const diagnostic of [parsed.error, ...result.errors].filter(Boolean)) {
-            if (diagnostic.code !== 18003) warnings.push({ path: config, code: diagnostic.code });
+          const result = ts.parseJsonConfigFileContent(
+            parsed.config ?? {},
+            host,
+            directory,
+            undefined,
+            config,
+          );
+          for (const diagnostic of [parsed.error, ...result.errors].filter(
+            Boolean,
+          )) {
+            if (diagnostic.code !== 18003)
+              warnings.push({ path: config, code: diagnostic.code });
           }
           configs.set(config, result.options);
         }
@@ -44,7 +55,11 @@ export function analyzeCompilerContext(ts, { files, path, depth = 3 }) {
       }
       parts.pop();
     }
-    return { moduleResolution: ts.ModuleResolutionKind.Bundler, module: ts.ModuleKind.ESNext, allowJs: true };
+    return {
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      module: ts.ModuleKind.ESNext,
+      allowJs: true,
+    };
   }
   const outgoing = new Map(Object.keys(files).map((name) => [name, new Set()]));
   const incoming = new Map(Object.keys(files).map((name) => [name, new Set()]));
@@ -56,7 +71,12 @@ export function analyzeCompilerContext(ts, { files, path, depth = 3 }) {
     warnings.push(...extracted.warnings);
     const options = optionsFor(absolute(name));
     for (const reference of extracted.references) {
-      const resolved = ts.resolveModuleName(reference.specifier, absolute(name), options, host).resolvedModule;
+      const resolved = ts.resolveModuleName(
+        reference.specifier,
+        absolute(name),
+        options,
+        host,
+      ).resolvedModule;
       const target = resolved?.resolvedFileName.replace(/^\//, "");
       if (!target || !incoming.has(target)) {
         unresolved.push(reference);

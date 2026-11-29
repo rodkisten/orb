@@ -4,7 +4,17 @@ export function buildDependencyGraph(files, references, aliases = {}) {
   const outgoing = new Map(files.map((path) => [path, new Set()]));
   const incoming = new Map(files.map((path) => [path, new Set()]));
   const unresolved = [];
-  const extensions = [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"];
+  const extensions = [
+    ".ts",
+    ".tsx",
+    ".js",
+    ".jsx",
+    ".mts",
+    ".cts",
+    ".mjs",
+    ".cjs",
+    ".json",
+  ];
   function normalize(path) {
     const parts = [];
     for (const part of path.split("/")) {
@@ -21,7 +31,9 @@ export function buildDependencyGraph(files, references, aliases = {}) {
     if (specifier.startsWith(".")) {
       candidates.push(from.split("/").slice(0, -1).concat(specifier).join("/"));
     } else {
-      for (const [prefix, roots] of Object.entries(aliases).sort((a, b) => b[0].length - a[0].length)) {
+      for (const [prefix, roots] of Object.entries(aliases).sort(
+        (a, b) => b[0].length - a[0].length,
+      )) {
         if (specifier.startsWith(prefix)) {
           for (const root of Array.isArray(roots) ? roots : [roots]) {
             candidates.push(root + "/" + specifier.slice(prefix.length));
@@ -34,7 +46,11 @@ export function buildDependencyGraph(files, references, aliases = {}) {
       const base = normalize(candidate);
       if (base === null) continue;
       const stem = base.replace(/\.(?:mjs|cjs|js|jsx)$/, "");
-      for (const path of [base, ...extensions.map((ext) => stem + ext), ...extensions.map((ext) => base + "/index" + ext)]) {
+      for (const path of [
+        base,
+        ...extensions.map((ext) => stem + ext),
+        ...extensions.map((ext) => base + "/index" + ext),
+      ]) {
         if (paths.has(path)) return path;
       }
     }
@@ -53,9 +69,16 @@ export function buildDependencyGraph(files, references, aliases = {}) {
   return { outgoing, incoming, unresolved };
 }
 
-export function walkDependencies(graph, path, direction = "incoming", depth = 3) {
-  if (!Number.isInteger(depth) || depth < 1 || depth > 5) throw new RangeError("Depth must be 1–5");
-  if (direction !== "incoming" && direction !== "outgoing") throw new Error("Invalid direction");
+export function walkDependencies(
+  graph,
+  path,
+  direction = "incoming",
+  depth = 3,
+) {
+  if (!Number.isInteger(depth) || depth < 1 || depth > 5)
+    throw new RangeError("Depth must be 1–5");
+  if (direction !== "incoming" && direction !== "outgoing")
+    throw new Error("Invalid direction");
   const edges = graph[direction];
   if (!edges.has(path)) return [];
   const visited = new Set([path]);
@@ -67,7 +90,11 @@ export function walkDependencies(graph, path, direction = "incoming", depth = 3)
     for (const target of [...edges.get(current.path)].sort()) {
       if (visited.has(target)) continue;
       visited.add(target);
-      const entry = { path: target, distance: current.distance + 1, via: [...current.via, target] };
+      const entry = {
+        path: target,
+        distance: current.distance + 1,
+        via: [...current.via, target],
+      };
       queue.push(entry);
       result.push(entry);
     }
@@ -76,14 +103,38 @@ export function walkDependencies(graph, path, direction = "incoming", depth = 3)
 }
 
 export function discoverTests(graph, path, depth = 3) {
-  const isTest = (name) => /(?:^|\/)(?:__tests__|tests?|specs?)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$/.test(name);
-  const related = walkDependencies(graph, path, "incoming", depth).filter((entry) => isTest(entry.path)).map((entry) => ({ ...entry, confirmed: true, evidence: "dependency_path" }));
+  const isTest = (name) =>
+    /(?:^|\/)(?:__tests__|tests?|specs?)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$/.test(
+      name,
+    );
+  const related = walkDependencies(graph, path, "incoming", depth)
+    .filter((entry) => isTest(entry.path))
+    .map((entry) => ({
+      ...entry,
+      confirmed: true,
+      evidence: "dependency_path",
+    }));
   const known = new Set(related.map((entry) => entry.path));
-  const stem = path.split("/").pop().replace(/\.[^.]+$/, "");
+  const stem = path
+    .split("/")
+    .pop()
+    .replace(/\.[^.]+$/, "");
   for (const candidate of graph.incoming.keys()) {
-    if (candidate === path || known.has(candidate) || !isTest(candidate)) continue;
-    const name = candidate.split("/").pop().replace(/\.[^.]+$/, "").replace(/\.(test|spec)$/, "");
-    if (name === stem) related.push({ path: candidate, distance: null, via: [], confirmed: false, evidence: "filename_convention" });
+    if (candidate === path || known.has(candidate) || !isTest(candidate))
+      continue;
+    const name = candidate
+      .split("/")
+      .pop()
+      .replace(/\.[^.]+$/, "")
+      .replace(/\.(test|spec)$/, "");
+    if (name === stem)
+      related.push({
+        path: candidate,
+        distance: null,
+        via: [],
+        confirmed: false,
+        evidence: "filename_convention",
+      });
   }
   return related;
 }
