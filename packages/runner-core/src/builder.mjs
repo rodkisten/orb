@@ -13,7 +13,7 @@ export async function prepareCommit(input, options) {
     signal?.throwIfAborted();
     if (source.sha !== input.sha || source.repository.toLowerCase() !== input.repository.toLowerCase())
       throw new Error("Checkout provenance mismatch");
-    const plan = createPreparationPlan(input, allowedRepositories, baseImage, source.lockfile);
+    const plan = createPreparationPlan({ ...input, profile: source.profile }, allowedRepositories, baseImage, source.lockfile);
     const result = await build({
       plan,
       context: source.context,

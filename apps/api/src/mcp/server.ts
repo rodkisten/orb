@@ -1,3 +1,4 @@
+import { registerRunner } from "./runner";
 import { registerWorkspaceMemory } from "./workspace-memory";
 import { registerRepositoryFoundation } from "./repository-foundation";
 import { registerCiDiagnosis } from "./ci-diagnosis";
@@ -18,6 +19,7 @@ export async function serveDispatchMcp(
   env: McpEnv,
 ): Promise<Response> {
   const server = new McpServer({ name: "orb", version: "0.1.0" });
+  registerRunner(server, env);
   registerWorkflows(server, request, dispatch, env);
   registerCiDiagnosis(server, env);
   registerPullRequests(server, env);

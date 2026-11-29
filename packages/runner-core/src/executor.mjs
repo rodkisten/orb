@@ -15,8 +15,11 @@ export function containerArguments(plan, image, name) {
     "--cpus", String(plan.limits.cpu), "--pids-limit", String(plan.limits.pids),
     "--tmpfs", "/tmp:rw,nosuid,nodev,size=128m",
     "--tmpfs", "/scratch:rw,nosuid,nodev,size=512m,uid=10001,gid=10001",
-    "--workdir", "/workspace", "--env", "HOME=/scratch",
-    "--entrypoint", plan.argv[0], image, ...plan.argv.slice(1),
+    "--workdir", "/scratch", "--env", "HOME=/scratch",
+    "--env", "CARGO_HOME=/opt/cargo", "--env", "CARGO_TARGET_DIR=/scratch/target",
+    "--env", "PYTHONDONTWRITEBYTECODE=1",
+    "--entrypoint", "/bin/sh", image, "-c",
+    'cp -R /workspace/. /scratch/ && cd /scratch && exec "$@"', "orb-task", ...plan.argv,
   ];
 }
 

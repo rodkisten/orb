@@ -1,4 +1,11 @@
 const tasks = Object.freeze({
+  "rust-check": ["cargo", "check", "--locked", "--offline"],
+  "rust-test": ["cargo", "test", "--locked", "--offline"],
+  "rust-build": ["cargo", "build", "--locked", "--offline"],
+  "rust-format": ["cargo", "fmt", "--all", "--", "--check"],
+  "python-test": ["python", "-m", "pytest", "-p", "no:cacheprovider"],
+  "python-check": ["python", "-m", "ruff", "check", "."],
+  "python-format": ["python", "-m", "ruff", "format", "--check", "."],
   typecheck: ["pnpm", "typecheck"],
   test: ["pnpm", "test"],
   build: ["pnpm", "build"],
