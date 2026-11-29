@@ -24,8 +24,6 @@ concurrency:
 jobs:
   verify:
     name: Verify · ${{ matrix.target }}
-    # Roda tudo em push/PR, ou filtra pela string separada por vírgula no workflow_call
-    if: contains(inputs.targets || 'api,web,workspace,parser', matrix.target)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -34,32 +32,34 @@ jobs:
         target: [api, web, workspace, parser]
     steps:
       - uses: actions/checkout@v4
+        if: contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+        if: contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
         with:
           install: ${{ matrix.target != 'parser' }}
       - name: Workspace typecheck
-        if: matrix.target == 'workspace'
+        if: matrix.target == 'workspace' && contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
         run: pnpm -r --if-present typecheck
       - name: API verification
-        if: matrix.target == 'api'
+        if: matrix.target == 'api' && contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
         run: |
           pnpm --filter @orb/api typecheck
           node --check scripts/api-deploy.mjs
           node --experimental-strip-types --test apps/api/tests/*.test.mjs
           pnpm --filter @orb/api exec wrangler deploy --dry-run --outdir ../../.wrangler-dry-run
       - name: Web verification
-        if: matrix.target == 'web'
+        if: matrix.target == 'web' && contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
         run: |
           pnpm --filter @orb/web build
           pnpm --filter @orb/web exec tsc --noEmit --strict --target ES2022 --lib ES2022,DOM worker.ts --skipLibCheck
 
       - name: Install isolated probe dependencies
-        if: matrix.target == 'parser'
+        if: matrix.target == 'parser' && contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
         run: npm install --prefix .parser-probe --no-save --ignore-scripts @actions/workflow-parser@0.3.61 web-tree-sitter@0.27.2 esbuild@0.25.12
       - name: Run official parser and WASM smoke
-        if: matrix.target == 'parser'
+        if: matrix.target == 'parser' && contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
         run: |
           mkdir -p node_modules
           ln -s ../.parser-probe/node_modules/@actions node_modules/@actions
@@ -67,7 +67,7 @@ jobs:
           .parser-probe/node_modules/.bin/esbuild scripts/workflow-parser-probe.mjs --bundle --platform=node --format=esm --banner:js='import {createRequire} from "node:module"; const require = createRequire(import.meta.url);' --external:web-tree-sitter --outfile=.parser-probe/probe.mjs
           node .parser-probe/probe.mjs
       - name: Upload verified web bundle
-        if: matrix.target == 'web'
+        if: matrix.target == 'web' && contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
         uses: actions/upload-artifact@v4
         with:
           name: orb-web-${{ github.sha }}
@@ -75,7 +75,7 @@ jobs:
           if-no-files-found: error
           retention-days: 2
       - name: Verification summary
-        if: always()
+        if: always() && contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
