@@ -4,7 +4,14 @@ import { createHash, timingSafeEqual } from "node:crypto";
 
 const digest = (value) => createHash("sha256").update(value).digest();
 
-export function createRunnerServer({ queue, worker, logs, token, info, fileIndex }) {
+export function createRunnerServer({
+  queue,
+  worker,
+  logs,
+  token,
+  info,
+  fileIndex,
+}) {
   if (typeof token !== "string" || token.length < 32)
     throw new Error("Runner token must contain at least 32 characters");
   const expected = digest("Bearer " + token);
@@ -29,12 +36,18 @@ export function createRunnerServer({ queue, worker, logs, token, info, fileIndex
           return reply(200, info);
         }
         if (req.method === "POST" && url.pathname === "/v1/files/context") {
-          if (!fileIndex) { req.resume(); return reply(503, { error: "File index unavailable" }); }
+          if (!fileIndex) {
+            req.resume();
+            return reply(503, { error: "File index unavailable" });
+          }
           let size = 0;
           const chunks = [];
           for await (const chunk of req) {
             size += chunk.length;
-            if (size > 8192) { req.destroy(); return; }
+            if (size > 8192) {
+              req.destroy();
+              return;
+            }
             chunks.push(chunk);
           }
           const input = JSON.parse(Buffer.concat(chunks).toString("utf8"));

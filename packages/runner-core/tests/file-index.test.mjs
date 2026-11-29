@@ -14,5 +14,7 @@ test("collects source files but ignores symlinks and enforces size limits", asyn
     const result = await collectSources(root, { maxFileBytes: 20 });
     assert.deepEqual(Object.keys(result.files), ["a.ts"]);
     assert.equal(result.warnings.length, 1);
-  } finally { await rm(root, { recursive: true, force: true }); }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
