@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { FileSearch, GitCommit, GitPullRequest, CircleAlert } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { FileRelationshipGraph } from "./file-relationship-graph";
+import { FileNavigation } from "./file-navigation";
 export type FileQuery = { repository: string; path: string; ref: string; depth: number };
 type Ranked = { target: string; score: number; confirmed: boolean; evidence: unknown[] };
 type Result = { sha: string; path: string; complete: boolean; warnings?: unknown[]; items?: { rankedFiles?: Ranked[]; pullRequests?: unknown[]; issues?: unknown[]; tests?: unknown[] | null }; timings?: { totalMs?: number }; cacheHit?: boolean | null };
@@ -24,6 +25,7 @@ export function FileIntelligenceExplorer({ value, onChange, endpoint = "/v1/file
       <label className="grid gap-1 text-sm">Depth<select value={value.depth} onChange={event => onChange({ ...value, depth: Number(event.target.value) })}>{[1,2,3,4,5].map(n => <option key={n}>{n}</option>)}</select></label>
       <Button disabled={query.isFetching || !value.repository || !value.path}>{query.isFetching ? "Analyzing…" : "Analyze file"}</Button>
     </form>
+    {/^[\w.-]+\/[\w.-]+$/.test(value.repository) && <FileNavigation key={value.repository + ":" + (data?.sha ?? value.ref)} repo={value.repository} ref={data?.sha ?? value.ref} selected={value.path} related={data?.items?.rankedFiles?.map(file => file.target) ?? []} onOpen={path => onChange({...value,path,ref:data?.sha ?? value.ref})}/>}
     {query.isError && <p role="alert" className="error">{query.error.message}</p>}
     {data && <div className="grid gap-4 mt-4">
       <div className="flex flex-wrap gap-3 text-sm"><span className="flex items-center gap-1"><GitCommit size={14}/>{data.sha.slice(0, 8)}</span><span>{data.timings?.totalMs ?? "—"} ms</span><span>Cache: {data.cacheHit == null ? "unknown" : data.cacheHit ? "hit" : "miss"}</span>{!data.complete && <span className="flex items-center gap-1"><CircleAlert size={14}/>Partial evidence</span>}</div>
