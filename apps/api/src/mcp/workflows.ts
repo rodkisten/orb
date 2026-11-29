@@ -4,7 +4,6 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { repositoryRead, GatewayError } from "../repository-read";
 import { dispatchWorkflow } from "../github-dispatch";
-import { workflowSource } from "../workflow-builder";
 import { githubAuthMode, githubToken } from "../github-auth";
 import {
   githubHeaders,
@@ -52,30 +51,16 @@ export function registerWorkflows(server: McpServer, env: McpEnv) {
         return reply({ error: "Repository unavailable" }, true);
       const [owner, repo] = args.repository.split("/");
       const path = ".github/workflows/" + args.workflow;
-      try {
-        const source = await workflowSource(env, owner!, repo!, path, args.ref);
-        const outcome = await dispatchWorkflow(
-          env,
-          { owner: owner!, repo: repo! },
-          {
-            path,
-            ref: args.ref,
-            sha: source.sha,
-            inputs: args.inputs ?? {},
-          },
-        );
-        return reply(outcome.result, outcome.status >= 400);
-      } catch (error) {
-        return reply(
-          {
-            error:
-              error instanceof GatewayError
-                ? error.message
-                : "Dispatch not confirmed; check GitHub before retrying",
-          },
-          true,
-        );
-      }
+      const outcome = await dispatchWorkflow(
+        env,
+        { owner: owner!, repo: repo! },
+        {
+          path,
+          ref: args.ref,
+          inputs: args.inputs ?? {},
+        },
+      );
+      return reply(outcome.result, outcome.status >= 400);
     },
   );
   async function read(
