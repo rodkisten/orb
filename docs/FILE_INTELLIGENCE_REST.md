@@ -14,4 +14,6 @@ Related queries also return rankedFiles: direct graph evidence scores 100, decre
 
 Runner caches the compiled dependency graph per repository and immutable SHA, not source text. Existing bounded LRU, TTL and in-flight deduplication apply. Static analysis exposes indexBuildMs and graphQueryMs; cached build time describes the original build, not current latency.
 
+Runner provisioning copies the shared file-intelligence package and the trusted workspace TypeScript 5.9.3 installation into /opt/orb. Install the Orb workspace dependencies with the frozen lockfile before invoking the root installer; do not install dependencies from indexed repositories. Source-only checkout bypasses build lockfile requirements while retaining SHA verification and allowlist checks.
+
 Deployment prerequisites: trusted TypeScript installation on Runner, updated Runner release, CI and end-to-end verification. Dependencies, dependents and tests resolve the revision directly without history queries. Context, impact and related retain history. Context and projection responses expose revisionAndHistoryMs, indexMs and totalMs; projections expose runner source-cache hit (null when unavailable).

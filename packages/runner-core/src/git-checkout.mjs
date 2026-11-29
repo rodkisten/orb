@@ -15,7 +15,7 @@ export function createGitCheckout({
   const allowed = new Set(
     allowedRepositories.map((name) => name.toLowerCase()),
   );
-  return async ({ repository, sha, signal }) => {
+  return async ({ repository, sha, signal, sourceOnly = false }) => {
     if (
       !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) ||
       !allowed.has(repository.toLowerCase()) ||
@@ -86,6 +86,7 @@ export function createGitCheckout({
         ],
         { env, signal, timeout: 120000 },
       );
+      if (sourceOnly) return { repository, sha, context, cleanup };
       const candidates = [
         "pnpm-lock.yaml",
         "package-lock.json",

@@ -103,7 +103,7 @@ export function createFileIndex({
         pending.set(
           key,
           (async () => {
-            const source = await checkout({ repository, sha });
+            const source = await checkout({ repository, sha, sourceOnly: true });
             try {
               if (source.sha !== sha) throw new Error("Index SHA mismatch");
               const data = await collectSources(source.context);

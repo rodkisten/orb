@@ -12,7 +12,21 @@ if systemctl is-active --quiet orb-runner; then
   exit 1
 fi
 id orb-runner >/dev/null 2>&1 || useradd --system --home-dir /var/lib/orb-runner --shell /usr/sbin/nologin orb-runner
+# Install a pinned compiler from the trusted Orb release, never a target checkout.
+test -f "$root/apps/api/node_modules/typescript/lib/typescript.js" || {
+  echo "Install Orb workspace dependencies with the frozen lockfile before provisioning the runner" >&2
+  exit 1
+}
+compiler=$(realpath "$root/apps/api/node_modules/typescript")
+/opt/orb/runtime/bin/node -e 'const p=require(process.argv[1]); if(p.name!=="typescript" || p.version!=="5.9.3") process.exit(1)' "$compiler/package.json"
 install -d -m 0755 /opt/orb/packages/runner-core
+install -d -m 0755 /opt/orb/packages/file-intelligence /opt/orb/node_modules
+rm -rf /opt/orb/node_modules/typescript /opt/orb/packages/file-intelligence
+cp -RL "$compiler" /opt/orb/node_modules/typescript
+cp -R "$root/packages/file-intelligence" /opt/orb/packages/file-intelligence
+chown -R root:root /opt/orb/node_modules/typescript /opt/orb/packages/file-intelligence
+chmod -R go-w /opt/orb/node_modules/typescript /opt/orb/packages/file-intelligence
+/opt/orb/runtime/bin/node -e 'require("/opt/orb/node_modules/typescript")'
 install -d -m 0755 /opt/orb/bin
 printf '%s\n' "$release_sha" > /opt/orb/RELEASE_SHA
 chmod 0644 /opt/orb/RELEASE_SHA
