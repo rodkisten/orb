@@ -189,3 +189,7 @@ Added release staging, frozen dependency installation, typecheck and test gates,
 ## Phase 9h: system runtime PATH
 
 Source [764ab43ea056c19aeade673486f53c915a3c3bd0](https://github.com/rodkisten/orb/commit/764ab43ea056c19aeade673486f53c915a3c3bd0), [installer](https://github.com/rodkisten/orb/blob/764ab43ea056c19aeade673486f53c915a3c3bd0/vps/deploy/install.sh). User trace confirmed Vite Plus runtime under personal home, unavailable under sudo. Explicit system PATH and direct Node launch; system runtime provisioning and service verification pending.
+
+## Phase 9i: runtime discovery
+
+Source [40cbbbda87ca983df274041820a53f783a617b36](https://github.com/rodkisten/orb/commit/40cbbbda87ca983df274041820a53f783a617b36), [installer](https://github.com/rodkisten/orb/blob/40cbbbda87ca983df274041820a53f783a617b36/vps/deploy/install.sh). Added unprivileged runtime discovery with conventional locations and version manager candidates before VP fallback. Discovery does not install or elevate user-controlled binaries. Runtime verification pending on VPS.
