@@ -52,7 +52,7 @@ export function containerArguments(plan, image, name) {
     "/bin/sh",
     image,
     "-c",
-    'echo \'[orb-runner] {"stage":"workspace_copy_start"}\' >&2; tar -C /workspace --exclude=\'./node_modules\' --exclude=\'./.venv\' -cf - . | tar -C /scratch -xf -; echo \'[orb-runner] {"stage":"workspace_copy_done"}\' >&2; if [ -d /workspace/node_modules ]; then ln -s /workspace/node_modules /scratch/node_modules; fi; if [ -d /workspace/.venv ]; then ln -s /workspace/.venv /scratch/.venv; fi; cd /scratch; echo \'[orb-runner] {"stage":"command_start"}\' >&2; exec "$@"',
+    'echo \'[orb-runner] {"stage":"workspace_copy_start"}\' >&2; tar -C /workspace --exclude=\'./node_modules\' --exclude=\'./.venv\' -cf - . | tar -C /scratch -xf -; echo \'[orb-runner] {"stage":"workspace_copy_done"}\' >&2; if [ -d /workspace/node_modules ]; then mkdir -p /scratch/node_modules; for source in /workspace/node_modules/* /workspace/node_modules/.[!.]* /workspace/node_modules/..?*; do [ -e "$source" ] || [ -L "$source" ] || continue; name=${source##*/}; [ "$name" = ".pnpm-task-run-state-v1" ] && continue; ln -s "$source" "/scratch/node_modules/$name"; done; fi; if [ -d /workspace/.venv ]; then ln -s /workspace/.venv /scratch/.venv; fi; cd /scratch; echo \'[orb-runner] {"stage":"command_start"}\' >&2; exec "$@"',
     "orb-task",
     ...plan.argv,
   ];
@@ -88,69 +88,3 @@ export async function executePreparedImage(input, options) {
   const remove = () => {
     if (!cleanup)
       cleanup = new Promise((resolve) => {
-        const process = spawn("/usr/bin/docker", ["rm", "-f", name], {
-          env,
-          stdio: "ignore",
-        });
-        const timer = setTimeout(() => {
-          process.kill("SIGKILL");
-          resolve(false);
-        }, 10000);
-        process.once("error", () => {
-          clearTimeout(timer);
-          resolve(false);
-        });
-        process.once("close", (code) => {
-          clearTimeout(timer);
-          resolve(code === 0);
-        });
-      });
-    return cleanup;
-  };
-  const stop = (reason) => {
-    if (stopReason) return;
-    stopReason = reason;
-    void remove().finally(() => child.kill("SIGKILL"));
-  };
-  const capture = (stream, chunk) => {
-    const remaining = plan.limits.outputBytes - bytes;
-    if (chunk.length > remaining) truncated = true;
-    if (remaining > 0) {
-      const part = chunk.subarray(0, remaining);
-      chunks.push(part);
-      bytes += part.length;
-      try {
-        options.onOutput?.(stream, part);
-      } catch {
-        stop("failed");
-      }
-    }
-  };
-  child.stdout.on("data", (chunk) => capture("stdout", chunk));
-  child.stderr.on("data", (chunk) => capture("stderr", chunk));
-  const abort = () => stop("canceled");
-  options.signal?.addEventListener("abort", abort, { once: true });
-  if (options.signal?.aborted) abort();
-  const timer = setTimeout(
-    () => stop("timed_out"),
-    plan.limits.timeoutSeconds * 1000,
-  );
-  try {
-    const result = await new Promise((resolve) => {
-      child.once("error", () => resolve({ code: null, error: true }));
-      child.once("close", (code) => resolve({ code, error: false }));
-    });
-    const cleanupConfirmed =
-      stopReason || result.error || result.code === 125 ? await remove() : true;
-    return {
-      status: stopReason ?? (result.code === 0 ? "succeeded" : "failed"),
-      exitCode: result.code,
-      output: Buffer.concat(chunks).toString("utf8"),
-      truncated,
-      cleanupConfirmed,
-    };
-  } finally {
-    clearTimeout(timer);
-    options.signal?.removeEventListener("abort", abort);
-  }
-}

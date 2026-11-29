@@ -25,7 +25,12 @@ test("requires pinned image and applies isolation flags", () => {
   assert.ok(args.includes("PNPM_CONFIG_CACHE_DIR=/opt/pnpm-cache"));
   const shell = args[args.indexOf("-c") + 1];
   assert.match(shell, /--exclude='\.\/node_modules'/);
+  assert.match(shell, /mkdir -p \/scratch\/node_modules/);
   assert.match(
+    shell,
+    /ln -s "\$source" "\/scratch\/node_modules\/\$name"/,
+  );
+  assert.doesNotMatch(
     shell,
     /ln -s \/workspace\/node_modules \/scratch\/node_modules/,
   );
