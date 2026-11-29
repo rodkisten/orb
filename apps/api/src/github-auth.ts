@@ -85,10 +85,12 @@ export async function githubToken(env: GitHubCredentials): Promise<string> {
         `https://api.github.com/app/installations/${installationId}/access_tokens`,
         {
           method: "POST",
-          redirect: "error",
+          redirect: "manual",
+          body: "{}",
           headers: {
             Authorization: `Bearer ${jwt}`,
             Accept: "application/vnd.github+json",
+            "Content-Type": "application/json",
             "X-GitHub-Api-Version": "2022-11-28",
             "User-Agent": "orb-api",
           },
@@ -121,6 +123,21 @@ export async function githubToken(env: GitHubCredentials): Promise<string> {
           reason: "installation_token_failed",
           stage,
           status,
+          // Classify runtime failures without logging URLs, headers or credentials.
+          transportReason:
+            error instanceof TypeError
+              ? /illegal invocation/i.test(error.message)
+                ? "illegal_invocation"
+                : /redirect/i.test(error.message)
+                  ? "redirect"
+                  : /header/i.test(error.message)
+                    ? "invalid_header"
+                    : /network|fetch|connect|dns|tls/i.test(error.message)
+                      ? "network_failure"
+                      : /body|stream/i.test(error.message)
+                        ? "request_body"
+                        : "other_type_error"
+              : null,
           errorType: error instanceof TypeError ? "TypeError" : "Error",
           pemFormat: /-----BEGIN (?:RSA )?PRIVATE KEY-----/.test(
             env.ORB_GITHUB_APP_PRIVATE_KEY!,
