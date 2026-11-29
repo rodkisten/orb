@@ -2,8 +2,8 @@
 set -euo pipefail
 [[ $EUID == 0 ]] || { echo "Run with sudo" >&2; exit 1; }
 root=$(cd "$(dirname "$0")/../.." && pwd)
-test -x /usr/bin/node
-/usr/bin/node --input-type=module -e 'import { DatabaseSync } from "node:sqlite"; new DatabaseSync(":memory:").close()'
+test -x /opt/orb/runtime/bin/node
+/opt/orb/runtime/bin/node --input-type=module -e 'import { DatabaseSync } from "node:sqlite"; new DatabaseSync(":memory:").close()'
 command -v docker >/dev/null
 if systemctl is-active --quiet orb-runner; then
   echo "Stop orb-runner before upgrading" >&2
