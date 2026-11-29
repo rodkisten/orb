@@ -1,3 +1,4 @@
+import { searchLines } from "./code-search";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { githubAuthMode, githubToken } from "../github-auth";
@@ -130,5 +131,29 @@ export function registerRepositoryFoundation(server: McpServer, env: McpEnv) {
       const result = await request<{ merged: boolean; sha: string; message: string }>("/pulls/" + prNumber + "/merge", { sha: expectedHeadSha, merge_method: method }, "PUT");
       return reply({ merged: result.merged, sha: result.sha, prNumber }, !result.merged);
     } catch (error) { return reply({ error: reason(error), hint: "Inspect PR before retrying merge" }, true); }
+  });
+  server.registerTool("github_code_search", {
+    description: "Search literal text, identifiers or imports in bounded source files at an immutable commit SHA. Use prefix or extension to narrow scope; continue with nextOffset.",
+    inputSchema: { repository, sha, query: z.string().min(1).max(200), prefix: z.string().max(512).default(""), extension: z.string().max(30).optional(), caseSensitive: z.boolean().default(true), offset: z.number().int().min(0).max(100000).default(0) }, annotations,
+  }, async ({ repository: repo, sha, query, prefix, extension, caseSensitive, offset }) => {
+    if (!repositoryAllowed(env, repo)) return reply({ error: "Repository unavailable" }, true);
+    try {
+      const { request, token } = await client(env, repo);
+      const commit = await request<{ tree: { sha: string } }>("/git/commits/" + sha);
+      const tree = await request<{ truncated: boolean; tree: Array<{ path: string; type: string; size?: number; sha: string; mode: string }> }>("/git/trees/" + commit.tree.sha + "?recursive=1");
+      const candidates = tree.tree.filter((item) => item.type === "blob" && ["100644", "100755"].includes(item.mode) && (item.size ?? Infinity) <= 65536 && (!prefix || item.path.startsWith(prefix.replace(/\/$/, "") + "/")) && (!extension || item.path.endsWith(extension)) && !/(?:^|\/)(?:\.env[^/]*|[^/]+\.(?:pem|key|p12)|node_modules|dist|vendor)(?:\/|$)/i.test(item.path));
+      const batch = candidates.slice(offset, offset + 12);
+      const results = await Promise.all(batch.map(async (item) => {
+        try {
+          const blob = await request<{ encoding: string; content: string }>("/git/blobs/" + item.sha);
+          if (blob.encoding !== "base64") return { path: item.path, error: "Unsupported encoding", matches: [] };
+          const source = new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+          if (source.includes("\0")) return { path: item.path, error: "Binary file", matches: [] };
+          const matches = searchLines(redactDiagnostic(source, [token]), query, caseSensitive, 5);
+          return { path: item.path, matches, possiblyTruncated: matches.length === 5 };
+        } catch (error) { return { path: item.path, error: reason(error), matches: [] }; }
+      }));
+      return reply({ repository: repo, sha, scannedFiles: batch.length, candidateFiles: candidates.length, nextOffset: offset + batch.length < candidates.length ? offset + batch.length : null, treeTruncated: tree.truncated, results: results.filter((item) => item.matches.length || "error" in item) });
+    } catch (error) { return reply({ error: reason(error) }, true); }
   });
 }
