@@ -1,3 +1,4 @@
+import { createExecutionPlan } from "./index.mjs";
 import { createHash } from "node:crypto";
 import {
   createPreparationPlan,
@@ -18,12 +19,10 @@ export async function prepareCommit(input, options) {
     signal,
   } = options;
   signal?.throwIfAborted();
-  // Validate the repository and SHA before invoking any external adapter.
-  createPreparationPlan(
-    input,
+  // Validate repository and immutable SHA before invoking external adapters.
+  createExecutionPlan(
+    { repository: input.repository, sha: input.sha, task: "test" },
     allowedRepositories,
-    baseImage ?? baseImages?.typescript,
-    Buffer.from("validation"),
   );
   const source = await checkout({
     repository: input.repository,
@@ -38,7 +37,11 @@ export async function prepareCommit(input, options) {
     )
       throw new Error("Checkout provenance mismatch");
     const plan = createPreparationPlan(
-      { ...input, profile: source.profile },
+      {
+        ...input,
+        profile: source.profile,
+        packageManagerVersion: source.packageManagerVersion,
+      },
       allowedRepositories,
       baseImages?.[source.profile ?? "typescript"] ?? baseImage,
       source.lockfile,

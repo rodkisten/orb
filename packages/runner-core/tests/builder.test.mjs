@@ -14,6 +14,8 @@ test("builder registers verified digest and cleans up checkout", async () => {
     checkout: async () => ({
       ...input,
       context: "/isolated/context",
+      profile: "typescript",
+      packageManagerVersion: "12.22.0",
       lockfile: Buffer.from("lock"),
       cleanup: async () => {
         cleaned++;
