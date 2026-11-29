@@ -592,7 +592,9 @@ async function deploy() {
         smokeHostAgent(ctx),
       );
     } else {
-      console.log("Host Agent bearer not synchronized yet; edge smoke deferred.");
+      console.log(
+        "Host Agent bearer not synchronized yet; edge smoke deferred.",
+      );
     }
     await log.step("Verify MCP runner and host tool discovery", (ctx) =>
       runMcpSmoke(ctx),
