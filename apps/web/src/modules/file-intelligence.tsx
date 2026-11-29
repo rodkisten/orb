@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { FileSearch, GitCommit, GitPullRequest, CircleAlert } from "lucide-react";
 import { Button } from "../components/ui/button";
+import { FileRelationshipGraph } from "./file-relationship-graph";
 export type FileQuery = { repository: string; path: string; ref: string; depth: number };
 type Ranked = { target: string; score: number; confirmed: boolean; evidence: unknown[] };
 type Result = { sha: string; path: string; complete: boolean; warnings?: unknown[]; items?: { rankedFiles?: Ranked[]; pullRequests?: unknown[]; issues?: unknown[]; tests?: unknown[] | null }; timings?: { totalMs?: number }; cacheHit?: boolean | null };
@@ -27,6 +28,8 @@ export function FileIntelligenceExplorer({ value, onChange, endpoint = "/v1/file
     {data && <div className="grid gap-4 mt-4">
       <div className="flex flex-wrap gap-3 text-sm"><span className="flex items-center gap-1"><GitCommit size={14}/>{data.sha.slice(0, 8)}</span><span>{data.timings?.totalMs ?? "—"} ms</span><span>Cache: {data.cacheHit == null ? "unknown" : data.cacheHit ? "hit" : "miss"}</span>{!data.complete && <span className="flex items-center gap-1"><CircleAlert size={14}/>Partial evidence</span>}</div>
       <div className="grid grid-cols-3 gap-2 text-sm"><span>{data.items?.rankedFiles?.length ?? 0} related files</span><span><GitPullRequest size={14}/>{data.items?.pullRequests?.length ?? 0} PRs</span><span>{data.items?.issues?.length ?? 0} issues</span></div>
+      <h2>Relationship graph</h2>
+      <FileRelationshipGraph path={data.path} files={data.items?.rankedFiles ?? []} onSelect={path => onChange({ ...value, path, ref: data.sha })}/>
       <h2>Related files</h2>
       {data.items?.rankedFiles?.map(file => <details key={file.target} className="rounded-md border p-3"><summary className="cursor-pointer break-all">{file.target} · {file.score} · {file.confirmed ? "graph evidence" : "inferred"}</summary><pre className="overflow-auto text-xs">{JSON.stringify(file.evidence, null, 2)}</pre></details>)}
       {data.items?.tests == null && <p>Static test index unavailable.</p>}
