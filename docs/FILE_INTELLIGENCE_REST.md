@@ -1,7 +1,11 @@
-# File Intelligence REST
+# File Intelligence REST and MCP
 
-Internal runner route: POST /v1/files/context. Existing runner bearer authentication applies. Body: repository, immutable sha, path, optional depth (1–5). Returns static context and evidence. HTTP 503 if compiler unavailable. No target code is executed.
+Scope: File Intelligence only. No migration of unrelated Orb MCP commands to REST.
 
-Public API plan: POST /v1/files/context, /dependencies, /dependents, /tests, /history, /impact and /related under the same prefix. Public API must enforce repository authorization, resolve refs to immutable SHA, and share services with MCP. Do not expose the runner token to clients.
+Internal Runner: POST /v1/files/context, authenticated with the existing runner bearer token and Access where configured. Input: repository, immutable sha, path, depth (1–5). Never expose runner credentials to clients.
 
-Current limitations: internal route only; TypeScript must be installed in trusted runner release; public API and history aggregation pending.
+MCP github_file_context resolves the revision through GitHub history and requests static analysis from the Runner at the same SHA. If unavailable, it returns history with explicit not_indexed sections and warnings.
+
+Planned public REST: POST /v1/files/context, /dependencies, /dependents, /tests, /history, /impact and /related. Public routes must reuse the same service, enforce repository authorization and resolve refs to immutable SHAs.
+
+Deployment prerequisites: trusted TypeScript installation on Runner, updated Runner release, CI verification. Public REST routes are not yet implemented. Static analysis is bounded and does not execute target code.

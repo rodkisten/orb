@@ -214,14 +214,31 @@ export function registerFileIntelligence(server: McpServer, env: McpEnv) {
     "github_file_context",
     {
       description:
-        "Read unified file context: immutable GitHub history . Static dependency analysis is not yet connected.",
+        "Read immutable GitHub history and static dependency context when the Runner is available.",
       annotations,
-      inputSchema,
+      inputSchema: { ...inputSchema, depth: z.number().int().min(1).max(5).default(3) },
     },
     async (input) => {
       const result = await history(input);
       if (result.isError) return result;
       const data = JSON.parse(result.content[0].text);
+      const config = env as McpEnv & { ORB_RUNNER_URL?: string; ORB_RUNNER_TOKEN?: string; ORB_RUNNER_ACCESS_ID?: string; ORB_RUNNER_ACCESS_SECRET?: string };
+      try {
+        const base = new URL(config.ORB_RUNNER_URL ?? "");
+        if (base.protocol !== "https:" || base.username || base.password || !config.ORB_RUNNER_TOKEN) throw new Error("Runner not configured");
+        const headers = new Headers({ Authorization: "Bearer " + config.ORB_RUNNER_TOKEN, "Content-Type": "application/json" });
+        if (config.ORB_RUNNER_ACCESS_ID && config.ORB_RUNNER_ACCESS_SECRET) {
+          headers.set("CF-Access-Client-Id", config.ORB_RUNNER_ACCESS_ID);
+          headers.set("CF-Access-Client-Secret", config.ORB_RUNNER_ACCESS_SECRET);
+        }
+        const response = await fetch(new URL("/v1/files/context", base), { method: "POST", headers, redirect: "manual", signal: AbortSignal.timeout(25000), body: JSON.stringify({ repository: input.repository, sha: data.sha, path: input.path, depth: input.depth }) });
+        if (!response.ok) throw new Error("Runner HTTP " + response.status);
+        const index = await response.json() as { sha: string; path: string; dependencies: unknown[]; dependents: unknown[]; tests: unknown[]; warnings: unknown[] };
+        if (index.sha !== data.sha || index.path !== input.path || !Array.isArray(index.dependencies) || !Array.isArray(index.dependents) || !Array.isArray(index.tests)) throw new Error("Invalid index response");
+        return reply({ ...data, complete: false, staticAnalysis: index, sections: { history: { complete: data.complete }, dependencies: { status: "indexed" }, tests: { status: "indexed" } }, warnings: [...data.warnings, ...(index.warnings ?? [])] });
+      } catch (error) {
+        data.warnings.push(error instanceof Error ? error.message : "Runner unavailable");
+      }
       return reply({
         ...data,
         complete: false,
