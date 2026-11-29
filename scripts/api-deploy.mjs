@@ -27,7 +27,8 @@ process.env.ORB_RUNNER_ACCESS_ID ||= process.env.CF_ACCESS_CLIENT_ID;
 process.env.ORB_RUNNER_ACCESS_SECRET ||= process.env.CF_ACCESS_CLIENT_SECRET;
 process.env.ORB_HOST_AGENT_URL ||= "https://host.orb.migos.club";
 process.env.ORB_HOST_AGENT_ACCESS_ID ||= process.env.CF_ACCESS_CLIENT_ID;
-process.env.ORB_HOST_AGENT_ACCESS_SECRET ||= process.env.CF_ACCESS_CLIENT_SECRET;
+process.env.ORB_HOST_AGENT_ACCESS_SECRET ||=
+  process.env.CF_ACCESS_CLIENT_SECRET;
 
 process.env.ORB_CI_REPOSITORIES = [
   ...new Set([
@@ -269,7 +270,6 @@ async function smokeRunner(ctx) {
 
   throw Error("Protected Orb Runner health check did not pass");
 }
-
 
 async function smokeHostAgent(ctx) {
   const base = process.env.ORB_HOST_AGENT_URL;
@@ -586,7 +586,9 @@ async function deploy() {
 
     await log.step(`Verify health check (${host})`, (ctx) => smoke(ctx));
     await log.step("Verify protected Orb Runner", (ctx) => smokeRunner(ctx));
-    await log.step("Verify protected Orb Host Agent", (ctx) => smokeHostAgent(ctx));
+    await log.step("Verify protected Orb Host Agent", (ctx) =>
+      smokeHostAgent(ctx),
+    );
     await log.step("Verify MCP runner and host tool discovery", (ctx) =>
       runMcpSmoke(ctx),
     );
