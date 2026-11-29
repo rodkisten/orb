@@ -185,3 +185,7 @@ Added initial clean-checkout provisioning with frozen install and validation gat
 Source HEAD: [`194047b9e1321c077f744d8fce6c830e0040b8e8`](https://github.com/rodkisten/orb/commit/194047b9e1321c077f744d8fce6c830e0040b8e8). Source: [provisioning](https://github.com/rodkisten/orb/blob/194047b9e1321c077f744d8fce6c830e0040b8e8/vps/deploy/provision.sh).
 
 Added release staging, frozen dependency installation, typecheck and test gates, serialized switch and health-check rollback for active service. Existing Infisical instance retained. Scripts not executed; no service activation. Previous release retention requires operator review before another update.
+
+## Phase 9h: system runtime PATH
+
+Source [764ab43ea056c19aeade673486f53c915a3c3bd0](https://github.com/rodkisten/orb/commit/764ab43ea056c19aeade673486f53c915a3c3bd0), [installer](https://github.com/rodkisten/orb/blob/764ab43ea056c19aeade673486f53c915a3c3bd0/vps/deploy/install.sh). User trace confirmed Vite Plus runtime under personal home, unavailable under sudo. Explicit system PATH and direct Node launch; system runtime provisioning and service verification pending.

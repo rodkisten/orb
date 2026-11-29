@@ -5,8 +5,8 @@ set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "Run with sudo"; exit 1; }
 source_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 [[ "$source_dir" == /opt/orb ]] || { echo "Provision a trusted checkout at /opt/orb first"; exit 1; }
-command -v node >/dev/null
-command -v pnpm >/dev/null
+export PATH="/opt/orb-runtime/bin:/usr/local/bin:/usr/bin:/bin"
+command -v node >/dev/null || { echo "Node missing from system PATH; install a trusted system runtime under /opt/orb-runtime/bin" >&2; exit 1; }
 command -v git >/dev/null
 node -e 'const [a,b]=process.versions.node.split(".").map(Number); if(a<22 || (a===22 && b<13)) process.exit(1)'
 if ! id orb-mcp >/dev/null 2>&1; then
@@ -18,6 +18,7 @@ if [[ ! -e /etc/orb-mcp.env ]]; then
 fi
 chown root:root /etc/orb-mcp.env
 chmod 0600 /etc/orb-mcp.env
+runuser -u orb-mcp -- env PATH="$PATH" node -v
 install -m 0644 "$source_dir/vps/deploy/orb-mcp.service" /etc/systemd/system/orb-mcp.service
 systemctl daemon-reload
 echo "Installed unit; not enabled or started."
