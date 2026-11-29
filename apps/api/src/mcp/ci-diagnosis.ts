@@ -199,22 +199,49 @@ async function diagnose(
             for (const item of log.evidence) {
               const path = item.file && sourcePath(item.file);
               if (path && item.line && candidates.size < 4)
-                candidates.set(path + ":" + item.line, { path, line: item.line });
+                candidates.set(path + ":" + item.line, {
+                  path,
+                  line: item.line,
+                });
             }
           }
           const fixContext = await Promise.all(
             [...candidates.values()].map(async ({ path, line }) => {
               try {
-                const file = await get<{ type: string; encoding: string; content: string; size: number }>(
-                  "/contents/" + path.split("/").map(encodeURIComponent).join("/") +
-                  "?ref=" + encodeURIComponent(run.head_sha),
+                const file = await get<{
+                  type: string;
+                  encoding: string;
+                  content: string;
+                  size: number;
+                }>(
+                  "/contents/" +
+                    path.split("/").map(encodeURIComponent).join("/") +
+                    "?ref=" +
+                    encodeURIComponent(run.head_sha),
                 );
-                if (file.type !== "file" || file.encoding !== "base64" || file.size > 131072)
+                if (
+                  file.type !== "file" ||
+                  file.encoding !== "base64" ||
+                  file.size > 131072
+                )
                   return { path, line, status: "unsupported_file" };
-                const source = new TextDecoder().decode(Uint8Array.from(atob(file.content.replace(/\s/g, "")), (char) => char.charCodeAt(0)));
+                const source = new TextDecoder().decode(
+                  Uint8Array.from(
+                    atob(file.content.replace(/\s/g, "")),
+                    (char) => char.charCodeAt(0),
+                  ),
+                );
                 const excerpt = sourceExcerpt(source, line);
-                return { path, line, sha: run.head_sha, status: excerpt ? "retrieved" : "line_unavailable",
-                  excerpt: excerpt && { ...excerpt, text: redactDiagnostic(excerpt.text, [token]) } };
+                return {
+                  path,
+                  line,
+                  sha: run.head_sha,
+                  status: excerpt ? "retrieved" : "line_unavailable",
+                  excerpt: excerpt && {
+                    ...excerpt,
+                    text: redactDiagnostic(excerpt.text, [token]),
+                  },
+                };
               } catch {
                 return { path, line, status: "unavailable" };
               }
