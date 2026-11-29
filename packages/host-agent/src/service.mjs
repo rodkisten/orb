@@ -3,11 +3,13 @@ import { join } from "node:path";
 import { loadProjects, readServiceConfig } from "./config.mjs";
 import { openHostStore } from "./store.mjs";
 import { createHostWorker } from "./worker.mjs";
-import { createHostServer } from "./http.mjs";\nimport { resolveToolchainPath } from "./toolchain-path.mjs";
+import { createHostServer } from "./http.mjs";
+import { resolveToolchainPath } from "./toolchain-path.mjs";
 
 export async function startHostService(env = process.env) {
   const config = readServiceConfig(env);
-  const projects = await loadProjects(config.projects, config.root);\n  const toolchainPath = await resolveToolchainPath(config.path);
+  const projects = await loadProjects(config.projects, config.root);
+  const toolchainPath = await resolveToolchainPath(config.path);
   await mkdir(config.data, { recursive: true, mode: 0o700 });
   const stateDirectory =
     env.ORB_HOST_STATE ?? "/home/rod/.local/state/orb-host-agent";
@@ -31,7 +33,8 @@ export async function startHostService(env = process.env) {
     info: {
       user: process.env.USER ?? "unknown",
       root: config.root,
-      nodeVersion: process.version,\n      pathEntries: toolchainPath.split(":"),
+      nodeVersion: process.version,
+      pathEntries: toolchainPath.split(":"),
     },
   });
 
