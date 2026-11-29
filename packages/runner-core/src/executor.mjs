@@ -46,7 +46,7 @@ export function containerArguments(plan, image, name) {
     "/bin/sh",
     image,
     "-c",
-    'cp -R /workspace/. /scratch/ && cd /scratch && exec "$@"',
+    "tar -C /workspace --exclude='./node_modules' --exclude='./.venv' -cf - . | tar -C /scratch -xf - && if [ -d /workspace/node_modules ]; then ln -s /workspace/node_modules /scratch/node_modules; fi && if [ -d /workspace/.venv ]; then ln -s /workspace/.venv /scratch/.venv; fi && cd /scratch && exec \"$@\"",
     "orb-task",
     ...plan.argv,
   ];
