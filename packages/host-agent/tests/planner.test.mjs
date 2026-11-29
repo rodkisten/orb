@@ -69,3 +69,10 @@ test("explicit formatter recipe fails when tool is absent", () => {
     /not configured/,
   );
 });
+
+test("oxformat recipe alias maps to the oxfmt CLI", () => {
+  assert.deepEqual(
+    createPlan(nodeContext, "oxformat"),
+    createPlan(nodeContext, "oxfmt"),
+  );
+});

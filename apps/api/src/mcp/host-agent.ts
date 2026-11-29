@@ -63,6 +63,7 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
     "prettier",
     "oxlint",
     "oxfmt",
+    "oxformat",
     "cargo",
     "go",
     "npm",

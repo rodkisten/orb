@@ -134,6 +134,7 @@ function goSteps(steps, build) {
 }
 
 export function createPlan(context, recipe) {
+  if (recipe === "oxformat") recipe = "oxfmt";
   const steps = [];
   let producesBuild = false;
   if (recipe === "update") return { steps, producesBuild };

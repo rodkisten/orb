@@ -11,6 +11,7 @@ const recipes = new Set([
   "prettier",
   "oxlint",
   "oxfmt",
+  "oxformat",
   "cargo",
   "go",
   "npm",

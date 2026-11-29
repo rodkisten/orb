@@ -13,7 +13,7 @@ The Host Agent is the trusted complement to the isolated Orb Runner. Runner rema
 
 ## Recipes
 
-`update`, `verify`, `build`, `typecheck`, `prettier`, `oxlint`, `oxfmt`, `cargo`, `go`, `npm`, `pnpm`.
+`update`, `verify`, `build`, `typecheck`, `prettier`, `oxlint`, `oxfmt` (`oxformat` alias), `cargo`, `go`, `npm`, `pnpm`.
 
 The generic `build` recipe verifies first and builds only after checks/tests pass.
 
