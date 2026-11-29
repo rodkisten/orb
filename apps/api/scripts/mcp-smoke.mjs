@@ -8,7 +8,8 @@ const requiredEnv = [
 ];
 
 for (const key of requiredEnv) {
-  if (!process.env[key]) throw new Error("Missing MCP smoke credential: " + key);
+  if (!process.env[key])
+    throw new Error("Missing MCP smoke credential: " + key);
 }
 
 const requiredTools = [
