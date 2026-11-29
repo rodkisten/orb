@@ -3,6 +3,8 @@ import { readJobLogs } from "./job-logs";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { repositoryRead, GatewayError } from "../repository-read";
+import { dispatchWorkflow } from "../github-dispatch";
+import { workflowSource } from "../workflow-builder";
 import { githubAuthMode, githubToken } from "../github-auth";
 import {
   githubHeaders,
@@ -21,12 +23,7 @@ import {
   type McpEnv,
 } from "./shared";
 
-export function registerWorkflows(
-  server: McpServer,
-  request: Request,
-  dispatch: (request: Request) => Promise<Response>,
-  env: McpEnv,
-) {
+export function registerWorkflows(server: McpServer, env: McpEnv) {
   server.registerTool(
     "github_workflow_dispatch",
     {
@@ -51,20 +48,34 @@ export function registerWorkflows(
       },
     },
     async (args) => {
-      const response = await dispatch(
-        new Request(new URL("/v1/github/workflows/dispatch", request.url), {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            authorization: request.headers.get("authorization") ?? "",
+      if (!repositoryAllowed(env, args.repository))
+        return reply({ error: "Repository unavailable" }, true);
+      const [owner, repo] = args.repository.split("/");
+      const path = ".github/workflows/" + args.workflow;
+      try {
+        const source = await workflowSource(env, owner!, repo!, path, args.ref);
+        const outcome = await dispatchWorkflow(
+          env,
+          { owner: owner!, repo: repo! },
+          {
+            path,
+            ref: args.ref,
+            sha: source.sha,
+            inputs: args.inputs ?? {},
           },
-          body: JSON.stringify(args),
-        }),
-      );
-      return {
-        isError: !response.ok,
-        content: [{ type: "text", text: await response.text() }],
-      };
+        );
+        return reply(outcome.result, outcome.status >= 400);
+      } catch (error) {
+        return reply(
+          {
+            error:
+              error instanceof GatewayError
+                ? error.message
+                : "Dispatch not confirmed; check GitHub before retrying",
+          },
+          true,
+        );
+      }
     },
   );
   async function read(

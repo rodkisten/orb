@@ -15,12 +15,12 @@ import { registerSecretSync } from "./secret-sync";
 
 export async function serveDispatchMcp(
   request: Request,
-  dispatch: (request: Request) => Promise<Response>,
+  _dispatch: (request: Request) => Promise<Response>,
   env: McpEnv,
 ): Promise<Response> {
   const server = new McpServer({ name: "orb", version: "0.1.0" });
   registerRunner(server, env);
-  registerWorkflows(server, request, dispatch, env);
+  registerWorkflows(server, env);
   registerCiDiagnosis(server, env);
   registerPullRequests(server, env);
   registerIssues(server, env);

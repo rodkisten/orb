@@ -17,6 +17,7 @@ import {
   type McpEnv,
 } from "./shared";
 import { redactDiagnostic } from "./redaction";
+import { squashMergePayload } from "./merge-policy";
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const branch = z
@@ -70,6 +71,7 @@ type Ref = { object: { sha: string } };
 type Pull = {
   number: number;
   title: string;
+  body: string | null;
   draft: boolean;
   html_url: string;
   head: { ref: string; sha: string };
@@ -934,15 +936,20 @@ export function registerRepositoryFoundation(server: McpServer, env: McpEnv) {
           )
         )
           return reply({ error: "Checks incomplete or unsuccessful" }, true);
+        const mergePayload =
+          method === "squash"
+            ? squashMergePayload({
+                title: pull.title,
+                body: pull.body,
+                prNumber,
+                sha: expectedHeadSha,
+              })
+            : { sha: expectedHeadSha, merge_method: method };
         const result = await request<{
           merged: boolean;
           sha: string;
           message: string;
-        }>(
-          "/pulls/" + prNumber + "/merge",
-          { sha: expectedHeadSha, merge_method: method },
-          "PUT",
-        );
+        }>("/pulls/" + prNumber + "/merge", mergePayload, "PUT");
         return reply(
           { merged: result.merged, sha: result.sha, prNumber },
           !result.merged,
