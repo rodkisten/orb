@@ -1,3 +1,4 @@
+import { registerRepositoryFoundation } from "./repository-foundation";
 import { registerCiDiagnosis } from "./ci-diagnosis";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -21,6 +22,7 @@ export async function serveDispatchMcp(
   registerPullRequests(server, env);
   registerIssues(server, env);
   registerGit(server, env);
+  registerRepositoryFoundation(server, env);
   registerComments(server, env);
   registerConfiguration(server, env);
   registerSecretSync(server, env);
