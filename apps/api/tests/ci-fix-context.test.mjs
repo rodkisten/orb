@@ -25,7 +25,12 @@ test("returns bounded source around the reported line", () => {
 });
 
 test("correlates repeated evidence without counting a job twice", () => {
-  const item = { code: "TS2322", file: "src/a.ts", line: 4, message: "Bad type" };
+  const item = {
+    code: "TS2322",
+    file: "src/a.ts",
+    line: 4,
+    message: "Bad type",
+  };
   const groups = correlateFailures([
     { jobId: 1, evidence: [item, item] },
     { jobId: 2, evidence: [item] },
