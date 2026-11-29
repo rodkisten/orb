@@ -6,6 +6,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 node=/opt/orb/runtime/bin/node
 backup=$(mktemp -d /opt/orb/runner-backup.XXXXXX)
 was_active=false
+desired_running=false
 
 cleanup() {
   rm -rf "$backup"
@@ -14,6 +15,9 @@ trap cleanup EXIT
 
 if systemctl is-active --quiet orb-runner; then
   was_active=true
+fi
+if [[ "$was_active" == true ]] || systemctl is-enabled --quiet orb-runner; then
+  desired_running=true
 fi
 
 echo "━━━ RUNNER TESTS ━━━"
@@ -44,7 +48,7 @@ rollback() {
     install -m 0755 "$backup/control.sh" /opt/orb/bin/orb-runner
   fi
   systemctl daemon-reload
-  if [[ "$was_active" == true ]]; then
+  if [[ "$desired_running" == true ]]; then
     systemctl start orb-runner || true
   fi
 }
@@ -56,7 +60,7 @@ fi
 
 bash "$root/deploy/runner/install.sh"
 
-if [[ "$was_active" == true ]]; then
+if [[ "$desired_running" == true ]]; then
   systemctl start orb-runner
   for _ in {1..20}; do
     code=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8789/jobs || true)
@@ -72,4 +76,4 @@ if [[ "$was_active" == true ]]; then
 fi
 
 trap - ERR
-echo "Runner upgraded; service remains stopped"
+echo "Runner upgraded; service remains intentionally stopped"
