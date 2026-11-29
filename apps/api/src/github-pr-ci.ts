@@ -1,4 +1,4 @@
-import { githubFetch } from "./mcp/github-client";
+import { githubFetch } from "./mcp/github-client.ts";
 type GraphQLResponse<T> = {
   data?: T;
   errors?: { message: string }[];
