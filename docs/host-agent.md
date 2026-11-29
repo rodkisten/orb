@@ -38,7 +38,6 @@ The agent tries tmux broadcast first. Without tmux it spools notifications and t
 
 Projects: `/etc/orb-host-agent.projects.json`. Bootstrap/config: `/etc/orb-host-agent.env`.
 
-
 ## Self-update
 
 After the initial root install, the `self-update` recipe can refresh Host Agent application code without granting arbitrary sudo. The sudo rule allows only `/usr/local/sbin/orb-host-agent-refresh`.
