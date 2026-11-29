@@ -1,20 +1,22 @@
 import { createServer } from "node:http";
 import { createVpsRuntime, environmentCredentials } from "./runtime";
 import { createMcpHandler } from "./mcp-handler";
+import { createLocalIndex } from "./local-index.mjs";
 
 const port = Number(process.env.ORB_VPS_PORT ?? "8788");
 if (!Number.isInteger(port) || port < 1024 || port > 65535)
   throw new Error("Invalid ORB_VPS_PORT");
 const bearer = process.env.ORB_VPS_MCP_TOKEN ?? "";
+const allowedRepositories = (process.env.ORB_CI_REPOSITORIES ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+let index: ReturnType<typeof createLocalIndex>;
 const runtime = await createVpsRuntime({
   credentials: environmentCredentials(),
   policy: { ORB_CI_REPOSITORIES: process.env.ORB_CI_REPOSITORIES },
-  async index() {
-    throw new Error("Local index not configured");
-  },
+  index: (input) => index(input),
 });
 if (runtime.authMode() === "unconfigured")
   throw new Error("GitHub credentials unavailable");
+index = createLocalIndex({ allowedRepositories, token: runtime.token });
 const handle = createMcpHandler(runtime, bearer);
 const server = createServer({ requestTimeout: 30000, headersTimeout: 10000 }, async (req, res) => {
   try {

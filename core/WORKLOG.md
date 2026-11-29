@@ -157,3 +157,13 @@ Source HEAD: [`02bdacc58399f7c6077343fe826f6621445efa16`](https://github.com/rod
 - [vps/commit-journal.test.mjs](../vps/commit-journal.test.mjs): exclusive claims and publication state test.
 
 Not wired into mutations yet; tests not executed. Local index and deployment pending.
+
+## 2026-11-29 — Phase 9d: local index and SQLite journal
+
+Source HEAD: [`db446ecee32ab317fd6acdb1751d2677f30acec4`](https://github.com/rodkisten/orb/commit/db446ecee32ab317fd6acdb1751d2677f30acec4).
+
+Sources: [runner file index](https://github.com/rodkisten/orb/blob/db446ecee32ab317fd6acdb1751d2677f30acec4/packages/runner-core/src/file-index.mjs), [git checkout](https://github.com/rodkisten/orb/blob/db446ecee32ab317fd6acdb1751d2677f30acec4/packages/runner-core/src/git-checkout.mjs), [D1 journal](https://github.com/rodkisten/orb/blob/db446ecee32ab317fd6acdb1751d2677f30acec4/apps/api/src/mcp/commit-journal.ts).
+
+- VPS local index reuses existing compiler and immutable checkout, with fresh installation token on cache miss.
+- SQLite journal implements atomic claim and conditional record, preventing published-state regression; unit test added.
+- Journal not wired to mutation tools yet. Node 22.13+ recommended for node:sqlite. Lockfile, tests and deployment pending.
