@@ -72,3 +72,14 @@ Source HEAD: [`c934219682027ba9997107d5a7a54c2effa6728d`](https://github.com/rod
 - [file-ranking.ts](https://github.com/rodkisten/orb/blob/c934219682027ba9997107d5a7a54c2effa6728d/apps/api/src/mcp/file-ranking.ts) → [file-intelligence/file-ranking.ts](file-intelligence/file-ranking.ts): exact copy.
 
 Read full source using GitHub fallback. MCP registration and Runner credentials remain adapter concerns. Production imports unchanged. Typecheck and tests pending.
+
+## 2026-11-29 — Phase 6: GitHub authentication
+
+Source HEAD: [`e9949fb2d3e303e991b43aefd5f6686a3260c23e`](https://github.com/rodkisten/orb/commit/e9949fb2d3e303e991b43aefd5f6686a3260c23e).
+
+Source: [github-auth.ts](https://github.com/rodkisten/orb/blob/e9949fb2d3e303e991b43aefd5f6686a3260c23e/apps/api/src/github-auth.ts).
+
+- [auth/github-auth.ts](auth/github-auth.ts): preserve JWT signing, key normalization, bounded token cache and pending request deduplication; inject transport and telemetry.
+- [auth/credentials-provider.ts](auth/credentials-provider.ts): credential loading contract for environment or secret-manager adapters.
+
+No credentials copied. Infisical implementation, jose dependency declaration, production integration and tests pending.
