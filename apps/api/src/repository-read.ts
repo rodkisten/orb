@@ -1,7 +1,10 @@
 import { githubFetch } from "./mcp/github-client";
 import { githubToken, type GitHubCredentials } from "./github-auth";
 
-type Environment = GitHubCredentials & { ORB_CI_REPOSITORIES?: string };
+import type { PulseEnvironment } from "./pulse";
+
+type Environment = GitHubCredentials &
+  PulseEnvironment & { ORB_CI_REPOSITORIES?: string };
 type Resource =
   | "contents"
   | "branches"

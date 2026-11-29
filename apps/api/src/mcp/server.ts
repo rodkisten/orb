@@ -1,5 +1,6 @@
 import { pulse } from "../pulse";
-import { registerRunner } from "./runner";\nimport { registerHostAgent } from "./host-agent";
+import { registerRunner } from "./runner";
+import { registerHostAgent } from "./host-agent";
 import { registerFileIntelligence } from "./file-intelligence";
 import { registerWorkspaceMemory } from "./workspace-memory";
 import { registerRepositoryFoundation } from "./repository-foundation";
@@ -21,7 +22,8 @@ export async function serveDispatchMcp(
   env: McpEnv,
 ): Promise<Response> {
   const server = new McpServer({ name: "orb", version: "0.1.0" });
-  registerRunner(server, env);\n  registerHostAgent(server, env);
+  registerRunner(server, env);
+  registerHostAgent(server, env);
   registerFileIntelligence(server, env);
   registerWorkflows(server, env);
   registerCiDiagnosis(server, env);
@@ -45,6 +47,6 @@ export async function serveDispatchMcp(
     status = response.status;
     return response;
   } finally {
-    pulse("mcp.transport", started, status);
+    pulse("mcp.transport", started, status, env);
   }
 }
