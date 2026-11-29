@@ -76,6 +76,7 @@ const optionalKeys = new Set([
   ...githubKeys,
   ...identityKeys,
   "ORB_CI_READ_TOKEN",
+  "ORB_HOST_AGENT_TOKEN",
 ]);
 const required = [
   "CLOUDFLARE_ACCOUNT_ID",
@@ -586,9 +587,13 @@ async function deploy() {
 
     await log.step(`Verify health check (${host})`, (ctx) => smoke(ctx));
     await log.step("Verify protected Orb Runner", (ctx) => smokeRunner(ctx));
-    await log.step("Verify protected Orb Host Agent", (ctx) =>
-      smokeHostAgent(ctx),
-    );
+    if (process.env.ORB_HOST_AGENT_TOKEN) {
+      await log.step("Verify protected Orb Host Agent", (ctx) =>
+        smokeHostAgent(ctx),
+      );
+    } else {
+      console.log("Host Agent bearer not synchronized yet; edge smoke deferred.");
+    }
     await log.step("Verify MCP runner and host tool discovery", (ctx) =>
       runMcpSmoke(ctx),
     );
