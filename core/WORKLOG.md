@@ -53,3 +53,13 @@ Source HEAD: [`5a115319c8b99966994567f2eec04f01d97aa45a`](https://github.com/rod
 | [commit-journal.ts](https://github.com/rodkisten/orb/blob/5a115319c8b99966994567f2eec04f01d97aa45a/apps/api/src/mcp/commit-journal.ts)     | [github/commit-journal-contract.ts](github/commit-journal-contract.ts) (interface only) |
 
 Pure helpers copied without changes. D1 journal implementation stays in Worker. GitHub transport and mutations still require injected auth and telemetry; do not copy redacted connector output into source. Production imports unchanged. Tests pending.
+
+## 2026-11-29 — Phase 4b: injected GitHub transport and auth
+
+Source HEAD: [`1a975d209c9e6667605d48106dbe4c073d4217bc`](https://github.com/rodkisten/orb/commit/1a975d209c9e6667605d48106dbe4c073d4217bc).
+
+- [github-client.ts](https://github.com/rodkisten/orb/blob/1a975d209c9e6667605d48106dbe4c073d4217bc/apps/api/src/mcp/github-client.ts) → [github/github-client.ts](github/github-client.ts): injected fetch and observation; Bearer header reconstructed without credentials.
+- [mutations.ts](https://github.com/rodkisten/orb/blob/1a975d209c9e6667605d48106dbe4c073d4217bc/apps/api/src/mcp/mutations.ts) → [github/mutations.ts](github/mutations.ts): injected auth and transport; retain allowlist and App-only writes.
+- [commit-journal.ts](https://github.com/rodkisten/orb/blob/1a975d209c9e6667605d48106dbe4c073d4217bc/apps/api/src/mcp/commit-journal.ts) → [github/operation-digest.ts](github/operation-digest.ts): portable Web Crypto digest.
+
+Production imports unchanged. Typecheck, formatting and tests pending.
