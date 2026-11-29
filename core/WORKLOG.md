@@ -125,3 +125,14 @@ Sources: [core auth](https://github.com/rodkisten/orb/blob/e8a59f4ffb2a231d4846c
 - Workspace manifest and TypeScript configuration added.
 
 Previous runner typecheck failed at image preparation (build_failed), before compiler execution. Lockfile, tests, listener, authorization and local index implementation pending. No deployment.
+
+## 2026-11-29 — Phase 9b: VPS MCP handler
+
+Source HEAD: [`14012166cee707f7be8ec2f7dd3701325a81c932`](https://github.com/rodkisten/orb/commit/14012166cee707f7be8ec2f7dd3701325a81c932).
+
+Source: [file-intelligence registration](https://github.com/rodkisten/orb/blob/14012166cee707f7be8ec2f7dd3701325a81c932/apps/api/src/mcp/file-intelligence.ts).
+
+- [vps/file-tools.ts](../vps/file-tools.ts): seven read-only file tools with original schemas and names.
+- [vps/mcp-handler.ts](../vps/mcp-handler.ts): stateless JSON MCP request handler, constant-time bearer comparison, health route and per-request cleanup.
+
+Internal staging only; static bearer is not OAuth. HTTP listener, OAuth, local index, remaining tools, lockfile and tests pending. No deployment.
