@@ -52,6 +52,8 @@ rollback() {
   fi
   if [[ -f "$backup/RELEASE_SHA" ]]; then
     cp -a "$backup/RELEASE_SHA" /opt/orb/RELEASE_SHA
+  else
+    rm -f /opt/orb/RELEASE_SHA
   fi
   systemctl daemon-reload
   if [[ "$desired_running" == true ]]; then

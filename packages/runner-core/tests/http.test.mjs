@@ -24,6 +24,7 @@ test("authenticated job submission, status, logs and cancellation", async () => 
   const headers = { Authorization: [REDACTED] + token };
   try {
     assert.equal((await fetch(base + "/jobs")).status, 401);
+    assert.equal((await fetch(base + "/info")).status, 401);
     const info = await (await fetch(base + "/info", { headers })).json();
     assert.equal(info.releaseSha, "f".repeat(40));
     assert.equal(info.concurrency, 2);
