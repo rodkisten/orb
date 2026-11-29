@@ -85,6 +85,11 @@ jobs:
       - name: Workspace typecheck
         if: matrix.target == 'workspace'
         run: pnpm -r --if-present typecheck
+      - name: Host Agent verification
+        if: matrix.target == 'workspace'
+        run: |
+          for file in packages/host-agent/src/*.mjs; do node --check "$file"; done
+          node --test packages/host-agent/tests/*.test.mjs
       - name: API verification
         if: matrix.target == 'api'
         run: |
