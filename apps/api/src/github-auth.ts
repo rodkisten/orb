@@ -66,14 +66,20 @@ const installationTokens = new Map<string, InstallationToken>();
 const pendingTokens = new Map<string, Promise<InstallationToken>>();
 
 export async function githubToken(env: GitHubCredentials): Promise<string> {
-  if (githubAuthMode(env) !== "app") return requestGitHubToken(env).then((value) => value.token);
+  if (githubAuthMode(env) !== "app")
+    return requestGitHubToken(env).then((value) => value.token);
   const identity = JSON.stringify([
     env.ORB_GITHUB_APP_ID,
     env.ORB_GITHUB_APP_INSTALLATION_ID,
     env.ORB_GITHUB_APP_PRIVATE_KEY,
   ]);
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identity));
-  const key = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(identity),
+  );
+  const key = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
   const now = Date.now();
   for (const [id, value] of installationTokens)
     if (value.expiresAt <= now + 60_000) installationTokens.delete(id);
@@ -98,7 +104,9 @@ export async function githubToken(env: GitHubCredentials): Promise<string> {
   }
 }
 
-async function requestGitHubToken(env: GitHubCredentials): Promise<InstallationToken> {
+async function requestGitHubToken(
+  env: GitHubCredentials,
+): Promise<InstallationToken> {
   const mode = githubAuthMode(env);
   if (mode === "app") {
     let stage = "installation_id";
@@ -144,12 +152,18 @@ async function requestGitHubToken(env: GitHubCredentials): Promise<InstallationT
         );
       }
       stage = "installation_token_decode";
-      const result = (await response.json()) as { token?: unknown; expires_at?: unknown };
+      const result = (await response.json()) as {
+        token?: unknown;
+        expires_at?: unknown;
+      };
       if (typeof result.token !== "string" || !result.token)
         throw Error("Invalid GitHub installation token response");
       return {
         token: result.token,
-        expiresAt: typeof result.expires_at === "string" ? Date.parse(result.expires_at) : 0,
+        expiresAt:
+          typeof result.expires_at === "string"
+            ? Date.parse(result.expires_at)
+            : 0,
       };
     } catch (error) {
       const status =
