@@ -1,3 +1,4 @@
+import { registerTools } from "../../../../core/tool-registry";
 import { pulse, withPulseSpan, withPulseTrace } from "../pulse.ts";
 import { registerRunner } from "./runner";
 import { registerHostAgent } from "./host-agent";
@@ -46,19 +47,21 @@ async function serveMcp(request: Request, env: McpEnv): Promise<Response> {
     }
     return Reflect.apply(registerTool, server, args);
   }) as typeof server.registerTool;
-  registerRunner(server, env);
-  registerHostAgent(server, env);
-  registerFileIntelligence(server, env);
-  registerWorkflows(server, env);
-  registerCiDiagnosis(server, env);
-  registerPullRequests(server, env);
-  registerIssues(server, env);
-  registerGit(server, env);
-  registerWorkspaceMemory(server, env);
-  registerRepositoryFoundation(server, env);
-  registerComments(server, env);
-  registerConfiguration(server, env);
-  registerSecretSync(server, env);
+  registerTools(server, env, {
+    registerRunner,
+    registerHostAgent,
+    registerFileIntelligence,
+    registerWorkflows,
+    registerCiDiagnosis,
+    registerPullRequests,
+    registerIssues,
+    registerGit,
+    registerWorkspaceMemory,
+    registerRepositoryFoundation,
+    registerComments,
+    registerConfiguration,
+    registerSecretSync,
+  });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

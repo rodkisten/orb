@@ -105,3 +105,12 @@ Sources: [pulse.ts](https://github.com/rodkisten/orb/blob/e7a40e8aa2e758e7ceaadd
 - [mcp/pulse-sink.ts](../mcp/pulse-sink.ts): preserve Analytics Engine event layout.
 
 Staging only; production entrypoint, workspace dependency resolution and remaining MCP registration pending. No deployment or tests executed.
+
+## 2026-11-29 — Phase 8b: workspace and registry integration
+
+Source HEAD: [`e6385f782349ff0bfa3a5a7496b424105046cff4`](https://github.com/rodkisten/orb/commit/e6385f782349ff0bfa3a5a7496b424105046cff4).
+
+- [server.ts](https://github.com/rodkisten/orb/blob/e6385f782349ff0bfa3a5a7496b424105046cff4/apps/api/src/mcp/server.ts): delegate to shared ordered registry; existing handlers preserved.
+- [pnpm-workspace.yaml](https://github.com/rodkisten/orb/blob/e6385f782349ff0bfa3a5a7496b424105046cff4/pnpm-workspace.yaml): add core and mcp packages, manifests and typecheck configurations.
+
+Lockfile regeneration, formatting and typecheck required before deployment. Runtime service migration remains pending.

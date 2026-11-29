@@ -1,6 +1,8 @@
 packages:
   - apps/*
   - packages/*
+  - core
+  - mcp
 
 allowBuilds:
   esbuild: true
