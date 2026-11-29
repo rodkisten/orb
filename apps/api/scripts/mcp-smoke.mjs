@@ -31,9 +31,9 @@ const transport = new StreamableHTTPClientTransport(
     requestInit: {
       redirect: "error",
       headers: {
-        Authorization: [REDACTED] + process.env.ORB_DISPATCH_TOKEN,
+        Authorization: "Bearer " + process.env.ORB_DISPATCH_TOKEN,
         "CF-Access-Client-Id": process.env.CF_ACCESS_CLIENT_ID,
-        "CF-Access-Client-Secret": [REDACTED],
+        "CF-Access-Client-Secret": process.env.CF_ACCESS_CLIENT_SECRET,
       },
     },
   },

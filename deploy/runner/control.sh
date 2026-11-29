@@ -6,7 +6,7 @@ source /etc/orb-runner.env
 
 base="http://127.0.0.1:${ORB_RUNNER_PORT:-8789}"
 node=/opt/orb/runtime/bin/node
-auth=(-H "Authorization: [REDACTED] $ORB_RUNNER_TOKEN")
+auth=(-H "Authorization: Bearer $ORB_RUNNER_TOKEN")
 
 request() {
   curl -fsS "${auth[@]}" "$@"

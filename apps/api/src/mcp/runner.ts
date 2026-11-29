@@ -16,6 +16,7 @@ export function registerRunner(server: McpServer, env: McpEnv) {
     ORB_RUNNER_ACCESS_ID?: string;
     ORB_RUNNER_ACCESS_SECRET?: string;
   };
+
   async function call(path: string, body?: unknown) {
     try {
       const base = new URL(config.ORB_RUNNER_URL ?? "");
@@ -26,14 +27,19 @@ export function registerRunner(server: McpServer, env: McpEnv) {
         !config.ORB_RUNNER_TOKEN
       )
         return reply({ error: "Runner not configured" }, true);
+
       const headers = new Headers({
-        Authorization: [REDACTED] + config.ORB_RUNNER_TOKEN,
+        Authorization: "Bearer " + config.ORB_RUNNER_TOKEN,
         "Content-Type": "application/json",
       });
       if (config.ORB_RUNNER_ACCESS_ID && config.ORB_RUNNER_ACCESS_SECRET) {
         headers.set("CF-Access-Client-Id", config.ORB_RUNNER_ACCESS_ID);
-        headers.set("CF-Access-Client-Secret", config.ORB_RUNNER_ACCESS_SECRET);
+        headers.set(
+          "CF-Access-Client-Secret",
+          config.ORB_RUNNER_ACCESS_SECRET,
+        );
       }
+
       const response = await fetch(new URL(path, base).toString(), {
         method: body === undefined ? "GET" : "POST",
         headers,
@@ -51,7 +57,9 @@ export function registerRunner(server: McpServer, env: McpEnv) {
       return reply({ error: "Runner unavailable" }, true);
     }
   }
+
   const id = z.string().uuid();
+
   server.registerTool(
     "runner_info",
     {
@@ -61,6 +69,7 @@ export function registerRunner(server: McpServer, env: McpEnv) {
     },
     async () => call("/info"),
   );
+
   server.registerTool(
     "runner_submit",
     {
@@ -93,11 +102,13 @@ export function registerRunner(server: McpServer, env: McpEnv) {
         ? call("/jobs", input)
         : reply({ error: "Repository not allowed" }, true),
   );
+
   server.registerTool(
     "runner_status",
     { description: "Read runner job status", inputSchema: { id }, annotations },
     async ({ id }) => call("/jobs/" + id),
   );
+
   server.registerTool(
     "runner_logs",
     {
@@ -107,6 +118,7 @@ export function registerRunner(server: McpServer, env: McpEnv) {
     },
     async ({ id, after }) => call("/jobs/" + id + "/logs?after=" + after),
   );
+
   server.registerTool(
     "runner_cancel",
     {
