@@ -39,7 +39,7 @@ The prepared workspace remains immutable. Source files are copied into `/scratch
 
 Prepared TypeScript images are created with a frozen lockfile and supply-chain verification before execution. Runtime jobs therefore set:
 
-`PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false`
+`pnpm --config.verify-deps-before-run=false …`
 
 This disables pnpm's pre-script dependency reconciliation, which would otherwise spawn another `pnpm install` inside the network-isolated container. It does not disable the preparation-time frozen install or lockfile verification.
 
@@ -57,4 +57,6 @@ The worker persists bounded binary logs with cursors, exposes authenticated stat
 
 The local HTTP service listens on loopback and is exposed through the dedicated Cloudflare Tunnel at `runner.orb.migos.club`. Cloudflare Access service authentication protects the edge, and the Runner itself requires a separate Bearer [REDACTED]
 
-The Orb MCP server exposes fixed tools for submit, status, logs and cancellation. Production deploy smoke tests verify both Access protection and MCP-to-Runner routing.
+The authenticated `/info` endpoint reports the exact installed Git release SHA, configured concurrency and Node.js runtime version. The local control CLI exposes the same data through `orb-runner info`.
+
+The Orb MCP server exposes fixed tools for runner identity, submit, status, logs and cancellation. Production deploy smoke tests verify both Access protection and MCP-to-Runner routing.

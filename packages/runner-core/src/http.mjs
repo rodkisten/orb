@@ -4,7 +4,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 
 const digest = (value) => createHash("sha256").update(value).digest();
 
-export function createRunnerServer({ queue, worker, logs, token }) {
+export function createRunnerServer({ queue, worker, logs, token, info }) {
   if (typeof token !== "string" || token.length < 32)
     throw new Error("Runner token must contain at least 32 characters");
   const expected = digest("Bearer " + token);
@@ -24,6 +24,10 @@ export function createRunnerServer({ queue, worker, logs, token }) {
       }
       try {
         const url = new URL(req.url, "http://localhost");
+        if (req.method === "GET" && url.pathname === "/info") {
+          req.resume();
+          return reply(200, info);
+        }
         if (req.method === "POST" && url.pathname === "/jobs") {
           let size = 0;
           const chunks = [];

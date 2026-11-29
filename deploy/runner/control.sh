@@ -14,6 +14,10 @@ request() {
 
 command="${1:-}"
 case "$command" in
+  info)
+    request "$base/info"
+    echo
+    ;;
   status)
     request "$base/jobs/$2"
     echo
@@ -69,7 +73,7 @@ case "$command" in
     done
     ;;
   *)
-    echo "Usage: $0 {submit REPO SHA TASK|status ID|logs ID [CURSOR] [LIMIT]|watch ID|cancel ID}" >&2
+    echo "Usage: $0 {info|submit REPO SHA TASK|status ID|logs ID [CURSOR] [LIMIT]|watch ID|cancel ID}" >&2
     exit 2
     ;;
 esac

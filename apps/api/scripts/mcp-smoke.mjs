@@ -13,6 +13,7 @@ for (const key of requiredEnv) {
 }
 
 const requiredTools = [
+  "runner_info",
   "runner_submit",
   "runner_status",
   "runner_logs",
