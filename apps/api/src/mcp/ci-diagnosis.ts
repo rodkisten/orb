@@ -1,3 +1,4 @@
+import { correlateFailures } from "./ci-fix-context";
 import { sourcePath, sourceExcerpt } from "./ci-fix-context";
 import { redactDiagnostic } from "./redaction";
 import { failureEvidence } from "./failure-evidence";
@@ -128,6 +129,14 @@ async function diagnose(
             }))
             .catch(() => ({ error: "Reviews unavailable" }))
         : Promise.resolve(undefined);
+    const diffPromise =
+      pr === undefined
+        ? Promise.resolve(undefined)
+        : get<Array<{ filename: string; status: string; patch?: string }>>(
+            "/pulls/" + pr + "/files?per_page=100",
+          )
+            .then((files) => ({ files, truncated: files.length === 100 }))
+            .catch(() => undefined);
     const query = new URLSearchParams({ per_page: "30" });
     if (head) query.set("head_sha", head);
     if (branch) query.set("branch", branch);
@@ -247,9 +256,34 @@ async function diagnose(
               }
             }),
           );
+          const diff = await diffPromise;
+          const relevantPaths = new Set(
+            [...candidates.values()].map((item) => item.path),
+          );
+          const relevantDiff = diff?.files
+            .filter((file) => relevantPaths.has(file.filename))
+            .slice(0, 4)
+            .map((file) => ({
+              path: file.filename,
+              status: file.status,
+              patch: file.patch
+                ? redactDiagnostic(file.patch, [token]).slice(0, 4000)
+                : undefined,
+              truncated: (file.patch?.length ?? 0) > 4000,
+            }));
           return {
             ...summary,
             fixContext,
+            failureGroups: correlateFailures(logs),
+            relevantDiff,
+            diffStatus:
+              pr === undefined
+                ? "not_requested"
+                : !diff
+                  ? "unavailable"
+                  : diff.truncated
+                    ? "partial"
+                    : "retrieved",
             jobs: jobs.jobs.map((j) => ({
               id: j.id,
               name: j.name,
@@ -279,7 +313,7 @@ async function diagnose(
             .then((p) => p.head.sha !== head)
             .catch(() => null);
     return reply({
-      diagnosisVersion: 3,
+      diagnosisVersion: 4,
       repository: repo,
       pr,
       head,
