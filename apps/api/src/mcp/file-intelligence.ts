@@ -28,7 +28,7 @@ type Issue = {
   pull_request?: unknown;
 };
 
-export function registerFileIntelligence(server: McpServer, env: McpEnv) {
+export function createFileIntelligence(env: McpEnv) {
   const inputSchema = {
     repository,
     path: z
@@ -201,24 +201,8 @@ export function registerFileIntelligence(server: McpServer, env: McpEnv) {
       );
     }
   }
-  server.registerTool(
-    "github_file_history",
-    {
-      description: "Read file history and related GitHub evidence.",
-      annotations,
-      inputSchema,
-    },
-    history,
-  );
-  server.registerTool(
-    "github_file_context",
-    {
-      description:
-        "Read immutable GitHub history and static dependency context when the Runner is available.",
-      annotations,
-      inputSchema: { ...inputSchema, depth: z.number().int().min(1).max(5).default(3) },
-    },
-    async (input) => {
+  const contextSchema = z.object({ ...inputSchema, depth: z.number().int().min(1).max(5).default(3) });
+  async function context(input: z.infer<typeof contextSchema>) {
       const result = await history(input);
       if (result.isError) return result;
       const data = JSON.parse(result.content[0].text);
@@ -252,6 +236,18 @@ export function registerFileIntelligence(server: McpServer, env: McpEnv) {
           "Static dependency index unavailable; history evidence only.",
         ],
       });
-    },
-  );
+  }
+  async function impact(input: z.infer<typeof contextSchema>) {
+    const result = await context(input);
+    if (result.isError) return result;
+    const data = JSON.parse(result.content[0].text);
+    return reply({ repository: data.repository, path: data.path, sha: data.sha, complete: false, sections: data.sections, affectedFiles: data.staticAnalysis?.dependents ?? null, affectedTests: data.staticAnalysis?.tests ?? null, historicalCoChanges: data.relatedFiles, warnings: data.warnings });
+  }
+  return { inputSchema, contextSchema, history, context, impact };
+}
+export function registerFileIntelligence(server: McpServer, env: McpEnv) {
+  const service = createFileIntelligence(env);
+  server.registerTool("github_file_history", { description: "Read file history and related GitHub evidence.", annotations, inputSchema: service.inputSchema }, service.history);
+  server.registerTool("github_file_context", { description: "Read file context at an immutable revision.", annotations, inputSchema: service.contextSchema.shape }, service.context);
+  server.registerTool("github_file_impact", { description: "Read potential affected files and tests; null means unavailable.", annotations, inputSchema: service.contextSchema.shape }, service.impact);
 }

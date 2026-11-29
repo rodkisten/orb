@@ -1,5 +1,6 @@
 import { listPreviews, updatePreview } from "./previews/registry";
 import { serveDispatchMcp } from "./mcp/server";
+import { createFileIntelligence } from "./mcp/file-intelligence";
 import { dispatchWorkflow } from "./github-dispatch";
 import type { JardimBindings } from "./jardim";
 import { processDelivery, replayDelivery } from "./delivery";
@@ -83,6 +84,20 @@ function createApp(env: Bindings) {
           ],
         },
       }),
+    )
+    .post(
+      "/files/:operation",
+      async ({ request, body, params, set }) => {
+        set.headers["cache-control"] = "no-store";
+        if (!(await accessIdentity(request, env))) { set.status = 401; return { error: "Unauthorized" }; }
+        const service = createFileIntelligence(env);
+        const input = service.contextSchema.safeParse(body);
+        if (!input.success) { set.status = 400; return { error: "Invalid file query" }; }
+        const result = await (params.operation === "history" ? service.history(input.data) : params.operation === "impact" ? service.impact(input.data) : service.context(input.data));
+        if (result.isError) set.status = 400;
+        return JSON.parse(result.content[0].text);
+      },
+      { params: t.Object({ operation: t.Union([t.Literal("context"), t.Literal("history"), t.Literal("impact")]) }), body: t.Object({ repository: t.String(), path: t.String(), ref: t.Optional(t.String()), page: t.Optional(t.Number()), limit: t.Optional(t.Number()), depth: t.Optional(t.Number()) }), detail: { tags: ["File Intelligence"] } },
     )
     .post(
       "/github/workflows/dispatch",

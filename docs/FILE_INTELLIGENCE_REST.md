@@ -8,4 +8,4 @@ MCP github_file_context resolves the revision through GitHub history and request
 
 Planned public REST: POST /v1/files/context, /dependencies, /dependents, /tests, /history, /impact and /related. Public routes must reuse the same service, enforce repository authorization and resolve refs to immutable SHAs.
 
-Deployment prerequisites: trusted TypeScript installation on Runner, updated Runner release, CI verification. Public REST routes are not yet implemented. Static analysis is bounded and does not execute target code.
+Deployment prerequisites: trusted TypeScript installation on Runner, updated Runner release, CI verification. Public REST context, history and impact routes are implemented in source, protected by verified Cloudflare Access identity and repository allowlist. Deployment and end-to-end verification pending. Static analysis is bounded and does not execute target code.
