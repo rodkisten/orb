@@ -31,7 +31,7 @@ jobs:
     steps:
       - name: Evaluate changed paths
         id: paths
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[deploy]'))
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[deploy]') && !contains(github.event.head_commit.message, '[deploy:api]') && !contains(github.event.head_commit.message, '[deploy:web]'))
         uses: rodkisten/github/paths-filter@main
         with:
           token: ${{ github.token }}
@@ -44,7 +44,7 @@ jobs:
         env:
           MATCHES: ${{ steps.paths.outputs.changes }}
           FILTERED: ${{ steps.paths.outcome == 'success' }}
-          REQUESTED: ${{ inputs.targets || 'api,web,workspace,parser' }}
+          REQUESTED: ${{ inputs.targets || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[deploy]') && contains(github.event.head_commit.message, '[deploy:api]') && !contains(github.event.head_commit.message, '[deploy:web]') && 'api,workspace,parser') || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[deploy]') && contains(github.event.head_commit.message, '[deploy:web]') && !contains(github.event.head_commit.message, '[deploy:api]') && 'web,workspace,parser') || 'api,web,workspace,parser' }}
         run: |
           targets=$(jq -cn --arg requested "$REQUESTED" --arg matches "$MATCHES" --arg filtered "$FILTERED" '
             ["api", "web", "workspace", "parser"] as $allowed |
