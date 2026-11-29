@@ -14,3 +14,16 @@ Both modules have no runtime imports. Existing Worker files are retained. Shared
 Validation: source inspected; runtime tests and workspace integration pending. No deployment or endpoint changes in this phase.
 
 For future entries, record the source HEAD and immutable file links before each extraction. The commit containing this entry is available through Git history (avoid self-referential commit hashes).
+
+## 2026-11-29 — Phase 2: shared contracts and schemas
+
+Source HEAD: [`a42db2dac57a94b77c32759e59d7bd47b73c083b`](https://github.com/rodkisten/orb/commit/a42db2dac57a94b77c32759e59d7bd47b73c083b).
+
+Source: [shared.ts](https://github.com/rodkisten/orb/blob/a42db2dac57a94b77c32759e59d7bd47b73c083b/apps/api/src/mcp/shared.ts).
+
+- [schemas.ts](schemas.ts): portable Zod schemas and tool annotations.
+- [contracts.ts](contracts.ts): minimal repository policy, allowlist and MCP reply helpers.
+- Worker-specific McpEnv remains in the existing adapter until integration.
+- Zod dependency will be declared in the core workspace package during integration; production imports unchanged.
+
+Validation: inspected source and preserved schema definitions and helper behavior; automated tests pending.
