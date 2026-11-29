@@ -14,7 +14,8 @@ for profile in node rust python; do
   args=(--build-arg "BASE_IMAGE=$base")
   if [[ "$profile" == node ]]; then args+=(--build-arg "PNPM_VERSION=$PNPM_VERSION"); fi
   docker buildx build --builder "$ORB_RUNNER_BUILDER" --platform linux/amd64 --file "images/$profile.Dockerfile" "${args[@]}" --tag "$image:prepared" --metadata-file "$tmp/$profile.json" --push "$tmp" >&2
-  digest=$(node -e 'const d=require(process.argv[1])["containerimage.digest"]; if(!/^sha256:[a-f0-9]{64}$/.test(d)) process.exit(1); console.log(d)' "$tmp/$profile.json")
+  digest=$(docker buildx imagetools inspect "$image:prepared" --format '{{.Manifest.Digest}}')
+  [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo "Invalid published digest" >&2; exit 1; }
   case "$profile" in node) key=ORB_RUNNER_BASE_IMAGE;; rust) key=ORB_RUNNER_RUST_IMAGE;; python) key=ORB_RUNNER_PYTHON_IMAGE;; esac
   printf '%s=%s@%s\n' "$key" "$image" "$digest"
 done
