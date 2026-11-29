@@ -25,3 +25,16 @@ test("rejects arbitrary commands, branches and unauthorized repositories", () =>
   ])
     assert.throws(() => createExecutionPlan({ ...input, ...patch }, allowed));
 });
+
+
+test("typescript tasks are workspace-aware and non-interactive", () => {
+  const allowed = ["rodkisten/orb"];
+  const sha = "a".repeat(40);
+  assert.deepEqual(
+    createExecutionPlan(
+      { repository: "rodkisten/orb", sha, task: "test" },
+      allowed,
+    ).argv,
+    ["pnpm", "-r", "--if-present", "test"],
+  );
+});

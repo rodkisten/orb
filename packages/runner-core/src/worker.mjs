@@ -21,7 +21,21 @@ export function createWorker({
       active = { id: job.id, controller };
       try {
         let result;
+        const stage = (name, detail = {}) => {
+          try {
+            logs?.append(
+              job.id,
+              "stderr",
+              Buffer.from(
+                "[orb-runner] " +
+                  JSON.stringify({ stage: name, ...detail }) +
+                  "\n",
+              ),
+            );
+          } catch {}
+        };
         try {
+          stage("resolving_image", { task: job.task });
           result = await execute(
             { repository: job.repository, sha: job.sha, task: job.task },
             {
@@ -33,17 +47,22 @@ export function createWorker({
                 } catch (error) {
                   if (!prepare || error.message !== "Commit image not prepared")
                     throw error;
+                  stage("preparing_image");
                   await prepare({ repository: repo, sha }, controller.signal);
                   image = images.resolve(repo, sha);
+                  stage("image_prepared");
                 }
                 controller.signal.throwIfAborted();
+                stage("ensuring_image");
                 await ensureImage?.(image, controller.signal);
+                stage("image_ready");
                 return image;
               },
               signal: controller.signal,
               onOutput: (stream, chunk) => logs?.append(job.id, stream, chunk),
             },
           );
+          stage("execution_finished", { status: result.status });
         } catch (error) {
           if (controller.signal.aborted) {
             result = { status: "canceled" };

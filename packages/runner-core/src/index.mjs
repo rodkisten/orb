@@ -10,9 +10,9 @@ const tasks = Object.freeze({
   "npm-build": ["npm", "run", "build"],
   "npm-typecheck": ["npm", "run", "typecheck"],
   "npm-format": ["npm", "exec", "--offline", "--", "prettier", "--check", "."],
-  typecheck: ["pnpm", "typecheck"],
-  test: ["pnpm", "test"],
-  build: ["pnpm", "build"],
+  typecheck: ["pnpm", "-r", "--if-present", "typecheck"],
+  test: ["pnpm", "-r", "--if-present", "test"],
+  build: ["pnpm", "-r", "--if-present", "build"],
   format: ["pnpm", "exec", "prettier", "--check", "."],
 });
 

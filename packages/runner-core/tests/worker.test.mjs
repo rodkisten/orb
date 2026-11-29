@@ -41,3 +41,37 @@ test("interrupted jobs are failed rather than replayed", () => {
     queue.close();
   }
 });
+
+
+test("worker emits lifecycle stages to logs", async () => {
+  const events = [];
+  const queue = {
+    claim: () => ({
+      id: "job-1",
+      repository: "rodkisten/orb",
+      sha: "a".repeat(40),
+      task: "test",
+    }),
+    finish: () => true,
+  };
+  const worker = createWorker({
+    queue,
+    images: { resolve: () => "orb@sha256:" + "b".repeat(64) },
+    logs: {
+      append(_id, _stream, chunk) {
+        events.push(chunk.toString("utf8"));
+      },
+    },
+    allowedRepositories: ["rodkisten/orb"],
+    ensureImage: async () => {},
+    execute: async (_input, options) => {
+      await options.resolvePreparedImage("rodkisten/orb", "a".repeat(40));
+      return { status: "succeeded" };
+    },
+  });
+  await worker.tick();
+  const joined = events.join("");
+  assert.match(joined, /resolving_image/);
+  assert.match(joined, /image_ready/);
+  assert.match(joined, /execution_finished/);
+});
