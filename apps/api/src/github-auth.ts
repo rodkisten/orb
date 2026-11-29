@@ -1,5 +1,6 @@
 import { githubFetch } from "./mcp/github-client";
 import { importPKCS8, SignJWT } from "jose";
+import { pulse, type PulseEnvironment } from "./pulse.ts";
 
 // Wrap an RSA PKCS#1 DER key in the standard PKCS#8 PrivateKeyInfo envelope.
 function normalizePrivateKey(pem: string): string {
@@ -42,7 +43,7 @@ function normalizePrivateKey(pem: string): string {
   );
 }
 
-export type GitHubCredentials = {
+export type GitHubCredentials = PulseEnvironment & {
   ORB_GITHUB_APP_ID?: string;
   ORB_GITHUB_APP_PRIVATE_KEY?: string;
   ORB_GITHUB_APP_INSTALLATION_ID?: string;
@@ -67,8 +68,27 @@ const installationTokens = new Map<string, InstallationToken>();
 const pendingTokens = new Map<string, Promise<InstallationToken>>();
 
 export async function githubToken(env: GitHubCredentials): Promise<string> {
+  const started = performance.now();
+  let operation = "direct";
+  let status: number | null = null;
+  try {
+    const token = await resolveGitHubToken(env, (value) => {
+      operation = value;
+    });
+    status = 200;
+    return token;
+  } finally {
+    pulse("github.auth", started, status, env, operation);
+  }
+}
+
+async function resolveGitHubToken(
+  env: GitHubCredentials,
+  classify: (operation: string) => void,
+): Promise<string> {
   if (githubAuthMode(env) !== "app")
     return requestGitHubToken(env).then((value) => value.token);
+  classify("miss");
   const identity = JSON.stringify([
     env.ORB_GITHUB_APP_ID,
     env.ORB_GITHUB_APP_INSTALLATION_ID,
@@ -85,9 +105,15 @@ export async function githubToken(env: GitHubCredentials): Promise<string> {
   for (const [id, value] of installationTokens)
     if (value.expiresAt <= now + 60_000) installationTokens.delete(id);
   const cached = installationTokens.get(key);
-  if (cached) return cached.token;
+  if (cached) {
+    classify("hit");
+    return cached.token;
+  }
   const pending = pendingTokens.get(key);
-  if (pending) return (await pending).token;
+  if (pending) {
+    classify("pending");
+    return (await pending).token;
+  }
   const task = requestGitHubToken(env);
   pendingTokens.set(key, task);
   try {

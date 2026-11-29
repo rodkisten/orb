@@ -12,7 +12,7 @@ export interface PulseEnvironment {
 }
 
 export function pulse(
-  stage: "mcp.transport" | "github.transport" | "mcp.tool",
+  stage: "mcp.transport" | "github.transport" | "mcp.tool" | "github.auth",
   started: number,
   status: number | null,
   env?: PulseEnvironment,
