@@ -68,6 +68,37 @@ export function registerRepositoryFoundation(server: McpServer, env: McpEnv) {
       return reply({repository:repo,branch,baseBranch:meta.default_branch,baseSha,headSha:baseSha,created:true,nextAction:"review_and_edit"});
     } catch(error) { return reply({error:reason(error),hint:"Inspect branch before retrying creation"},true); }
   });
+  server.registerTool("github_publish_change", {
+    description: "Finalize an already published commit by creating or updating its pull request. Verifies exact branch HEAD, reuses existing PRs and never retries ambiguous creation automatically.",
+    inputSchema: { repository, branch, expectedHeadSha: sha, expectedBaseSha: sha.optional(), title: z.string().min(1).max(256), body: z.string().max(20000), draft: z.boolean().default(false), dryRun: z.boolean().default(true) },
+    annotations: writeAnnotations,
+  }, async ({repository:repo, branch, expectedHeadSha, expectedBaseSha, title, body, draft, dryRun}) => {
+    if (!repositoryAllowed(env,repo) || (!dryRun && githubAuthMode(env)!=="app")) return reply({error:"Repository or GitHub App unavailable"},true);
+    try {
+      const {request}=await client(env,repo);
+      const meta=await request<{default_branch:string;archived:boolean}>("");
+      if (meta.archived || branch===meta.default_branch) return reply({error:"Non-default active branch required"},true);
+      const [head,base]=await Promise.all([request<Ref>(refPath(branch)),request<Ref>(refPath(meta.default_branch))]);
+      if (head.object.sha!==expectedHeadSha || (expectedBaseSha && base.object.sha!==expectedBaseSha)) return reply({error:"Branch or base changed",headSha:head.object.sha,baseSha:base.object.sha},true);
+      const [owner]=repo.split("/");
+      const pulls=await request<Array<Pull & {body:string|null;head:Pull["head"] & {repo:{full_name:string}|null}}>>("/pulls?state=open&per_page=30&head="+encodeURIComponent(owner+":"+branch)+"&base="+encodeURIComponent(meta.default_branch));
+      const matching=pulls.filter(p=>p.head.repo?.full_name.toLowerCase()===repo.toLowerCase() && p.head.ref===branch);
+      if (matching.length>1 || pulls.length===30) return reply({error:"Ambiguous pull request lookup"},true);
+      const existing=matching[0];
+      if (existing && existing.head.sha!==expectedHeadSha) return reply({error:"Pull request HEAD changed",number:existing.number},true);
+      const comparison=await request<{ahead_by:number;behind_by:number}>("/compare/"+base.object.sha+"..."+expectedHeadSha);
+      if (!comparison.ahead_by) return reply({error:"No commits to publish"},true);
+      const action=existing?(existing.title===title && (existing.body??"")===body?"reuse":"update"):"create";
+      if (dryRun) return reply({dryRun:true,action,number:existing?.number,headSha:expectedHeadSha,baseSha:base.object.sha,comparison});
+      const latest=await request<Ref>(refPath(branch));
+      if (latest.object.sha!==expectedHeadSha) return reply({error:"Branch changed before PR publication"},true);
+      if (existing && action==="reuse") return reply({action,number:existing.number,url:existing.html_url,headSha:expectedHeadSha,draft:existing.draft});
+      try {
+        const result=existing?await request<Pull>("/pulls/"+existing.number,{title,body},"PATCH"):await request<Pull>("/pulls",{title,body,head:branch,base:meta.default_branch,draft});
+        return reply({action,number:result.number,url:result.html_url,headSha:result.head.sha,headChanged:result.head.sha!==expectedHeadSha,draft:result.draft});
+      } catch(error) { return reply({error:reason(error),publication:"unconfirmed",headSha:expectedHeadSha,branch,hint:"Inspect open pull requests before retrying"},true); }
+    } catch(error) { return reply({error:reason(error)},true); }
+  });
   server.registerTool("github_repository_snapshot", {
     description: "Read default branch HEAD, open pull requests and recent workflow runs in one bounded call.",
     inputSchema: { repository }, annotations,
