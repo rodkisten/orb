@@ -63,3 +63,12 @@ Source HEAD: [`1a975d209c9e6667605d48106dbe4c073d4217bc`](https://github.com/rod
 - [commit-journal.ts](https://github.com/rodkisten/orb/blob/1a975d209c9e6667605d48106dbe4c073d4217bc/apps/api/src/mcp/commit-journal.ts) → [github/operation-digest.ts](github/operation-digest.ts): portable Web Crypto digest.
 
 Production imports unchanged. Typecheck, formatting and tests pending.
+
+## 2026-11-29 — Phase 5: file intelligence
+
+Source HEAD: [`c934219682027ba9997107d5a7a54c2effa6728d`](https://github.com/rodkisten/orb/commit/c934219682027ba9997107d5a7a54c2effa6728d).
+
+- [file-intelligence.ts](https://github.com/rodkisten/orb/blob/c934219682027ba9997107d5a7a54c2effa6728d/apps/api/src/mcp/file-intelligence.ts) → [file-intelligence/service.ts](file-intelligence/service.ts): injected GitHub transport, token and static index provider; preserve history, static-only mode and timings.
+- [file-ranking.ts](https://github.com/rodkisten/orb/blob/c934219682027ba9997107d5a7a54c2effa6728d/apps/api/src/mcp/file-ranking.ts) → [file-intelligence/file-ranking.ts](file-intelligence/file-ranking.ts): exact copy.
+
+Read full source using GitHub fallback. MCP registration and Runner credentials remain adapter concerns. Production imports unchanged. Typecheck and tests pending.
