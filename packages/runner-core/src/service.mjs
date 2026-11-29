@@ -1,0 +1,82 @@
+import { mkdir, open, unlink } from "node:fs/promises";
+import { join, isAbsolute } from "node:path";
+import { openQueue } from "./queue.mjs";
+import { openLogs } from "./logs.mjs";
+import { openPreparedImages } from "./prepared-images.mjs";
+import { createWorker } from "./worker.mjs";
+import { createRunnerServer } from "./http.mjs";
+import { prepareCommit } from "./builder.mjs";
+import { createGitCheckout } from "./git-checkout.mjs";
+import { createBuildkitAdapter } from "./buildkit.mjs";
+import { createImagePuller } from "./image-pull.mjs";
+
+export function readConfig(env) {
+  const repositories = (env.ORB_RUNNER_REPOSITORIES ?? "").split(",").map(v => v.trim()).filter(Boolean);
+  const port = Number(env.ORB_RUNNER_PORT ?? 8789);
+  if (!repositories.length || repositories.some(v => !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(v)) ||
+      !Number.isInteger(port) || port < 1 || port > 65535 ||
+      !isAbsolute(env.ORB_RUNNER_DATA ?? "") || (env.ORB_RUNNER_TOKEN ?? "").length < 32)
+    throw new Error("Invalid runner configuration");
+  return { repositories, port, data: env.ORB_RUNNER_DATA, token: env.ORB_RUNNER_TOKEN };
+}
+
+export async function startService(env = process.env) {
+  const config = readConfig(env);
+  const checkout = createGitCheckout({ allowedRepositories: config.repositories, token: env.ORB_RUNNER_GIT_TOKEN });
+  const build = createBuildkitAdapter({ builder: env.ORB_RUNNER_BUILDER ?? "", registryPrefix: env.ORB_RUNNER_REGISTRY ?? "", dockerConfig: env.ORB_RUNNER_DOCKER_CONFIG });
+  const ensureImage = createImagePuller({ dockerConfig: env.ORB_RUNNER_DOCKER_CONFIG });
+  if (!/^[a-z0-9][a-z0-9./:_-]*@sha256:[a-f0-9]{64}$/.test(env.ORB_RUNNER_BASE_IMAGE ?? ""))
+    throw new Error("Digest-pinned base image required");
+  await mkdir(config.data, { recursive: true, mode: 0o700 });
+  const lockPath = join(config.data, "runner.lock");
+  const lock = await open(lockPath, "wx", 0o600);
+  const resources = [];
+  let server;
+  let worker;
+  let timer;
+  let active;
+  let stopping = false;
+  let shutdown;
+  const stop = () => shutdown ??= (async () => {
+    stopping = true;
+    clearTimeout(timer);
+    worker?.stop();
+    if (server?.listening) {
+      const closed = new Promise(resolve => server.close(resolve));
+      server.closeAllConnections();
+      await closed;
+    }
+    await active;
+    for (const resource of resources.reverse()) resource.close();
+    await lock.close();
+    await unlink(lockPath);
+  })();
+  try {
+    const queue = openQueue(join(config.data, "jobs.sqlite"), config.repositories);
+    resources.push(queue);
+    const logs = openLogs(join(config.data, "logs.sqlite"));
+    resources.push(logs);
+    const images = openPreparedImages(join(config.data, "images.sqlite"));
+    resources.push(images);
+    // Interrupted jobs require explicit operator recovery after orphan cleanup.
+    worker = createWorker({ queue, logs, images, allowedRepositories: config.repositories, ensureImage,
+      prepare: (input, signal) => prepareCommit(input, { checkout, build, registry: images, allowedRepositories: config.repositories, baseImage: env.ORB_RUNNER_BASE_IMAGE, signal }),
+    });
+    server = createRunnerServer({ queue, worker, logs, token: config.token });
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(config.port, "127.0.0.1", resolve);
+    });
+    const tick = () => {
+      if (stopping) return;
+      active = worker.tick().catch(() => { console.error("Runner tick failed"); }).finally(() => {
+        if (!stopping) timer = setTimeout(tick, 500);
+      });
+    };
+    tick();
+    return { stop, address: server.address() };
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}
