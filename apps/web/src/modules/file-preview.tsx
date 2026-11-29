@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { fileStateKey, useFileState, readScroll, saveScroll } from "./file-persistence";
 import { useQuery } from "@tanstack/react-query";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -24,7 +25,7 @@ const darker = EditorView.theme(
   },
   { dark: true },
 );
-function CodePreview({ source, path }: { source: string; path: string }) {
+function CodePreview({ source, path, scrollKey }: { source: string; path: string; scrollKey: string }) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!host.current) return;
@@ -42,8 +43,18 @@ function CodePreview({ source, path }: { source: string; path: string }) {
         ],
       }),
     });
-    return () => editor.destroy();
-  }, [source, path]);
+    let live = true;
+    let touched = false;
+    const mark = () => { touched = true; };
+    editor.scrollDOM.addEventListener("scroll", mark);
+    void readScroll(scrollKey).then(top => { if(live && !touched) editor.scrollDOM.scrollTop = top; });
+    return () => {
+      live = false;
+      editor.scrollDOM.removeEventListener("scroll", mark);
+      if(touched) saveScroll(scrollKey, editor.scrollDOM.scrollTop);
+      editor.destroy();
+    };
+  }, [source, path, scrollKey]);
   return (
     <div
       ref={host}
@@ -63,11 +74,10 @@ export function FilePreview({
   path: string;
   onOpen: (path: string) => void;
 }) {
-  const [tabs, setTabs] = useState<string[]>([]);
+  const [tabs, setTabs] = useFileState<string[]>(fileStateKey(repo,revision,"tabs"), []);
   useEffect(() => {
-    if (path)
-      setTabs((old) => (old.includes(path) ? old : [...old, path].slice(-20)));
-  }, [path]);
+    if (path && !tabs.includes(path)) setTabs(old => old.includes(path) ? old : [...old,path].slice(-20));
+  }, [path,tabs,setTabs]);
   const query = useQuery({
     queryKey: ["intelligence-preview", repo, revision, path],
     enabled: !!path,
@@ -142,7 +152,7 @@ export function FilePreview({
           {query.error.message}
         </p>
       ) : (
-        <CodePreview source={query.data} path={path} />
+        <CodePreview source={query.data} path={path} scrollKey={fileStateKey(repo,revision,"scroll",path)} />
       )}
     </section>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Fuse from "fuse.js";
+import { fileStateKey, useFileState } from "./file-persistence";
 import { Folder, FileCode, Search } from "lucide-react";
 type Entry = { name: string; path: string; type: string };
 function Directory({
@@ -74,7 +75,7 @@ function FolderRow({
   entry,
   ...props
 }: Omit<Parameters<typeof Directory>[0], "path"> & { entry: Entry }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useFileState(fileStateKey(props.repo,props.ref,"folder",entry.path), false);
   return (
     <div>
       <button
@@ -104,6 +105,7 @@ export function FileNavigation({
   related: string[];
 }) {
   const [seen, setSeen] = useState<string[]>([]);
+  const [recent,setRecent] = useFileState<string[]>(fileStateKey(repo,ref,"recent"), []);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
@@ -146,7 +148,7 @@ export function FileNavigation({
   const fuse = useMemo(() => new Fuse(paths, { threshold: 0.4 }), [paths]);
   const results = q
     ? fuse.search(q, { limit: 50 }).map((r) => r.item)
-    : paths.slice(0, 50);
+    : [...new Set([...recent.filter(p=>paths.includes(p)),...paths])].slice(0,50);
   useEffect(() => {
     const listener = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -158,6 +160,7 @@ export function FileNavigation({
     return () => window.removeEventListener("keydown", listener);
   }, []);
   const choose = (path: string) => {
+    setRecent(old=>[path,...old.filter(p=>p!==path)].slice(0,50));
     onOpen(path);
     setOpen(false);
   };
