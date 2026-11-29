@@ -17,6 +17,10 @@ PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
 UMask=0077
+StateDirectory=orb-mcp
+StateDirectoryMode=0700
+Environment=HOME=/var/lib/orb-mcp
+ReadWritePaths=/var/lib/orb-mcp
 
 [Install]
 WantedBy=multi-user.target

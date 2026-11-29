@@ -167,3 +167,9 @@ Sources: [runner file index](https://github.com/rodkisten/orb/blob/db446ecee32ab
 - VPS local index reuses existing compiler and immutable checkout, with fresh installation token on cache miss.
 - SQLite journal implements atomic claim and conditional record, preventing published-state regression; unit test added.
 - Journal not wired to mutation tools yet. Node 22.13+ recommended for node:sqlite. Lockfile, tests and deployment pending.
+
+## 2026-11-29 — Phase 9e: staged installer
+
+Source HEAD: [`124b3293e2b392429597d4015bde2d1cba8fc0fe`](https://github.com/rodkisten/orb/commit/124b3293e2b392429597d4015bde2d1cba8fc0fe). Source: [systemd unit](https://github.com/rodkisten/orb/blob/124b3293e2b392429597d4015bde2d1cba8fc0fe/vps/deploy/orb-mcp.service).
+
+Added idempotent install-only script, private state directory and provisioning instructions. User reported green local typechecks and tests; not independently reproduced. Installer not executed. OAuth and automated Infisical injection pending.
