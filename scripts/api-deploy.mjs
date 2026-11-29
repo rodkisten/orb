@@ -25,6 +25,9 @@ const projectRepositories = [
 process.env.ORB_RUNNER_URL ||= "https://runner.orb.migos.club";
 process.env.ORB_RUNNER_ACCESS_ID ||= process.env.CF_ACCESS_CLIENT_ID;
 process.env.ORB_RUNNER_ACCESS_SECRET ||= process.env.CF_ACCESS_CLIENT_SECRET;
+process.env.ORB_HOST_AGENT_URL ||= "https://host.orb.migos.club";
+process.env.ORB_HOST_AGENT_ACCESS_ID ||= process.env.CF_ACCESS_CLIENT_ID;
+process.env.ORB_HOST_AGENT_ACCESS_SECRET ||= process.env.CF_ACCESS_CLIENT_SECRET;
 
 process.env.ORB_CI_REPOSITORIES = [
   ...new Set([
@@ -58,6 +61,10 @@ const workerKeys = [
   "ORB_RUNNER_TOKEN",
   "ORB_RUNNER_ACCESS_ID",
   "ORB_RUNNER_ACCESS_SECRET",
+  "ORB_HOST_AGENT_URL",
+  "ORB_HOST_AGENT_TOKEN",
+  "ORB_HOST_AGENT_ACCESS_ID",
+  "ORB_HOST_AGENT_ACCESS_SECRET",
 ];
 const githubKeys = [
   "ORB_GITHUB_APP_ID",
@@ -261,6 +268,44 @@ async function smokeRunner(ctx) {
   }
 
   throw Error("Protected Orb Runner health check did not pass");
+}
+
+
+async function smokeHostAgent(ctx) {
+  const base = process.env.ORB_HOST_AGENT_URL;
+  const accessHeaders = {
+    "CF-Access-Client-Id": process.env.ORB_HOST_AGENT_ACCESS_ID,
+    "CF-Access-Client-Secret": process.env.ORB_HOST_AGENT_ACCESS_SECRET,
+  };
+
+  for (let attempt = 0; attempt < 12; attempt++) {
+    ctx.update(`tentativa ${attempt + 1}/12`);
+    const accessOnly = await fetch(base + "/info", {
+      headers: accessHeaders,
+      redirect: "manual",
+      signal: AbortSignal.timeout(6000),
+    }).catch(() => null);
+    const authenticated = await fetch(base + "/info", {
+      headers: {
+        ...accessHeaders,
+        Authorization: "Bearer " + process.env.ORB_HOST_AGENT_TOKEN,
+      },
+      redirect: "manual",
+      signal: AbortSignal.timeout(6000),
+    }).catch(() => null);
+
+    ctx.update(
+      `tentativa ${attempt + 1}/12 · access-only=${accessOnly?.status ?? "network error"} · full=${authenticated?.status ?? "network error"}`,
+    );
+    if (accessOnly?.status === 401 && authenticated?.ok) {
+      const info = await authenticated.json().catch(() => null);
+      if (Array.isArray(info?.projects) && Array.isArray(info?.recipes)) return;
+    }
+    await accessOnly?.body?.cancel().catch(() => {});
+    await authenticated?.body?.cancel().catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+  }
+  throw Error("Protected Orb Host Agent health check did not pass");
 }
 
 function runMcpSmoke(ctx) {
@@ -541,7 +586,8 @@ async function deploy() {
 
     await log.step(`Verify health check (${host})`, (ctx) => smoke(ctx));
     await log.step("Verify protected Orb Runner", (ctx) => smokeRunner(ctx));
-    await log.step("Verify MCP runner tool discovery and routing", (ctx) =>
+    await log.step("Verify protected Orb Host Agent", (ctx) => smokeHostAgent(ctx));
+    await log.step("Verify MCP runner and host tool discovery", (ctx) =>
       runMcpSmoke(ctx),
     );
 
