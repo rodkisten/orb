@@ -6,7 +6,8 @@ export function dockerEnvironment({ dockerHost, dockerConfig } = {}) {
     env.DOCKER_HOST = dockerHost;
   }
   if (dockerConfig !== undefined) {
-    if (!dockerConfig.startsWith("/")) throw new Error("Absolute Docker config required");
+    if (!dockerConfig.startsWith("/"))
+      throw new Error("Absolute Docker config required");
     env.DOCKER_CONFIG = dockerConfig;
   }
   return env;

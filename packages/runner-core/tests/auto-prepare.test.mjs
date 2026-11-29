@@ -13,14 +13,22 @@ test("worker prepares once and ensures image before each execution", async () =>
   let preparations = 0;
   let pulls = 0;
   const worker = createWorker({
-    queue, images, allowedRepositories: [repository],
+    queue,
+    images,
+    allowedRepositories: [repository],
     prepare: async (input) => {
       preparations++;
       images.register({ ...input, image, lockDigest: "c".repeat(64) });
     },
-    ensureImage: async (value) => { assert.equal(value, image); pulls++; },
+    ensureImage: async (value) => {
+      assert.equal(value, image);
+      pulls++;
+    },
     execute: async (input, options) => {
-      assert.equal(await options.resolvePreparedImage(input.repository, input.sha), image);
+      assert.equal(
+        await options.resolvePreparedImage(input.repository, input.sha),
+        image,
+      );
       return { status: "succeeded" };
     },
   });

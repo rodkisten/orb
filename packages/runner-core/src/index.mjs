@@ -23,7 +23,8 @@ export function createExecutionPlan(input, allowedRepositories) {
     typeof repository !== "string" ||
     !/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repository) ||
     !allowedRepositories.includes(repository.toLowerCase())
-  ) throw new Error("Repository not allowed");
+  )
+    throw new Error("Repository not allowed");
   if (typeof sha !== "string" || !/^[a-f0-9]{40}$/.test(sha))
     throw new Error("Immutable commit SHA required");
   if (typeof task !== "string" || !Object.hasOwn(tasks, task))

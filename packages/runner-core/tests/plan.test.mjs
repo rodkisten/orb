@@ -2,7 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createExecutionPlan } from "../src/index.mjs";
 
-const input = { repository: "rodkisten/orb", sha: "a".repeat(40), task: "test" };
+const input = {
+  repository: "rodkisten/orb",
+  sha: "a".repeat(40),
+  task: "test",
+};
 const allowed = ["rodkisten/orb"];
 
 test("builds a fixed command with bounded resources", () => {
@@ -18,5 +22,6 @@ test("rejects arbitrary commands, branches and unauthorized repositories", () =>
     { task: "constructor" },
     { sha: "main" },
     { repository: "other/repo" },
-  ]) assert.throws(() => createExecutionPlan({ ...input, ...patch }, allowed));
+  ])
+    assert.throws(() => createExecutionPlan({ ...input, ...patch }, allowed));
 });

@@ -6,21 +6,49 @@ import { createExecutionPlan } from "./index.mjs";
 export function containerArguments(plan, image, name) {
   if (!/^[a-z0-9][a-z0-9./:_-]*@sha256:[a-f0-9]{64}$/.test(image))
     throw new Error("Digest-pinned image required");
-  if (!/^orb-run-[a-f0-9-]+$/.test(name)) throw new Error("Invalid container name");
+  if (!/^orb-run-[a-f0-9-]+$/.test(name))
+    throw new Error("Invalid container name");
   return [
-    "run", "--rm", "--pull=never", "--name", name,
-    "--network=none", "--read-only", "--user", plan.isolation.user,
-    "--cap-drop=ALL", "--security-opt=no-new-privileges",
-    "--memory", String(plan.limits.memoryBytes),
-    "--memory-swap", String(plan.limits.memoryBytes),
-    "--cpus", String(plan.limits.cpu), "--pids-limit", String(plan.limits.pids),
-    "--tmpfs", "/tmp:rw,nosuid,nodev,size=128m",
-    "--tmpfs", "/scratch:rw,nosuid,nodev,size=512m,uid=10001,gid=10001",
-    "--workdir", "/scratch", "--env", "HOME=/scratch",
-    "--env", "CARGO_HOME=/opt/cargo", "--env", "CARGO_TARGET_DIR=/scratch/target",
-    "--env", "PYTHONDONTWRITEBYTECODE=1",
-    "--entrypoint", "/bin/sh", image, "-c",
-    'cp -R /workspace/. /scratch/ && cd /scratch && exec "$@"', "orb-task", ...plan.argv,
+    "run",
+    "--rm",
+    "--pull=never",
+    "--name",
+    name,
+    "--network=none",
+    "--read-only",
+    "--user",
+    plan.isolation.user,
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges",
+    "--memory",
+    String(plan.limits.memoryBytes),
+    "--memory-swap",
+    String(plan.limits.memoryBytes),
+    "--cpus",
+    String(plan.limits.cpu),
+    "--pids-limit",
+    String(plan.limits.pids),
+    "--tmpfs",
+    "/tmp:rw,nosuid,nodev,size=128m",
+    "--tmpfs",
+    "/scratch:rw,nosuid,nodev,size=512m,uid=10001,gid=10001",
+    "--workdir",
+    "/scratch",
+    "--env",
+    "HOME=/scratch",
+    "--env",
+    "CARGO_HOME=/opt/cargo",
+    "--env",
+    "CARGO_TARGET_DIR=/scratch/target",
+    "--env",
+    "PYTHONDONTWRITEBYTECODE=1",
+    "--entrypoint",
+    "/bin/sh",
+    image,
+    "-c",
+    'cp -R /workspace/. /scratch/ && cd /scratch && exec "$@"',
+    "orb-task",
+    ...plan.argv,
   ];
 }
 
@@ -32,19 +60,35 @@ export async function executePreparedImage(input, options) {
   const args = containerArguments(plan, image, name);
   if (options.signal?.aborted) return { status: "canceled", output: "" };
   const env = dockerEnvironment(options);
-  const child = spawn("/usr/bin/docker", args, { env, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn("/usr/bin/docker", args, {
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   const chunks = [];
   let bytes = 0;
   let truncated = false;
   let stopReason;
   let cleanup;
   const remove = () => {
-    if (!cleanup) cleanup = new Promise((resolve) => {
-      const process = spawn("/usr/bin/docker", ["rm", "-f", name], { env, stdio: "ignore" });
-      const timer = setTimeout(() => { process.kill("SIGKILL"); resolve(false); }, 10000);
-      process.once("error", () => { clearTimeout(timer); resolve(false); });
-      process.once("close", (code) => { clearTimeout(timer); resolve(code === 0); });
-    });
+    if (!cleanup)
+      cleanup = new Promise((resolve) => {
+        const process = spawn("/usr/bin/docker", ["rm", "-f", name], {
+          env,
+          stdio: "ignore",
+        });
+        const timer = setTimeout(() => {
+          process.kill("SIGKILL");
+          resolve(false);
+        }, 10000);
+        process.once("error", () => {
+          clearTimeout(timer);
+          resolve(false);
+        });
+        process.once("close", (code) => {
+          clearTimeout(timer);
+          resolve(code === 0);
+        });
+      });
     return cleanup;
   };
   const stop = (reason) => {
@@ -59,7 +103,11 @@ export async function executePreparedImage(input, options) {
       const part = chunk.subarray(0, remaining);
       chunks.push(part);
       bytes += part.length;
-      try { options.onOutput?.(stream, part); } catch { stop("failed"); }
+      try {
+        options.onOutput?.(stream, part);
+      } catch {
+        stop("failed");
+      }
     }
   };
   child.stdout.on("data", (chunk) => capture("stdout", chunk));
@@ -67,13 +115,17 @@ export async function executePreparedImage(input, options) {
   const abort = () => stop("canceled");
   options.signal?.addEventListener("abort", abort, { once: true });
   if (options.signal?.aborted) abort();
-  const timer = setTimeout(() => stop("timed_out"), plan.limits.timeoutSeconds * 1000);
+  const timer = setTimeout(
+    () => stop("timed_out"),
+    plan.limits.timeoutSeconds * 1000,
+  );
   try {
     const result = await new Promise((resolve) => {
       child.once("error", () => resolve({ code: null, error: true }));
       child.once("close", (code) => resolve({ code, error: false }));
     });
-    const cleanupConfirmed = stopReason || result.error || result.code === 125 ? await remove() : true;
+    const cleanupConfirmed =
+      stopReason || result.error || result.code === 125 ? await remove() : true;
     return {
       status: stopReason ?? (result.code === 0 ? "succeeded" : "failed"),
       exitCode: result.code,
