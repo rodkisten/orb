@@ -35,6 +35,39 @@ type Pull = { number: number; title: string; draft: boolean; html_url: string; h
 const refPath = (value: string) => "/git/ref/heads/" + value.split("/").map(encodeURIComponent).join("/");
 
 export function registerRepositoryFoundation(server: McpServer, env: McpEnv) {
+  server.registerTool("github_prepare_change", {
+    description: "Inspect default HEAD, previous pull request and proposed branch; optionally create a fresh branch from the verified default HEAD. Never reuse a merged PR branch or reset an existing branch.",
+    inputSchema: { repository, branch, previousPr: z.number().int().positive().optional(), expectedBaseSha: sha.optional(), createBranch: z.boolean().default(false) },
+    annotations: writeAnnotations,
+  }, async ({repository:repo, branch, previousPr, expectedBaseSha, createBranch}) => {
+    if (!repositoryAllowed(env,repo)) return reply({error:"Repository unavailable"},true);
+    if (createBranch && githubAuthMode(env)!=="app") return reply({error:"GitHub App required"},true);
+    try {
+      const {request}=await client(env,repo);
+      const meta=await request<{default_branch:string;archived:boolean}>("");
+      if (meta.archived || branch===meta.default_branch) return reply({error:"Choose a non-default branch in an active repository"},true);
+      const base=await request<Ref>(refPath(meta.default_branch));
+      const baseSha=base.object.sha;
+      if (expectedBaseSha && expectedBaseSha!==baseSha) return reply({error:"Default HEAD changed",baseSha},true);
+      const previous=previousPr ? await request<Pull & {state:string;merged:boolean}>("/pulls/"+previousPr) : null;
+      if (previous && previous.head.ref===branch && (previous.merged || previous.state!=="open")) return reply({error:"Choose a fresh branch; previous PR is closed",previousPr,baseSha},true);
+      const [owner]=repo.split("/");
+      const pulls=await request<Pull[]>("/pulls?state=open&per_page=30&head="+encodeURIComponent(owner+":"+branch));
+      let existing:Ref|null=null;
+      try { existing=await request<Ref>(refPath(branch)); }
+      catch(error) { if (reason(error)!=="GitHub HTTP 404") throw error; }
+      if (existing) {
+        const comparison=await request<{status:string;ahead_by:number;behind_by:number}>("/compare/"+baseSha+"..."+existing.object.sha);
+        return reply({repository:repo,branch,baseBranch:meta.default_branch,baseSha,headSha:existing.object.sha,created:false,comparison,openPulls:pulls.map(p=>({number:p.number,url:p.html_url,sha:p.head.sha})),previousPr:previous?{number:previous.number,state:previous.state,merged:previous.merged}:null,nextAction:comparison.behind_by?"sync_or_choose_fresh_branch":"review_and_edit"});
+      }
+      if (!createBranch) return reply({repository:repo,branch,baseBranch:meta.default_branch,baseSha,created:false,nextAction:"create_branch"});
+      if (!expectedBaseSha) return reply({error:"Explicit expectedBaseSha required to create branch",baseSha},true);
+      const latest=await request<Ref>(refPath(meta.default_branch));
+      if (latest.object.sha!==baseSha) return reply({error:"Default HEAD changed",baseSha:latest.object.sha},true);
+      await request<Ref>("/git/refs",{ref:"refs/heads/"+branch,sha:baseSha});
+      return reply({repository:repo,branch,baseBranch:meta.default_branch,baseSha,headSha:baseSha,created:true,nextAction:"review_and_edit"});
+    } catch(error) { return reply({error:reason(error),hint:"Inspect branch before retrying creation"},true); }
+  });
   server.registerTool("github_repository_snapshot", {
     description: "Read default branch HEAD, open pull requests and recent workflow runs in one bounded call.",
     inputSchema: { repository }, annotations,
