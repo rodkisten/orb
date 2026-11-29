@@ -48,7 +48,8 @@ export function openHostStore(filename, projects) {
       if (!["succeeded", "failed", "canceled"].includes(result.status))
         throw new Error("Invalid terminal state");
       const payload = JSON.stringify(result);
-      if (Buffer.byteLength(payload) > 1024 * 1024) throw new Error("Result too large");
+      if (Buffer.byteLength(payload) > 1024 * 1024)
+        throw new Error("Result too large");
       return (
         db
           .prepare(
@@ -65,7 +66,10 @@ export function openHostStore(filename, projects) {
           )
           .run(
             Date.now(),
-            JSON.stringify({ status: "canceled", reason: "canceled_while_queued" }),
+            JSON.stringify({
+              status: "canceled",
+              reason: "canceled_while_queued",
+            }),
             id,
           ).changes === 1
       );
@@ -77,7 +81,10 @@ export function openHostStore(filename, projects) {
         )
         .run(
           Date.now(),
-          JSON.stringify({ status: "failed", reason: "host_agent_interrupted" }),
+          JSON.stringify({
+            status: "failed",
+            reason: "host_agent_interrupted",
+          }),
         ).changes;
     },
     append(id, stream, chunk) {

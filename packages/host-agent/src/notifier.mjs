@@ -21,7 +21,9 @@ export async function notifyTerminal(stateDirectory, event, env = process.env) {
     event.recipe +
     " · " +
     event.status +
-    (event.durationMs ? " · " + (event.durationMs / 1000).toFixed(1) + "s" : "");
+    (event.durationMs
+      ? " · " + (event.durationMs / 1000).toFixed(1) + "s"
+      : "");
   if (await tmuxNotify(message, env)) return { channel: "tmux" };
   await mkdir(stateDirectory, { recursive: true, mode: 0o700 });
   const file = join(stateDirectory, "notifications.ndjson");

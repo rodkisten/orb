@@ -2,10 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { inspectProject, createPlan } from "./planner.mjs";
-import {
-  infisicalEnvironment,
-  wrapWithInfisical,
-} from "./infisical.mjs";
+import { infisicalEnvironment, wrapWithInfisical } from "./infisical.mjs";
 import { publishRelease } from "./artifacts.mjs";
 import { notifyTerminal } from "./notifier.mjs";
 
@@ -66,7 +63,9 @@ function spawnCommand(argv, { cwd, env, signal, onOutput, capture = false }) {
                 : ""),
           ),
         );
-      resolve(capture ? Buffer.concat(stdout).toString("utf8").trim() : undefined);
+      resolve(
+        capture ? Buffer.concat(stdout).toString("utf8").trim() : undefined,
+      );
     });
   });
 }
@@ -98,14 +97,7 @@ async function writeVerified(dataDirectory, project, value) {
 
 export async function executeHostJob(
   { project, recipe },
-  {
-    dataDirectory,
-    stateDirectory,
-    path,
-    env = process.env,
-    signal,
-    onOutput,
-  },
+  { dataDirectory, stateDirectory, path, env = process.env, signal, onOutput },
 ) {
   const startedAt = Date.now();
   await notifyTerminal(
@@ -186,7 +178,8 @@ export async function executeHostJob(
     return { status: "succeeded", ...verified };
   } catch (error) {
     const finishedAt = Date.now();
-    const canceled = signal?.aborted || /canceled/i.test(String(error?.message));
+    const canceled =
+      signal?.aborted || /canceled/i.test(String(error?.message));
     await notifyTerminal(
       stateDirectory,
       {

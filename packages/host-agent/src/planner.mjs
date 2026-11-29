@@ -33,9 +33,7 @@ function nodeExec(manager, binary, args) {
 }
 
 function script(manager, name) {
-  return manager === "pnpm"
-    ? ["pnpm", "run", name]
-    : ["npm", "run", name];
+  return manager === "pnpm" ? ["pnpm", "run", name] : ["npm", "run", name];
 }
 
 function install(manager) {
@@ -79,7 +77,10 @@ function addNodeChecks(steps, context, mode = "all") {
   if (scripts.typecheck)
     steps.push({ name: "typecheck", argv: script(manager, "typecheck") });
   else if (packages.typescript)
-    steps.push({ name: "typecheck", argv: nodeExec(manager, "tsc", ["--noEmit"]) });
+    steps.push({
+      name: "typecheck",
+      argv: nodeExec(manager, "tsc", ["--noEmit"]),
+    });
 
   if (scripts["format:check"])
     steps.push({ name: "prettier", argv: script(manager, "format:check") });
@@ -139,9 +140,15 @@ export function createPlan(context, recipe) {
 
   if (recipe === "typecheck") {
     if (!context.manager) throw new Error("No Node package manager detected");
-    steps.push({ name: context.manager + ":install", argv: install(context.manager) });
+    steps.push({
+      name: context.manager + ":install",
+      argv: install(context.manager),
+    });
     if (context.scripts.typecheck)
-      steps.push({ name: "typecheck", argv: script(context.manager, "typecheck") });
+      steps.push({
+        name: "typecheck",
+        argv: script(context.manager, "typecheck"),
+      });
     else if (context.packages.typescript)
       steps.push({
         name: "typecheck",
@@ -154,10 +161,16 @@ export function createPlan(context, recipe) {
   for (const tool of ["prettier", "oxlint", "oxfmt"]) {
     if (recipe !== tool) continue;
     if (!context.manager) throw new Error("No Node package manager detected");
-    steps.push({ name: context.manager + ":install", argv: install(context.manager) });
+    steps.push({
+      name: context.manager + ":install",
+      argv: install(context.manager),
+    });
     if (tool === "prettier") {
       if (context.scripts["format:check"])
-        steps.push({ name: tool, argv: script(context.manager, "format:check") });
+        steps.push({
+          name: tool,
+          argv: script(context.manager, "format:check"),
+        });
       else if (context.packages.prettier)
         steps.push({
           name: tool,
@@ -165,7 +178,10 @@ export function createPlan(context, recipe) {
         });
       else throw new Error("Prettier is not configured");
     } else if (tool === "oxlint") {
-      if (context.scripts.lint && String(context.scripts.lint).includes("oxlint"))
+      if (
+        context.scripts.lint &&
+        String(context.scripts.lint).includes("oxlint")
+      )
         steps.push({ name: tool, argv: script(context.manager, "lint") });
       else if (context.packages.oxlint)
         steps.push({
@@ -202,13 +218,15 @@ export function createPlan(context, recipe) {
   }
 
   if (recipe === "npm" || recipe === "pnpm") {
-    if (context.manager !== recipe) throw new Error(recipe + " project not detected");
+    if (context.manager !== recipe)
+      throw new Error(recipe + " project not detected");
     addNodeChecks(steps, context, "manager");
     producesBuild = Boolean(context.scripts.build);
     return { steps, producesBuild };
   }
 
-  if (!["verify", "build"].includes(recipe)) throw new Error("Unsupported recipe");
+  if (!["verify", "build"].includes(recipe))
+    throw new Error("Unsupported recipe");
   addNodeChecks(steps, context);
   if (context.cargo) cargoSteps(steps, recipe === "build");
   if (context.go) goSteps(steps, recipe === "build");

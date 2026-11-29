@@ -91,7 +91,9 @@ export async function loadProjects(filename, root) {
       branch,
       env: {
         provider: projectEnv.provider ?? "none",
-        projectId: projectEnv.projectId ? String(projectEnv.projectId) : undefined,
+        projectId: projectEnv.projectId
+          ? String(projectEnv.projectId)
+          : undefined,
         environment: projectEnv.environment
           ? String(projectEnv.environment)
           : undefined,
