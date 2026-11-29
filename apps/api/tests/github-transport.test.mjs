@@ -16,8 +16,14 @@ test("GitHub transport rejects foreign origins before fetch", async (t) => {
 });
 
 test("GitHub transport never follows redirects and preserves status", async (t) => {
-  const mock = t.mock.method(globalThis, "fetch", async () =>
-    new Response(null, { status: 302, headers: { location: "https://example.com" } }),
+  const mock = t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: "https://example.com" },
+      }),
   );
   const result = await githubFetch("https://api.github.com/repos/a/b", {
     redirect: "follow",
@@ -29,7 +35,11 @@ test("GitHub transport never follows redirects and preserves status", async (t) 
 });
 
 test("GitHub transport normalizes bodyless mutations and preserves signals", async (t) => {
-  const mock = t.mock.method(globalThis, "fetch", async () => new Response(null, { status: 204 }));
+  const mock = t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 204 }),
+  );
   const signal = new AbortController().signal;
   await githubFetch("https://api.github.com/test", { method: "POST", signal });
   const init = mock.mock.calls[0].arguments[1];
@@ -42,10 +52,16 @@ test("GitHub transport normalizes bodyless mutations and preserves signals", asy
 });
 
 test("GitHub transport preserves explicit payload and never retries mutations", async (t) => {
-  const mock = t.mock.method(globalThis, "fetch", async () => { throw new TypeError("network failure"); });
-  await assert.rejects(githubFetch("https://api.github.com/test", {
-    method: "POST", body: '{"ref":"main"}',
-  }), TypeError);
+  const mock = t.mock.method(globalThis, "fetch", async () => {
+    throw new TypeError("network failure");
+  });
+  await assert.rejects(
+    githubFetch("https://api.github.com/test", {
+      method: "POST",
+      body: '{"ref":"main"}',
+    }),
+    TypeError,
+  );
   assert.equal(mock.mock.callCount(), 1);
   assert.equal(mock.mock.calls[0].arguments[1].body, '{"ref":"main"}');
 });
