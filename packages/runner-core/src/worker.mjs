@@ -1,3 +1,4 @@
+import { classifyRunnerError } from "./diagnostics.mjs";
 import { executePreparedImage } from "./executor.mjs";
 
 export function createWorker({
@@ -43,10 +44,22 @@ export function createWorker({
               onOutput: (stream, chunk) => logs?.append(job.id, stream, chunk),
             },
           );
-        } catch {
-          result = controller.signal.aborted
-            ? { status: "canceled" }
-            : { status: "failed", reason: "execution_unconfirmed" };
+        } catch (error) {
+          if (controller.signal.aborted) {
+            result = { status: "canceled" };
+          } else {
+            const diagnostic = classifyRunnerError(error);
+            try {
+              logs?.append(
+                job.id,
+                "stderr",
+                Buffer.from(
+                  "[orb-runner] " + JSON.stringify(diagnostic) + "\n",
+                ),
+              );
+            } catch {}
+            result = { status: "failed", reason: diagnostic.code };
+          }
         }
         if (!queue.finish(job.id, result))
           throw new Error("Job completion conflict");
