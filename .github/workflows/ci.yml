@@ -16,50 +16,86 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: orb-ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.matrix.outputs.targets }}
+      any: ${{ steps.matrix.outputs.any }}
+    steps:
+      - name: Evaluate changed paths
+        id: paths
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[deploy]'))
+        uses: rodkisten/github/paths-filter@main
+        with:
+          token: ${{ github.token }}
+          config-repository: ${{ github.repository }}
+          config-ref: ${{ github.sha }}
+          config-path: .github/paths.yml
+      - name: Resolve verification matrix
+        id: matrix
+        shell: bash
+        env:
+          MATCHES: ${{ steps.paths.outputs.changes }}
+          FILTERED: ${{ steps.paths.outcome == 'success' }}
+          REQUESTED: ${{ inputs.targets || 'api,web,workspace,parser' }}
+        run: |
+          targets=$(jq -cn --arg requested "$REQUESTED" --arg matches "$MATCHES" --arg filtered "$FILTERED" '
+            ["api", "web", "workspace", "parser"] as $allowed |
+            ($requested | split(",")) as $wanted |
+            if ($wanted - $allowed | length) > 0 then error("Unknown verification target") else
+              ($allowed | map(select(. as $t | $wanted | index($t)))) |
+              if $filtered == "true" then
+                ($matches | fromjson) as $changed | map(select(. as $t | $changed | index($t)))
+              else . end
+            end')
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+          echo "any=$(jq -r 'length > 0' <<< "$targets")" >> "$GITHUB_OUTPUT"
+
   verify:
+    needs: plan
+    if: needs.plan.outputs.any == 'true'
     name: Verify · ${{ matrix.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        target: [api, web, workspace, parser]
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
     steps:
       - uses: actions/checkout@v4
-        if: contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-        if: contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
         with:
           install: ${{ matrix.target != 'parser' }}
       - name: Workspace typecheck
-        if: matrix.target == 'workspace' && contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
+        if: matrix.target == 'workspace'
         run: pnpm -r --if-present typecheck
       - name: API verification
-        if: matrix.target == 'api' && contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
+        if: matrix.target == 'api'
         run: |
           pnpm --filter @orb/api typecheck
           node --check scripts/api-deploy.mjs
           node --experimental-strip-types --test apps/api/tests/*.test.mjs
           pnpm --filter @orb/api exec wrangler deploy --dry-run --outdir ../../.wrangler-dry-run
       - name: Web verification
-        if: matrix.target == 'web' && contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
+        if: matrix.target == 'web'
         run: |
           pnpm --filter @orb/web build
           pnpm --filter @orb/web exec tsc --noEmit --strict --target ES2022 --lib ES2022,DOM worker.ts --skipLibCheck
 
       - name: Install isolated probe dependencies
-        if: matrix.target == 'parser' && contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
+        if: matrix.target == 'parser'
         run: npm install --prefix .parser-probe --no-save --ignore-scripts @actions/workflow-parser@0.3.61 web-tree-sitter@0.27.2 esbuild@0.25.12
       - name: Run official parser and WASM smoke
-        if: matrix.target == 'parser' && contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
+        if: matrix.target == 'parser'
         run: |
           mkdir -p node_modules
           ln -s ../.parser-probe/node_modules/@actions node_modules/@actions
@@ -67,7 +103,7 @@ jobs:
           .parser-probe/node_modules/.bin/esbuild scripts/workflow-parser-probe.mjs --bundle --platform=node --format=esm --banner:js='import {createRequire} from "node:module"; const require = createRequire(import.meta.url);' --external:web-tree-sitter --outfile=.parser-probe/probe.mjs
           node .parser-probe/probe.mjs
       - name: Upload verified web bundle
-        if: matrix.target == 'web' && contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
+        if: matrix.target == 'web'
         uses: actions/upload-artifact@v4
         with:
           name: orb-web-${{ github.sha }}
@@ -75,7 +111,7 @@ jobs:
           if-no-files-found: error
           retention-days: 2
       - name: Verification summary
-        if: always() && contains(format(',{0},', inputs.targets || 'api,web,workspace,parser'), format(',{0},', matrix.target))
+        if: always()
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
