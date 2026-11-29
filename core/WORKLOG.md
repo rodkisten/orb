@@ -148,3 +148,12 @@ Source: [VPS MCP handler](https://github.com/rodkisten/orb/blob/18a5db25ee0b25b3
 - Add tsx startup command.
 
 Local index deliberately unavailable; OAuth, lockfile, typecheck and deployment pending. Service requires provisioned user, checkout, pnpm and protected environment file.
+
+## 2026-11-29 — Phase 9d: SQLite journal
+
+Source HEAD: [`02bdacc58399f7c6077343fe826f6621445efa16`](https://github.com/rodkisten/orb/commit/02bdacc58399f7c6077343fe826f6621445efa16). Source contract: [commit-journal-contract.ts](https://github.com/rodkisten/orb/blob/02bdacc58399f7c6077343fe826f6621445efa16/core/github/commit-journal-contract.ts).
+
+- [vps/commit-journal.ts](../vps/commit-journal.ts): native Node SQLite, WAL, atomic claims and conditional state transitions.
+- [vps/commit-journal.test.mjs](../vps/commit-journal.test.mjs): exclusive claims and publication state test.
+
+Not wired into mutations yet; tests not executed. Local index and deployment pending.
