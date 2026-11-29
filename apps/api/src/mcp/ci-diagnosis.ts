@@ -1,3 +1,4 @@
+import { failureEvidence } from "./failure-evidence";
 import { githubFetch } from "./github-client";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -161,18 +162,25 @@ async function diagnose(
             (j) => j.conclusion === "failure" || j.conclusion === "timed_out",
           );
           const logs = await Promise.all(
-            failed.slice(0, 1).map(async (j) => {
+            failed.slice(0, 3).map(async (j) => {
               const result = await readJobLogs(
                 env,
                 repo,
                 j.id,
-                8192,
+                16384,
                 undefined,
                 signal,
+                true,
               );
+              const detail = JSON.parse(result.content[0]!.text) as { logs?: string; error?: string; truncated?: boolean; status?: number };
               return {
                 jobId: j.id,
-                result: JSON.parse(result.content[0]!.text),
+                job: j.name,
+                url: run.html_url + "/job/" + j.id,
+                failedSteps: j.steps?.filter((step) => step.conclusion === "failure"),
+                evidenceStatus: detail.error ? "unavailable" : "retrieved",
+                evidence: failureEvidence(detail.logs ?? ""),
+                result: detail,
               };
             }),
           );
@@ -189,7 +197,7 @@ async function diagnose(
             })),
             jobsTruncated: jobs.total_count > jobs.jobs.length,
             logs,
-            logsOmitted: Math.max(0, failed.length - 1),
+            logsOmitted: Math.max(0, failed.length - 3),
           };
         } catch {
           return { ...summary, error: "Job details unavailable" };
@@ -207,6 +215,7 @@ async function diagnose(
             .then((p) => p.head.sha !== head)
             .catch(() => null);
     return reply({
+      diagnosisVersion: 2,
       repository: repo,
       pr,
       head,
@@ -220,8 +229,8 @@ async function diagnose(
       workflowsOmitted: Math.max(0, unique.size - selected.length),
       scope: "latest observed run per workflow; PR runs matched by head SHA",
     });
-  } catch {
-    return reply({ error: "CI diagnosis unavailable" }, true);
+  } catch (error) {
+    return reply({ error: "CI diagnosis unavailable", repository: repo, reason: error instanceof Error && /^GitHub status \d+$/.test(error.message) ? error.message : "transport_or_decode_failure" }, true);
   }
 }
 export function registerCiDiagnosis(server: McpServer, env: McpEnv) {

@@ -11,6 +11,7 @@ export async function readJobLogs(
   maxBytes: number,
   stepNumber?: number,
   deadline?: AbortSignal,
+  tail = false,
 ) {
   const allowed = (env.ORB_CI_REPOSITORIES ?? "")
     .split(",")
@@ -51,7 +52,7 @@ export async function readJobLogs(
     )
       return reply({ error: "Unrecognized log storage host" }, true);
     // The signed URL is used once, without GitHub credentials, and is never returned.
-    const download = await fetch(url, { redirect: "error", signal });
+    const download = await fetch(url.toString(), { redirect: "manual", signal });
     if (!download.ok || !download.body)
       return reply(
         { error: "Log download failed", status: download.status },
@@ -63,9 +64,24 @@ export async function readJobLogs(
       bytes = 0,
       truncated = false;
     try {
+      let scanned = 0;
       while (true) {
         const chunk = await reader.read();
         if (chunk.done) break;
+        if (tail) {
+          scanned += chunk.value.byteLength;
+          logs += decoder.decode(chunk.value, { stream: true });
+          if (logs.length > maxBytes) {
+            logs = logs.slice(-maxBytes);
+            truncated = true;
+          }
+          bytes = Math.min(scanned, maxBytes);
+          if (scanned >= 8 * 1024 * 1024) {
+            truncated = true;
+            break;
+          }
+          continue;
+        }
         const take = Math.min(chunk.value.byteLength, maxBytes - bytes);
         logs += decoder.decode(chunk.value.subarray(0, take), {
           stream: true,
