@@ -51,10 +51,10 @@ Jobs move through:
 
 `queued → running → succeeded | failed | timed_out | canceled`
 
-The worker persists bounded binary logs with cursors, exposes authenticated status/log/cancel operations, recovers interrupted jobs as failed after startup cleanup, and prevents overlapping execution in the current single-active worker.
+The worker persists bounded binary logs with cursors, exposes authenticated status/log/cancel operations, recovers interrupted jobs as failed after startup cleanup, and runs a bounded worker pool. `ORB_RUNNER_CONCURRENCY` defaults to 2 and accepts 1 through 4 slots. Jobs for the same immutable commit share one preparation build while retaining independent execution cancellation.
 
 ## Remote edge
 
-The local HTTP service listens on loopback and is exposed through the dedicated Cloudflare Tunnel at `runner.orb.migos.club`. Cloudflare Access service authentication protects the edge, and the Runner itself requires a separate bearer token.
+The local HTTP service listens on loopback and is exposed through the dedicated Cloudflare Tunnel at `runner.orb.migos.club`. Cloudflare Access service authentication protects the edge, and the Runner itself requires a separate Bearer [REDACTED]
 
 The Orb MCP server exposes fixed tools for submit, status, logs and cancellation. Production deploy smoke tests verify both Access protection and MCP-to-Runner routing.
