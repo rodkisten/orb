@@ -1,3 +1,4 @@
+import { streamJobLogs } from "./sse.mjs";
 import { createServer } from "node:http";
 import { createHash, timingSafeEqual } from "node:crypto";
 
@@ -35,7 +36,7 @@ export function createRunnerServer({ queue, worker, logs, token }) {
         const input = JSON.parse(Buffer.concat(chunks).toString("utf8"));
         return reply(202, { id: queue.enqueue(input) });
       }
-      const match = /^\/jobs\/([a-f0-9-]{36})(?:\/(logs|cancel))?$/.exec(url.pathname);
+      const match = /^\/jobs\/([a-f0-9-]{36})(?:\/(logs|cancel|events))?$/.exec(url.pathname);
       if (!match) return reply(404, { error: "Not found" });
       const [, id, action] = match;
       const job = queue.get(id);
@@ -45,6 +46,9 @@ export function createRunnerServer({ queue, worker, logs, token }) {
         const parsed = result ? JSON.parse(result) : null;
         if (parsed) delete parsed.output;
         return reply(200, { ...metadata, result: parsed });
+      }
+      if (req.method === "GET" && action === "events") {
+        return streamJobLogs(req, res, { id, queue, logs });
       }
       if (req.method === "GET" && action === "logs") {
         return reply(200, logs.read(id, Number(url.searchParams.get("after") ?? 0), Number(url.searchParams.get("limit") ?? 32)));
