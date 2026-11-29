@@ -22,6 +22,25 @@ export async function serveDispatchMcp(
   env: McpEnv,
 ): Promise<Response> {
   const server = new McpServer({ name: "orb", version: "0.1.0" });
+  const registerTool = server.registerTool.bind(server);
+  server.registerTool = ((...args: unknown[]) => {
+    const operation = String(args[0]);
+    const handler = args[2];
+    if (typeof handler === "function") {
+      args[2] = async (...input: unknown[]) => {
+        const started = performance.now();
+        let status: number | null = null;
+        try {
+          const result = await handler(...input);
+          status = result?.isError ? 500 : 200;
+          return result;
+        } finally {
+          pulse("mcp.tool", started, status, env, operation);
+        }
+      };
+    }
+    return Reflect.apply(registerTool, server, args);
+  }) as typeof server.registerTool;
   registerRunner(server, env);
   registerHostAgent(server, env);
   registerFileIntelligence(server, env);

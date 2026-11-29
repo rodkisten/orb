@@ -12,10 +12,11 @@ export interface PulseEnvironment {
 }
 
 export function pulse(
-  stage: "mcp.transport" | "github.transport",
+  stage: "mcp.transport" | "github.transport" | "mcp.tool",
   started: number,
   status: number | null,
   env?: PulseEnvironment,
+  operation: string = stage,
 ): void {
   const durationMs = Math.max(0, performance.now() - started);
   const ok = status !== null && status >= 200 && status < 300;
@@ -23,6 +24,7 @@ export function pulse(
     JSON.stringify({
       component: "orb.pulse",
       stage,
+      operation,
       durationMs,
       status,
       ok,
@@ -32,7 +34,7 @@ export function pulse(
   try {
     env.ORB_PULSE.writeDataPoint({
       indexes: ["orb"],
-      blobs: ["orb-api", stage, ok ? "success" : "error"],
+      blobs: ["orb-api", stage, ok ? "success" : "error", operation],
       doubles: [durationMs, status ?? 0],
     });
   } catch {
