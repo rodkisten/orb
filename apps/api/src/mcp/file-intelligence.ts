@@ -29,13 +29,7 @@ type Issue = {
 };
 
 export function registerFileIntelligence(server: McpServer, env: McpEnv) {
-  server.registerTool(
-    "github_file_history",
-    {
-      description:
-        "Read file commits, co-changes, rename evidence, associated PRs and referenced issues at an immutable revision.",
-      annotations,
-      inputSchema: {
+  const inputSchema = {
         repository,
         path: z
           .string()
@@ -51,9 +45,8 @@ export function registerFileIntelligence(server: McpServer, env: McpEnv) {
         ref: z.string().min(1).max(255).optional(),
         page: z.number().int().min(1).max(1000).default(1),
         limit: z.number().int().min(1).max(5).default(3),
-      },
-    },
-    async ({ repository: repo, path, ref, page, limit }) => {
+      };
+  async function history({ repository: repo, path, ref, page, limit }: { repository: string; path: string; ref?: string; page: number; limit: number }) {
       if (!repositoryAllowed(env, repo))
         return reply({ error: "Repository unavailable" }, true);
       const token = await githubToken(env).catch(() => null);
@@ -97,8 +90,7 @@ export function registerFileIntelligence(server: McpServer, env: McpEnv) {
           ))
             references.add(Number(match[1]));
         }
-        for (const commit of history.data) {
-          collectReferences(commit.commit.message);
+        for (const commit of history.data) {          collectReferences(commit.commit.message);
           try {
             const detail = await read<Commit>("/commits/" + commit.sha, {
               per_page: "100",
@@ -198,6 +190,13 @@ export function registerFileIntelligence(server: McpServer, env: McpEnv) {
           true,
         );
       }
-    },
-  );
+
+  }
+  server.registerTool("github_file_history", { description: "Read file history and related GitHub evidence.", annotations, inputSchema }, history);
+  server.registerTool("github_file_context", { description: "Read unified file context: immutable GitHub history . Static dependency analysis is not yet connected.", annotations, inputSchema }, async (input) => {
+    const result = await history(input);
+    if (result.isError) return result;
+    const data = JSON.parse(result.content[0].text);
+    return reply({ ...data, complete: false, sections: { history: { complete: data.complete }, dependencies: { status: "not_indexed" }, tests: { status: "not_indexed" } }, warnings: [...data.warnings, "Static dependency index unavailable; history evidence only."] });
+  });
 }
