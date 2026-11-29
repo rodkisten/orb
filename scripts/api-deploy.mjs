@@ -33,7 +33,13 @@ process.env.ORB_CI_REPOSITORIES = [
 ]
   .sort()
   .join(",");
+const identityKeys = [
+  "ORB_COMMIT_AUTHOR_NAME",
+  "ORB_COMMIT_AUTHOR_EMAIL",
+  "ORB_COMMIT_COAUTHOR_EMAIL",
+];
 const workerKeys = [
+  ...identityKeys,
   "ORB_GITHUB_APP_ID",
   "ORB_GITHUB_APP_INSTALLATION_ID",
   "ORB_GITHUB_APP_PRIVATE_KEY",
@@ -49,7 +55,7 @@ const githubKeys = [
   "ORB_GITHUB_APP_INSTALLATION_ID",
   "ORB_GITHUB_APP_PRIVATE_KEY",
 ];
-const optionalKeys = new Set([...githubKeys, "ORB_CI_READ_TOKEN"]);
+const optionalKeys = new Set([...githubKeys, ...identityKeys, "ORB_CI_READ_TOKEN"]);
 const required = [
   "CLOUDFLARE_ACCOUNT_ID",
   "CLOUDFLARE_API_TOKEN",
@@ -395,6 +401,21 @@ async function deploy() {
       console.log(
         "GitHub integration requires existing App bindings or a dedicated read token; core deployment continues.",
       );
+    }
+  });
+
+  await log.step("Validate commit identities", () => {
+    const configured = identityKeys.filter((key) => process.env[key]);
+    if (configured.length === 0) {
+      console.log("Preserving existing Worker commit identity bindings.");
+      return;
+    }
+    if (configured.length !== identityKeys.length)
+      throw Error("Missing commit identity variables: " + identityKeys.filter((key) => !process.env[key]).join(", "));
+    for (const key of identityKeys) {
+      const value = process.env[key];
+      if (!value.trim() || /[\r\n<>]/.test(value) || (key.endsWith("_EMAIL") && !/^[^\s@]+@[^\s@]+$/.test(value)))
+        throw Error("Invalid commit identity variable: " + key);
     }
   });
 

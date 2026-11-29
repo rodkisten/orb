@@ -90,6 +90,9 @@ jobs:
           ORB_CI_READ_TOKEN: ${{ secrets.ORB_CI_READ_TOKEN }}
           ORB_CI_REPOSITORIES: ${{ vars.ORB_CI_REPOSITORIES }}
           ORB_GITHUB_APP_ID: ${{ vars.ORB_GITHUB_APP_ID }}
+          ORB_COMMIT_AUTHOR_NAME: ${{ vars.ORB_COMMIT_AUTHOR_NAME }}
+          ORB_COMMIT_AUTHOR_EMAIL: ${{ vars.ORB_COMMIT_AUTHOR_EMAIL }}
+          ORB_COMMIT_COAUTHOR_EMAIL: ${{ vars.ORB_COMMIT_COAUTHOR_EMAIL }}
           ORB_GITHUB_APP_INSTALLATION_ID: ${{ vars.ORB_GITHUB_APP_INSTALLATION_ID }}
           ORB_GITHUB_APP_PRIVATE_KEY: ${{ secrets.ORB_GITHUB_APP_PRIVATE_KEY }}
         run: node scripts/api-deploy.mjs
