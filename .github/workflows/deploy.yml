@@ -92,6 +92,10 @@ jobs:
           ORB_GITHUB_APP_ID: ${{ vars.ORB_GITHUB_APP_ID }}
           ORB_GITHUB_APP_INSTALLATION_ID: ${{ vars.ORB_GITHUB_APP_INSTALLATION_ID }}
           ORB_GITHUB_APP_PRIVATE_KEY: ${{ secrets.ORB_GITHUB_APP_PRIVATE_KEY }}
+          ORB_RUNNER_URL: ${{ vars.ORB_RUNNER_URL }}
+          ORB_RUNNER_TOKEN: ${{ secrets.ORB_RUNNER_TOKEN }}
+          ORB_RUNNER_ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ORB_RUNNER_ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: node scripts/api-deploy.mjs
 
   web:
