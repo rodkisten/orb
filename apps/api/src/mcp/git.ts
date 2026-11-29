@@ -43,8 +43,16 @@ export function registerGit(server: McpServer, env: McpEnv) {
         dryRun: z.boolean().optional(),
         resumePrepared: z.boolean().optional(),
         allowSafeRebase: z.boolean().optional(),
-        operationId: z.string().min(8).max(100).regex(/^[A-Za-z0-9_.-]+$/).optional(),
-        recoverCommitSha: z.string().regex(/^[a-f0-9]{40}$/).optional(),
+        operationId: z
+          .string()
+          .min(8)
+          .max(100)
+          .regex(/^[A-Za-z0-9_.-]+$/)
+          .optional(),
+        recoverCommitSha: z
+          .string()
+          .regex(/^[a-f0-9]{40}$/)
+          .optional(),
         files: z
           .array(
             z.object({
@@ -53,7 +61,16 @@ export function registerGit(server: McpServer, env: McpEnv) {
               patch: z.string().min(1).max(262144).optional(),
               delete: z.boolean().optional(),
               renameTo: z.string().min(1).max(512).optional(),
-              replacements: z.array(z.object({ search: z.string().min(1).max(65536), replacement: z.string().max(65536) })).min(1).max(50).optional(),
+              replacements: z
+                .array(
+                  z.object({
+                    search: z.string().min(1).max(65536),
+                    replacement: z.string().max(65536),
+                  }),
+                )
+                .min(1)
+                .max(50)
+                .optional(),
             }),
           )
           .min(1)
@@ -95,9 +112,24 @@ export function registerGit(server: McpServer, env: McpEnv) {
         [author.name, author.email, botEmail].some((v) => /[\r\n<>]/.test(v))
       )
         return reply({ error: "Commit identities not configured" }, true);
-      const allPaths = files.flatMap((f) => f.renameTo ? [f.path, f.renameTo] : [f.path]);
-      if (files.some((f) => Number(f.patch !== undefined) + Number(f.content !== undefined) + Number(f.delete === true) + Number(f.renameTo !== undefined) + Number(f.replacements !== undefined) !== 1))
-        return reply({ error: "Exactly one operation per file required" }, true);
+      const allPaths = files.flatMap((f) =>
+        f.renameTo ? [f.path, f.renameTo] : [f.path],
+      );
+      if (
+        files.some(
+          (f) =>
+            Number(f.patch !== undefined) +
+              Number(f.content !== undefined) +
+              Number(f.delete === true) +
+              Number(f.renameTo !== undefined) +
+              Number(f.replacements !== undefined) !==
+            1,
+        )
+      )
+        return reply(
+          { error: "Exactly one operation per file required" },
+          true,
+        );
       if (
         /^Co-authored-by:/im.test(message) ||
         new Set(allPaths).size !== allPaths.length ||
@@ -149,49 +181,149 @@ export function registerGit(server: McpServer, env: McpEnv) {
           branch.split("/").map(encodeURIComponent).join("/");
         const head = await api<{ object: { sha: string } }>(refPath);
         if (recoverCommitSha) {
-          const comparison = await api<{ status: string }>("/compare/" + recoverCommitSha + "..." + head.object.sha);
+          const comparison = await api<{ status: string }>(
+            "/compare/" + recoverCommitSha + "..." + head.object.sha,
+          );
           if (["identical", "ahead"].includes(comparison.status))
-            return reply({ sha: recoverCommitSha, recovered: true, branch, currentHeadSha: head.object.sha });
-          return reply({ error: "Publication not confirmed", commitSha: recoverCommitSha, currentHeadSha: head.object.sha, hint: "Inspect commit and branch; no mutation performed" }, true);
+            return reply({
+              sha: recoverCommitSha,
+              recovered: true,
+              branch,
+              currentHeadSha: head.object.sha,
+            });
+          return reply(
+            {
+              error: "Publication not confirmed",
+              commitSha: recoverCommitSha,
+              currentHeadSha: head.object.sha,
+              hint: "Inspect commit and branch; no mutation performed",
+            },
+            true,
+          );
         }
         const db = (env as McpEnv & { ORB_DB?: D1Database }).ORB_DB;
-        if (operationId && !dryRun && !db) return reply({ error: "Commit journal unavailable" }, true);
-        const journal = operationId && !dryRun && db ? new CommitJournal(db) : undefined;
+        if (operationId && !dryRun && !db)
+          return reply({ error: "Commit journal unavailable" }, true);
+        const journal =
+          operationId && !dryRun && db ? new CommitJournal(db) : undefined;
         const key = repo.toLowerCase() + ":" + branch + ":" + operationId;
-        const digest = journal ? await operationDigest([repo.toLowerCase(), branch, expectedHeadSha, message, files, Boolean(allowSafeRebase)]) : "";
+        const digest = journal
+          ? await operationDigest([
+              repo.toLowerCase(),
+              branch,
+              expectedHeadSha,
+              message,
+              files,
+              Boolean(allowSafeRebase),
+            ])
+          : "";
         if (journal) {
-          const existing = await db!.prepare("SELECT digest,state,commit_sha FROM commit_operations WHERE operation_key=?").bind(key).first<{digest:string;state:string;commit_sha:string|null}>();
+          const existing = await db!
+            .prepare(
+              "SELECT digest,state,commit_sha FROM commit_operations WHERE operation_key=?",
+            )
+            .bind(key)
+            .first<{
+              digest: string;
+              state: string;
+              commit_sha: string | null;
+            }>();
           if (existing) {
-            if (existing.digest !== digest) return reply({ error: "Operation ID already used with different payload" }, true);
+            if (existing.digest !== digest)
+              return reply(
+                { error: "Operation ID already used with different payload" },
+                true,
+              );
             if (existing.commit_sha) {
-              const comparison = await api<{status:string}>("/compare/" + existing.commit_sha + "..." + head.object.sha);
-              if (["identical","ahead"].includes(comparison.status)) {
-                await journal.record(key, digest, existing.commit_sha, "published");
-                return reply({ sha: existing.commit_sha, recovered: true, operationId });
+              const comparison = await api<{ status: string }>(
+                "/compare/" + existing.commit_sha + "..." + head.object.sha,
+              );
+              if (["identical", "ahead"].includes(comparison.status)) {
+                await journal.record(
+                  key,
+                  digest,
+                  existing.commit_sha,
+                  "published",
+                );
+                return reply({
+                  sha: existing.commit_sha,
+                  recovered: true,
+                  operationId,
+                });
               }
               if (resumePrepared && existing.state === "prepared") {
-                const prepared = await api<{ parents: Array<{sha:string}> }>("/git/commits/" + existing.commit_sha);
-                if (prepared.parents.length !== 1 || prepared.parents[0]?.sha !== head.object.sha)
-                  return reply({ error: "Prepared commit parent mismatch", operationId }, true);
+                const prepared = await api<{ parents: Array<{ sha: string }> }>(
+                  "/git/commits/" + existing.commit_sha,
+                );
+                if (
+                  prepared.parents.length !== 1 ||
+                  prepared.parents[0]?.sha !== head.object.sha
+                )
+                  return reply(
+                    { error: "Prepared commit parent mismatch", operationId },
+                    true,
+                  );
                 try {
-                  await api(refPath, "PATCH", { sha: existing.commit_sha, force: false });
+                  await api(refPath, "PATCH", {
+                    sha: existing.commit_sha,
+                    force: false,
+                  });
                 } catch {
-                  return reply({ error: "Resume publication unconfirmed", operationId, commitSha: existing.commit_sha }, true);
+                  return reply(
+                    {
+                      error: "Resume publication unconfirmed",
+                      operationId,
+                      commitSha: existing.commit_sha,
+                    },
+                    true,
+                  );
                 }
-                await journal.record(key, digest, existing.commit_sha, "published");
-                return reply({ sha: existing.commit_sha, resumed: true, operationId });
+                await journal.record(
+                  key,
+                  digest,
+                  existing.commit_sha,
+                  "published",
+                );
+                return reply({
+                  sha: existing.commit_sha,
+                  resumed: true,
+                  operationId,
+                });
               }
             }
-            return reply({ error: "Existing operation requires reconciliation", operationId, state: existing.state, commitSha: existing.commit_sha }, true);
+            return reply(
+              {
+                error: "Existing operation requires reconciliation",
+                operationId,
+                state: existing.state,
+                commitSha: existing.commit_sha,
+              },
+              true,
+            );
           }
         }
         const effectiveHeadSha = head.object.sha;
         const rebased = effectiveHeadSha !== expectedHeadSha;
         if (rebased && !allowSafeRebase)
-          return reply({ error: "Branch head changed", actualHeadSha: effectiveHeadSha, expectedHeadSha, retryStrategy: "Read latest files or explicitly request safe rebase" }, true);
+          return reply(
+            {
+              error: "Branch head changed",
+              actualHeadSha: effectiveHeadSha,
+              expectedHeadSha,
+              retryStrategy:
+                "Read latest files or explicitly request safe rebase",
+            },
+            true,
+          );
         if (rebased) {
-          const comparison = await api<{status:string}>("/compare/" + expectedHeadSha + "..." + effectiveHeadSha);
-          if (comparison.status !== "ahead") return reply({ error: "HEAD is not a descendant of expected HEAD" }, true);
+          const comparison = await api<{ status: string }>(
+            "/compare/" + expectedHeadSha + "..." + effectiveHeadSha,
+          );
+          if (comparison.status !== "ahead")
+            return reply(
+              { error: "HEAD is not a descendant of expected HEAD" },
+              true,
+            );
         }
         const parent = await api<{ tree: { sha: string } }>(
           "/git/commits/" + effectiveHeadSha,
@@ -211,69 +343,187 @@ export function registerGit(server: McpServer, env: McpEnv) {
           return result.tree;
         }
         const paths = new Set(allPaths);
-        if (allPaths.some((path) => path.split("/").some((_, i, parts) => i > 0 && paths.has(parts.slice(0, i).join("/")))))
+        if (
+          allPaths.some((path) =>
+            path
+              .split("/")
+              .some(
+                (_, i, parts) =>
+                  i > 0 && paths.has(parts.slice(0, i).join("/")),
+              ),
+          )
+        )
           return reply({ error: "Conflicting file paths" }, true);
-        async function lookup(path: string, root = parent.tree.sha): Promise<Entry | undefined> {
+        async function lookup(
+          path: string,
+          root = parent.tree.sha,
+        ): Promise<Entry | undefined> {
           let sha = root;
           const parts = path.split("/");
           for (let i = 0; i < parts.length; i++) {
-            const entry = (await entries(sha)).find((item) => item.path === parts[i]);
+            const entry = (await entries(sha)).find(
+              (item) => item.path === parts[i],
+            );
             if (!entry) return undefined;
             if (i === parts.length - 1) return entry;
-            if (entry.type !== "tree") throw new Error("Parent path is not a directory");
+            if (entry.type !== "tree")
+              throw new Error("Parent path is not a directory");
             sha = entry.sha;
           }
         }
         if (rebased) {
-          const original = await api<{tree:{sha:string}}>("/git/commits/" + expectedHeadSha);
+          const original = await api<{ tree: { sha: string } }>(
+            "/git/commits/" + expectedHeadSha,
+          );
           const conflicts: string[] = [];
           for (const path of allPaths) {
             try {
               const before = await lookup(path, original.tree.sha);
               const after = await lookup(path);
-              if (before?.sha !== after?.sha || before?.mode !== after?.mode || before?.type !== after?.type) conflicts.push(path);
-            } catch { conflicts.push(path); }
+              if (
+                before?.sha !== after?.sha ||
+                before?.mode !== after?.mode ||
+                before?.type !== after?.type
+              )
+                conflicts.push(path);
+            } catch {
+              conflicts.push(path);
+            }
           }
-          if (conflicts.length) return reply({ error: "Concurrent file changes", conflicts, actualHeadSha: effectiveHeadSha }, true);
+          if (conflicts.length)
+            return reply(
+              {
+                error: "Concurrent file changes",
+                conflicts,
+                actualHeadSha: effectiveHeadSha,
+              },
+              true,
+            );
         }
-        const changes: Array<{ path: string; mode: string; type: "blob"; content?: string; sha?: string | null }> = [];
+        const changes: Array<{
+          path: string;
+          mode: string;
+          type: "blob";
+          content?: string;
+          sha?: string | null;
+        }> = [];
         const plan = [];
         for (const file of files) {
           const entry = await lookup(file.path);
-          if (entry && (entry.type !== "blob" || !["100644", "100755"].includes(entry.mode)))
-            return reply({ error: "Unsupported existing file type", path: file.path }, true);
+          if (
+            entry &&
+            (entry.type !== "blob" ||
+              !["100644", "100755"].includes(entry.mode))
+          )
+            return reply(
+              { error: "Unsupported existing file type", path: file.path },
+              true,
+            );
           const mode = entry?.mode ?? "100644";
           if (file.content !== undefined) {
-            changes.push({ path: file.path, mode, type: "blob", content: file.content });
-            plan.push({ path: file.path, operation: entry ? "update" : "create" });
+            changes.push({
+              path: file.path,
+              mode,
+              type: "blob",
+              content: file.content,
+            });
+            plan.push({
+              path: file.path,
+              operation: entry ? "update" : "create",
+            });
             continue;
           }
-          if (!entry) return reply({ error: "Source file missing", path: file.path }, true);
+          if (!entry)
+            return reply(
+              { error: "Source file missing", path: file.path },
+              true,
+            );
           if (file.delete || file.renameTo) {
             if (file.renameTo) {
-              if (await lookup(file.renameTo)) return reply({ error: "Rename destination exists", path: file.renameTo }, true);
-              changes.push({ path: file.renameTo, mode, type: "blob", sha: entry.sha });
+              if (await lookup(file.renameTo))
+                return reply(
+                  { error: "Rename destination exists", path: file.renameTo },
+                  true,
+                );
+              changes.push({
+                path: file.renameTo,
+                mode,
+                type: "blob",
+                sha: entry.sha,
+              });
             }
             changes.push({ path: file.path, mode, type: "blob", sha: null });
-            plan.push({ path: file.path, operation: file.renameTo ? "rename" : "delete", destination: file.renameTo });
+            plan.push({
+              path: file.path,
+              operation: file.renameTo ? "rename" : "delete",
+              destination: file.renameTo,
+            });
             continue;
           }
-          const blob = await api<{ encoding: string; content: string; size: number }>("/git/blobs/" + entry.sha);
-          if (blob.encoding !== "base64" || blob.size > 262144) return reply({ error: "Unsupported source blob", path: file.path }, true);
-          const source = new TextDecoder("utf-8", { fatal: true } as NonNullable<ConstructorParameters<typeof TextDecoder>[1]>).decode(Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
-          if (source.includes("\0")) return reply({ error: "Binary source", path: file.path }, true);
+          const blob = await api<{
+            encoding: string;
+            content: string;
+            size: number;
+          }>("/git/blobs/" + entry.sha);
+          if (blob.encoding !== "base64" || blob.size > 262144)
+            return reply(
+              { error: "Unsupported source blob", path: file.path },
+              true,
+            );
+          const source = new TextDecoder("utf-8", {
+            fatal: true,
+          } as NonNullable<
+            ConstructorParameters<typeof TextDecoder>[1]
+          >).decode(
+            Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (c) =>
+              c.charCodeAt(0),
+            ),
+          );
+          if (source.includes("\0"))
+            return reply({ error: "Binary source", path: file.path }, true);
           let content: string;
-          try { content = file.patch !== undefined ? applyHunks(source, file.patch) : replaceUnique(source, file.replacements ?? []); }
-          catch { return reply({ error: "Patch or replacement invalid, ambiguous or too large", path: file.path }, true); }
+          try {
+            content =
+              file.patch !== undefined
+                ? applyHunks(source, file.patch)
+                : replaceUnique(source, file.replacements ?? []);
+          } catch {
+            return reply(
+              {
+                error: "Patch or replacement invalid, ambiguous or too large",
+                path: file.path,
+              },
+              true,
+            );
+          }
           changes.push({ path: file.path, mode, type: "blob", content });
-          plan.push({ path: file.path, operation: file.patch !== undefined ? "patch" : "replace", replacements: file.replacements?.length });
+          plan.push({
+            path: file.path,
+            operation: file.patch !== undefined ? "patch" : "replace",
+            replacements: file.replacements?.length,
+          });
         }
         if (new TextEncoder().encode(JSON.stringify(changes)).length > 1048576)
           return reply({ error: "Expanded payload too large" }, true);
-        if (dryRun) return reply({ dryRun: true, branch, expectedHeadSha, effectiveHeadSha, rebased, plan });
+        if (dryRun)
+          return reply({
+            dryRun: true,
+            branch,
+            expectedHeadSha,
+            effectiveHeadSha,
+            rebased,
+            plan,
+          });
         if (journal) {
           const claim = await journal.claim(key, digest);
-          if (!claim.acquired) return reply({ error: "Operation already claimed; inspect before retrying", operationId }, true);
+          if (!claim.acquired)
+            return reply(
+              {
+                error: "Operation already claimed; inspect before retrying",
+                operationId,
+              },
+              true,
+            );
         }
         const tree = await api<{ sha: string }>("/git/trees", "POST", {
           base_tree: parent.tree.sha,
@@ -334,80 +584,263 @@ export function registerGit(server: McpServer, env: McpEnv) {
       }
     },
   );
-  server.registerTool("github_commit_operation_status", {
-    description: "Read persistent commit operation status and verify whether its recorded commit is reachable from the current branch. No writes.",
-    inputSchema: { repository, branch: z.string().min(1).max(200).regex(/^[A-Za-z0-9_./-]+$/), operationId: z.string().min(8).max(100).regex(/^[A-Za-z0-9_.-]+$/) }, annotations,
-  }, async ({ repository: repo, branch, operationId }) => {
-    if (!repositoryAllowed(env, repo)) return reply({ error: "Repository unavailable" }, true);
-    const db = (env as McpEnv & { ORB_DB?: D1Database }).ORB_DB;
-    if (!db) return reply({ error: "Commit journal unavailable" }, true);
-    try {
-      const row = await db.prepare("SELECT state,commit_sha,updated_at FROM commit_operations WHERE operation_key=?").bind(repo.toLowerCase() + ":" + branch + ":" + operationId).first<{state:string;commit_sha:string|null;updated_at:number}>();
-      if (!row) return reply({ operationId, state: "not_found" });
-      const token = await githubToken(env);
-      const base = githubRepositoryUrl(repo);
-      const headers = githubHeaders(token);
-      const headResponse = await githubFetch(base + "/git/ref/heads/" + branch.split("/").map(encodeURIComponent).join("/"), { headers });
-      if (!headResponse.ok) return reply({ operationId, ...row, reachability: "unknown" });
-      const head = await headResponse.json<{object:{sha:string}}>();
-      let reachability = "unknown";
-      if (row.commit_sha) {
-        const response = await githubFetch(base + "/compare/" + row.commit_sha + "..." + head.object.sha, { headers });
-        if (response.ok) {
-          const comparison = await response.json<{status:string}>();
-          reachability = ["identical","ahead"].includes(comparison.status) ? "reachable" : "not_reachable";
+  server.registerTool(
+    "github_commit_operation_status",
+    {
+      description:
+        "Read persistent commit operation status and verify whether its recorded commit is reachable from the current branch. No writes.",
+      inputSchema: {
+        repository,
+        branch: z
+          .string()
+          .min(1)
+          .max(200)
+          .regex(/^[A-Za-z0-9_./-]+$/),
+        operationId: z
+          .string()
+          .min(8)
+          .max(100)
+          .regex(/^[A-Za-z0-9_.-]+$/),
+      },
+      annotations,
+    },
+    async ({ repository: repo, branch, operationId }) => {
+      if (!repositoryAllowed(env, repo))
+        return reply({ error: "Repository unavailable" }, true);
+      const db = (env as McpEnv & { ORB_DB?: D1Database }).ORB_DB;
+      if (!db) return reply({ error: "Commit journal unavailable" }, true);
+      try {
+        const row = await db
+          .prepare(
+            "SELECT state,commit_sha,updated_at FROM commit_operations WHERE operation_key=?",
+          )
+          .bind(repo.toLowerCase() + ":" + branch + ":" + operationId)
+          .first<{
+            state: string;
+            commit_sha: string | null;
+            updated_at: number;
+          }>();
+        if (!row) return reply({ operationId, state: "not_found" });
+        const token = await githubToken(env);
+        const base = githubRepositoryUrl(repo);
+        const headers = githubHeaders(token);
+        const headResponse = await githubFetch(
+          base +
+            "/git/ref/heads/" +
+            branch.split("/").map(encodeURIComponent).join("/"),
+          { headers },
+        );
+        if (!headResponse.ok)
+          return reply({ operationId, ...row, reachability: "unknown" });
+        const head = await headResponse.json<{ object: { sha: string } }>();
+        let reachability = "unknown";
+        if (row.commit_sha) {
+          const response = await githubFetch(
+            base + "/compare/" + row.commit_sha + "..." + head.object.sha,
+            { headers },
+          );
+          if (response.ok) {
+            const comparison = await response.json<{ status: string }>();
+            reachability = ["identical", "ahead"].includes(comparison.status)
+              ? "reachable"
+              : "not_reachable";
+          }
         }
+        return reply({
+          operationId,
+          ...row,
+          currentHeadSha: head.object.sha,
+          reachability,
+        });
+      } catch {
+        return reply(
+          { error: "Operation status unavailable", operationId },
+          true,
+        );
       }
-      return reply({ operationId, ...row, currentHeadSha: head.object.sha, reachability });
-    } catch { return reply({ error: "Operation status unavailable", operationId }, true); }
-  });
-  server.registerTool("github_commit_revert", {
-    description: "Plan or publish a conservative revert of a single-parent commit. Preserves history and rejects changes to affected paths. Dry run by default.",
-    inputSchema: { repository, branch: z.string().min(1).max(200).regex(/^[A-Za-z0-9_./-]+$/), expectedHeadSha: z.string().regex(/^[a-f0-9]{40}$/), targetSha: z.string().regex(/^[a-f0-9]{40}$/), dryRun: z.boolean().default(true), confirmRevert: z.boolean().optional(), allowDefaultBranch: z.boolean().optional() }, annotations: writeAnnotations,
-  }, async ({repository:repo, branch, expectedHeadSha, targetSha, dryRun, confirmRevert, allowDefaultBranch}) => {
-    if (!repositoryAllowed(env, repo) || githubAuthMode(env) !== "app") return reply({error:"Repository or GitHub App unavailable"}, true);
-    if (!dryRun && !confirmRevert) return reply({error:"Explicit confirmRevert required"}, true);
-    try {
-      const token = await githubToken(env);
-      const base = githubRepositoryUrl(repo), headers = githubHeaders(token), signal = githubTimeout(30000);
-      async function api<T>(path:string, method="GET", body?:unknown): Promise<T> {
-        const response = await githubFetch(base+path,{method,headers,signal,body:body===undefined?undefined:JSON.stringify(body)});
-        if (!response.ok) throw new Error("GitHub request rejected: "+response.status);
-        return response.json<T>();
+    },
+  );
+  server.registerTool(
+    "github_commit_revert",
+    {
+      description:
+        "Plan or publish a conservative revert of a single-parent commit. Preserves history and rejects changes to affected paths. Dry run by default.",
+      inputSchema: {
+        repository,
+        branch: z
+          .string()
+          .min(1)
+          .max(200)
+          .regex(/^[A-Za-z0-9_./-]+$/),
+        expectedHeadSha: z.string().regex(/^[a-f0-9]{40}$/),
+        targetSha: z.string().regex(/^[a-f0-9]{40}$/),
+        dryRun: z.boolean().default(true),
+        confirmRevert: z.boolean().optional(),
+        allowDefaultBranch: z.boolean().optional(),
+      },
+      annotations: writeAnnotations,
+    },
+    async ({
+      repository: repo,
+      branch,
+      expectedHeadSha,
+      targetSha,
+      dryRun,
+      confirmRevert,
+      allowDefaultBranch,
+    }) => {
+      if (!repositoryAllowed(env, repo) || githubAuthMode(env) !== "app")
+        return reply({ error: "Repository or GitHub App unavailable" }, true);
+      if (!dryRun && !confirmRevert)
+        return reply({ error: "Explicit confirmRevert required" }, true);
+      try {
+        const token = await githubToken(env);
+        const base = githubRepositoryUrl(repo),
+          headers = githubHeaders(token),
+          signal = githubTimeout(30000);
+        async function api<T>(
+          path: string,
+          method = "GET",
+          body?: unknown,
+        ): Promise<T> {
+          const response = await githubFetch(base + path, {
+            method,
+            headers,
+            signal,
+            body: body === undefined ? undefined : JSON.stringify(body),
+          });
+          if (!response.ok)
+            throw new Error("GitHub request rejected: " + response.status);
+          return response.json<T>();
+        }
+        const meta = await api<{ default_branch: string }>("");
+        if (!dryRun && branch === meta.default_branch && !allowDefaultBranch)
+          return reply(
+            { error: "Default branch requires explicit opt-in" },
+            true,
+          );
+        const ref =
+          "/git/refs/heads/" +
+          branch.split("/").map(encodeURIComponent).join("/");
+        const head = await api<{ object: { sha: string } }>(ref);
+        if (head.object.sha !== expectedHeadSha)
+          return reply(
+            { error: "Branch head changed", actualHeadSha: head.object.sha },
+            true,
+          );
+        const comparison = await api<{ status: string }>(
+          "/compare/" + targetSha + "..." + expectedHeadSha,
+        );
+        if (!["identical", "ahead"].includes(comparison.status))
+          return reply({ error: "Target is not in branch history" }, true);
+        type Commit = {
+          tree: { sha: string };
+          parents: Array<{ sha: string }>;
+        };
+        const target = await api<Commit>("/git/commits/" + targetSha);
+        if (target.parents.length !== 1)
+          return reply({ error: "Only single-parent commits supported" }, true);
+        const parent = await api<Commit>(
+          "/git/commits/" + target.parents[0]!.sha,
+        );
+        const current = await api<Commit>("/git/commits/" + expectedHeadSha);
+        async function tree(sha: string) {
+          const data = await api<{
+            truncated: boolean;
+            tree: Array<{
+              path: string;
+              mode: string;
+              type: string;
+              sha: string;
+            }>;
+          }>("/git/trees/" + sha + "?recursive=1");
+          if (data.truncated || data.tree.length > 20000)
+            throw new Error("Tree incomplete or too large");
+          return data.tree;
+        }
+        const [before, changed, now] = await Promise.all([
+          tree(parent.tree.sha),
+          tree(target.tree.sha),
+          tree(current.tree.sha),
+        ]);
+        const plan = planRevert(before, changed, now);
+        if (
+          plan.conflicts.length ||
+          plan.changes.length > 100 ||
+          !plan.changes.length
+        )
+          return reply(
+            {
+              error: "Revert blocked or empty",
+              conflicts: plan.conflicts.slice(0, 100),
+              changeCount: plan.changes.length,
+            },
+            true,
+          );
+        if (dryRun)
+          return reply({
+            dryRun: true,
+            targetSha,
+            expectedHeadSha,
+            changes: plan.changes,
+          });
+        const identity = env as McpEnv & {
+          ORB_COMMIT_AUTHOR_NAME?: string;
+          ORB_COMMIT_AUTHOR_EMAIL?: string;
+          ORB_COMMIT_COAUTHOR_EMAIL?: string;
+        };
+        const name = identity.ORB_COMMIT_AUTHOR_NAME,
+          email = identity.ORB_COMMIT_AUTHOR_EMAIL,
+          bot = identity.ORB_COMMIT_COAUTHOR_EMAIL;
+        if (
+          !name ||
+          !email ||
+          !bot ||
+          [name, email, bot].some((v) => /[\r\n<>]/.test(v))
+        )
+          return reply({ error: "Commit identities not configured" }, true);
+        const result = await api<{ sha: string }>("/git/trees", "POST", {
+          base_tree: current.tree.sha,
+          tree: plan.changes,
+        });
+        const commit = await api<{ sha: string }>("/git/commits", "POST", {
+          tree: result.sha,
+          parents: [expectedHeadSha],
+          author: { name, email },
+          message:
+            "revert: " +
+            targetSha +
+            "\n\nCo-authored-by: ploocky[bot] <" +
+            bot +
+            ">",
+        });
+        const latest = await api<{ object: { sha: string } }>(ref);
+        if (latest.object.sha !== expectedHeadSha)
+          return reply(
+            { error: "Branch head changed", commitSha: commit.sha },
+            true,
+          );
+        try {
+          await api(ref, "PATCH", { sha: commit.sha, force: false });
+        } catch {
+          return reply(
+            { error: "Publication unconfirmed", commitSha: commit.sha },
+            true,
+          );
+        }
+        return reply({
+          sha: commit.sha,
+          reverted: targetSha,
+          url: "https://github.com/" + repo + "/commit/" + commit.sha,
+        });
+      } catch {
+        return reply(
+          { error: "Revert unavailable; inspect branch before retrying" },
+          true,
+        );
       }
-      const meta = await api<{default_branch:string}>("");
-      if (!dryRun && branch === meta.default_branch && !allowDefaultBranch) return reply({error:"Default branch requires explicit opt-in"},true);
-      const ref = "/git/refs/heads/"+branch.split("/").map(encodeURIComponent).join("/");
-      const head = await api<{object:{sha:string}}>(ref);
-      if (head.object.sha !== expectedHeadSha) return reply({error:"Branch head changed",actualHeadSha:head.object.sha},true);
-      const comparison = await api<{status:string}>("/compare/"+targetSha+"..."+expectedHeadSha);
-      if (!["identical","ahead"].includes(comparison.status)) return reply({error:"Target is not in branch history"},true);
-      type Commit = {tree:{sha:string};parents:Array<{sha:string}>};
-      const target = await api<Commit>("/git/commits/"+targetSha);
-      if (target.parents.length !== 1) return reply({error:"Only single-parent commits supported"},true);
-      const parent = await api<Commit>("/git/commits/"+target.parents[0]!.sha);
-      const current = await api<Commit>("/git/commits/"+expectedHeadSha);
-      async function tree(sha:string) {
-        const data = await api<{truncated:boolean;tree:Array<{path:string;mode:string;type:string;sha:string}>}>("/git/trees/"+sha+"?recursive=1");
-        if (data.truncated || data.tree.length>20000) throw new Error("Tree incomplete or too large");
-        return data.tree;
-      }
-      const [before, changed, now] = await Promise.all([tree(parent.tree.sha),tree(target.tree.sha),tree(current.tree.sha)]);
-      const plan = planRevert(before,changed,now);
-      if (plan.conflicts.length || plan.changes.length>100 || !plan.changes.length) return reply({error:"Revert blocked or empty",conflicts:plan.conflicts.slice(0,100),changeCount:plan.changes.length},true);
-      if (dryRun) return reply({dryRun:true,targetSha,expectedHeadSha,changes:plan.changes});
-      const identity = env as McpEnv & {ORB_COMMIT_AUTHOR_NAME?:string;ORB_COMMIT_AUTHOR_EMAIL?:string;ORB_COMMIT_COAUTHOR_EMAIL?:string};
-      const name=identity.ORB_COMMIT_AUTHOR_NAME,email=identity.ORB_COMMIT_AUTHOR_EMAIL,bot=identity.ORB_COMMIT_COAUTHOR_EMAIL;
-      if (!name||!email||!bot||[name,email,bot].some(v=>/[\r\n<>]/.test(v))) return reply({error:"Commit identities not configured"},true);
-      const result = await api<{sha:string}>("/git/trees","POST",{base_tree:current.tree.sha,tree:plan.changes});
-      const commit = await api<{sha:string}>("/git/commits","POST",{tree:result.sha,parents:[expectedHeadSha],author:{name,email},message:"revert: "+targetSha+"\n\nCo-authored-by: ploocky[bot] <"+bot+">"});
-      const latest = await api<{object:{sha:string}}>(ref);
-      if (latest.object.sha!==expectedHeadSha) return reply({error:"Branch head changed",commitSha:commit.sha},true);
-      try { await api(ref,"PATCH",{sha:commit.sha,force:false}); }
-      catch { return reply({error:"Publication unconfirmed",commitSha:commit.sha},true); }
-      return reply({sha:commit.sha,reverted:targetSha,url:"https://github.com/"+repo+"/commit/"+commit.sha});
-    } catch { return reply({error:"Revert unavailable; inspect branch before retrying"},true); }
-  });
+    },
+  );
   server.registerTool(
     "github_git_diff",
     {
