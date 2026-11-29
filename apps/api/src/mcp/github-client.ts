@@ -34,7 +34,8 @@ export async function githubFetch(
     throw new Error("Invalid GitHub API origin");
   const method = (init.method ?? "GET").toUpperCase();
   const headers = new Headers(init.headers);
-  const bodylessMutation = ["POST", "PUT", "PATCH"].includes(method) && init.body == null;
+  const bodylessMutation =
+    ["POST", "PUT", "PATCH"].includes(method) && init.body == null;
   if (bodylessMutation) headers.set("Content-Type", "application/json");
   try {
     const response = await fetch(url.toString(), {
@@ -45,19 +46,23 @@ export async function githubFetch(
       signal: init.signal ?? githubTimeout(),
     });
     if (!response.ok)
-      console.warn(JSON.stringify({
-        component: "orb.github.transport",
-        method,
-        status: response.status,
-      }));
+      console.warn(
+        JSON.stringify({
+          component: "orb.github.transport",
+          method,
+          status: response.status,
+        }),
+      );
     return response;
   } catch (error) {
-    console.warn(JSON.stringify({
-      component: "orb.github.transport",
-      method,
-      reason: "transport_failure",
-      errorType: error instanceof Error ? error.name : "Unknown",
-    }));
+    console.warn(
+      JSON.stringify({
+        component: "orb.github.transport",
+        method,
+        reason: "transport_failure",
+        errorType: error instanceof Error ? error.name : "Unknown",
+      }),
+    );
     throw error;
   }
 }

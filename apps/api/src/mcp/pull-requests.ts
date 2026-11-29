@@ -58,12 +58,15 @@ export function registerPullRequests(server: McpServer, env: McpEnv) {
             { error: "PR closed or head changed; refresh before syncing" },
             true,
           );
-        const response = await githubFetch(base + "/pulls/" + pr + "/update-branch", {
-          method: "PUT",
-          headers,
-          signal,
-          body: JSON.stringify({ expected_head_sha: expectedHead }),
-        });
+        const response = await githubFetch(
+          base + "/pulls/" + pr + "/update-branch",
+          {
+            method: "PUT",
+            headers,
+            signal,
+            body: JSON.stringify({ expected_head_sha: expectedHead }),
+          },
+        );
         return reply(
           { accepted: response.ok, status: response.status, pr, expectedHead },
           !response.ok,
