@@ -7,7 +7,7 @@ const plan = createExecutionPlan(
   { repository: "rodkisten/orb", sha: "a".repeat(40), task: "test" },
   ["rodkisten/orb"],
 );
-test("requires pinned image and applies isolation flags", () => {
+test("requires pinned image, isolation flags, and a writable pnpm task-state root", () => {
   const args = containerArguments(
     plan,
     "orb-prepared@sha256:" + "b".repeat(64),
@@ -25,7 +25,10 @@ test("requires pinned image and applies isolation flags", () => {
   assert.ok(args.includes("PNPM_CONFIG_CACHE_DIR=/opt/pnpm-cache"));
   const shell = args[args.indexOf("-c") + 1];
   assert.match(shell, /--exclude='\.\/node_modules'/);
-  assert.match(
+  assert.match(shell, /mkdir -p \/scratch\/node_modules/);
+  assert.match(shell, /\.pnpm-task-run-state-v1/);
+  assert.match(shell, /ln -s "\$source" "\/scratch\/node_modules\/\$name"/);
+  assert.doesNotMatch(
     shell,
     /ln -s \/workspace\/node_modules \/scratch\/node_modules/,
   );
