@@ -83,3 +83,14 @@ Source: [github-auth.ts](https://github.com/rodkisten/orb/blob/e9949fb2d3e303e99
 - [auth/credentials-provider.ts](auth/credentials-provider.ts): credential loading contract for environment or secret-manager adapters.
 
 No credentials copied. Infisical implementation, jose dependency declaration, production integration and tests pending.
+
+## 2026-11-29 — Phase 7: telemetry
+
+Source HEAD: [`7af6b7ba5a9a0e21abcdcf2b75e7ec6e11043b88`](https://github.com/rodkisten/orb/commit/7af6b7ba5a9a0e21abcdcf2b75e7ec6e11043b88).
+
+Source: [pulse.ts](https://github.com/rodkisten/orb/blob/7af6b7ba5a9a0e21abcdcf2b75e7ec6e11043b88/apps/api/src/pulse.ts).
+
+- [telemetry/pulse.ts](telemetry/pulse.ts): runtime-independent sink contract, per-instance AsyncLocalStorage trace context, original stage names and timing semantics; sink failures isolated.
+- [telemetry/pulse.test.mjs](telemetry/pulse.test.mjs): nested async span correlation and sink failure isolation.
+
+Requires Node async_hooks compatibility in Worker. Analytics Engine and VPS exporters remain adapter work. Tests not executed; production imports unchanged.
