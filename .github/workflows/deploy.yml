@@ -16,6 +16,7 @@ on:
 permissions:
   contents: read
   actions: read
+  pull-requests: read
 
 concurrency:
   group: orb-production
@@ -23,16 +24,37 @@ concurrency:
 
 jobs:
   gate:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && contains(github.event.workflow_run.head_commit.message, '[deploy]'))
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.workflow_run.conclusion == 'success' && (contains(github.event.workflow_run.head_commit.message, '[deploy]') || contains(github.event.workflow_run.head_commit.message, '[deploy:api]') || contains(github.event.workflow_run.head_commit.message, '[deploy:web]')))
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ github.event.workflow_run.head_sha || github.sha }}
+      target: ${{ steps.scope.outputs.target }}
       ci_run_id: ${{ github.event.workflow_run.id }}
       ci_targets: ${{ inputs.target == 'all' && 'api,web,workspace,parser' || inputs.target }}
     steps:
-      - name: Check deployment target
+      - name: Resolve deployment scope
+        id: scope
+        env:
+          MANUAL_TARGET: ${{ inputs.target }}
+          MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
         run: |
-          echo "Deploying SHA ${{ github.event.workflow_run.head_sha || github.sha }} (targets: ${{ inputs.target || 'auto' }})"
+          target=all
+          if [[ -n "$MANUAL_TARGET" ]]; then
+            target=$MANUAL_TARGET
+          elif [[ "$MESSAGE" != *'[deploy]'* ]]; then
+            if [[ "$MESSAGE" == *'[deploy:api]'* && "$MESSAGE" != *'[deploy:web]'* ]]; then
+              target=api
+            elif [[ "$MESSAGE" == *'[deploy:web]'* && "$MESSAGE" != *'[deploy:api]'* ]]; then
+              target=web
+            fi
+          fi
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+      - name: Check deployment target
+        env:
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          TARGET: ${{ inputs.target || 'auto' }}
+        run: |
+          echo "Deploying SHA $DEPLOY_SHA (targets: $TARGET)"
 
   verify-manual:
     needs: gate
@@ -43,7 +65,7 @@ jobs:
 
   api:
     needs: [gate, verify-manual]
-    if: always() && needs.gate.result == 'success' && (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped') && inputs.target != 'web'
+    if: always() && needs.gate.result == 'success' && (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped') && needs.gate.outputs.target != 'web'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 20
@@ -74,7 +96,7 @@ jobs:
 
   web:
     needs: [gate, verify-manual, api]
-    if: always() && needs.gate.result == 'success' && (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped') && (needs.api.result == 'success' || needs.api.result == 'skipped') && inputs.target != 'api'
+    if: always() && needs.gate.result == 'success' && (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped') && (needs.api.result == 'success' || needs.api.result == 'skipped') && needs.gate.outputs.target != 'api'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 15
