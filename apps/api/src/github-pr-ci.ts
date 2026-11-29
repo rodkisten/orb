@@ -1,3 +1,4 @@
+import { githubFetch } from "./mcp/github-client";
 type GraphQLResponse<T> = {
   data?: T;
   errors?: { message: string }[];
@@ -30,7 +31,7 @@ function createGitHubGraphQLClient(token: string, userAgent = "orb-api") {
       .trim();
 
     return async (variables?: TVars) => {
-      const response = await fetch("https://api.github.com/graphql", {
+      const response = await githubFetch("https://api.github.com/graphql", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,

@@ -1,3 +1,4 @@
+import { githubFetch } from "./mcp/github-client";
 import { importPKCS8, SignJWT } from "jose";
 
 // Wrap an RSA PKCS#1 DER key in the standard PKCS#8 PrivateKeyInfo envelope.
@@ -127,7 +128,7 @@ async function requestGitHubToken(
         .setExpirationTime(now + 540)
         .sign(key);
       stage = "installation_token";
-      const response = await fetch(
+      const response = await githubFetch(
         `https://api.github.com/app/installations/${installationId}/access_tokens`,
         {
           method: "POST",

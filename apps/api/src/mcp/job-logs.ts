@@ -1,3 +1,4 @@
+import { githubFetch } from "./github-client";
 import { redactDiagnostic } from "./redaction";
 import { githubToken } from "../github-auth";
 import { githubHeaders, githubRepositoryUrl } from "./github-client";
@@ -25,7 +26,7 @@ export async function readJobLogs(
       jobId +
       (stepNumber ? "/steps/" + stepNumber : "") +
       "/logs";
-    const response = await fetch(endpoint, {
+    const response = await githubFetch(endpoint, {
       headers: githubHeaders(token, "2026-03-10", false),
       redirect: "manual",
       signal,
