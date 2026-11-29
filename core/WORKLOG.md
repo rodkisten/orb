@@ -173,3 +173,9 @@ Sources: [runner file index](https://github.com/rodkisten/orb/blob/db446ecee32ab
 Source HEAD: [`124b3293e2b392429597d4015bde2d1cba8fc0fe`](https://github.com/rodkisten/orb/commit/124b3293e2b392429597d4015bde2d1cba8fc0fe). Source: [systemd unit](https://github.com/rodkisten/orb/blob/124b3293e2b392429597d4015bde2d1cba8fc0fe/vps/deploy/orb-mcp.service).
 
 Added idempotent install-only script, private state directory and provisioning instructions. User reported green local typechecks and tests; not independently reproduced. Installer not executed. OAuth and automated Infisical injection pending.
+
+## 2026-11-29 — Phase 9f: provisioning and secret-provider launcher
+
+Source HEAD: [`93a6fccc883174651291a72ed80edfb67a606c6a`](https://github.com/rodkisten/orb/commit/93a6fccc883174651291a72ed80edfb67a606c6a). Source: [service unit](https://github.com/rodkisten/orb/blob/93a6fccc883174651291a72ed80edfb67a606c6a/vps/deploy/orb-mcp.service).
+
+Added initial clean-checkout provisioning with frozen install and validation gates, optional Infisical CLI injection, and service launcher. Existing installation refused; no activation, upgrade, OAuth or token renewal. CLI compatibility and scripts not tested on VPS.
