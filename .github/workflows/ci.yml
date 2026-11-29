@@ -75,6 +75,13 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           install: ${{ matrix.target != 'parser' }}
+      - name: Check changed file formatting
+        if: matrix.target == 'workspace' && github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          node scripts/format-changed.mjs check "$BASE_SHA" HEAD
       - name: Workspace typecheck
         if: matrix.target == 'workspace'
         run: pnpm -r --if-present typecheck

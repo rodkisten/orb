@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS workspace_plans (repository TEXT NOT NULL, workspace TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision > 0), payload TEXT NOT NULL, updated_at INTEGER NOT NULL, PRIMARY KEY(repository,workspace));

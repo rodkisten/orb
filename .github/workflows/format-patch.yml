@@ -1,0 +1,38 @@
+name: "🪐 ORB · Format patch"
+on:
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: "Base commit SHA"
+        required: true
+        type: string
+      head_sha:
+        description: "Exact commit SHA to format"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Format changed files
+        env:
+          BASE_SHA: ${{ inputs.base_sha }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$HEAD_SHA"
+          node scripts/format-changed.mjs write "$BASE_SHA" "$HEAD_SHA"
+          git diff --binary > "$RUNNER_TEMP/orb-format.patch"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orb-format-patch
+          path: ${{ runner.temp }}/orb-format.patch
+          retention-days: 2
