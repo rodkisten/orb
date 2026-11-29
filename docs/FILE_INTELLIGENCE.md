@@ -21,7 +21,9 @@ Direct imports, reverse imports, resolved test references, commits touching the 
 ## Delivery
 
 - [x] Architecture and pure relationship ranking foundation.
-- [ ] GitHub and runner adapters with bounded pagination and rename handling.
+- [x] Initial GitHub history MCP with bounded pagination, co-changes and rename evidence.
+- [x] Dependency graph traversal and test discovery foundation (parser-provided references).
+- [ ] TypeScript AST adapter, tsconfig resolution and recursive rename history.
 - [ ] API, MCP schemas and authorization checks.
 - [ ] Web explorer and Smart Commit integration.
 - [ ] Integration validation against real repositories.
