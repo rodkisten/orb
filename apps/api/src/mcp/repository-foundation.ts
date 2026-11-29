@@ -99,6 +99,45 @@ export function registerRepositoryFoundation(server: McpServer, env: McpEnv) {
       } catch(error) { return reply({error:reason(error),publication:"unconfirmed",headSha:expectedHeadSha,branch,hint:"Inspect open pull requests before retrying"},true); }
     } catch(error) { return reply({error:reason(error)},true); }
   });
+  server.registerTool("github_verify_change", {
+    description: "Inspect exact commit CI runs, failed jobs and pull request state. Does not infer success from missing checks.",
+    inputSchema: { repository, sha, pullNumber: z.number().int().positive().optional() }, annotations,
+  }, async ({repository:repo,sha,pullNumber}) => {
+    if (!repositoryAllowed(env,repo)) return reply({error:"Repository unavailable"},true);
+    try {
+      const {request}=await client(env,repo);
+      type Run={id:number;name:string;status:string;conclusion:string|null;html_url:string;head_sha:string};
+      type Job={id:number;name:string;status:string;conclusion:string|null;html_url:string;steps?:Array<{name:string;conclusion:string|null}>};
+      const data=await request<{total_count:number;workflow_runs:Run[]}>("/actions/runs?head_sha="+sha+"&per_page=30");
+      const runs=data.workflow_runs.filter(run=>run.head_sha===sha);
+      const failures=runs.filter(run=>["failure","timed_out","action_required"].includes(run.conclusion??""));
+      const jobs=await Promise.allSettled(failures.slice(0,5).map(async run=>{
+        const result=await request<{jobs:Job[]}>("/actions/runs/"+run.id+"/jobs?per_page=30");
+        return {runId:run.id,jobs:result.jobs.filter(job=>["failure","timed_out","action_required"].includes(job.conclusion??"")).map(job=>({id:job.id,name:job.name,url:job.html_url,failedSteps:job.steps?.filter(step=>step.conclusion==="failure").map(step=>step.name)}))};
+      }));
+      const pull=pullNumber?await request<Pull & {state:string;merged:boolean;mergeable:boolean|null}>("/pulls/"+pullNumber):null;
+      return reply({sha,runs:runs.map(run=>({id:run.id,name:run.name,status:run.status,conclusion:run.conclusion,url:run.html_url})),possiblyTruncated:data.total_count>30,failedJobs:jobs.map((job,i)=>job.status==="fulfilled"?job.value:{runId:failures[i]?.id,error:"Jobs unavailable"}),pull:pull?{number:pull.number,state:pull.state,merged:pull.merged,mergeable:pull.mergeable,headMatches:pull.head.sha===sha,url:pull.html_url}:null,nextAction:failures.length?"diagnose_failed_runs":runs.some(run=>run.status!=="completed")?"wait_for_checks":"review_required_checks"});
+    } catch(error) { return reply({error:reason(error)},true); }
+  });
+  server.registerTool("github_resume_change", {
+    description: "Recover branch, PR and optional commit journal context without writing or replaying mutations.",
+    inputSchema: { repository, branch, operationId:z.string().min(8).max(100).regex(/^[A-Za-z0-9_.-]+$/).optional(), expectedHeadSha:sha.optional() }, annotations,
+  }, async ({repository:repo,branch,operationId,expectedHeadSha}) => {
+    if (!repositoryAllowed(env,repo)) return reply({error:"Repository unavailable"},true);
+    try {
+      const {request}=await client(env,repo);
+      const meta=await request<{default_branch:string}>("");
+      const [owner]=repo.split("/");
+      const [head,base,pulls]=await Promise.all([request<Ref>(refPath(branch)),request<Ref>(refPath(meta.default_branch)),request<Array<Pull & {state:string;merged_at:string|null}>>("/pulls?state=all&per_page=30&head="+encodeURIComponent(owner+":"+branch))]);
+      const db=(env as McpEnv & {ORB_DB?:D1Database}).ORB_DB;
+      const journal=operationId&&db?await db.prepare("SELECT state,commit_sha,updated_at FROM commit_operations WHERE operation_key=?").bind(repo.toLowerCase()+":"+branch+":"+operationId).first<{state:string;commit_sha:string|null;updated_at:number}>():null;
+      let reachable:boolean|null=null;
+      if(journal?.commit_sha){const comparison=await request<{status:string}>("/compare/"+journal.commit_sha+"..."+head.object.sha);reachable=["identical","ahead"].includes(comparison.status);}
+      const open=pulls.filter(p=>p.state==="open");
+      const nextAction=journal&&!reachable?"reconcile_commit_operation":open.length?"verify_change":pulls.some(p=>p.merged_at)?"prepare_fresh_branch":expectedHeadSha&&expectedHeadSha!==head.object.sha?"inspect_head":"review_publication";
+      return reply({repository:repo,branch,headSha:head.object.sha,baseSha:base.object.sha,headMatches:expectedHeadSha?expectedHeadSha===head.object.sha:null,pulls:pulls.map(p=>({number:p.number,state:p.state,mergedAt:p.merged_at,url:p.html_url,sha:p.head.sha})),possiblyTruncated:pulls.length===30,journal,journalAvailable:Boolean(db),reachable,nextAction});
+    } catch(error) { return reply({error:reason(error)},true); }
+  });
   server.registerTool("github_repository_snapshot", {
     description: "Read default branch HEAD, open pull requests and recent workflow runs in one bounded call.",
     inputSchema: { repository }, annotations,
