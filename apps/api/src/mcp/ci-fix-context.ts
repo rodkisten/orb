@@ -31,3 +31,19 @@ export function sourceExcerpt(source: string, line: number) {
       .slice(0, 4000),
   };
 }
+
+export function correlateFailures(logs: Array<{
+  jobId: number;
+  evidence: Array<{ code?: string; file?: string; line?: number; message: string }>;
+}>) {
+  const groups = new Map<string, { code?: string; file?: string; line?: number; message: string; jobIds: number[] }>();
+  for (const log of logs) {
+    for (const { code, file, line, message } of log.evidence) {
+      const key = JSON.stringify([code, file, line, message]);
+      const group = groups.get(key) ?? { code, file, line, message, jobIds: [] };
+      if (!group.jobIds.includes(log.jobId)) group.jobIds.push(log.jobId);
+      groups.set(key, group);
+    }
+  }
+  return [...groups.values()].sort((a, b) => b.jobIds.length - a.jobIds.length || Number(!a.code) - Number(!b.code)).slice(0, 12);
+}
