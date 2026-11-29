@@ -293,10 +293,35 @@ export function createFileIntelligence(env: McpEnv) {
     ...inputSchema,
     depth: z.number().int().min(1).max(5).default(3),
   });
-  async function context(input: z.infer<typeof contextSchema>) {
-    const result = await history(input);
-    if (result.isError) return result;
-    const data = JSON.parse(result.content[0].text);
+  async function context(input: z.infer<typeof contextSchema>, staticOnly = false) {
+    const started = Date.now();
+    let data;
+    if (staticOnly) {
+      if (!repositoryAllowed(env, input.repository)) return reply({ error: "Repository unavailable" }, true);
+      const token = await githubToken(env).catch(() => null);
+      if (!token) return reply({ error: "GitHub credentials unavailable" }, true);
+      try {
+        const base = githubRepositoryUrl(input.repository);
+        async function readRevision(suffix: string) {
+          const response = await githubFetch(new URL(base + suffix), { headers: githubHeaders(token!), signal: AbortSignal.timeout(10000) });
+          if (!response.ok) throw new Error("GitHub HTTP " + response.status);
+          return await response.json() as { default_branch?: string; sha?: string };
+        }
+        const revision = input.ref ?? (await readRevision("")).default_branch;
+        if (!revision) throw new Error("Default branch unavailable");
+        const sha = (await readRevision("/commits/" + encodeURIComponent(revision))).sha;
+        if (!sha || !/^[a-f0-9]{40}$/.test(sha)) throw new Error("Invalid revision");
+        data = { repository: input.repository, path: input.path, sha, complete: false, warnings: [] };
+      } catch (error) {
+        return reply({ error: error instanceof Error ? error.message : "Revision unavailable" }, true);
+      }
+    } else {
+      const result = await history(input);
+      if (result.isError) return result;
+      data = JSON.parse(result.content[0].text);
+    }
+    const revisionMs = Date.now() - started;
+    const indexStarted = Date.now();
     const config = env as McpEnv & {
       ORB_RUNNER_URL?: string;
       ORB_RUNNER_TOKEN?: string;
@@ -353,8 +378,9 @@ export function createFileIntelligence(env: McpEnv) {
         ...data,
         complete: false,
         staticAnalysis: index,
+        timings: { revisionAndHistoryMs: revisionMs, indexMs: Date.now() - indexStarted, totalMs: Date.now() - started },
         sections: {
-          history: { complete: data.complete },
+          history: { complete: data.complete, status: staticOnly ? "not_requested" : "queried" },
           dependencies: { status: "indexed" },
           tests: { status: "indexed" },
         },
@@ -368,14 +394,15 @@ export function createFileIntelligence(env: McpEnv) {
     return reply({
       ...data,
       complete: false,
+      timings: { revisionAndHistoryMs: revisionMs, indexMs: Date.now() - indexStarted, totalMs: Date.now() - started },
       sections: {
-        history: { complete: data.complete },
+        history: { complete: data.complete, status: staticOnly ? "not_requested" : "queried" },
         dependencies: { status: "not_indexed" },
         tests: { status: "not_indexed" },
       },
       warnings: [
         ...data.warnings,
-        "Static dependency index unavailable; history evidence only.",
+        staticOnly ? "Static dependency index unavailable." : "Static dependency index unavailable; history evidence only.",
       ],
     });
   }
@@ -399,7 +426,7 @@ export function createFileIntelligence(env: McpEnv) {
     input: z.infer<typeof contextSchema>,
     operation: "dependencies" | "dependents" | "tests" | "related",
   ) {
-    const result = await context(input);
+    const result = await context(input, operation !== "related");
     if (result.isError) return result;
     const data = JSON.parse(result.content[0].text);
     const index = data.staticAnalysis;
@@ -428,6 +455,8 @@ export function createFileIntelligence(env: McpEnv) {
       complete: false,
       sections: data.sections,
       items,
+      timings: data.timings,
+      cacheHit: index?.cached ?? null,
       warnings: data.warnings,
     });
   }
@@ -470,7 +499,7 @@ export function registerFileIntelligence(server: McpServer, env: McpEnv) {
       annotations,
       inputSchema: service.contextSchema.shape,
     },
-    service.context,
+    (input) => service.context(input),
   );
   server.registerTool(
     "github_file_impact",
