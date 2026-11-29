@@ -1,3 +1,4 @@
+import { registerWorkspaceMemory } from "./workspace-memory";
 import { registerRepositoryFoundation } from "./repository-foundation";
 import { registerCiDiagnosis } from "./ci-diagnosis";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -22,6 +23,7 @@ export async function serveDispatchMcp(
   registerPullRequests(server, env);
   registerIssues(server, env);
   registerGit(server, env);
+  registerWorkspaceMemory(server, env);
   registerRepositoryFoundation(server, env);
   registerComments(server, env);
   registerConfiguration(server, env);
