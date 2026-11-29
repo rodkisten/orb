@@ -1,3 +1,4 @@
+import { planRevert } from "./commit-revert";
 import { CommitJournal, operationDigest } from "./commit-journal";
 import { applyHunks, replaceUnique } from "./commit-edits";
 import { githubFetch } from "./github-client";
@@ -359,6 +360,53 @@ export function registerGit(server: McpServer, env: McpEnv) {
       }
       return reply({ operationId, ...row, currentHeadSha: head.object.sha, reachability });
     } catch { return reply({ error: "Operation status unavailable", operationId }, true); }
+  });
+  server.registerTool("github_commit_revert", {
+    description: "Plan or publish a conservative revert of a single-parent commit. Preserves history and rejects changes to affected paths. Dry run by default.",
+    inputSchema: { repository, branch: z.string().min(1).max(200).regex(/^[A-Za-z0-9_./-]+$/), expectedHeadSha: z.string().regex(/^[a-f0-9]{40}$/), targetSha: z.string().regex(/^[a-f0-9]{40}$/), dryRun: z.boolean().default(true), confirmRevert: z.boolean().optional(), allowDefaultBranch: z.boolean().optional() }, annotations: writeAnnotations,
+  }, async ({repository:repo, branch, expectedHeadSha, targetSha, dryRun, confirmRevert, allowDefaultBranch}) => {
+    if (!repositoryAllowed(env, repo) || githubAuthMode(env) !== "app") return reply({error:"Repository or GitHub App unavailable"}, true);
+    if (!dryRun && !confirmRevert) return reply({error:"Explicit confirmRevert required"}, true);
+    try {
+      const token = await githubToken(env);
+      const base = githubRepositoryUrl(repo), headers = githubHeaders(token), signal = githubTimeout(30000);
+      async function api<T>(path:string, method="GET", body?:unknown): Promise<T> {
+        const response = await githubFetch(base+path,{method,headers,signal,body:body===undefined?undefined:JSON.stringify(body)});
+        if (!response.ok) throw new Error("GitHub request rejected: "+response.status);
+        return response.json<T>();
+      }
+      const meta = await api<{default_branch:string}>("");
+      if (!dryRun && branch === meta.default_branch && !allowDefaultBranch) return reply({error:"Default branch requires explicit opt-in"},true);
+      const ref = "/git/refs/heads/"+branch.split("/").map(encodeURIComponent).join("/");
+      const head = await api<{object:{sha:string}}>(ref);
+      if (head.object.sha !== expectedHeadSha) return reply({error:"Branch head changed",actualHeadSha:head.object.sha},true);
+      const comparison = await api<{status:string}>("/compare/"+targetSha+"..."+expectedHeadSha);
+      if (!["identical","ahead"].includes(comparison.status)) return reply({error:"Target is not in branch history"},true);
+      type Commit = {tree:{sha:string};parents:Array<{sha:string}>};
+      const target = await api<Commit>("/git/commits/"+targetSha);
+      if (target.parents.length !== 1) return reply({error:"Only single-parent commits supported"},true);
+      const parent = await api<Commit>("/git/commits/"+target.parents[0]!.sha);
+      const current = await api<Commit>("/git/commits/"+expectedHeadSha);
+      async function tree(sha:string) {
+        const data = await api<{truncated:boolean;tree:Array<{path:string;mode:string;type:string;sha:string}>}>("/git/trees/"+sha+"?recursive=1");
+        if (data.truncated || data.tree.length>20000) throw new Error("Tree incomplete or too large");
+        return data.tree;
+      }
+      const [before, changed, now] = await Promise.all([tree(parent.tree.sha),tree(target.tree.sha),tree(current.tree.sha)]);
+      const plan = planRevert(before,changed,now);
+      if (plan.conflicts.length || plan.changes.length>100 || !plan.changes.length) return reply({error:"Revert blocked or empty",conflicts:plan.conflicts.slice(0,100),changeCount:plan.changes.length},true);
+      if (dryRun) return reply({dryRun:true,targetSha,expectedHeadSha,changes:plan.changes});
+      const identity = env as McpEnv & {ORB_COMMIT_AUTHOR_NAME?:string;ORB_COMMIT_AUTHOR_EMAIL?:string;ORB_COMMIT_COAUTHOR_EMAIL?:string};
+      const name=identity.ORB_COMMIT_AUTHOR_NAME,email=identity.ORB_COMMIT_AUTHOR_EMAIL,bot=identity.ORB_COMMIT_COAUTHOR_EMAIL;
+      if (!name||!email||!bot||[name,email,bot].some(v=>/[\r\n<>]/.test(v))) return reply({error:"Commit identities not configured"},true);
+      const result = await api<{sha:string}>("/git/trees","POST",{base_tree:current.tree.sha,tree:plan.changes});
+      const commit = await api<{sha:string}>("/git/commits","POST",{tree:result.sha,parents:[expectedHeadSha],author:{name,email},message:"revert: "+targetSha+"\n\nCo-authored-by: ploocky[bot] <"+bot+">"});
+      const latest = await api<{object:{sha:string}}>(ref);
+      if (latest.object.sha!==expectedHeadSha) return reply({error:"Branch head changed",commitSha:commit.sha},true);
+      try { await api(ref,"PATCH",{sha:commit.sha,force:false}); }
+      catch { return reply({error:"Publication unconfirmed",commitSha:commit.sha},true); }
+      return reply({sha:commit.sha,reverted:targetSha,url:"https://github.com/"+repo+"/commit/"+commit.sha});
+    } catch { return reply({error:"Revert unavailable; inspect branch before retrying"},true); }
   });
   server.registerTool(
     "github_git_diff",
