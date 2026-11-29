@@ -20,7 +20,8 @@ export function squashMergePayload(input: {
   return {
     sha: input.sha,
     merge_method: "squash" as const,
-    commit_title: (title || "Merge pull request") + " (#" + input.prNumber + ")",
+    commit_title:
+      (title || "Merge pull request") + " (#" + input.prNumber + ")",
     commit_message: body || "Squash merge prepared by Orb.",
   };
 }

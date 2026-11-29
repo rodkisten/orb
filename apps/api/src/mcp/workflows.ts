@@ -53,13 +53,7 @@ export function registerWorkflows(server: McpServer, env: McpEnv) {
       const [owner, repo] = args.repository.split("/");
       const path = ".github/workflows/" + args.workflow;
       try {
-        const source = await workflowSource(
-          env,
-          owner!,
-          repo!,
-          path,
-          args.ref,
-        );
+        const source = await workflowSource(env, owner!, repo!, path, args.ref);
         const outcome = await dispatchWorkflow(
           env,
           { owner: owner!, repo: repo! },
