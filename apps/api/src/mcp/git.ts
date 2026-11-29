@@ -1,3 +1,4 @@
+import { githubFetch } from "./github-client";
 import { redactDiagnostic } from "./redaction";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -92,10 +93,9 @@ export function registerGit(server: McpServer, env: McpEnv) {
           method = "GET",
           body?: unknown,
         ): Promise<T> {
-          const response = await fetch(base + path, {
+          const response = await githubFetch(base + path, {
             method,
             headers,
-            redirect: "error",
             signal,
             body: body === undefined ? undefined : JSON.stringify(body),
           });
@@ -242,9 +242,8 @@ export function registerGit(server: McpServer, env: McpEnv) {
           "..." +
           encodeURIComponent(head) +
           "?per_page=1";
-        const response = await fetch(url, {
+        const response = await githubFetch(url, {
           headers: githubHeaders(token, "2022-11-28", false),
-          redirect: "error",
           signal: githubTimeout(15000),
         });
         if (!response.ok)

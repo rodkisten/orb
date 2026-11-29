@@ -1,3 +1,4 @@
+import { githubFetch } from "./github-client";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { githubAuthMode, githubToken } from "../github-auth";
@@ -43,9 +44,8 @@ export function registerComments(server: McpServer, env: McpEnv) {
         const base = githubRepositoryUrl(repo);
         const headers = githubHeaders(token, "2022-11-28", true);
         const signal = AbortSignal.timeout(20000);
-        const pr = await fetch(base + "/pulls/" + prNumber, {
+        const pr = await githubFetch(base + "/pulls/" + prNumber, {
           headers,
-          redirect: "error",
           signal,
         });
         if (!pr.ok)
@@ -60,13 +60,13 @@ export function registerComments(server: McpServer, env: McpEnv) {
           return reply({ error: "Invalid app identity" }, true);
         let complete = false;
         for (let page = 1; page <= 10; page++) {
-          const response = await fetch(
+          const response = await githubFetch(
             base +
               "/issues/" +
               prNumber +
               "/comments?per_page=100&page=" +
               page,
-            { headers, redirect: "error", signal },
+            { headers, signal },
           );
           if (!response.ok)
             return reply(
@@ -113,7 +113,7 @@ export function registerComments(server: McpServer, env: McpEnv) {
             id: existing.id,
             url: existing.html_url,
           });
-        const response = await fetch(
+        const response = await githubFetch(
           base +
             (existing
               ? "/issues/comments/" + existing.id
@@ -121,7 +121,6 @@ export function registerComments(server: McpServer, env: McpEnv) {
           {
             method: existing ? "PATCH" : "POST",
             headers,
-            redirect: "error",
             signal,
             body: JSON.stringify({ body: content }),
           },
@@ -191,9 +190,8 @@ export function registerComments(server: McpServer, env: McpEnv) {
         const url = githubRepositoryUrl(repo) + "/issues/comments/" + commentId;
         const headers = githubHeaders(token, "2022-11-28", true);
         const signal = githubTimeout(15000);
-        const current = await fetch(url, {
+        const current = await githubFetch(url, {
           headers,
-          redirect: "error",
           signal,
         });
         if (!current.ok)
@@ -227,10 +225,9 @@ export function registerComments(server: McpServer, env: McpEnv) {
             id: commentId,
             url: comment.html_url,
           });
-        const response = await fetch(url, {
+        const response = await githubFetch(url, {
           method: "PATCH",
           headers,
-          redirect: "error",
           signal,
           body: JSON.stringify({ body }),
         });

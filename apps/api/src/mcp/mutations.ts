@@ -1,3 +1,4 @@
+import { githubFetch } from "./github-client";
 import { githubAuthMode, githubToken } from "../github-auth";
 import {
   githubHeaders,
@@ -18,11 +19,10 @@ export async function mutateResource(
     return reply({ error: "GitHub App required" }, true);
   try {
     const token = await githubToken(env);
-    const response = await fetch(githubRepositoryUrl(repo) + path, {
+    const response = await githubFetch(githubRepositoryUrl(repo) + path, {
       method,
       headers: githubHeaders(token, "2022-11-28", true),
       body: JSON.stringify(body),
-      redirect: "error",
       signal: githubTimeout(15000),
     });
     if (!response.ok)

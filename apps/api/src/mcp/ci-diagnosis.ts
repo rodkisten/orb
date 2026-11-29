@@ -1,3 +1,4 @@
+import { githubFetch } from "./github-client";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { githubToken } from "../github-auth";
@@ -45,10 +46,9 @@ async function diagnose(
     const base = githubRepositoryUrl(repo);
     const headers = githubHeaders(token);
     async function get<T>(path: string): Promise<T> {
-      const response = await fetch(base + path, {
+      const response = await githubFetch(base + path, {
         headers,
         signal,
-        redirect: "error",
       });
       if (!response.ok) throw new Error("GitHub status " + response.status);
       return response.json<T>();

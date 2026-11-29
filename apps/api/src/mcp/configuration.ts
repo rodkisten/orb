@@ -1,3 +1,4 @@
+import { githubFetch } from "./github-client";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { githubAuthMode, githubToken } from "../github-auth";
@@ -49,9 +50,8 @@ export function registerConfiguration(server: McpServer, env: McpEnv) {
             kind;
       if (write && kind === "variables" && name) {
         const target = endpoint + "/" + encodeURIComponent(name);
-        const current = await fetch(target, {
+        const current = await githubFetch(target, {
           headers,
-          redirect: "error",
           signal,
         });
         if (!current.ok && current.status !== 404)
@@ -60,10 +60,9 @@ export function registerConfiguration(server: McpServer, env: McpEnv) {
             true,
           );
         await current.body?.cancel();
-        const response = await fetch(current.ok ? target : endpoint, {
+        const response = await githubFetch(current.ok ? target : endpoint, {
           method: current.ok ? "PATCH" : "POST",
           headers,
-          redirect: "error",
           signal,
           body: JSON.stringify({ name, value }),
         });
@@ -72,11 +71,10 @@ export function registerConfiguration(server: McpServer, env: McpEnv) {
           !response.ok,
         );
       }
-      const response = await fetch(
+      const response = await githubFetch(
         endpoint + "?per_page=" + pageSize + "&page=" + pageNumber,
         {
           headers,
-          redirect: "error",
           signal,
         },
       );

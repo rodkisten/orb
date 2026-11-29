@@ -23,3 +23,41 @@ export function githubRepositoryUrl(repository: string): string {
 export function githubTimeout(milliseconds = 15000): AbortSignal {
   return AbortSignal.timeout(milliseconds);
 }
+
+/** Credential-bearing requests must stay on the GitHub API origin. */
+export async function githubFetch(
+  input: string | URL,
+  init: RequestInit = {},
+): Promise<Response> {
+  const url = new URL(input);
+  if (url.origin !== "https://api.github.com" || url.username || url.password)
+    throw new Error("Invalid GitHub API origin");
+  const method = (init.method ?? "GET").toUpperCase();
+  const headers = new Headers(init.headers);
+  const bodylessMutation = ["POST", "PUT", "PATCH"].includes(method) && init.body == null;
+  if (bodylessMutation) headers.set("Content-Type", "application/json");
+  try {
+    const response = await fetch(url.toString(), {
+      ...init,
+      headers,
+      ...(bodylessMutation ? { body: "{}" } : {}),
+      redirect: "manual",
+      signal: init.signal ?? githubTimeout(),
+    });
+    if (!response.ok)
+      console.warn(JSON.stringify({
+        component: "orb.github.transport",
+        method,
+        status: response.status,
+      }));
+    return response;
+  } catch (error) {
+    console.warn(JSON.stringify({
+      component: "orb.github.transport",
+      method,
+      reason: "transport_failure",
+      errorType: error instanceof Error ? error.name : "Unknown",
+    }));
+    throw error;
+  }
+}
