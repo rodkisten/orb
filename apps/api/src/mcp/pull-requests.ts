@@ -1,3 +1,4 @@
+import { githubFetch } from "./github-client";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { githubAuthMode, githubToken } from "../github-auth";
@@ -32,9 +33,8 @@ export function registerPullRequests(server: McpServer, env: McpEnv) {
       const base = githubRepositoryUrl(repo);
       const headers = githubHeaders(token, "2022-11-28", true);
       const signal = githubTimeout(15000);
-      const request = await fetch(base + "/pulls/" + pr, {
+      const request = await githubFetch(base + "/pulls/" + pr, {
         headers,
-        redirect: "error",
         signal,
       });
       if (!request.ok)
@@ -58,13 +58,15 @@ export function registerPullRequests(server: McpServer, env: McpEnv) {
             { error: "PR closed or head changed; refresh before syncing" },
             true,
           );
-        const response = await fetch(base + "/pulls/" + pr + "/update-branch", {
-          method: "PUT",
-          headers,
-          redirect: "error",
-          signal,
-          body: JSON.stringify({ expected_head_sha: expectedHead }),
-        });
+        const response = await githubFetch(
+          base + "/pulls/" + pr + "/update-branch",
+          {
+            method: "PUT",
+            headers,
+            signal,
+            body: JSON.stringify({ expected_head_sha: expectedHead }),
+          },
+        );
         return reply(
           { accepted: response.ok, status: response.status, pr, expectedHead },
           !response.ok,
@@ -72,14 +74,12 @@ export function registerPullRequests(server: McpServer, env: McpEnv) {
       }
       const sha = encodeURIComponent(pull.head.sha);
       const [checks, statuses] = await Promise.all([
-        fetch(base + "/commits/" + sha + "/check-runs?per_page=30", {
+        githubFetch(base + "/commits/" + sha + "/check-runs?per_page=30", {
           headers,
-          redirect: "error",
           signal,
         }),
-        fetch(base + "/commits/" + sha + "/status?per_page=30", {
+        githubFetch(base + "/commits/" + sha + "/status?per_page=30", {
           headers,
-          redirect: "error",
           signal,
         }),
       ]);

@@ -1,3 +1,4 @@
+import { githubFetch } from "./mcp/github-client";
 import { importPKCS8, SignJWT } from "jose";
 
 // Wrap an RSA PKCS#1 DER key in the standard PKCS#8 PrivateKeyInfo envelope.
@@ -60,7 +61,53 @@ export function githubAuthMode(
   return env.ORB_CI_READ_TOKEN ? "token" : "unconfigured";
 }
 
+type InstallationToken = { token: string; expiresAt: number };
+
+const installationTokens = new Map<string, InstallationToken>();
+const pendingTokens = new Map<string, Promise<InstallationToken>>();
+
 export async function githubToken(env: GitHubCredentials): Promise<string> {
+  if (githubAuthMode(env) !== "app")
+    return requestGitHubToken(env).then((value) => value.token);
+  const identity = JSON.stringify([
+    env.ORB_GITHUB_APP_ID,
+    env.ORB_GITHUB_APP_INSTALLATION_ID,
+    env.ORB_GITHUB_APP_PRIVATE_KEY,
+  ]);
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(identity),
+  );
+  const key = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  const now = Date.now();
+  for (const [id, value] of installationTokens)
+    if (value.expiresAt <= now + 60_000) installationTokens.delete(id);
+  const cached = installationTokens.get(key);
+  if (cached) return cached.token;
+  const pending = pendingTokens.get(key);
+  if (pending) return (await pending).token;
+  const task = requestGitHubToken(env);
+  pendingTokens.set(key, task);
+  try {
+    const value = await task;
+    if (value.expiresAt > Date.now() + 60_000) {
+      installationTokens.set(key, value);
+      if (installationTokens.size > 32) {
+        const oldest = installationTokens.keys().next().value;
+        if (oldest !== undefined) installationTokens.delete(oldest);
+      }
+    }
+    return value.token;
+  } finally {
+    pendingTokens.delete(key);
+  }
+}
+
+async function requestGitHubToken(
+  env: GitHubCredentials,
+): Promise<InstallationToken> {
   const mode = githubAuthMode(env);
   if (mode === "app") {
     let stage = "installation_id";
@@ -81,11 +128,12 @@ export async function githubToken(env: GitHubCredentials): Promise<string> {
         .setExpirationTime(now + 540)
         .sign(key);
       stage = "installation_token";
-      const response = await fetch(
+      const response = await githubFetch(
         `https://api.github.com/app/installations/${installationId}/access_tokens`,
         {
           method: "POST",
           redirect: "manual",
+          signal: AbortSignal.timeout(15000),
           body: "{}",
           headers: {
             Authorization: `Bearer ${jwt}`,
@@ -105,10 +153,19 @@ export async function githubToken(env: GitHubCredentials): Promise<string> {
         );
       }
       stage = "installation_token_decode";
-      const result = (await response.json()) as { token?: unknown };
+      const result = (await response.json()) as {
+        token?: unknown;
+        expires_at?: unknown;
+      };
       if (typeof result.token !== "string" || !result.token)
         throw Error("Invalid GitHub installation token response");
-      return result.token;
+      return {
+        token: result.token,
+        expiresAt:
+          typeof result.expires_at === "string"
+            ? Date.parse(result.expires_at)
+            : 0,
+      };
     } catch (error) {
       const status =
         typeof error === "object" &&
@@ -147,7 +204,7 @@ export async function githubToken(env: GitHubCredentials): Promise<string> {
       throw error;
     }
   }
-  if (mode === "token") return env.ORB_CI_READ_TOKEN!;
+  if (mode === "token") return { token: env.ORB_CI_READ_TOKEN!, expiresAt: 0 };
   console.warn(
     JSON.stringify({
       component: "orb.github.auth",

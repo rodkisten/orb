@@ -1,3 +1,4 @@
+import { githubFetch } from "./github-client";
 import {
   githubHeaders,
   githubRepositoryUrl,
@@ -73,10 +74,9 @@ export function registerSecretSync(
           githubRepositoryUrl(target.repository) + "/actions/secrets";
         const headers = githubHeaders(token, "2022-11-28", true);
         const signal = githubTimeout(15000);
-        const keyResponse = await fetch(endpoint + "/public-key", {
+        const keyResponse = await githubFetch(endpoint + "/public-key", {
           headers,
           signal,
-          redirect: "error",
         });
         if (!keyResponse.ok)
           return reply(
@@ -87,13 +87,12 @@ export function registerSecretSync(
           .object({ key: z.string(), key_id: z.string() })
           .parse(await keyResponse.json());
         const encrypted_value = await sealGitHubSecret(key.key, value);
-        const response = await fetch(
+        const response = await githubFetch(
           endpoint + "/" + encodeURIComponent(target.name),
           {
             method: "PUT",
             headers,
             signal,
-            redirect: "error",
             body: JSON.stringify({ encrypted_value, key_id: key.key_id }),
           },
         );

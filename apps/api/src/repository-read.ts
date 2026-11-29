@@ -1,3 +1,4 @@
+import { githubFetch } from "./mcp/github-client";
 import { githubToken, type GitHubCredentials } from "./github-auth";
 
 type Environment = GitHubCredentials & { ORB_CI_REPOSITORIES?: string };
@@ -63,7 +64,7 @@ export async function repositoryRead(
   url.searchParams.set("page", String(page));
   url.searchParams.set("per_page", String(limit));
   if (resource === "pulls") url.searchParams.set("state", "all");
-  const response = await fetch(url, {
+  const response = await githubFetch(url, {
     headers: {
       Authorization: "Bearer " + token,
       Accept: "application/vnd.github+json",

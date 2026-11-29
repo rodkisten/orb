@@ -1,3 +1,4 @@
+import { githubFetch } from "./github-client";
 import { readJobLogs } from "./job-logs";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -157,10 +158,9 @@ export function registerWorkflows(
         url.searchParams.set("page", String(p));
         url.searchParams.set("per_page", String(n));
       }
-      const response = await fetch(url, {
+      const response = await githubFetch(url, {
         method: write ? "POST" : "GET",
         headers: githubHeaders(token, "2026-03-10", false),
-        redirect: "error",
         signal: githubTimeout(15000),
       });
       if (!response.ok)
