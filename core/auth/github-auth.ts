@@ -1,7 +1,6 @@
 import { githubFetch, type GithubTransport } from "../github/github-client";
 import { importPKCS8, SignJWT } from "jose";
 
-
 // Wrap an RSA PKCS#1 DER key in the standard PKCS#8 PrivateKeyInfo envelope.
 function normalizePrivateKey(pem: string): string {
   if (!pem.includes("BEGIN RSA PRIVATE KEY")) return pem;
@@ -72,7 +71,10 @@ export interface GithubAuthDependencies {
   observe?: (started: number, status: number | null, operation: string) => void;
 }
 
-export async function githubToken(env: GitHubCredentials, dependencies: GithubAuthDependencies): Promise<string> {
+export async function githubToken(
+  env: GitHubCredentials,
+  dependencies: GithubAuthDependencies,
+): Promise<string> {
   const started = performance.now();
   let operation = "direct";
   let status: number | null = null;

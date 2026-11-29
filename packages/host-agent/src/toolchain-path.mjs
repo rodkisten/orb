@@ -38,10 +38,7 @@ async function miseBinDirectories(home) {
   return bins.sort();
 }
 
-export async function resolveToolchainPath(
-  basePath,
-  home = "/home/rod",
-) {
+export async function resolveToolchainPath(basePath, home = "/home/rod") {
   const candidates = [
     join(home, ".local", "share", "mise", "shims"),
     ...(await miseBinDirectories(home)),

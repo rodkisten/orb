@@ -24,8 +24,14 @@ test("toolchain path discovers mise, pnpm, cargo and keeps base PATH", async () 
     const entries = value.split(":");
 
     assert.equal(entries[0], join(home, ".local/share/mise/shims"));
-    assert.ok(entries.includes(join(home, ".local/share/mise/installs/node/24.22.3/bin")));
-    assert.ok(entries.includes(join(home, ".local/share/mise/installs/go/1.25.4/bin")));
+    assert.ok(
+      entries.includes(
+        join(home, ".local/share/mise/installs/node/24.22.3/bin"),
+      ),
+    );
+    assert.ok(
+      entries.includes(join(home, ".local/share/mise/installs/go/1.25.4/bin")),
+    );
     assert.ok(entries.includes(join(home, ".local/share/pnpm")));
     assert.ok(entries.includes(join(home, ".cargo/bin")));
     assert.ok(entries.includes("/usr/bin"));

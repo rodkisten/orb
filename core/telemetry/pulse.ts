@@ -1,10 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 export type PulseStage =
-  | "mcp.transport"
-  | "github.transport"
-  | "mcp.tool"
-  | "github.auth";
+  "mcp.transport" | "github.transport" | "mcp.tool" | "github.auth";
 
 export interface PulseEvent {
   component: "orb.pulse";
