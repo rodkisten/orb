@@ -12,7 +12,12 @@ const sha = "a".repeat(40);
 const base = "node@sha256:" + "b".repeat(64);
 const plan = (commit = sha, lock = "lock") =>
   createPreparationPlan(
-    { repository, sha: commit },
+    {
+      repository,
+      sha: commit,
+      profile: "typescript",
+      packageManagerVersion: "12.22.0",
+    },
     [repository],
     base,
     Buffer.from(lock),

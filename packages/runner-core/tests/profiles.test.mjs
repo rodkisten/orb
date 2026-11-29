@@ -23,7 +23,13 @@ test("fixed language tasks and preparation profiles", () => {
     ["typescript", /pnpm install/],
   ]) {
     const plan = createPreparationPlan(
-      { ...input, profile },
+      {
+        ...input,
+        profile,
+        ...(profile === "typescript"
+          ? { packageManagerVersion: "12.22.0" }
+          : {}),
+      },
       allowed,
       "base@sha256:" + "b".repeat(64),
       Buffer.from("lock"),
