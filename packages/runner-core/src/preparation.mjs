@@ -63,11 +63,14 @@ export function preparationDockerfile(plan) {
     "# syntax=docker/dockerfile:1",
     "FROM " + plan.baseImage,
     "USER root",
-    "RUN mkdir -p /workspace /opt/cargo && chown 10001:10001 /workspace /opt/cargo",
+    "RUN mkdir -p /workspace /opt/cargo /opt/pnpm-cache && chown 10001:10001 /workspace /opt/cargo /opt/pnpm-cache",
     "WORKDIR /workspace",
     "COPY --chown=10001:10001 . .",
     ...(plan.profile === "typescript"
-      ? ["RUN npm install --global pnpm@" + plan.packageManagerVersion]
+      ? [
+          "RUN npm install --global pnpm@" + plan.packageManagerVersion,
+          "ENV PNPM_CONFIG_CACHE_DIR=/opt/pnpm-cache",
+        ]
       : []),
     "USER 10001:10001",
     "ENV HOME=/tmp",

@@ -73,7 +73,10 @@ test("typescript preparation pins the exact pnpm version into the image", () => 
     "node@sha256:" + "b".repeat(64),
     Buffer.from("lock"),
   );
-  assert.match(preparationDockerfile(plan), /npm install --global pnpm@12\.22\.0/);
+  const dockerfile = preparationDockerfile(plan);
+  assert.match(dockerfile, /npm install --global pnpm@12\.22\.0/);
+  assert.match(dockerfile, /PNPM_CONFIG_CACHE_DIR=\/opt\/pnpm-cache/);
+  assert.match(dockerfile, /mkdir -p \/workspace \/opt\/cargo \/opt\/pnpm-cache/);
   assert.throws(() =>
     createPreparationPlan(
       { repository: "rodkisten/orb", sha: "a".repeat(40), profile: "typescript" },
