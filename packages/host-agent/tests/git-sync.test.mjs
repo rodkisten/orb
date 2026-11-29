@@ -20,7 +20,11 @@ function fakeRun(outputs) {
 }
 
 test("backup ref is deterministic and namespaced", () => {
-  const ref = backupRef(project, "a".repeat(40), Date.UTC(2026, 10, 29, 20, 50, 0));
+  const ref = backupRef(
+    project,
+    "a".repeat(40),
+    Date.UTC(2026, 10, 29, 20, 50, 0),
+  );
   assert.equal(ref, "refs/orb-host/backups/orb/20261129205000-aaaaaaaaaaaa");
 });
 
@@ -37,7 +41,11 @@ test("clean behind checkout fast-forwards", async () => {
   const result = await syncProjectCheckout(project, run);
   assert.equal(result.mode, "fast-forward");
   assert.equal(result.sha, remote);
-  assert.ok(calls.some(({ argv }) => argv.join(" ") === "git merge --ff-only origin/main"));
+  assert.ok(
+    calls.some(
+      ({ argv }) => argv.join(" ") === "git merge --ff-only origin/main",
+    ),
+  );
 });
 
 test("clean divergent checkout is backed up before reset", async () => {
@@ -56,9 +64,16 @@ test("clean divergent checkout is backed up before reset", async () => {
     Date.UTC(2026, 10, 29, 20, 50, 0),
   );
   assert.equal(result.mode, "reset-with-backup");
-  assert.equal(result.backupRef, "refs/orb-host/backups/orb/20261129205000-cccccccccccc");
-  const update = calls.find(({ argv }) => argv[0] === "git" && argv[1] === "update-ref");
-  const reset = calls.find(({ argv }) => argv.join(" ") === "git reset --hard origin/main");
+  assert.equal(
+    result.backupRef,
+    "refs/orb-host/backups/orb/20261129205000-cccccccccccc",
+  );
+  const update = calls.find(
+    ({ argv }) => argv[0] === "git" && argv[1] === "update-ref",
+  );
+  const reset = calls.find(
+    ({ argv }) => argv.join(" ") === "git reset --hard origin/main",
+  );
   assert.deepEqual(update.argv, [
     "git",
     "update-ref",
@@ -69,7 +84,9 @@ test("clean divergent checkout is backed up before reset", async () => {
 });
 
 test("dirty checkout is never mutated", async () => {
-  const { run, calls } = fakeRun({ "git status --porcelain": " M package.json" });
+  const { run, calls } = fakeRun({
+    "git status --porcelain": " M package.json",
+  });
   await assert.rejects(syncProjectCheckout(project, run), /dirty/);
   assert.equal(calls.length, 1);
 });

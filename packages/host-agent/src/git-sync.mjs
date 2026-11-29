@@ -8,7 +8,10 @@ function normalizeRepositoryUrl(value) {
 }
 
 export function backupRef(project, sha, now = Date.now()) {
-  const stamp = new Date(now).toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
+  const stamp = new Date(now)
+    .toISOString()
+    .replace(/[-:.TZ]/g, "")
+    .slice(0, 14);
   return `refs/orb-host/backups/${project.name}/${stamp}-${sha.slice(0, 12)}`;
 }
 
@@ -28,7 +31,13 @@ export async function syncProjectCheckout(project, run, now = Date.now()) {
   const remoteSha = await run(["git", "rev-parse", remoteRef], true);
 
   if (localSha === remoteSha)
-    return { sha: localSha, mode: "current", backupRef: null, ahead: 0, behind: 0 };
+    return {
+      sha: localSha,
+      mode: "current",
+      backupRef: null,
+      ahead: 0,
+      behind: 0,
+    };
 
   const counts = await run(
     ["git", "rev-list", "--left-right", "--count", "HEAD..." + remoteRef],
@@ -42,11 +51,23 @@ export async function syncProjectCheckout(project, run, now = Date.now()) {
 
   if (ahead === 0) {
     await run(["git", "merge", "--ff-only", remoteRef]);
-    return { sha: remoteSha, mode: "fast-forward", backupRef: null, ahead, behind };
+    return {
+      sha: remoteSha,
+      mode: "fast-forward",
+      backupRef: null,
+      ahead,
+      behind,
+    };
   }
 
   const ref = backupRef(project, localSha, now);
   await run(["git", "update-ref", ref, localSha]);
   await run(["git", "reset", "--hard", remoteRef]);
-  return { sha: remoteSha, mode: "reset-with-backup", backupRef: ref, ahead, behind };
+  return {
+    sha: remoteSha,
+    mode: "reset-with-backup",
+    backupRef: ref,
+    ahead,
+    behind,
+  };
 }
