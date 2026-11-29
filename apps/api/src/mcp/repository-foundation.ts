@@ -172,7 +172,7 @@ export function registerRepositoryFoundation(server: McpServer, env: McpEnv) {
           if (/(?:^|\/)(?:\.env[^/]*|[^/]+\.(?:pem|key|p12))$/i.test(file.path)) return { path: file.path, error: "Sensitive path excluded" };
           const data = await request<{ type: string; encoding: string; size: number; content: string }>("/contents/" + file.path.split("/").map(encodeURIComponent).join("/") + "?ref=" + sha);
           if (data.type !== "file" || data.encoding !== "base64" || data.size > 262144) return { path: file.path, error: "Unsupported file" };
-          const source = new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(atob(data.content.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+          const source = new TextDecoder("utf-8", { fatal: true } as NonNullable<ConstructorParameters<typeof TextDecoder>[1]>).decode(Uint8Array.from(atob(data.content.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
           if (source.includes("\0")) return { path: file.path, error: "Binary file" };
           const lines = redactDiagnostic(source, [token]).split(/\r?\n/);
           const excerpt = lines.slice(file.startLine - 1, file.startLine - 1 + file.lineCount).join("\n");
@@ -250,7 +250,7 @@ export function registerRepositoryFoundation(server: McpServer, env: McpEnv) {
         try {
           const blob = await request<{ encoding: string; content: string }>("/git/blobs/" + item.sha);
           if (blob.encoding !== "base64") return { path: item.path, error: "Unsupported encoding", matches: [] };
-          const source = new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+          const source = new TextDecoder("utf-8", { fatal: true } as NonNullable<ConstructorParameters<typeof TextDecoder>[1]>).decode(Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
           if (source.includes("\0")) return { path: item.path, error: "Binary file", matches: [] };
           const matches = searchLines(redactDiagnostic(source, [token]), query, caseSensitive, 5);
           return { path: item.path, matches, possiblyTruncated: matches.length === 5 };

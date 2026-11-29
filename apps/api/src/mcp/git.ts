@@ -260,7 +260,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
           }
           const blob = await api<{ encoding: string; content: string; size: number }>("/git/blobs/" + entry.sha);
           if (blob.encoding !== "base64" || blob.size > 262144) return reply({ error: "Unsupported source blob", path: file.path }, true);
-          const source = new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+          const source = new TextDecoder("utf-8", { fatal: true } as NonNullable<ConstructorParameters<typeof TextDecoder>[1]>).decode(Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
           if (source.includes("\0")) return reply({ error: "Binary source", path: file.path }, true);
           let content: string;
           try { content = file.patch !== undefined ? applyHunks(source, file.patch) : replaceUnique(source, file.replacements ?? []); }
