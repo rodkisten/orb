@@ -1,3 +1,6 @@
+import { dockerEnvironment } from "./docker-env.mjs";
+import { executePreparedImage } from "./executor.mjs";
+import { stat } from "node:fs/promises";
 import { mkdir, open, unlink } from "node:fs/promises";
 import { join, isAbsolute } from "node:path";
 import { openQueue } from "./queue.mjs";
@@ -22,9 +25,15 @@ export function readConfig(env) {
 
 export async function startService(env = process.env) {
   const config = readConfig(env);
+  const dockerHost = env.ORB_RUNNER_DOCKER_HOST;
+  const dockerConfig = env.ORB_RUNNER_DOCKER_CONFIG;
+  if (!dockerHost || !dockerConfig) throw new Error("Dedicated Docker configuration required");
+  dockerEnvironment({ dockerHost, dockerConfig });
+  const socket = await stat(dockerHost.slice("unix://".length));
+  if (!socket.isSocket() || socket.uid !== process.getuid()) throw new Error("Runner must own its rootless Docker socket");
   const checkout = createGitCheckout({ allowedRepositories: config.repositories, token: env.ORB_RUNNER_GIT_TOKEN });
-  const build = createBuildkitAdapter({ builder: env.ORB_RUNNER_BUILDER ?? "", registryPrefix: env.ORB_RUNNER_REGISTRY ?? "", dockerConfig: env.ORB_RUNNER_DOCKER_CONFIG });
-  const ensureImage = createImagePuller({ dockerConfig: env.ORB_RUNNER_DOCKER_CONFIG });
+  const build = createBuildkitAdapter({ builder: env.ORB_RUNNER_BUILDER ?? "", registryPrefix: env.ORB_RUNNER_REGISTRY ?? "", dockerConfig, dockerHost });
+  const ensureImage = createImagePuller({ dockerConfig, dockerHost });
   if (!/^[a-z0-9][a-z0-9./:_-]*@sha256:[a-f0-9]{64}$/.test(env.ORB_RUNNER_BASE_IMAGE ?? ""))
     throw new Error("Digest-pinned base image required");
   const baseImages = { typescript: env.ORB_RUNNER_BASE_IMAGE, rust: env.ORB_RUNNER_RUST_IMAGE, python: env.ORB_RUNNER_PYTHON_IMAGE, npm: env.ORB_RUNNER_NPM_IMAGE ?? env.ORB_RUNNER_BASE_IMAGE };
@@ -61,6 +70,7 @@ export async function startService(env = process.env) {
     resources.push(images);
     // Interrupted jobs require explicit operator recovery after orphan cleanup.
     worker = createWorker({ queue, logs, images, allowedRepositories: config.repositories, ensureImage,
+      execute: (input, options) => executePreparedImage(input, { ...options, dockerHost, dockerConfig }),
       prepare: (input, signal) => prepareCommit(input, { checkout, build, registry: images, allowedRepositories: config.repositories, baseImages, signal }),
     });
     server = createRunnerServer({ queue, worker, logs, token: config.token });

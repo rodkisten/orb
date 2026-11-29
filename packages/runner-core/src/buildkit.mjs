@@ -1,3 +1,4 @@
+import { dockerEnvironment } from "./docker-env.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
@@ -15,7 +16,7 @@ export function buildArguments({ builder, image, dockerfile, metadata, context }
 }
 
 // Run on a dedicated trusted builder with preconfigured registry authentication.
-export function createBuildkitAdapter({ builder, registryPrefix, dockerConfig }) {
+export function createBuildkitAdapter({ builder, registryPrefix, dockerConfig, dockerHost }) {
   if (!/^[a-zA-Z0-9_-]+$/.test(builder) ||
       !/^[a-z0-9][a-z0-9./:_-]*$/.test(registryPrefix) ||
       !dockerConfig?.startsWith("/"))
@@ -34,7 +35,7 @@ export function createBuildkitAdapter({ builder, registryPrefix, dockerConfig })
       await exec("/usr/bin/docker", buildArguments({
         builder, image: repository + ":" + plan.sha, dockerfile: file, metadata, context,
       }), {
-        env: { PATH: "/usr/bin:/bin", DOCKER_CONFIG: dockerConfig },
+        env: dockerEnvironment({ dockerHost, dockerConfig }),
         signal, timeout: 600000, maxBuffer: 4 * 1024 * 1024,
       });
       const result = JSON.parse(await readFile(metadata, "utf8"));

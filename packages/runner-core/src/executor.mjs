@@ -1,3 +1,4 @@
+import { dockerEnvironment } from "./docker-env.mjs";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createExecutionPlan } from "./index.mjs";
@@ -30,7 +31,7 @@ export async function executePreparedImage(input, options) {
   const name = "orb-run-" + randomUUID();
   const args = containerArguments(plan, image, name);
   if (options.signal?.aborted) return { status: "canceled", output: "" };
-  const env = { PATH: "/usr/bin:/bin" };
+  const env = dockerEnvironment(options);
   const child = spawn("/usr/bin/docker", args, { env, stdio: ["ignore", "pipe", "pipe"] });
   const chunks = [];
   let bytes = 0;
