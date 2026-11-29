@@ -3,6 +3,7 @@ packages:
   - packages/*
   - core
   - mcp
+  - vps
 
 allowBuilds:
   esbuild: true

@@ -114,3 +114,14 @@ Source HEAD: [`e6385f782349ff0bfa3a5a7496b424105046cff4`](https://github.com/rod
 - [pnpm-workspace.yaml](https://github.com/rodkisten/orb/blob/e6385f782349ff0bfa3a5a7496b424105046cff4/pnpm-workspace.yaml): add core and mcp packages, manifests and typecheck configurations.
 
 Lockfile regeneration, formatting and typecheck required before deployment. Runtime service migration remains pending.
+
+## 2026-11-29 — Phase 9a: VPS composition root
+
+Source HEAD: [`e8a59f4ffb2a231d4846cd2fa4a38225829a3905`](https://github.com/rodkisten/orb/commit/e8a59f4ffb2a231d4846cd2fa4a38225829a3905).
+
+Sources: [core auth](https://github.com/rodkisten/orb/blob/e8a59f4ffb2a231d4846cd2fa4a38225829a3905/core/auth/github-auth.ts), [file intelligence](https://github.com/rodkisten/orb/blob/e8a59f4ffb2a231d4846cd2fa4a38225829a3905/core/file-intelligence/service.ts), [Worker runtime](https://github.com/rodkisten/orb/blob/e8a59f4ffb2a231d4846cd2fa4a38225829a3905/mcp/runtime.ts).
+
+- [vps/runtime.ts](../vps/runtime.ts): persistent runtime composition, environment credential provider, injectable index and JSON telemetry sink.
+- Workspace manifest and TypeScript configuration added.
+
+Previous runner typecheck failed at image preparation (build_failed), before compiler execution. Lockfile, tests, listener, authorization and local index implementation pending. No deployment.
