@@ -24,7 +24,8 @@ Direct imports, reverse imports, resolved test references, commits touching the 
 - [x] Initial GitHub history MCP with bounded pagination, co-changes and rename evidence.
 - [x] Dependency graph traversal and test discovery foundation (parser-provided references).
 - [x] Injectable TypeScript AST extraction and source-to-context analysis.
-- [ ] Compiler-accurate tsconfig resolution, runner integration and recursive rename history.
+- [x] TypeScript module resolution using supplied virtual files and nearest tsconfig (including local extends).
+- [ ] Runner integration, repository indexing, cache and recursive rename history.
 - [ ] API, MCP schemas and authorization checks.
 - [ ] Web explorer and Smart Commit integration.
 - [ ] Integration validation against real repositories.
