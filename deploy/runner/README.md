@@ -11,3 +11,12 @@ Use a dedicated VM or isolated Docker daemon for repository execution. Do not gr
 7. Synchronize the local bearer token to the GitHub production secret `ORB_RUNNER_TOKEN`, deploy the API, then validate a real job for each language before enabling production use. Use deploy/runner/control.sh for submit, status, logs, watch and cancellation.
 
 Python requires hashed wheel dependencies including pytest/ruff where needed. Rust requires a Cargo.lock. Node supports npm and pnpm lockfiles. Repository Dockerfile builds are not enabled yet.
+
+## Production edge
+
+- Tunnel: `orb-runner-vps`
+- Hostname: `runner.orb.migos.club`
+- Origin: `http://127.0.0.1:8789`
+- Access: service-auth only
+- Expected anonymous response: HTTP `403`
+- Expected authenticated Runner probe: Access-only `401`, Access + Runner bearer `404` for a nonexistent job
