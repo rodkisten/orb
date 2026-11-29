@@ -94,3 +94,14 @@ Source: [pulse.ts](https://github.com/rodkisten/orb/blob/7af6b7ba5a9a0e21abcdcf2
 - [telemetry/pulse.test.mjs](telemetry/pulse.test.mjs): nested async span correlation and sink failure isolation.
 
 Requires Node async_hooks compatibility in Worker. Analytics Engine and VPS exporters remain adapter work. Tests not executed; production imports unchanged.
+
+## 2026-11-29 — Phase 8a: Cloudflare composition root
+
+Source HEAD: [`e7a40e8aa2e758e7ceaadd89e33188477cdb31e0`](https://github.com/rodkisten/orb/commit/e7a40e8aa2e758e7ceaadd89e33188477cdb31e0).
+
+Sources: [pulse.ts](https://github.com/rodkisten/orb/blob/e7a40e8aa2e758e7ceaadd89e33188477cdb31e0/apps/api/src/pulse.ts), [server.ts](https://github.com/rodkisten/orb/blob/e7a40e8aa2e758e7ceaadd89e33188477cdb31e0/apps/api/src/mcp/server.ts), [file-intelligence.ts](https://github.com/rodkisten/orb/blob/e7a40e8aa2e758e7ceaadd89e33188477cdb31e0/apps/api/src/mcp/file-intelligence.ts).
+
+- [mcp/runtime.ts](../mcp/runtime.ts): compose core auth, transport, telemetry and file intelligence with Worker bindings.
+- [mcp/pulse-sink.ts](../mcp/pulse-sink.ts): preserve Analytics Engine event layout.
+
+Staging only; production entrypoint, workspace dependency resolution and remaining MCP registration pending. No deployment or tests executed.
