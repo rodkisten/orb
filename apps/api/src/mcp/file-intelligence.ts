@@ -95,20 +95,36 @@ export function createFileIntelligence(env: McpEnv) {
       const renames: { commit: string; from: string; to: string }[] = [];
       const pulls = new Map<number, Pull>();
       const pullCommits = new Map<number, Set<string>>();
-      const references = new Map<number, Map<string, { kind: "commit" | "pull_request"; source: string; reference: string }>>();
-      function collectReferences(message: string, kind: "commit" | "pull_request", source: string) {
+      const references = new Map<
+        number,
+        Map<
+          string,
+          { kind: "commit" | "pull_request"; source: string; reference: string }
+        >
+      >();
+      function collectReferences(
+        message: string,
+        kind: "commit" | "pull_request",
+        source: string,
+      ) {
         for (const match of message.matchAll(
           /(?:^|\s)(?:fix(?:es|ed)?|clos(?:e|es|ed)|resolv(?:e|es|ed))\s+#(\d+)\b/gi,
-        ))
-          {
-            const number = Number(match[1]);
-            if (!Number.isSafeInteger(number) || number < 1) continue;
-            const evidence = references.get(number) ?? new Map();
-            evidence.set(kind + ":" + source, { kind, source, reference: match[0].trim() });
-            references.set(number, evidence);
-          }
+        )) {
+          const number = Number(match[1]);
+          if (!Number.isSafeInteger(number) || number < 1) continue;
+          const evidence = references.get(number) ?? new Map();
+          evidence.set(kind + ":" + source, {
+            kind,
+            source,
+            reference: match[0].trim(),
+          });
+          references.set(number, evidence);
+        }
       }
-      const queue = history.data.map(commit => ({ commit, historicalPath: path }));
+      const queue = history.data.map((commit) => ({
+        commit,
+        historicalPath: path,
+      }));
       const seen = new Set<string>();
       const visitedNames = new Set<string>();
       const processed: { commit: Commit; historicalPath: string }[] = [];
@@ -116,7 +132,10 @@ export function createFileIntelligence(env: McpEnv) {
       for (const { commit, historicalPath } of queue) {
         const key = commit.sha + ":" + historicalPath;
         if (seen.has(key)) continue;
-        if (processed.length >= 15) { warnings.push("Rename history commit budget reached"); break; }
+        if (processed.length >= 15) {
+          warnings.push("Rename history commit budget reached");
+          break;
+        }
         seen.add(key);
         processed.push({ commit, historicalPath });
         collectReferences(commit.commit.message, "commit", commit.sha);
@@ -128,19 +147,49 @@ export function createFileIntelligence(env: McpEnv) {
             warnings.push("Commit files truncated: " + commit.sha);
           for (const file of detail.data.files ?? []) {
             if (file.filename === historicalPath && file.previous_filename) {
-              renames.push({ commit: commit.sha, from: file.previous_filename, to: historicalPath });
+              renames.push({
+                commit: commit.sha,
+                from: file.previous_filename,
+                to: historicalPath,
+              });
               const parent = detail.data.parents?.[0]?.sha;
               const nameKey = parent + ":" + file.previous_filename;
               if (parent && renameHops < 3 && !visitedNames.has(nameKey)) {
                 visitedNames.add(nameKey);
                 renameHops++;
                 try {
-                  const older = await read<Commit[]>("/commits", { sha: parent, path: file.previous_filename, per_page: String(limit), page: "1" });
-                  queue.push(...older.data.map(commit => ({ commit, historicalPath: file.previous_filename! })));
-                  if (older.more) warnings.push("Earlier name history truncated: " + file.previous_filename);
-                } catch { warnings.push("Earlier name history unavailable: " + file.previous_filename); }
-              } else warnings.push("Rename traversal bounded or parent unavailable: " + historicalPath);
-              if ((detail.data.parents?.length ?? 0) > 1) warnings.push("Rename traversal uses first parent: " + commit.sha);
+                  const older = await read<Commit[]>("/commits", {
+                    sha: parent,
+                    path: file.previous_filename,
+                    per_page: String(limit),
+                    page: "1",
+                  });
+                  queue.push(
+                    ...older.data.map((commit) => ({
+                      commit,
+                      historicalPath: file.previous_filename!,
+                    })),
+                  );
+                  if (older.more)
+                    warnings.push(
+                      "Earlier name history truncated: " +
+                        file.previous_filename,
+                    );
+                } catch {
+                  warnings.push(
+                    "Earlier name history unavailable: " +
+                      file.previous_filename,
+                  );
+                }
+              } else
+                warnings.push(
+                  "Rename traversal bounded or parent unavailable: " +
+                    historicalPath,
+                );
+              if ((detail.data.parents?.length ?? 0) > 1)
+                warnings.push(
+                  "Rename traversal uses first parent: " + commit.sha,
+                );
             }
             if (file.filename !== historicalPath) {
               const commits = changes.get(file.filename) ?? new Set<string>();
@@ -163,7 +212,11 @@ export function createFileIntelligence(env: McpEnv) {
             const commits = pullCommits.get(pull.number) ?? new Set<string>();
             commits.add(commit.sha);
             pullCommits.set(pull.number, commits);
-            collectReferences(pull.body ?? "", "pull_request", String(pull.number));
+            collectReferences(
+              pull.body ?? "",
+              "pull_request",
+              String(pull.number),
+            );
           }
         } catch {
           warnings.push("Associated PRs unavailable: " + commit.sha);
@@ -185,7 +238,8 @@ export function createFileIntelligence(env: McpEnv) {
           warnings.push("Issue unavailable: #" + number);
         }
       }
-      if (renames.length && page > 1) warnings.push("Rename history is scoped to the requested page");
+      if (renames.length && page > 1)
+        warnings.push("Rename history is scoped to the requested page");
       return reply({
         repository: repo,
         path,

@@ -19,7 +19,20 @@ on:
       host_recipe:
         description: Trusted Host Agent recipe
         type: choice
-        options: [update, verify, build, typecheck, prettier, oxlint, oxfmt, cargo, go, npm, pnpm]
+        options:
+          [
+            update,
+            verify,
+            build,
+            typecheck,
+            prettier,
+            oxlint,
+            oxfmt,
+            cargo,
+            go,
+            npm,
+            pnpm,
+          ]
         default: build
 
 permissions:

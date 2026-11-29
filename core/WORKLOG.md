@@ -44,12 +44,12 @@ Validation: compared registration order against source; test added but not execu
 
 Source HEAD: [`5a115319c8b99966994567f2eec04f01d97aa45a`](https://github.com/rodkisten/orb/commit/5a115319c8b99966994567f2eec04f01d97aa45a).
 
-| Original | Destination |
-| --- | --- |
-| [code-search.ts](https://github.com/rodkisten/orb/blob/5a115319c8b99966994567f2eec04f01d97aa45a/apps/api/src/mcp/code-search.ts) | [github/code-search.ts](github/code-search.ts) |
-| [commit-edits.ts](https://github.com/rodkisten/orb/blob/5a115319c8b99966994567f2eec04f01d97aa45a/apps/api/src/mcp/commit-edits.ts) | [github/commit-edits.ts](github/commit-edits.ts) |
-| [failure-evidence.ts](https://github.com/rodkisten/orb/blob/5a115319c8b99966994567f2eec04f01d97aa45a/apps/api/src/mcp/failure-evidence.ts) | [github/failure-evidence.ts](github/failure-evidence.ts) |
-| [commit-revert.ts](https://github.com/rodkisten/orb/blob/5a115319c8b99966994567f2eec04f01d97aa45a/apps/api/src/mcp/commit-revert.ts) | [github/commit-revert.ts](github/commit-revert.ts) |
-| [commit-journal.ts](https://github.com/rodkisten/orb/blob/5a115319c8b99966994567f2eec04f01d97aa45a/apps/api/src/mcp/commit-journal.ts) | [github/commit-journal-contract.ts](github/commit-journal-contract.ts) (interface only) |
+| Original                                                                                                                                   | Destination                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| [code-search.ts](https://github.com/rodkisten/orb/blob/5a115319c8b99966994567f2eec04f01d97aa45a/apps/api/src/mcp/code-search.ts)           | [github/code-search.ts](github/code-search.ts)                                          |
+| [commit-edits.ts](https://github.com/rodkisten/orb/blob/5a115319c8b99966994567f2eec04f01d97aa45a/apps/api/src/mcp/commit-edits.ts)         | [github/commit-edits.ts](github/commit-edits.ts)                                        |
+| [failure-evidence.ts](https://github.com/rodkisten/orb/blob/5a115319c8b99966994567f2eec04f01d97aa45a/apps/api/src/mcp/failure-evidence.ts) | [github/failure-evidence.ts](github/failure-evidence.ts)                                |
+| [commit-revert.ts](https://github.com/rodkisten/orb/blob/5a115319c8b99966994567f2eec04f01d97aa45a/apps/api/src/mcp/commit-revert.ts)       | [github/commit-revert.ts](github/commit-revert.ts)                                      |
+| [commit-journal.ts](https://github.com/rodkisten/orb/blob/5a115319c8b99966994567f2eec04f01d97aa45a/apps/api/src/mcp/commit-journal.ts)     | [github/commit-journal-contract.ts](github/commit-journal-contract.ts) (interface only) |
 
 Pure helpers copied without changes. D1 journal implementation stays in Worker. GitHub transport and mutations still require injected auth and telemetry; do not copy redacted connector output into source. Production imports unchanged. Tests pending.
