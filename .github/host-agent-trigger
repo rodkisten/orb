@@ -1,6 +1,6 @@
 {
   "project": "orb",
-  "recipe": "build",
+  "recipe": "self-update",
   "requestedBy": "ChatGPT",
-  "purpose": "post-upgrade-live-proof"
+  "purpose": "load-toolchain-resolver"
 }
