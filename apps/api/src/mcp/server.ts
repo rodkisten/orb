@@ -1,4 +1,4 @@
-import { pulse } from "../pulse.ts";
+import { pulse, withPulseSpan, withPulseTrace } from "../pulse.ts";
 import { registerRunner } from "./runner";
 import { registerHostAgent } from "./host-agent";
 import { registerFileIntelligence } from "./file-intelligence";
@@ -21,13 +21,17 @@ export async function serveDispatchMcp(
   _dispatch: (request: Request) => Promise<Response>,
   env: McpEnv,
 ): Promise<Response> {
+  return withPulseTrace(env, () => serveMcp(request, env));
+}
+
+async function serveMcp(request: Request, env: McpEnv): Promise<Response> {
   const server = new McpServer({ name: "orb", version: "0.1.0" });
   const registerTool = server.registerTool.bind(server);
   server.registerTool = ((...args: unknown[]) => {
     const operation = String(args[0]);
     const handler = args[2];
     if (typeof handler === "function") {
-      args[2] = async (...input: unknown[]) => {
+      args[2] = (...input: unknown[]) => withPulseSpan(async () => {
         const started = performance.now();
         let status: number | null = null;
         try {
@@ -37,7 +41,7 @@ export async function serveDispatchMcp(
         } finally {
           pulse("mcp.tool", started, status, env, operation);
         }
-      };
+      });
     }
     return Reflect.apply(registerTool, server, args);
   }) as typeof server.registerTool;
