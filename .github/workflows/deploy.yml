@@ -141,7 +141,7 @@ jobs:
           source: apps/web/dist-module
           destination: apps/web/dist
           exposes: '["./Previews"]'
-          count: '2'
+          count: "2"
       - name: Deploy frontend
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
