@@ -17,7 +17,7 @@ const requiredTools = [
   "runner_submit",
   "runner_status",
   "runner_logs",
-  "runner_cancel",
+  "runner_cancel",\n  "host_info",\n  "host_run",\n  "host_status",\n  "host_logs",\n  "host_cancel",
 ];
 
 const client = new Client(
@@ -45,7 +45,7 @@ try {
   const names = new Set(tools.map((tool) => tool.name));
   const missing = requiredTools.filter((name) => !names.has(name));
   if (missing.length) {
-    throw new Error("Missing MCP runner tools: " + missing.join(", "));
+    throw new Error("Missing MCP tools: " + missing.join(", "));
   }
 
   const probe = await client.callTool({

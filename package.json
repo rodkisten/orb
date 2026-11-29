@@ -10,7 +10,8 @@
     "build": "pnpm -r --if-present build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test packages/runner-core/tests/*.test.mjs packages/file-intelligence/*.test.mjs"
+    "test": "node --test packages/runner-core/tests/*.test.mjs packages/host-agent/tests/*.test.mjs packages/file-intelligence/*.test.mjs",
+    "test:host": "node --test packages/host-agent/tests/*.test.mjs"
   },
   "engines": {
     "node": ">=22"
@@ -18,4 +19,4 @@
   "devDependencies": {
     "prettier": "^3.6.2"
   }
-}
+}\n
