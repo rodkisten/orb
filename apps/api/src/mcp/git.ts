@@ -21,7 +21,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
     "github_commit_batch",
     {
       description:
-        "Publish text file changes in one commit to an existing non-default branch using the GitHub App. Requires the expected branch head. Never force push.",
+        "Publish text file changes in one commit to an existing branch using the GitHub App. Default branch writes require explicit allowDefaultBranch=true. Requires the expected branch head. Respects GitHub branch protection. Never force push.",
       inputSchema: {
         repository,
         branch: z
@@ -30,6 +30,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
           .max(200)
           .regex(/^[A-Za-z0-9_./-]+$/),
         expectedHeadSha: z.string().regex(/^[a-f0-9]{40}$/),
+        allowDefaultBranch: z.boolean().optional().describe("Explicit opt-in for writing directly to the repository default branch"),
         message: z.string().min(1).max(4000),
         files: z
           .array(
@@ -43,7 +44,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
       },
       annotations: writeAnnotations,
     },
-    async ({ repository: repo, branch, expectedHeadSha, message, files }) => {
+    async ({ repository: repo, branch, expectedHeadSha, message, files, allowDefaultBranch }) => {
       if (!repositoryAllowed(env, repo))
         return reply({ error: "Repository unavailable" }, true);
       if (githubAuthMode(env) !== "app")
@@ -104,8 +105,8 @@ export function registerGit(server: McpServer, env: McpEnv) {
           return response.json<T>();
         }
         const metadata = await api<{ default_branch: string }>("");
-        if (branch === metadata.default_branch)
-          return reply({ error: "Default branch writes are prohibited" }, true);
+        if (branch === metadata.default_branch && !allowDefaultBranch)
+          return reply({ error: "Default branch requires explicit allowDefaultBranch=true" }, true);
         const refPath =
           "/git/refs/heads/" +
           branch.split("/").map(encodeURIComponent).join("/");
@@ -192,7 +193,12 @@ export function registerGit(server: McpServer, env: McpEnv) {
             { error: "Branch head changed before publication" },
             true,
           );
-        await api(refPath, "PATCH", { sha: commit.sha, force: false });
+        try {
+          await api(refPath, "PATCH", { sha: commit.sha, force: false });
+        } catch (error) {
+          const status = error instanceof Error ? /^GitHub request rejected: (\\d+)$/.exec(error.message)?.[1] : undefined;
+          return reply({ error: "Branch publication rejected or unconfirmed", status: status ? Number(status) : undefined, commitSha: commit.sha, branch, expectedHeadSha, hint: "Inspect branch head and GitHub rulesets before retrying" }, true);
+        }
         return reply({
           sha: commit.sha,
           url: "https://github.com/" + repo + "/commit/" + commit.sha,
