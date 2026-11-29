@@ -17,7 +17,12 @@ const requiredTools = [
   "runner_submit",
   "runner_status",
   "runner_logs",
-  "runner_cancel",\n  "host_info",\n  "host_run",\n  "host_status",\n  "host_logs",\n  "host_cancel",
+  "runner_cancel",
+  "host_info",
+  "host_run",
+  "host_status",
+  "host_logs",
+  "host_cancel",
 ];
 
 const client = new Client(
