@@ -44,7 +44,6 @@ After the initial root install, the `self-update` recipe can refresh Host Agent 
 
 The root-owned helper requires the checkout to be clean and exactly at `origin/main`, copies only Host Agent JavaScript/package metadata that later executes as `rod`, and schedules a service restart after the job can persist its result. It does not execute checkout scripts as root and it does not replace the systemd unit or sudoers policy during self-update.
 
-
 ## User-service runtime
 
 The Host Agent runs as a lingering **systemd user service** for `rod`. The unit keeps `NoNewPrivileges=true`; self-update never invokes sudo.
