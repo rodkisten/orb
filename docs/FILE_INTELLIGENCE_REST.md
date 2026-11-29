@@ -1,11 +1,11 @@
 # File Intelligence REST and MCP
 
-Scope: File Intelligence only. No migration of unrelated Orb MCP commands to REST.
+Scope: File Intelligence only. No migration of unrelated Orb tools.
 
-Internal Runner: POST /v1/files/context, authenticated with the existing runner bearer token and Access where configured. Input: repository, immutable sha, path, depth (1–5). Never expose runner credentials to clients.
+All seven public POST routes under /v1/files/ are implemented in source: context, history, impact, dependencies, dependents, tests, related. Matching MCP names are github_file_<operation>. Public routes require verified Cloudflare Access identity and repository allowlist. Input: repository, path, optional ref, page (default 1), limit (default 3, max 5), depth (default 3, max 5).
 
-MCP github_file_context resolves the revision through GitHub history and requests static analysis from the Runner at the same SHA. If unavailable, it returns history with explicit not_indexed sections and warnings.
+The shared context service resolves an immutable SHA, reads GitHub history and requests the authenticated Runner static index at that SHA. Runner credentials remain server-side. Internal Runner POST /v1/files/context accepts repository, sha, path, depth.
 
-Planned public REST: POST /v1/files/context, /dependencies, /dependents, /tests, /history, /impact and /related. Public routes must reuse the same service, enforce repository authorization and resolve refs to immutable SHAs.
+Unavailable static sections return null in projection queries; empty arrays indicate no matches in the indexed scope only. Related returns separate categories, not a claim of verified causality. Historical co-changes are inferred. All static projections remain incomplete by design until full indexing coverage is verified.
 
-Deployment prerequisites: trusted TypeScript installation on Runner, updated Runner release, CI verification. Public REST context, history and impact routes are implemented in source, protected by verified Cloudflare Access identity and repository allowlist. Deployment and end-to-end verification pending. Static analysis is bounded and does not execute target code.
+Deployment prerequisites: trusted TypeScript installation on Runner, updated Runner release, CI and end-to-end verification. Projection queries currently reuse full context, including history; optimization pending.

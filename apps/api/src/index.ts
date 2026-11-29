@@ -103,7 +103,7 @@ function createApp(env: Bindings) {
           ? service.history(input.data)
           : params.operation === "impact"
             ? service.impact(input.data)
-            : service.context(input.data));
+            : params.operation === "context" ? service.context(input.data) : service.select(input.data, params.operation));
         if (result.isError) set.status = 400;
         return JSON.parse(result.content[0].text);
       },
@@ -113,6 +113,10 @@ function createApp(env: Bindings) {
             t.Literal("context"),
             t.Literal("history"),
             t.Literal("impact"),
+            t.Literal("dependencies"),
+            t.Literal("dependents"),
+            t.Literal("tests"),
+            t.Literal("related"),
           ]),
         }),
         body: t.Object({

@@ -307,10 +307,32 @@ export function createFileIntelligence(env: McpEnv) {
       warnings: data.warnings,
     });
   }
-  return { inputSchema, contextSchema, history, context, impact };
+  async function select(input: z.infer<typeof contextSchema>, operation: "dependencies" | "dependents" | "tests" | "related") {
+    const result = await context(input);
+    if (result.isError) return result;
+    const data = JSON.parse(result.content[0].text);
+    const index = data.staticAnalysis;
+    const items = operation === "related" ? {
+      dependencies: index?.dependencies ?? null,
+      dependents: index?.dependents ?? null,
+      tests: index?.tests ?? null,
+      historicalCoChanges: data.relatedFiles ?? [],
+      pullRequests: data.pullRequests ?? [],
+      issues: data.issues ?? [],
+    } : index?.[operation] ?? null;
+    return reply({ repository: input.repository, path: input.path, sha: data.sha, operation, complete: false, sections: data.sections, items, warnings: data.warnings });
+  }
+  return { inputSchema, contextSchema, history, context, impact, select };
 }
 export function registerFileIntelligence(server: McpServer, env: McpEnv) {
   const service = createFileIntelligence(env);
+  for (const operation of ["dependencies", "dependents", "tests", "related"] as const) {
+    server.registerTool("github_file_" + operation, {
+      description: "Read file " + operation + " at an immutable revision; null means unavailable.",
+      annotations,
+      inputSchema: service.contextSchema.shape,
+    }, (input) => service.select(input, operation));
+  }
   server.registerTool(
     "github_file_history",
     {
