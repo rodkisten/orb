@@ -1,3 +1,4 @@
+import { CommitJournal, operationDigest } from "./commit-journal";
 import { applyHunks, replaceUnique } from "./commit-edits";
 import { githubFetch } from "./github-client";
 import { redactDiagnostic } from "./redaction";
@@ -39,6 +40,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
           ),
         message: z.string().min(1).max(4000),
         dryRun: z.boolean().optional(),
+        operationId: z.string().min(8).max(100).regex(/^[A-Za-z0-9_.-]+$/).optional(),
         recoverCommitSha: z.string().regex(/^[a-f0-9]{40}$/).optional(),
         files: z
           .array(
@@ -64,6 +66,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
       files,
       allowDefaultBranch,
       dryRun,
+      operationId,
       recoverCommitSha,
     }) => {
       if (!repositoryAllowed(env, repo))
@@ -146,6 +149,22 @@ export function registerGit(server: McpServer, env: McpEnv) {
             return reply({ sha: recoverCommitSha, recovered: true, branch, currentHeadSha: head.object.sha });
           return reply({ error: "Publication not confirmed", commitSha: recoverCommitSha, currentHeadSha: head.object.sha, hint: "Inspect commit and branch; no mutation performed" }, true);
         }
+        const db = (env as McpEnv & { ORB_DB?: D1Database }).ORB_DB;
+        if (operationId && !dryRun && !db) return reply({ error: "Commit journal unavailable" }, true);
+        const journal = operationId && !dryRun && db ? new CommitJournal(db) : undefined;
+        const key = repo.toLowerCase() + ":" + branch + ":" + operationId;
+        const digest = journal ? await operationDigest([repo.toLowerCase(), branch, expectedHeadSha, message, files]) : "";
+        if (journal) {
+          const existing = await db!.prepare("SELECT digest,state,commit_sha FROM commit_operations WHERE operation_key=?").bind(key).first<{digest:string;state:string;commit_sha:string|null}>();
+          if (existing) {
+            if (existing.digest !== digest) return reply({ error: "Operation ID already used with different payload" }, true);
+            if (existing.commit_sha) {
+              const comparison = await api<{status:string}>("/compare/" + existing.commit_sha + "..." + head.object.sha);
+              if (["identical","ahead"].includes(comparison.status)) return reply({ sha: existing.commit_sha, recovered: true, operationId });
+            }
+            return reply({ error: "Existing operation requires reconciliation", operationId, state: existing.state, commitSha: existing.commit_sha }, true);
+          }
+        }
         if (head.object.sha !== expectedHeadSha)
           return reply({ error: "Branch head changed", actualHeadSha: head.object.sha }, true);
         const parent = await api<{ tree: { sha: string } }>(
@@ -214,6 +233,10 @@ export function registerGit(server: McpServer, env: McpEnv) {
         if (new TextEncoder().encode(JSON.stringify(changes)).length > 1048576)
           return reply({ error: "Expanded payload too large" }, true);
         if (dryRun) return reply({ dryRun: true, branch, expectedHeadSha, plan });
+        if (journal) {
+          const claim = await journal.claim(key, digest);
+          if (!claim.acquired) return reply({ error: "Operation already claimed; inspect before retrying", operationId }, true);
+        }
         const tree = await api<{ sha: string }>("/git/trees", "POST", {
           base_tree: parent.tree.sha,
           tree: changes,
@@ -228,6 +251,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
           parents: [expectedHeadSha],
           author,
         });
+        if (journal) await journal.record(key, digest, commit.sha, "prepared");
         const latest = await api<{ object: { sha: string } }>(refPath);
         if (latest.object.sha !== expectedHeadSha)
           return reply(
@@ -253,7 +277,9 @@ export function registerGit(server: McpServer, env: McpEnv) {
             true,
           );
         }
+        if (journal) await journal.record(key, digest, commit.sha, "published");
         return reply({
+          operationId,
           sha: commit.sha,
           url: "https://github.com/" + repo + "/commit/" + commit.sha,
         });
