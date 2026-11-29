@@ -90,6 +90,7 @@ jobs:
         run: |
           pnpm --filter @orb/api typecheck
           node --check scripts/api-deploy.mjs
+          node --check apps/api/scripts/mcp-smoke.mjs
           node --experimental-strip-types --test apps/api/tests/*.test.mjs
           pnpm --filter @orb/api exec wrangler deploy --dry-run --outdir ../../.wrangler-dry-run
       - name: Web verification

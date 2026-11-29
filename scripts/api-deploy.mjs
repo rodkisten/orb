@@ -47,6 +47,7 @@ const workerKeys = [
   "ORB_WEBHOOK_SECRET",
   "ORB_CI_READ_TOKEN",
   "ORB_CI_REPOSITORIES",
+  "ORB_DISPATCH_TOKEN",
   "ORB_RUNNER_URL",
   "ORB_RUNNER_TOKEN",
   "ORB_RUNNER_ACCESS_ID",
@@ -251,6 +252,32 @@ async function smokeRunner(ctx) {
 
   throw Error("Protected Orb Runner health check did not pass");
 }
+
+function runMcpSmoke(ctx) {
+  try {
+    const output = execFileSync(
+      "pnpm",
+      ["--filter", "@orb/api", "exec", "node", "scripts/mcp-smoke.mjs"],
+      {
+        env: process.env,
+        stdio: ["ignore", "pipe", "pipe"],
+        timeout: 30000,
+      },
+    )
+      .toString()
+      .trim();
+    ctx.update(output || "MCP smoke passed");
+  } catch (error) {
+    const output = [error.stderr?.toString(), error.stdout?.toString()]
+      .filter(Boolean)
+      .join("\n")
+      .trim();
+    const failure = new Error("MCP production smoke failed");
+    failure.stderr = output;
+    throw failure;
+  }
+}
+
 function runWrangler(...args) {
   try {
     execFileSync(
@@ -336,6 +363,7 @@ async function bootstrapCredentials() {
   const missing = [
     "ORB_INGEST_TOKEN",
     "ORB_WEBHOOK_SECRET",
+    "ORB_DISPATCH_TOKEN",
     "CF_ACCESS_CLIENT_ID",
     "CF_ACCESS_CLIENT_SECRET",
   ].filter((key) => !process.env[key]);
@@ -380,7 +408,11 @@ async function bootstrapCredentials() {
     );
     process.env[key] = value;
   };
-  for (const key of ["ORB_INGEST_TOKEN", "ORB_WEBHOOK_SECRET"]) {
+  for (const key of [
+    "ORB_INGEST_TOKEN",
+    "ORB_WEBHOOK_SECRET",
+    "ORB_DISPATCH_TOKEN",
+  ]) {
     if (!process.env[key]) save(key, randomBytes(32).toString("hex"));
   }
   if (
@@ -475,6 +507,9 @@ async function deploy() {
 
     await log.step(`Verify health check (${host})`, (ctx) => smoke(ctx));
     await log.step("Verify protected Orb Runner", (ctx) => smokeRunner(ctx));
+    await log.step("Verify MCP runner tool discovery and routing", (ctx) =>
+      runMcpSmoke(ctx),
+    );
 
     log.summary();
   } finally {
