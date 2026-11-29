@@ -36,6 +36,11 @@ export function openQueue(filename, allowedRepositories) {
     cancelQueued(id) {
       return db.prepare("UPDATE jobs SET state='canceled',finished_at=? WHERE id=? AND state='queued'").run(Date.now(),id).changes === 1;
     },
+    recoverInterrupted() {
+      // Call only after exclusive worker ownership and orphan cleanup.
+      return db.prepare("UPDATE jobs SET state='failed',finished_at=?,result=? WHERE state='running'")
+        .run(Date.now(),JSON.stringify({status:"failed",reason:"worker_interrupted"})).changes;
+    },
     get(id) { return db.prepare("SELECT * FROM jobs WHERE id=?").get(id) ?? null; },
     close() { db.close(); },
   };
