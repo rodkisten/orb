@@ -16,8 +16,36 @@ concurrency:
   group: orb-preview-${{ github.event.pull_request.number || inputs.pr_number }}
   cancel-in-progress: true
 jobs:
-  preview:
+  plan:
     if: github.event.action != 'closed' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.scope.outputs.deploy }}
+    steps:
+      - name: Evaluate changed paths
+        id: paths
+        if: github.event_name == 'pull_request'
+        uses: rodkisten/github/paths-filter@main
+        with:
+          token: ${{ github.token }}
+          config-repository: ${{ github.repository }}
+          config-ref: ${{ github.sha }}
+          config-path: .github/paths.yml
+      - name: Resolve preview scope
+        id: scope
+        env:
+          MATCHES: ${{ steps.paths.outputs.changes }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT" == workflow_dispatch ]]; then
+            echo 'deploy=true' >> "$GITHUB_OUTPUT"
+          else
+            deploy=$(jq -er 'any(.[]; . == "api" or . == "web" or . == "workspace" or . == "infrastructure") | tostring' <<< "$MATCHES")
+            echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+          fi
+  preview:
+    needs: plan
+    if: needs.plan.outputs.deploy == 'true' && github.event.action != 'closed' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 20

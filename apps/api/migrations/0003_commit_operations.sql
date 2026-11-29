@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS commit_operations (operation_key TEXT PRIMARY KEY, digest TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('pending','prepared','published')), commit_sha TEXT, updated_at INTEGER NOT NULL);

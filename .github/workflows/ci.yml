@@ -1,24 +1,73 @@
-name: 🪐 ORB · CI
+name: "🪐 ORB · CI"
+run-name: "🪐 ORB · CI · ${{ github.event.head_commit.message || github.event.pull_request.title || github.ref_name }}"
+
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      targets:
+        description: "Comma-separated targets to verify (e.g. api,web)"
+        required: false
+        type: string
+        default: "api,web,workspace,parser"
+
 permissions:
   contents: read
+  pull-requests: read
+
 concurrency:
   group: orb-ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
+
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.matrix.outputs.targets }}
+      any: ${{ steps.matrix.outputs.any }}
+    steps:
+      - name: Evaluate changed paths
+        id: paths
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[deploy]') && !contains(github.event.head_commit.message, '[deploy:api]') && !contains(github.event.head_commit.message, '[deploy:web]'))
+        uses: rodkisten/github/paths-filter@main
+        with:
+          token: ${{ github.token }}
+          config-repository: ${{ github.repository }}
+          config-ref: ${{ github.sha }}
+          config-path: .github/paths.yml
+      - name: Resolve verification matrix
+        id: matrix
+        shell: bash
+        env:
+          MATCHES: ${{ steps.paths.outputs.changes }}
+          FILTERED: ${{ steps.paths.outcome == 'success' }}
+          REQUESTED: ${{ inputs.targets || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[deploy]') && contains(github.event.head_commit.message, '[deploy:api]') && !contains(github.event.head_commit.message, '[deploy:web]') && 'api,workspace,parser') || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[deploy]') && contains(github.event.head_commit.message, '[deploy:web]') && !contains(github.event.head_commit.message, '[deploy:api]') && 'web,workspace,parser') || 'api,web,workspace,parser' }}
+        run: |
+          targets=$(jq -cn --arg requested "$REQUESTED" --arg matches "$MATCHES" --arg filtered "$FILTERED" '
+            ["api", "web", "workspace", "parser"] as $allowed |
+            ($requested | split(",")) as $wanted |
+            if ($wanted - $allowed | length) > 0 then error("Unknown verification target") else
+              ($allowed | map(select(. as $t | $wanted | index($t)))) |
+              if $filtered == "true" then
+                ($matches | fromjson) as $changed | map(select(. as $t | $changed | index($t)))
+              else . end
+            end')
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+          echo "any=$(jq -r 'length > 0' <<< "$targets")" >> "$GITHUB_OUTPUT"
+
   verify:
+    needs: plan
+    if: needs.plan.outputs.any == 'true'
     name: Verify · ${{ matrix.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        target: [api, web, workspace, parser]
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,6 +75,13 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           install: ${{ matrix.target != 'parser' }}
+      - name: Check changed file formatting
+        if: matrix.target == 'workspace' && github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          node scripts/format-changed.mjs check "$BASE_SHA" HEAD
       - name: Workspace typecheck
         if: matrix.target == 'workspace'
         run: pnpm -r --if-present typecheck
@@ -51,7 +107,7 @@ jobs:
           mkdir -p node_modules
           ln -s ../.parser-probe/node_modules/@actions node_modules/@actions
           ln -s ../.parser-probe/node_modules/web-tree-sitter node_modules/web-tree-sitter
-           .parser-probe/node_modules/.bin/esbuild scripts/workflow-parser-probe.mjs --bundle --platform=node --format=esm --banner:js='import {createRequire} from "node:module"; const require = createRequire(import.meta.url);' --external:web-tree-sitter --outfile=.parser-probe/probe.mjs
+          .parser-probe/node_modules/.bin/esbuild scripts/workflow-parser-probe.mjs --bundle --platform=node --format=esm --banner:js='import {createRequire} from "node:module"; const require = createRequire(import.meta.url);' --external:web-tree-sitter --outfile=.parser-probe/probe.mjs
           node .parser-probe/probe.mjs
       - name: Upload verified web bundle
         if: matrix.target == 'web'

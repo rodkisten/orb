@@ -1,3 +1,4 @@
+import { githubFetch } from "./mcp/github-client";
 import { githubToken, type GitHubCredentials } from "./github-auth";
 import { Octokit } from "@octokit/core";
 import { parseDocument } from "yaml";
@@ -30,7 +31,7 @@ export class GitHubGateway {
     private db: D1Database,
     private token: string,
   ) {
-    this.client = new Octokit({ auth: token });
+    this.client = new Octokit({ auth: token, request: { fetch: githubFetch } });
   }
   async rest<T>(
     path: string,

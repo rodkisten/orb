@@ -1,0 +1,31 @@
+version: 1
+
+repositories:
+  orb:
+    filters:
+      api:
+        paths:
+          - "apps/api/**"
+          - "packages/**"
+          - "scripts/**"
+        depends-on: [workspace]
+      web:
+        paths:
+          - "apps/web/**"
+          - "packages/**"
+        depends-on: [workspace]
+      workspace:
+        - "apps/**"
+        - "packages/**"
+      parser:
+        - "packages/workflow-core/**"
+        - "scripts/workflow-parser-probe.mjs"
+      infrastructure:
+        paths:
+          - ".github/**"
+          - "package.json"
+          - "pnpm-lock.yaml"
+          - "pnpm-workspace.yaml"
+          - "tsconfig*.json"
+          - ".prettier*"
+        depends-on: [api, web, workspace, parser]

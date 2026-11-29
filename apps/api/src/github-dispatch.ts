@@ -1,3 +1,4 @@
+import { githubFetch } from "./mcp/github-client";
 import { inspectWorkflow } from "@orb/workflow-core";
 import { workflowSource } from "./workflow-builder";
 import { githubToken, githubAuthMode } from "./github-auth";
@@ -84,7 +85,7 @@ export async function dispatchWorkflow(
         encodeURIComponent(params.owner) +
         "/" +
         encodeURIComponent(params.repo);
-      const response = await fetch(
+      const response = await githubFetch(
         repoUrl +
           "/actions/workflows/" +
           encodeURIComponent(body.path.split("/").pop()!) +
@@ -99,7 +100,6 @@ export async function dispatchWorkflow(
             "X-GitHub-Api-Version": "2026-03-10",
           },
           body: JSON.stringify({ ref: body.ref, inputs }),
-          redirect: "error",
           signal: AbortSignal.timeout(15000),
         },
       );
