@@ -55,7 +55,11 @@ const githubKeys = [
   "ORB_GITHUB_APP_INSTALLATION_ID",
   "ORB_GITHUB_APP_PRIVATE_KEY",
 ];
-const optionalKeys = new Set([...githubKeys, ...identityKeys, "ORB_CI_READ_TOKEN"]);
+const optionalKeys = new Set([
+  ...githubKeys,
+  ...identityKeys,
+  "ORB_CI_READ_TOKEN",
+]);
 const required = [
   "CLOUDFLARE_ACCOUNT_ID",
   "CLOUDFLARE_API_TOKEN",
@@ -411,10 +415,17 @@ async function deploy() {
       return;
     }
     if (configured.length !== identityKeys.length)
-      throw Error("Missing commit identity variables: " + identityKeys.filter((key) => !process.env[key]).join(", "));
+      throw Error(
+        "Missing commit identity variables: " +
+          identityKeys.filter((key) => !process.env[key]).join(", "),
+      );
     for (const key of identityKeys) {
       const value = process.env[key];
-      if (!value.trim() || /[\r\n<>]/.test(value) || (key.endsWith("_EMAIL") && !/^[^\s@]+@[^\s@]+$/.test(value)))
+      if (
+        !value.trim() ||
+        /[\r\n<>]/.test(value) ||
+        (key.endsWith("_EMAIL") && !/^[^\s@]+@[^\s@]+$/.test(value))
+      )
         throw Error("Invalid commit identity variable: " + key);
     }
   });

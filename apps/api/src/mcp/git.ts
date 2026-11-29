@@ -111,12 +111,17 @@ export function registerGit(server: McpServer, env: McpEnv) {
         !botEmail ||
         [author.name, author.email, botEmail].some((v) => /[\r\n<>]/.test(v))
       )
-        return reply({
-          error: "Commit identities not configured",
-          missing: ["ORB_COMMIT_AUTHOR_NAME", "ORB_COMMIT_AUTHOR_EMAIL", "ORB_COMMIT_COAUTHOR_EMAIL"].filter(
-            (key) => !identity[key as keyof typeof identity],
-          ),
-        }, true);
+        return reply(
+          {
+            error: "Commit identities not configured",
+            missing: [
+              "ORB_COMMIT_AUTHOR_NAME",
+              "ORB_COMMIT_AUTHOR_EMAIL",
+              "ORB_COMMIT_COAUTHOR_EMAIL",
+            ].filter((key) => !identity[key as keyof typeof identity]),
+          },
+          true,
+        );
       const allPaths = files.flatMap((f) =>
         f.renameTo ? [f.path, f.renameTo] : [f.path],
       );
@@ -803,12 +808,17 @@ export function registerGit(server: McpServer, env: McpEnv) {
           !bot ||
           [name, email, bot].some((v) => /[\r\n<>]/.test(v))
         )
-          return reply({
-          error: "Commit identities not configured",
-          missing: ["ORB_COMMIT_AUTHOR_NAME", "ORB_COMMIT_AUTHOR_EMAIL", "ORB_COMMIT_COAUTHOR_EMAIL"].filter(
-            (key) => !identity[key as keyof typeof identity],
-          ),
-        }, true);
+          return reply(
+            {
+              error: "Commit identities not configured",
+              missing: [
+                "ORB_COMMIT_AUTHOR_NAME",
+                "ORB_COMMIT_AUTHOR_EMAIL",
+                "ORB_COMMIT_COAUTHOR_EMAIL",
+              ].filter((key) => !identity[key as keyof typeof identity]),
+            },
+            true,
+          );
         const result = await api<{ sha: string }>("/git/trees", "POST", {
           base_tree: current.tree.sha,
           tree: plan.changes,
