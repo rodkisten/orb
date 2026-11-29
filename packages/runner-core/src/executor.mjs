@@ -50,7 +50,7 @@ export function containerArguments(plan, image, name) {
     "/bin/sh",
     image,
     "-c",
-    "tar -C /workspace --exclude='./node_modules' --exclude='./.venv' -cf - . | tar -C /scratch -xf - && if [ -d /workspace/node_modules ]; then ln -s /workspace/node_modules /scratch/node_modules; fi && if [ -d /workspace/.venv ]; then ln -s /workspace/.venv /scratch/.venv; fi && cd /scratch && exec \"$@\"",
+    "echo '[orb-runner] {\"stage\":\"workspace_copy_start\"}' >&2; tar -C /workspace --exclude='./node_modules' --exclude='./.venv' -cf - . | tar -C /scratch -xf -; echo '[orb-runner] {\"stage\":\"workspace_copy_done\"}' >&2; if [ -d /workspace/node_modules ]; then ln -s /workspace/node_modules /scratch/node_modules; fi; if [ -d /workspace/.venv ]; then ln -s /workspace/.venv /scratch/.venv; fi; cd /scratch; echo '[orb-runner] {\"stage\":\"command_start\"}' >&2; exec \"$@\"",
     "orb-task",
     ...plan.argv,
   ];
@@ -64,6 +64,16 @@ export async function executePreparedImage(input, options) {
   const args = containerArguments(plan, image, name);
   if (options.signal?.aborted) return { status: "canceled", output: "" };
   const env = dockerEnvironment(options);
+  try {
+    options.onOutput?.(
+      "stderr",
+      Buffer.from(
+        "[orb-runner] " +
+          JSON.stringify({ stage: "container_start", argv: plan.argv }) +
+          "\n",
+      ),
+    );
+  } catch {}
   const child = spawn("/usr/bin/docker", args, {
     env,
     stdio: ["ignore", "pipe", "pipe"],

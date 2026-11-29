@@ -35,6 +35,6 @@ test("typescript tasks are workspace-aware and non-interactive", () => {
       { repository: "rodkisten/orb", sha, task: "test" },
       allowed,
     ).argv,
-    ["pnpm", "-r", "--if-present", "test"],
+    ["pnpm", "test"],
   );
 });

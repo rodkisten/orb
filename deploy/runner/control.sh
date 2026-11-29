@@ -38,14 +38,32 @@ case "$command" in
   watch)
     id=$2
     cursor=0
+    previous_state=
+    cursor_file=$(mktemp)
+    trap 'rm -f "$cursor_file"' EXIT
     while :; do
       status=$(request "$base/jobs/$id")
-      printf '%s\n' "$status"
       state=$(printf '%s' "$status" | "$node" -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>console.log(JSON.parse(s).state))')
+      if [[ "$state" != "$previous_state" ]]; then
+        printf '━━━ %s ━━━\n' "$state"
+        previous_state=$state
+      fi
       page=$(request "$base/jobs/$id/logs?after=$cursor&limit=64")
-      cursor=$(printf '%s' "$page" | "$node" -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const p=JSON.parse(s);for(const e of p.events)process.stderr.write(Buffer.from(e.data,"base64").toString("utf8"));process.stdout.write(String(p.nextCursor))})')
+      printf '%s' "$page" | "$node" -e '
+        const fs=require("node:fs");
+        let s="";
+        process.stdin.on("data",c=>s+=c);
+        process.stdin.on("end",()=>{
+          const p=JSON.parse(s);
+          for(const e of p.events) process.stdout.write(Buffer.from(e.data,"base64").toString("utf8"));
+          fs.writeFileSync(process.argv[1], String(p.nextCursor));
+        })' "$cursor_file"
+      cursor=$(cat "$cursor_file")
       case "$state" in
-        succeeded|failed|timed_out|canceled) exit 0 ;;
+        succeeded|failed|timed_out|canceled)
+          printf '%s\n' "$status"
+          exit 0
+          ;;
       esac
       sleep 1
     done

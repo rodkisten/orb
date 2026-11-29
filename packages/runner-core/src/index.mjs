@@ -11,7 +11,7 @@ const tasks = Object.freeze({
   "npm-typecheck": ["npm", "run", "typecheck"],
   "npm-format": ["npm", "exec", "--offline", "--", "prettier", "--check", "."],
   typecheck: ["pnpm", "-r", "--if-present", "typecheck"],
-  test: ["pnpm", "-r", "--if-present", "test"],
+  test: ["pnpm", "test"],
   build: ["pnpm", "-r", "--if-present", "build"],
   format: ["pnpm", "exec", "prettier", "--check", "."],
 });
