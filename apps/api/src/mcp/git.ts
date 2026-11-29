@@ -30,7 +30,12 @@ export function registerGit(server: McpServer, env: McpEnv) {
           .max(200)
           .regex(/^[A-Za-z0-9_./-]+$/),
         expectedHeadSha: z.string().regex(/^[a-f0-9]{40}$/),
-        allowDefaultBranch: z.boolean().optional().describe("Explicit opt-in for writing directly to the repository default branch"),
+        allowDefaultBranch: z
+          .boolean()
+          .optional()
+          .describe(
+            "Explicit opt-in for writing directly to the repository default branch",
+          ),
         message: z.string().min(1).max(4000),
         files: z
           .array(
@@ -44,7 +49,14 @@ export function registerGit(server: McpServer, env: McpEnv) {
       },
       annotations: writeAnnotations,
     },
-    async ({ repository: repo, branch, expectedHeadSha, message, files, allowDefaultBranch }) => {
+    async ({
+      repository: repo,
+      branch,
+      expectedHeadSha,
+      message,
+      files,
+      allowDefaultBranch,
+    }) => {
       if (!repositoryAllowed(env, repo))
         return reply({ error: "Repository unavailable" }, true);
       if (githubAuthMode(env) !== "app")
@@ -106,7 +118,12 @@ export function registerGit(server: McpServer, env: McpEnv) {
         }
         const metadata = await api<{ default_branch: string }>("");
         if (branch === metadata.default_branch && !allowDefaultBranch)
-          return reply({ error: "Default branch requires explicit allowDefaultBranch=true" }, true);
+          return reply(
+            {
+              error: "Default branch requires explicit allowDefaultBranch=true",
+            },
+            true,
+          );
         const refPath =
           "/git/refs/heads/" +
           branch.split("/").map(encodeURIComponent).join("/");
@@ -196,8 +213,21 @@ export function registerGit(server: McpServer, env: McpEnv) {
         try {
           await api(refPath, "PATCH", { sha: commit.sha, force: false });
         } catch (error) {
-          const status = error instanceof Error ? /^GitHub request rejected: (\\d+)$/.exec(error.message)?.[1] : undefined;
-          return reply({ error: "Branch publication rejected or unconfirmed", status: status ? Number(status) : undefined, commitSha: commit.sha, branch, expectedHeadSha, hint: "Inspect branch head and GitHub rulesets before retrying" }, true);
+          const status =
+            error instanceof Error
+              ? /^GitHub request rejected: (\\d+)$/.exec(error.message)?.[1]
+              : undefined;
+          return reply(
+            {
+              error: "Branch publication rejected or unconfirmed",
+              status: status ? Number(status) : undefined,
+              commitSha: commit.sha,
+              branch,
+              expectedHeadSha,
+              hint: "Inspect branch head and GitHub rulesets before retrying",
+            },
+            true,
+          );
         }
         return reply({
           sha: commit.sha,
