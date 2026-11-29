@@ -1,3 +1,4 @@
+import { replaceUnique } from "./commit-edits";
 import { githubFetch } from "./github-client";
 import { redactDiagnostic } from "./redaction";
 import { z } from "zod";
@@ -37,11 +38,15 @@ export function registerGit(server: McpServer, env: McpEnv) {
             "Explicit opt-in for writing directly to the repository default branch",
           ),
         message: z.string().min(1).max(4000),
+        dryRun: z.boolean().optional(),
         files: z
           .array(
             z.object({
               path: z.string().min(1).max(512),
-              content: z.string().max(262144),
+              content: z.string().max(262144).optional(),
+              delete: z.boolean().optional(),
+              renameTo: z.string().min(1).max(512).optional(),
+              replacements: z.array(z.object({ search: z.string().min(1).max(65536), replacement: z.string().max(65536) })).min(1).max(50).optional(),
             }),
           )
           .min(1)
@@ -56,6 +61,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
       message,
       files,
       allowDefaultBranch,
+      dryRun,
     }) => {
       if (!repositoryAllowed(env, repo))
         return reply({ error: "Repository unavailable" }, true);
@@ -78,17 +84,20 @@ export function registerGit(server: McpServer, env: McpEnv) {
         [author.name, author.email, botEmail].some((v) => /[\r\n<>]/.test(v))
       )
         return reply({ error: "Commit identities not configured" }, true);
+      const allPaths = files.flatMap((f) => f.renameTo ? [f.path, f.renameTo] : [f.path]);
+      if (files.some((f) => Number(f.content !== undefined) + Number(f.delete === true) + Number(f.renameTo !== undefined) + Number(f.replacements !== undefined) !== 1))
+        return reply({ error: "Exactly one operation per file required" }, true);
       if (
         /^Co-authored-by:/im.test(message) ||
-        new Set(files.map((f) => f.path)).size !== files.length ||
-        files.some(
-          (f) =>
-            f.path
+        new Set(allPaths).size !== allPaths.length ||
+        allPaths.some(
+          (path) =>
+            path
               .split("/")
               .some(
                 (p) =>
                   !p || p === "." || p === ".." || p.toLowerCase() === ".git",
-              ) || /[\\\x00-\x1f]/.test(f.path),
+              ) || /[\\\x00-\x1f]/.test(path),
         ) ||
         new TextEncoder().encode(JSON.stringify(files)).length > 1048576
       )
@@ -147,49 +156,55 @@ export function registerGit(server: McpServer, env: McpEnv) {
           cache.set(sha, result.tree);
           return result.tree;
         }
-        const paths = new Set(files.map((f) => f.path));
-        const changes = [];
-        for (const file of files) {
-          const parts = file.path.split("/");
-          if (
-            parts.some(
-              (_, i) => i > 0 && paths.has(parts.slice(0, i).join("/")),
-            )
-          )
-            return reply({ error: "Conflicting file paths" }, true);
+        const paths = new Set(allPaths);
+        if (allPaths.some((path) => path.split("/").some((_, i, parts) => i > 0 && paths.has(parts.slice(0, i).join("/")))))
+          return reply({ error: "Conflicting file paths" }, true);
+        async function lookup(path: string): Promise<Entry | undefined> {
           let sha = parent.tree.sha;
-          let mode = "100644";
+          const parts = path.split("/");
           for (let i = 0; i < parts.length; i++) {
-            const entry = (await entries(sha)).find(
-              (item) => item.path === parts[i],
-            );
-            if (!entry) break;
-            if (i === parts.length - 1) {
-              if (
-                entry.type !== "blob" ||
-                !["100644", "100755"].includes(entry.mode)
-              )
-                return reply(
-                  { error: "Unsupported existing file type", path: file.path },
-                  true,
-                );
-              mode = entry.mode;
-            } else {
-              if (entry.type !== "tree")
-                return reply(
-                  { error: "Parent path is not a directory", path: file.path },
-                  true,
-                );
-              sha = entry.sha;
-            }
+            const entry = (await entries(sha)).find((item) => item.path === parts[i]);
+            if (!entry) return undefined;
+            if (i === parts.length - 1) return entry;
+            if (entry.type !== "tree") throw new Error("Parent path is not a directory");
+            sha = entry.sha;
           }
-          changes.push({
-            path: file.path,
-            mode,
-            type: "blob",
-            content: file.content,
-          });
         }
+        const changes: Array<{ path: string; mode: string; type: "blob"; content?: string; sha?: string | null }> = [];
+        const plan = [];
+        for (const file of files) {
+          const entry = await lookup(file.path);
+          if (entry && (entry.type !== "blob" || !["100644", "100755"].includes(entry.mode)))
+            return reply({ error: "Unsupported existing file type", path: file.path }, true);
+          const mode = entry?.mode ?? "100644";
+          if (file.content !== undefined) {
+            changes.push({ path: file.path, mode, type: "blob", content: file.content });
+            plan.push({ path: file.path, operation: entry ? "update" : "create" });
+            continue;
+          }
+          if (!entry) return reply({ error: "Source file missing", path: file.path }, true);
+          if (file.delete || file.renameTo) {
+            if (file.renameTo) {
+              if (await lookup(file.renameTo)) return reply({ error: "Rename destination exists", path: file.renameTo }, true);
+              changes.push({ path: file.renameTo, mode, type: "blob", sha: entry.sha });
+            }
+            changes.push({ path: file.path, mode, type: "blob", sha: null });
+            plan.push({ path: file.path, operation: file.renameTo ? "rename" : "delete", destination: file.renameTo });
+            continue;
+          }
+          const blob = await api<{ encoding: string; content: string; size: number }>("/git/blobs/" + entry.sha);
+          if (blob.encoding !== "base64" || blob.size > 262144) return reply({ error: "Unsupported source blob", path: file.path }, true);
+          const source = new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+          if (source.includes("\0")) return reply({ error: "Binary source", path: file.path }, true);
+          let content: string;
+          try { content = replaceUnique(source, file.replacements ?? []); }
+          catch { return reply({ error: "Replacement missing, ambiguous or too large", path: file.path }, true); }
+          changes.push({ path: file.path, mode, type: "blob", content });
+          plan.push({ path: file.path, operation: "replace", replacements: file.replacements?.length });
+        }
+        if (new TextEncoder().encode(JSON.stringify(changes)).length > 1048576)
+          return reply({ error: "Expanded payload too large" }, true);
+        if (dryRun) return reply({ dryRun: true, branch, expectedHeadSha, plan });
         const tree = await api<{ sha: string }>("/git/trees", "POST", {
           base_tree: parent.tree.sha,
           tree: changes,
