@@ -1,3 +1,4 @@
+import { pulse } from "../pulse";
 import { registerRunner } from "./runner";
 import { registerFileIntelligence } from "./file-intelligence";
 import { registerWorkspaceMemory } from "./workspace-memory";
@@ -36,6 +37,14 @@ export async function serveDispatchMcp(
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
   });
-  await server.connect(transport);
-  return transport.handleRequest(request);
+  const started = performance.now();
+  let status: number | null = null;
+  try {
+    await server.connect(transport);
+    const response = await transport.handleRequest(request);
+    status = response.status;
+    return response;
+  } finally {
+    pulse("mcp.transport", started, status);
+  }
 }

@@ -1,3 +1,5 @@
+import { pulse } from "../pulse";
+
 /** Shared GitHub REST request primitives. Never forward these headers to signed download URLs. */
 export function githubHeaders(
   token: string,
@@ -37,6 +39,8 @@ export async function githubFetch(
   const bodylessMutation =
     ["POST", "PUT", "PATCH"].includes(method) && init.body == null;
   if (bodylessMutation) headers.set("Content-Type", "application/json");
+  const started = performance.now();
+  let status: number | null = null;
   try {
     const response = await fetch(url.toString(), {
       ...init,
@@ -45,6 +49,7 @@ export async function githubFetch(
       redirect: "manual",
       signal: init.signal ?? githubTimeout(),
     });
+    status = response.status;
     if (!response.ok)
       console.warn(
         JSON.stringify({
@@ -64,5 +69,6 @@ export async function githubFetch(
       }),
     );
     throw error;
+  } finally {
+    pulse("github.transport", started, status);
   }
-}
