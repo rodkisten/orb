@@ -12,8 +12,17 @@ test("ranks verified links above inferred co-change", () => {
 });
 
 test("deduplicates evidence and separates entity types", () => {
-  const item = { target: "42", kind: "issue", targetType: "issue", verified: true };
-  const result = rankRelationships([item, item, { ...item, kind: "pull_request", targetType: "pull_request" }]);
+  const item = {
+    target: "42",
+    kind: "issue",
+    targetType: "issue",
+    verified: true,
+  };
+  const result = rankRelationships([
+    item,
+    item,
+    { ...item, kind: "pull_request", targetType: "pull_request" },
+  ]);
   assert.equal(result.length, 2);
   assert.ok(result.every((entry) => entry.evidence.length === 1));
 });

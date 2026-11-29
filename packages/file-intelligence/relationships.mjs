@@ -28,11 +28,18 @@ export function rankRelationships(evidence) {
       evidence: [],
     };
     const normalized = { ...item, confirmed };
-    if (!entry.evidence.some((value) => JSON.stringify(value) === JSON.stringify(normalized))) {
+    if (
+      !entry.evidence.some(
+        (value) => JSON.stringify(value) === JSON.stringify(normalized),
+      )
+    ) {
       entry.evidence.push(normalized);
     }
     entry.confirmed ||= confirmed;
-    entry.score = Math.max(entry.score, confirmed ? weights[item.kind] : Math.min(65, weights[item.kind]));
+    entry.score = Math.max(
+      entry.score,
+      confirmed ? weights[item.kind] : Math.min(65, weights[item.kind]),
+    );
     targets.set(key, entry);
   }
   return [...targets.values()].sort(
