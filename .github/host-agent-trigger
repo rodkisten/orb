@@ -2,6 +2,5 @@
   "project": "orb",
   "recipe": "build",
   "requestedBy": "ChatGPT",
-  "purpose": "post-bootstrap-real-host-build",
-  "parent": "a51a2e589f35d83fb0a31d00b5800e422a146d0a"
+  "purpose": "post-upgrade-live-proof"
 }
