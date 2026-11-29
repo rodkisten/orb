@@ -1,0 +1,117 @@
+name: 🪐 ORB · Host Agent
+
+run-name: "🪐 Host · ${{ inputs.project }} · ${{ inputs.recipe }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Allowed Host Agent project
+        required: true
+        default: orb
+        type: string
+      recipe:
+        description: Trusted Host Agent recipe
+        required: true
+        default: build
+        type: choice
+        options:
+          - update
+          - verify
+          - build
+          - typecheck
+          - prettier
+          - oxlint
+          - oxfmt
+          - cargo
+          - go
+          - npm
+          - pnpm
+
+permissions:
+  contents: read
+
+concurrency:
+  group: host-agent-${{ inputs.project }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: "Host · ${{ inputs.project }} · ${{ inputs.recipe }}"
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+    steps:
+      - name: 🚀 Queue trusted Host Agent job
+        id: queue
+        env:
+          HOST_URL: ${{ vars.ORB_HOST_AGENT_URL }}
+          HOST_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
+          ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          PROJECT: ${{ inputs.project }}
+          RECIPE: ${{ inputs.recipe }}
+        run: |
+          set -euo pipefail
+          body=$(jq -n --arg project "$PROJECT" --arg recipe "$RECIPE" '{project:$project,recipe:$recipe}')
+          response=$(curl --fail --silent --show-error \
+            -H "CF-Access-Client-Id: $ACCESS_ID" \
+            -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
+            -H "Authorization: Bearer $HOST_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "$body" \
+            "$HOST_URL/jobs")
+          id=$(jq -er '.id' <<<"$response")
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "Queued Host Agent job $id"
+
+      - name: 📡 Stream Host Agent logs
+        env:
+          HOST_URL: ${{ vars.ORB_HOST_AGENT_URL }}
+          HOST_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
+          ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          JOB_ID: ${{ steps.queue.outputs.id }}
+        run: |
+          set -euo pipefail
+          cursor=0
+          state=queued
+          for _ in $(seq 1 1800); do
+            status=$(curl --fail --silent --show-error \
+              -H "CF-Access-Client-Id: $ACCESS_ID" \
+              -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
+              -H "Authorization: Bearer $HOST_TOKEN" \
+              "$HOST_URL/jobs/$JOB_ID")
+
+            page=$(curl --fail --silent --show-error \
+              -H "CF-Access-Client-Id: $ACCESS_ID" \
+              -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
+              -H "Authorization: Bearer $HOST_TOKEN" \
+              "$HOST_URL/jobs/$JOB_ID/logs?after=$cursor&limit=128")
+
+            jq -r '.events[]? | .data' <<<"$page" | while IFS= read -r encoded; do
+              [[ -n "$encoded" ]] && printf '%s' "$encoded" | base64 --decode
+            done
+
+            cursor=$(jq -r '.nextCursor // 0' <<<"$page")
+            next_state=$(jq -r '.state' <<<"$status")
+            if [[ "$next_state" != "$state" ]]; then
+              echo
+              echo "━━━ $next_state ━━━"
+              state=$next_state
+            fi
+
+            case "$state" in
+              succeeded)
+                echo "$status" | jq .
+                exit 0
+                ;;
+              failed|canceled)
+                echo "$status" | jq .
+                exit 1
+                ;;
+            esac
+            sleep 1
+          done
+          echo "Timed out waiting for Host Agent job" >&2
+          exit 1
