@@ -130,23 +130,18 @@ jobs:
         run: |
           pnpm --filter @orb/web add -D --save-exact @module-federation/vite@1.25.1
           pnpm --filter @orb/web exec vite build --config vite.federation.config.mts
-      - name: Package federated module
-        uses: rodkisten/github/package-module@18c298aa9b6753c0798c63c7ce8a3d8cd7951c68
+      - name: Prepare federated module publication
+        uses: rodkisten/github/publish-module@886676e564c8a1fb351b02d61b3d7124f299fe6f
         with:
-          sha: ${{ needs.gate.outputs.sha }}
           module: orb
           name: rod_orb
           origin: https://orb.migos.club
+          sha: ${{ needs.gate.outputs.sha }}
+          lane: main
           source: apps/web/dist-module
           destination: apps/web/dist
           exposes: '["./Previews"]'
-      - name: Archive module
-        uses: actions/upload-artifact@v4
-        with:
-          name: orb-module-${{ needs.gate.outputs.sha }}
-          path: apps/web/dist/modules/orb/
-          retention-days: 30
-          if-no-files-found: error
+          count: '2'
       - name: Deploy frontend
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -160,3 +155,11 @@ jobs:
         run: |
           curl --retry 8 --retry-all-errors --retry-max-time 180 --fail --silent --show-error -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" https://orb.migos.club/ -o /tmp/orb-index.html
           grep -q 'id="root"' /tmp/orb-index.html
+      - name: Verify federated module
+        uses: rodkisten/github/verify-module@886676e564c8a1fb351b02d61b3d7124f299fe6f
+        with:
+          module: orb
+          origin: https://orb.migos.club
+          sha: ${{ needs.gate.outputs.sha }}
+          access-client-id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          access-client-secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
