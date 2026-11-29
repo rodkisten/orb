@@ -66,25 +66,46 @@ export function FileIntelligenceExplorer({
     },
   });
   const data = query.data;
-  const [compact,setCompact] = useState(()=>window.matchMedia("(max-width: 767px)").matches);
-  const [mobilePanel,setMobilePanel] = useState<"files"|"code"|"relations">("code");
-  useEffect(()=>{const media=window.matchMedia("(max-width: 767px)");const update=()=>setCompact(media.matches);media.addEventListener("change",update);return ()=>media.removeEventListener("change",update);},[]);
+  const [compact, setCompact] = useState(
+    () => window.matchMedia("(max-width: 767px)").matches,
+  );
+  const [mobilePanel, setMobilePanel] = useState<
+    "files" | "code" | "relations"
+  >("code");
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    const update = () => setCompact(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const navigation = /^[\w.-]+\/[\w.-]+$/.test(value.repository) && (
-        <FileNavigation
-          key={value.repository + ":" + (data?.sha ?? value.ref)}
-          repo={value.repository}
-          ref={data?.sha ?? value.ref}
-          selected={value.path}
-          related={data?.items?.rankedFiles?.map((file) => file.target) ?? []}
-          onOpen={(path) =>
-            (onChange({ ...value, path, ref: data?.sha ?? value.ref }), setMobilePanel("code"))
-          }
-        />
-      );
+    <FileNavigation
+      key={value.repository + ":" + (data?.sha ?? value.ref)}
+      repo={value.repository}
+      ref={data?.sha ?? value.ref}
+      selected={value.path}
+      related={data?.items?.rankedFiles?.map((file) => file.target) ?? []}
+      onOpen={(path) => (
+        onChange({ ...value, path, ref: data?.sha ?? value.ref }),
+        setMobilePanel("code")
+      )}
+    />
+  );
   const preview = /^[\w.-]+\/[\w.-]+$/.test(value.repository) && (
-        <FilePreview key={value.repository + ":" + (data?.sha ?? value.ref)} repo={value.repository} revision={data?.sha ?? value.ref} path={value.path} onOpen={path => onChange({...value,path,ref:data?.sha ?? value.ref})}/>
-      );
-  const relations = <>      {query.isError && (
+    <FilePreview
+      key={value.repository + ":" + (data?.sha ?? value.ref)}
+      repo={value.repository}
+      revision={data?.sha ?? value.ref}
+      path={value.path}
+      onOpen={(path) =>
+        onChange({ ...value, path, ref: data?.sha ?? value.ref })
+      }
+    />
+  );
+  const relations = (
+    <>
+      {" "}
+      {query.isError && (
         <p role="alert" className="error">
           {query.error.message}
         </p>
@@ -149,7 +170,8 @@ export function FileIntelligenceExplorer({
           )}
         </div>
       )}
-</>;
+    </>
+  );
   return (
     <section className="explorer">
       <div className="heading">
@@ -199,18 +221,42 @@ export function FileIntelligenceExplorer({
           {query.isFetching ? "Analyzing…" : "Analyze file"}
         </Button>
       </form>
-      {compact ? <div className="grid gap-2">
-        <div className="flex gap-2" role="group" aria-label="Explorer panels">{(["files","code","relations"] as const).map(panel => <Button key={panel} type="button" aria-pressed={mobilePanel===panel} onClick={()=>setMobilePanel(panel)}>{panel}</Button>)}</div>
-        <div hidden={mobilePanel!=="files"}>{navigation}</div>
-        <div hidden={mobilePanel!=="code"}>{preview}</div>
-        <div hidden={mobilePanel!=="relations"}>{relations}</div>
-      </div> : <Group orientation="horizontal" className="min-h-[480px] rounded-md border">
-        <Panel defaultSize="22%" minSize="15%"><div className="p-2 overflow-auto">{navigation}</div></Panel>
-        <Separator className="w-1 bg-border hover:bg-primary"/>
-        <Panel defaultSize="48%" minSize="25%"><div className="p-2 min-w-0">{preview}</div></Panel>
-        <Separator className="w-1 bg-border hover:bg-primary"/>
-        <Panel defaultSize="30%" minSize="20%"><div className="p-2 overflow-auto">{relations}</div></Panel>
-      </Group>}
+      {compact ? (
+        <div className="grid gap-2">
+          <div className="flex gap-2" role="group" aria-label="Explorer panels">
+            {(["files", "code", "relations"] as const).map((panel) => (
+              <Button
+                key={panel}
+                type="button"
+                aria-pressed={mobilePanel === panel}
+                onClick={() => setMobilePanel(panel)}
+              >
+                {panel}
+              </Button>
+            ))}
+          </div>
+          <div hidden={mobilePanel !== "files"}>{navigation}</div>
+          <div hidden={mobilePanel !== "code"}>{preview}</div>
+          <div hidden={mobilePanel !== "relations"}>{relations}</div>
+        </div>
+      ) : (
+        <Group
+          orientation="horizontal"
+          className="min-h-[480px] rounded-md border"
+        >
+          <Panel defaultSize="22%" minSize="15%">
+            <div className="p-2 overflow-auto">{navigation}</div>
+          </Panel>
+          <Separator className="w-1 bg-border hover:bg-primary" />
+          <Panel defaultSize="48%" minSize="25%">
+            <div className="p-2 min-w-0">{preview}</div>
+          </Panel>
+          <Separator className="w-1 bg-border hover:bg-primary" />
+          <Panel defaultSize="30%" minSize="20%">
+            <div className="p-2 overflow-auto">{relations}</div>
+          </Panel>
+        </Group>
+      )}
     </section>
   );
 }
