@@ -16,4 +16,6 @@ Runner caches the compiled dependency graph per repository and immutable SHA, no
 
 Runner provisioning copies the shared file-intelligence package and the trusted workspace TypeScript 5.9.3 installation into /opt/orb. Install the Orb workspace dependencies with the frozen lockfile before invoking the root installer; do not install dependencies from indexed repositories. Source-only checkout bypasses build lockfile requirements while retaining SHA verification and allowlist checks.
 
+Smoke test: export CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET securely, then run `node deploy/runner/smoke-file-intelligence.mjs rodkisten/orb apps/api/src/index.ts main`. The script pins the first successful revision, checks all seven REST operations and fails if static analysis is unavailable. It prints timings and cache status without credentials.
+
 Deployment prerequisites: trusted TypeScript installation on Runner, updated Runner release, CI and end-to-end verification. Dependencies, dependents and tests resolve the revision directly without history queries. Context, impact and related retain history. Context and projection responses expose revisionAndHistoryMs, indexMs and totalMs; projections expose runner source-cache hit (null when unavailable).
