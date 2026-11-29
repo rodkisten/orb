@@ -103,7 +103,9 @@ function createApp(env: Bindings) {
           ? service.history(input.data)
           : params.operation === "impact"
             ? service.impact(input.data)
-            : params.operation === "context" ? service.context(input.data) : service.select(input.data, params.operation));
+            : params.operation === "context"
+              ? service.context(input.data)
+              : service.select(input.data, params.operation));
         if (result.isError) set.status = 400;
         return JSON.parse(result.content[0].text);
       },

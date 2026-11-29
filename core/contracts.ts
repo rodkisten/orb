@@ -3,7 +3,10 @@ export interface RepositoryPolicy {
   ORB_CI_REPOSITORIES?: string;
 }
 
-export function repositoryAllowed(env: RepositoryPolicy, repo: string): boolean {
+export function repositoryAllowed(
+  env: RepositoryPolicy,
+  repo: string,
+): boolean {
   return (env.ORB_CI_REPOSITORIES ?? "")
     .split(",")
     .map((v) => v.trim().toLowerCase())
