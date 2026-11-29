@@ -1,0 +1,92 @@
+import { z } from "zod";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { githubToken } from "../github-auth";
+import { githubFetch, githubHeaders, githubRepositoryUrl } from "./github-client";
+import { annotations, repository, repositoryAllowed, reply, type McpEnv } from "./shared";
+
+type Commit = { sha: string; html_url: string; commit: { message: string }; files?: { filename: string; previous_filename?: string }[] };
+type Pull = { number: number; title: string; html_url: string; body?: string };
+type Issue = { number: number; title: string; html_url: string; pull_request?: unknown };
+
+export function registerFileIntelligence(server: McpServer, env: McpEnv) {
+  server.registerTool("github_file_history", {
+    description: "Read file commits, co-changes, rename evidence, associated PRs and referenced issues at an immutable revision.",
+    annotations,
+    inputSchema: {
+      repository,
+      path: z.string().min(1).max(512).refine((p) => p.split("/").every((s) => s && s !== "." && s !== ".." && !/[\\\x00-\x1f]/.test(s))),
+      ref: z.string().min(1).max(255).optional(),
+      page: z.number().int().min(1).max(1000).default(1),
+      limit: z.number().int().min(1).max(5).default(3),
+    },
+  }, async ({ repository: repo, path, ref, page, limit }) => {
+    if (!repositoryAllowed(env, repo)) return reply({ error: "Repository unavailable" }, true);
+    const token = await githubToken(env).catch(() => null);
+    if (!token) return reply({ error: "GitHub credentials unavailable" }, true);
+    const base = githubRepositoryUrl(repo);
+    const warnings: string[] = [];
+    async function read<T>(suffix: string, query?: Record<string, string>) {
+      const url = new URL(base + suffix);
+      for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value);
+      const response = await githubFetch(url, { headers: githubHeaders(token!) });
+      if (!response.ok) throw new Error("GitHub HTTP " + response.status);
+      return { data: (await response.json()) as T, more: (response.headers.get("link") ?? "").includes('rel="next"') };
+    }
+    try {
+      const revision = ref ?? (await read<{ default_branch: string }>("")).data.default_branch;
+      const sha = (await read<Commit>("/commits/" + encodeURIComponent(revision))).data.sha;
+      const history = await read<Commit[]>("/commits", { sha, path, page: String(page), per_page: String(limit) });
+      const changes = new Map<string, Set<string>>();
+      const renames: { commit: string; from: string; to: string }[] = [];
+      const pulls = new Map<number, Pull>();
+      const references = new Set<number>();
+      function collectReferences(message: string) {
+        for (const match of message.matchAll(/(?:^|\s)(?:fix(?:es|ed)?|clos(?:e|es|ed)|resolv(?:e|es|ed))\s+#(\d+)\b/gi)) references.add(Number(match[1]));
+      }
+      for (const commit of history.data) {
+        collectReferences(commit.commit.message);
+        try {
+          const detail = await read<Commit>("/commits/" + commit.sha, { per_page: "100" });
+          if (detail.more) warnings.push("Commit files truncated: " + commit.sha);
+          for (const file of detail.data.files ?? []) {
+            if (file.filename === path && file.previous_filename) renames.push({ commit: commit.sha, from: file.previous_filename, to: path });
+            if (file.filename !== path) {
+              const commits = changes.get(file.filename) ?? new Set<string>();
+              commits.add(commit.sha);
+              changes.set(file.filename, commits);
+            }
+          }
+        } catch { warnings.push("Commit details unavailable: " + commit.sha); }
+        try {
+          const associated = await read<Pull[]>("/commits/" + commit.sha + "/pulls", { per_page: "30" });
+          if (associated.more) warnings.push("Associated PRs truncated: " + commit.sha);
+          for (const pull of associated.data) {
+            pulls.set(pull.number, pull);
+            collectReferences(pull.body ?? "");
+          }
+        } catch { warnings.push("Associated PRs unavailable: " + commit.sha); }
+      }
+      const issues: Issue[] = [];
+      if (references.size > 5) warnings.push("Issue lookup limited to five references");
+      for (const number of [...references].slice(0, 5)) {
+        try {
+          const issue = (await read<Issue>("/issues/" + number)).data;
+          if (!issue.pull_request) issues.push({ number: issue.number, title: issue.title, html_url: issue.html_url });
+        } catch { warnings.push("Issue unavailable: #" + number); }
+      }
+      if (renames.length) warnings.push("Earlier names require a separate history query");
+      return reply({
+        repository: repo, path, sha, page, nextPage: history.more ? page + 1 : null,
+        complete: !history.more && page === 1 && warnings.length === 0,
+        warnings,
+        commits: history.data.map((c) => ({ sha: c.sha, url: c.html_url, message: c.commit.message })),
+        renames,
+        relatedFiles: [...changes].map(([target, commits]) => ({ target, kind: "co_change", confirmed: false, commits: [...commits] })).sort((a, b) => b.commits.length - a.commits.length),
+        pullRequests: [...pulls.values()].map(({ number, title, html_url }) => ({ number, title, url: html_url, evidence: "commit_association" })),
+        issues: issues.map((issue) => ({ ...issue, evidence: "closing_reference" })),
+      });
+    } catch (error) {
+      return reply({ error: error instanceof Error ? error.message : "History unavailable" }, true);
+    }
+  });
+}

@@ -10,7 +10,7 @@
     "build": "pnpm -r --if-present build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test packages/runner-core/tests/*.test.mjs"
+    "test": "node --test packages/runner-core/tests/*.test.mjs packages/file-intelligence/*.test.mjs"
   },
   "engines": {
     "node": ">=22"
