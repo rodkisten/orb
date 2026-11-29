@@ -14,11 +14,11 @@ const path = z.string().min(1).max(512).refine((value) =>
 async function client(env: McpEnv, repo: string) {
   const token = await githubToken(env);
   const signal = githubTimeout(25000);
-  async function request<T>(path: string, body?: unknown): Promise<T> {
+  async function request<T>(path: string, body?: unknown, method?: string): Promise<T> {
     const response = await githubFetch(githubRepositoryUrl(repo) + path, {
       headers: githubHeaders(token),
       signal,
-      method: body === undefined ? "GET" : "POST",
+      method: method ?? (body === undefined ? "GET" : "POST"),
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!response.ok) throw new Error("GitHub HTTP " + response.status);
@@ -90,5 +90,45 @@ export function registerRepositoryFoundation(server: McpServer, env: McpEnv) {
       const created = await request<Ref>("/git/refs", { ref: "refs/heads/" + branch, sha: expectedHeadSha });
       return reply({ branch, sha: created.object.sha, repository: repo });
     } catch (error) { return reply({ error: reason(error), hint: "Inspect branch before retrying" }, true); }
+  });
+  server.registerTool("github_tree_list", {
+    description: "List repository paths at an immutable SHA, with prefix, extension and pagination filters. Reports incomplete GitHub trees.",
+    inputSchema: { repository, sha, prefix: z.string().max(512).default(""), extension: z.string().max(30).optional(), offset: z.number().int().min(0).max(100000).default(0), limit: z.number().int().min(1).max(300).default(100) }, annotations,
+  }, async ({ repository: repo, sha, prefix, extension, offset, limit }) => {
+    if (!repositoryAllowed(env, repo)) return reply({ error: "Repository unavailable" }, true);
+    try {
+      const { request } = await client(env, repo);
+      const commit = await request<{ tree: { sha: string } }>("/git/commits/" + sha);
+      const tree = await request<{ truncated: boolean; tree: Array<{ path: string; type: string; size?: number; sha: string }> }>("/git/trees/" + commit.tree.sha + "?recursive=1");
+      const matches = tree.tree.filter((item) => (!prefix || item.path === prefix || item.path.startsWith(prefix.replace(/\/$/, "") + "/")) && (!extension || item.path.endsWith(extension)));
+      return reply({ repository: repo, sha, entries: matches.slice(offset, offset + limit), matched: matches.length, nextOffset: offset + limit < matches.length ? offset + limit : null, treeTruncated: tree.truncated });
+    } catch (error) { return reply({ error: reason(error) }, true); }
+  });
+  server.registerTool("github_pr_list", {
+    description: "List repository pull requests with branch, SHA, state and draft status.",
+    inputSchema: { repository, state: z.enum(["open", "closed", "all"]).default("open"), page: z.number().int().min(1).max(1000).default(1) }, annotations,
+  }, async ({ repository: repo, state, page }) => {
+    if (!repositoryAllowed(env, repo)) return reply({ error: "Repository unavailable" }, true);
+    try {
+      const { request } = await client(env, repo);
+      const pulls = await request<Array<Pull & { state: string; merged_at?: string; updated_at: string }>>("/pulls?state=" + state + "&per_page=30&page=" + page);
+      return reply({ repository: repo, page, nextPage: pulls.length === 30 ? page + 1 : null, pulls: pulls.map((p) => ({ number: p.number, title: p.title, state: p.state, draft: p.draft, branch: p.head.ref, sha: p.head.sha, base: p.base.ref, url: p.html_url, updatedAt: p.updated_at })) });
+    } catch (error) { return reply({ error: reason(error) }, true); }
+  });
+  server.registerTool("github_pr_merge", {
+    description: "Merge an explicitly authorized non-draft PR at the expected HEAD. GitHub enforces repository rules. Never bypass protection.",
+    inputSchema: { repository, prNumber: z.number().int().positive(), expectedHeadSha: sha, method: z.enum(["merge", "squash", "rebase"]).default("squash"), confirmMerge: z.literal(true) }, annotations: writeAnnotations,
+  }, async ({ repository: repo, prNumber, expectedHeadSha, method }) => {
+    if (!repositoryAllowed(env, repo) || githubAuthMode(env) !== "app") return reply({ error: "Repository or GitHub App unavailable" }, true);
+    try {
+      const { request } = await client(env, repo);
+      const pull = await request<Pull & { state: string; merged: boolean; mergeable: boolean | null }>("/pulls/" + prNumber);
+      if (pull.merged) return reply({ merged: true, alreadyMerged: true, prNumber });
+      if (pull.state !== "open" || pull.draft || pull.head.sha !== expectedHeadSha || pull.mergeable !== true) return reply({ error: "PR not ready or HEAD changed", actualHeadSha: pull.head.sha, mergeable: pull.mergeable }, true);
+      const checks = await request<{ total_count: number; check_runs: Array<{ status: string; conclusion: string | null }> }>("/commits/" + expectedHeadSha + "/check-runs?filter=latest&per_page=100");
+      if (!checks.total_count || checks.total_count > checks.check_runs.length || checks.check_runs.some((check) => check.status !== "completed" || !["success", "neutral", "skipped"].includes(check.conclusion ?? ""))) return reply({ error: "Checks incomplete or unsuccessful" }, true);
+      const result = await request<{ merged: boolean; sha: string; message: string }>("/pulls/" + prNumber + "/merge", { sha: expectedHeadSha, merge_method: method }, "PUT");
+      return reply({ merged: result.merged, sha: result.sha, prNumber }, !result.merged);
+    } catch (error) { return reply({ error: reason(error), hint: "Inspect PR before retrying merge" }, true); }
   });
 }
