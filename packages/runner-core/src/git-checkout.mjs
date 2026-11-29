@@ -31,7 +31,7 @@ export function createGitCheckout({ allowedRepositories, token, root = tmpdir() 
       const archive = join(dir, "source.tar");
       await git(["archive", "--format=tar", "--output=" + archive, sha]);
       await exec("/usr/bin/tar", ["--extract", "--file", archive, "--directory", context, "--no-same-owner", "--no-same-permissions"], { env, signal, timeout: 120000 });
-      const candidates = ["pnpm-lock.yaml", "Cargo.lock", "requirements.lock"];
+      const candidates = ["pnpm-lock.yaml", "package-lock.json", "Cargo.lock", "requirements.lock"];
       let lock;
       for (const name of candidates) {
         const candidate = join(context, name);
@@ -41,7 +41,7 @@ export function createGitCheckout({ allowedRepositories, token, root = tmpdir() 
       if (!lock) throw new Error("Supported lockfile required");
       const stat = await lstat(lock);
       if (!stat.isFile() || stat.size > 8 * 1024 * 1024) throw new Error("Invalid lockfile");
-      return { repository, sha, context, profile: lock.endsWith("Cargo.lock") ? "rust" : lock.endsWith("requirements.lock") ? "python" : "typescript", lockfile: await readFile(lock), cleanup };
+      return { repository, sha, context, profile: lock.endsWith("package-lock.json") ? "npm" : lock.endsWith("Cargo.lock") ? "rust" : lock.endsWith("requirements.lock") ? "python" : "typescript", lockfile: await readFile(lock), cleanup };
     } catch {
       await cleanup();
       throw new Error("Git checkout failed");

@@ -15,7 +15,7 @@ export function createPreparationPlan(input, allowedRepositories, baseImage, loc
     throw new Error("Invalid lockfile");
   const lockDigest = digest(lockfile);
   const profile = input.profile ?? "typescript";
-  if (!["typescript", "rust", "python"].includes(profile)) throw new Error("Unsupported profile");
+  if (!["typescript", "rust", "python", "npm"].includes(profile)) throw new Error("Unsupported profile");
   const cacheKey = digest(JSON.stringify(["orb-preparation-v2", repository, baseImage, lockDigest, profile]));
   return Object.freeze({ repository, sha, baseImage, lockDigest, cacheKey, profile });
 }
@@ -27,11 +27,13 @@ export function preparationDockerfile(plan) {
   return [
     "# syntax=docker/dockerfile:1",
     "FROM " + plan.baseImage,
+    "USER root",
+    "RUN mkdir -p /workspace /opt/cargo && chown 10001:10001 /workspace /opt/cargo",
     "WORKDIR /workspace",
     "COPY --chown=10001:10001 . .",
     "USER 10001:10001",
     "ENV HOME=/tmp",
-    ...(plan.profile === "rust" ? ["ENV CARGO_HOME=/opt/cargo", "RUN cargo fetch --locked"] : plan.profile === "python" ? ["ENV PATH=/workspace/.venv/bin:$PATH", "RUN python -m venv .venv && .venv/bin/pip install --require-hashes --only-binary=:all: -r requirements.lock"] : ["RUN --mount=type=cache,id=orb-" + plan.cacheKey + ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked pnpm install --frozen-lockfile --ignore-scripts --store-dir=/tmp/pnpm-store"]),
+    ...(plan.profile === "npm" ? ["RUN npm ci --ignore-scripts"] : plan.profile === "rust" ? ["ENV CARGO_HOME=/opt/cargo", "RUN cargo fetch --locked"] : plan.profile === "python" ? ["ENV PATH=/workspace/.venv/bin:$PATH", "RUN python -m venv .venv && .venv/bin/pip install --require-hashes --only-binary=:all: -r requirements.lock"] : ["RUN --mount=type=cache,id=orb-" + plan.cacheKey + ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked pnpm install --frozen-lockfile --ignore-scripts --store-dir=/tmp/pnpm-store"]),
     "",
   ].join("\n");
 }

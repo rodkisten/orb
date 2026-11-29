@@ -27,6 +27,7 @@ export async function startService(env = process.env) {
   const ensureImage = createImagePuller({ dockerConfig: env.ORB_RUNNER_DOCKER_CONFIG });
   if (!/^[a-z0-9][a-z0-9./:_-]*@sha256:[a-f0-9]{64}$/.test(env.ORB_RUNNER_BASE_IMAGE ?? ""))
     throw new Error("Digest-pinned base image required");
+  const baseImages = { typescript: env.ORB_RUNNER_BASE_IMAGE, rust: env.ORB_RUNNER_RUST_IMAGE, python: env.ORB_RUNNER_PYTHON_IMAGE, npm: env.ORB_RUNNER_NPM_IMAGE ?? env.ORB_RUNNER_BASE_IMAGE };
   await mkdir(config.data, { recursive: true, mode: 0o700 });
   const lockPath = join(config.data, "runner.lock");
   const lock = await open(lockPath, "wx", 0o600);
@@ -60,7 +61,7 @@ export async function startService(env = process.env) {
     resources.push(images);
     // Interrupted jobs require explicit operator recovery after orphan cleanup.
     worker = createWorker({ queue, logs, images, allowedRepositories: config.repositories, ensureImage,
-      prepare: (input, signal) => prepareCommit(input, { checkout, build, registry: images, allowedRepositories: config.repositories, baseImage: env.ORB_RUNNER_BASE_IMAGE, signal }),
+      prepare: (input, signal) => prepareCommit(input, { checkout, build, registry: images, allowedRepositories: config.repositories, baseImages, signal }),
     });
     server = createRunnerServer({ queue, worker, logs, token: config.token });
     await new Promise((resolve, reject) => {
