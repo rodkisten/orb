@@ -31,17 +31,18 @@ async function serveMcp(request: Request, env: McpEnv): Promise<Response> {
     const operation = String(args[0]);
     const handler = args[2];
     if (typeof handler === "function") {
-      args[2] = (...input: unknown[]) => withPulseSpan(async () => {
-        const started = performance.now();
-        let status: number | null = null;
-        try {
-          const result = await handler(...input);
-          status = result?.isError ? 500 : 200;
-          return result;
-        } finally {
-          pulse("mcp.tool", started, status, env, operation);
-        }
-      });
+      args[2] = (...input: unknown[]) =>
+        withPulseSpan(async () => {
+          const started = performance.now();
+          let status: number | null = null;
+          try {
+            const result = await handler(...input);
+            status = result?.isError ? 500 : 200;
+            return result;
+          } finally {
+            pulse("mcp.tool", started, status, env, operation);
+          }
+        });
     }
     return Reflect.apply(registerTool, server, args);
   }) as typeof server.registerTool;

@@ -201,53 +201,142 @@ export function createFileIntelligence(env: McpEnv) {
       );
     }
   }
-  const contextSchema = z.object({ ...inputSchema, depth: z.number().int().min(1).max(5).default(3) });
+  const contextSchema = z.object({
+    ...inputSchema,
+    depth: z.number().int().min(1).max(5).default(3),
+  });
   async function context(input: z.infer<typeof contextSchema>) {
-      const result = await history(input);
-      if (result.isError) return result;
-      const data = JSON.parse(result.content[0].text);
-      const config = env as McpEnv & { ORB_RUNNER_URL?: string; ORB_RUNNER_TOKEN?: string; ORB_RUNNER_ACCESS_ID?: string; ORB_RUNNER_ACCESS_SECRET?: string };
-      try {
-        const base = new URL(config.ORB_RUNNER_URL ?? "");
-        if (base.protocol !== "https:" || base.username || base.password || !config.ORB_RUNNER_TOKEN) throw new Error("Runner not configured");
-        const headers = new Headers({ Authorization: "Bearer " + config.ORB_RUNNER_TOKEN, "Content-Type": "application/json" });
-        if (config.ORB_RUNNER_ACCESS_ID && config.ORB_RUNNER_ACCESS_SECRET) {
-          headers.set("CF-Access-Client-Id", config.ORB_RUNNER_ACCESS_ID);
-          headers.set("CF-Access-Client-Secret", config.ORB_RUNNER_ACCESS_SECRET);
-        }
-        const response = await fetch(new URL("/v1/files/context", base), { method: "POST", headers, redirect: "manual", signal: AbortSignal.timeout(25000), body: JSON.stringify({ repository: input.repository, sha: data.sha, path: input.path, depth: input.depth }) });
-        if (!response.ok) throw new Error("Runner HTTP " + response.status);
-        const index = await response.json() as { sha: string; path: string; dependencies: unknown[]; dependents: unknown[]; tests: unknown[]; warnings: unknown[] };
-        if (index.sha !== data.sha || index.path !== input.path || !Array.isArray(index.dependencies) || !Array.isArray(index.dependents) || !Array.isArray(index.tests)) throw new Error("Invalid index response");
-        return reply({ ...data, complete: false, staticAnalysis: index, sections: { history: { complete: data.complete }, dependencies: { status: "indexed" }, tests: { status: "indexed" } }, warnings: [...data.warnings, ...(index.warnings ?? [])] });
-      } catch (error) {
-        data.warnings.push(error instanceof Error ? error.message : "Runner unavailable");
+    const result = await history(input);
+    if (result.isError) return result;
+    const data = JSON.parse(result.content[0].text);
+    const config = env as McpEnv & {
+      ORB_RUNNER_URL?: string;
+      ORB_RUNNER_TOKEN?: string;
+      ORB_RUNNER_ACCESS_ID?: string;
+      ORB_RUNNER_ACCESS_SECRET?: string;
+    };
+    try {
+      const base = new URL(config.ORB_RUNNER_URL ?? "");
+      if (
+        base.protocol !== "https:" ||
+        base.username ||
+        base.password ||
+        !config.ORB_RUNNER_TOKEN
+      )
+        throw new Error("Runner not configured");
+      const headers = new Headers({
+        Authorization: "Bearer " + config.ORB_RUNNER_TOKEN,
+        "Content-Type": "application/json",
+      });
+      if (config.ORB_RUNNER_ACCESS_ID && config.ORB_RUNNER_ACCESS_SECRET) {
+        headers.set("CF-Access-Client-Id", config.ORB_RUNNER_ACCESS_ID);
+        headers.set("CF-Access-Client-Secret", config.ORB_RUNNER_ACCESS_SECRET);
       }
+      const response = await fetch(new URL("/v1/files/context", base), {
+        method: "POST",
+        headers,
+        redirect: "manual",
+        signal: AbortSignal.timeout(25000),
+        body: JSON.stringify({
+          repository: input.repository,
+          sha: data.sha,
+          path: input.path,
+          depth: input.depth,
+        }),
+      });
+      if (!response.ok) throw new Error("Runner HTTP " + response.status);
+      const index = (await response.json()) as {
+        sha: string;
+        path: string;
+        dependencies: unknown[];
+        dependents: unknown[];
+        tests: unknown[];
+        warnings: unknown[];
+      };
+      if (
+        index.sha !== data.sha ||
+        index.path !== input.path ||
+        !Array.isArray(index.dependencies) ||
+        !Array.isArray(index.dependents) ||
+        !Array.isArray(index.tests)
+      )
+        throw new Error("Invalid index response");
       return reply({
         ...data,
         complete: false,
+        staticAnalysis: index,
         sections: {
           history: { complete: data.complete },
-          dependencies: { status: "not_indexed" },
-          tests: { status: "not_indexed" },
+          dependencies: { status: "indexed" },
+          tests: { status: "indexed" },
         },
-        warnings: [
-          ...data.warnings,
-          "Static dependency index unavailable; history evidence only.",
-        ],
+        warnings: [...data.warnings, ...(index.warnings ?? [])],
       });
+    } catch (error) {
+      data.warnings.push(
+        error instanceof Error ? error.message : "Runner unavailable",
+      );
+    }
+    return reply({
+      ...data,
+      complete: false,
+      sections: {
+        history: { complete: data.complete },
+        dependencies: { status: "not_indexed" },
+        tests: { status: "not_indexed" },
+      },
+      warnings: [
+        ...data.warnings,
+        "Static dependency index unavailable; history evidence only.",
+      ],
+    });
   }
   async function impact(input: z.infer<typeof contextSchema>) {
     const result = await context(input);
     if (result.isError) return result;
     const data = JSON.parse(result.content[0].text);
-    return reply({ repository: data.repository, path: data.path, sha: data.sha, complete: false, sections: data.sections, affectedFiles: data.staticAnalysis?.dependents ?? null, affectedTests: data.staticAnalysis?.tests ?? null, historicalCoChanges: data.relatedFiles, warnings: data.warnings });
+    return reply({
+      repository: data.repository,
+      path: data.path,
+      sha: data.sha,
+      complete: false,
+      sections: data.sections,
+      affectedFiles: data.staticAnalysis?.dependents ?? null,
+      affectedTests: data.staticAnalysis?.tests ?? null,
+      historicalCoChanges: data.relatedFiles,
+      warnings: data.warnings,
+    });
   }
   return { inputSchema, contextSchema, history, context, impact };
 }
 export function registerFileIntelligence(server: McpServer, env: McpEnv) {
   const service = createFileIntelligence(env);
-  server.registerTool("github_file_history", { description: "Read file history and related GitHub evidence.", annotations, inputSchema: service.inputSchema }, service.history);
-  server.registerTool("github_file_context", { description: "Read file context at an immutable revision.", annotations, inputSchema: service.contextSchema.shape }, service.context);
-  server.registerTool("github_file_impact", { description: "Read potential affected files and tests; null means unavailable.", annotations, inputSchema: service.contextSchema.shape }, service.impact);
+  server.registerTool(
+    "github_file_history",
+    {
+      description: "Read file history and related GitHub evidence.",
+      annotations,
+      inputSchema: service.inputSchema,
+    },
+    service.history,
+  );
+  server.registerTool(
+    "github_file_context",
+    {
+      description: "Read file context at an immutable revision.",
+      annotations,
+      inputSchema: service.contextSchema.shape,
+    },
+    service.context,
+  );
+  server.registerTool(
+    "github_file_impact",
+    {
+      description:
+        "Read potential affected files and tests; null means unavailable.",
+      annotations,
+      inputSchema: service.contextSchema.shape,
+    },
+    service.impact,
+  );
 }
