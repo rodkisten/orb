@@ -48,8 +48,6 @@ export function containerArguments(plan, image, name) {
     "NO_COLOR=1",
     "--env",
     "PNPM_CONFIG_CACHE_DIR=/opt/pnpm-cache",
-    "--env",
-    "PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false",
     "--entrypoint",
     "/bin/sh",
     image,

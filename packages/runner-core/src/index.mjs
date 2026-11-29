@@ -1,3 +1,5 @@
+const pnpmOffline = "--config.verify-deps-before-run=false";
+
 const tasks = Object.freeze({
   "rust-check": ["cargo", "check", "--locked", "--offline"],
   "rust-test": ["cargo", "test", "--locked", "--offline"],
@@ -10,10 +12,10 @@ const tasks = Object.freeze({
   "npm-build": ["npm", "run", "build"],
   "npm-typecheck": ["npm", "run", "typecheck"],
   "npm-format": ["npm", "exec", "--offline", "--", "prettier", "--check", "."],
-  typecheck: ["pnpm", "-r", "--if-present", "typecheck"],
-  test: ["pnpm", "test"],
-  build: ["pnpm", "-r", "--if-present", "build"],
-  format: ["pnpm", "exec", "prettier", "--check", "."],
+  typecheck: ["pnpm", pnpmOffline, "-r", "--if-present", "typecheck"],
+  test: ["pnpm", pnpmOffline, "test"],
+  build: ["pnpm", pnpmOffline, "-r", "--if-present", "build"],
+  format: ["pnpm", pnpmOffline, "exec", "prettier", "--check", "."],
 });
 
 export function createExecutionPlan(input, allowedRepositories) {
