@@ -63,14 +63,16 @@ bash "$root/deploy/runner/install.sh"
 if [[ "$desired_running" == true ]]; then
   systemctl start orb-runner
   for _ in {1..20}; do
-    code=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8789/jobs || true)
+    code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8789/jobs || true)
     if [[ "$code" == 401 ]]; then
       trap - ERR
       echo "Runner upgrade healthy"
       exit 0
     fi
+    printf 'Waiting for runner health... %s/20\r' "$((_ + 1))"
     sleep 0.5
   done
+  printf '\n'
   journalctl -u orb-runner -n 40 --no-pager >&2 || true
   false
 fi

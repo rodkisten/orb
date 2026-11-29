@@ -23,4 +23,8 @@ if [[ ! -e /etc/orb-runner.env ]]; then
   install -m 0600 "$root/deploy/runner/runner.env.example" /etc/orb-runner.env
 fi
 systemctl daemon-reload
-echo "Installed but not started. Configure isolated Docker access and /etc/orb-runner.env first."
+if systemctl is-active --quiet orb-runner; then
+  echo "Runner files installed; service remains running."
+else
+  echo "Runner files installed; service state unchanged."
+fi
