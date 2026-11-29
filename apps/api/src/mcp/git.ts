@@ -40,6 +40,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
           ),
         message: z.string().min(1).max(4000),
         dryRun: z.boolean().optional(),
+        resumePrepared: z.boolean().optional(),
         operationId: z.string().min(8).max(100).regex(/^[A-Za-z0-9_.-]+$/).optional(),
         recoverCommitSha: z.string().regex(/^[a-f0-9]{40}$/).optional(),
         files: z
@@ -67,6 +68,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
       allowDefaultBranch,
       dryRun,
       operationId,
+      resumePrepared,
       recoverCommitSha,
     }) => {
       if (!repositoryAllowed(env, repo))
@@ -160,13 +162,28 @@ export function registerGit(server: McpServer, env: McpEnv) {
             if (existing.digest !== digest) return reply({ error: "Operation ID already used with different payload" }, true);
             if (existing.commit_sha) {
               const comparison = await api<{status:string}>("/compare/" + existing.commit_sha + "..." + head.object.sha);
-              if (["identical","ahead"].includes(comparison.status)) return reply({ sha: existing.commit_sha, recovered: true, operationId });
+              if (["identical","ahead"].includes(comparison.status)) {
+                await journal.record(key, digest, existing.commit_sha, "published");
+                return reply({ sha: existing.commit_sha, recovered: true, operationId });
+              }
+              if (resumePrepared && existing.state === "prepared" && head.object.sha === expectedHeadSha) {
+                const prepared = await api<{ parents: Array<{sha:string}> }>("/git/commits/" + existing.commit_sha);
+                if (prepared.parents.length !== 1 || prepared.parents[0]?.sha !== expectedHeadSha)
+                  return reply({ error: "Prepared commit parent mismatch", operationId }, true);
+                try {
+                  await api(refPath, "PATCH", { sha: existing.commit_sha, force: false });
+                } catch {
+                  return reply({ error: "Resume publication unconfirmed", operationId, commitSha: existing.commit_sha }, true);
+                }
+                await journal.record(key, digest, existing.commit_sha, "published");
+                return reply({ sha: existing.commit_sha, resumed: true, operationId });
+              }
             }
             return reply({ error: "Existing operation requires reconciliation", operationId, state: existing.state, commitSha: existing.commit_sha }, true);
           }
         }
         if (head.object.sha !== expectedHeadSha)
-          return reply({ error: "Branch head changed", actualHeadSha: head.object.sha }, true);
+          return reply({ error: "Branch head changed", actualHeadSha: head.object.sha, expectedHeadSha, retryStrategy: "Read latest files and submit a new operation; never replay blindly" }, true);
         const parent = await api<{ tree: { sha: string } }>(
           "/git/commits/" + expectedHeadSha,
         );
@@ -294,6 +311,33 @@ export function registerGit(server: McpServer, env: McpEnv) {
       }
     },
   );
+  server.registerTool("github_commit_operation_status", {
+    description: "Read persistent commit operation status and verify whether its recorded commit is reachable from the current branch. No writes.",
+    inputSchema: { repository, branch: z.string().min(1).max(200).regex(/^[A-Za-z0-9_./-]+$/), operationId: z.string().min(8).max(100).regex(/^[A-Za-z0-9_.-]+$/) }, annotations,
+  }, async ({ repository: repo, branch, operationId }) => {
+    if (!repositoryAllowed(env, repo)) return reply({ error: "Repository unavailable" }, true);
+    const db = (env as McpEnv & { ORB_DB?: D1Database }).ORB_DB;
+    if (!db) return reply({ error: "Commit journal unavailable" }, true);
+    try {
+      const row = await db.prepare("SELECT state,commit_sha,updated_at FROM commit_operations WHERE operation_key=?").bind(repo.toLowerCase() + ":" + branch + ":" + operationId).first<{state:string;commit_sha:string|null;updated_at:number}>();
+      if (!row) return reply({ operationId, state: "not_found" });
+      const token = await githubToken(env);
+      const base = githubRepositoryUrl(repo);
+      const headers = githubHeaders(token);
+      const headResponse = await githubFetch(base + "/git/ref/heads/" + branch.split("/").map(encodeURIComponent).join("/"), { headers });
+      if (!headResponse.ok) return reply({ operationId, ...row, reachability: "unknown" });
+      const head = await headResponse.json<{object:{sha:string}}>();
+      let reachability = "unknown";
+      if (row.commit_sha) {
+        const response = await githubFetch(base + "/compare/" + row.commit_sha + "..." + head.object.sha, { headers });
+        if (response.ok) {
+          const comparison = await response.json<{status:string}>();
+          reachability = ["identical","ahead"].includes(comparison.status) ? "reachable" : "not_reachable";
+        }
+      }
+      return reply({ operationId, ...row, currentHeadSha: head.object.sha, reachability });
+    } catch { return reply({ error: "Operation status unavailable", operationId }, true); }
+  });
   server.registerTool(
     "github_git_diff",
     {

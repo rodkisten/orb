@@ -12,7 +12,7 @@ export class CommitJournal {
     return { acquired: result.meta.changes === 1, row };
   }
   async record(key: string, digest: string, sha: string, state: "prepared" | "published") {
-    const result = await this.db.prepare("UPDATE commit_operations SET commit_sha=?,state=?,updated_at=? WHERE operation_key=? AND digest=? AND state IN ('pending','prepared')").bind(sha,state,Date.now(),key,digest).run();
+    const result = await this.db.prepare("UPDATE commit_operations SET commit_sha=?,state=?,updated_at=? WHERE operation_key=? AND digest=? AND state IN ('pending','prepared','published') AND (commit_sha IS NULL OR commit_sha=?)").bind(sha,state,Date.now(),key,digest,sha).run();
     if (result.meta.changes !== 1) throw new Error("Journal update failed");
   }
 }
