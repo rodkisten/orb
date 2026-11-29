@@ -1,6 +1,9 @@
 import { readdir, lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { buildCompilerIndex, queryCompilerIndex } from "../../file-intelligence/compiler-resolution.mjs";
+import {
+  buildCompilerIndex,
+  queryCompilerIndex,
+} from "../../file-intelligence/compiler-resolution.mjs";
 
 export async function collectSources(
   root,
@@ -103,13 +106,23 @@ export function createFileIndex({
         pending.set(
           key,
           (async () => {
-            const source = await checkout({ repository, sha, sourceOnly: true });
+            const source = await checkout({
+              repository,
+              sha,
+              sourceOnly: true,
+            });
             try {
               if (source.sha !== sha) throw new Error("Index SHA mismatch");
               const data = await collectSources(source.context);
               const started = Date.now();
               const index = buildCompilerIndex(ts, data.files);
-              const value = { index, warnings: data.warnings, count: data.count, buildMs: Date.now() - started, expires: Date.now() + ttlMs };
+              const value = {
+                index,
+                warnings: data.warnings,
+                count: data.count,
+                buildMs: Date.now() - started,
+                expires: Date.now() + ttlMs,
+              };
               cache.set(key, value);
               while (cache.size > maxEntries)
                 cache.delete(cache.keys().next().value);
