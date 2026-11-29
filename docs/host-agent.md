@@ -7,7 +7,7 @@ The Host Agent is the trusted complement to the isolated Orb Runner. Runner rema
 - runs as `rod`, never root;
 - binds only to `127.0.0.1:8790`;
 - fixed project allowlist and fixed recipes, never arbitrary shell;
-- refuses dirty trees, verifies GitHub origin and uses `git pull --ff-only`;
+- refuses dirty trees and verifies GitHub origin;\n- fast-forwards clean behind checkouts; clean ahead/diverged checkouts are preserved under `refs/orb-host/backups/<project>/...` before resetting to the configured remote branch;
 - serializes host jobs;
 - requires its own Bearer token.
 

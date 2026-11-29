@@ -1,0 +1,52 @@
+function normalizeRepositoryUrl(value) {
+  return String(value)
+    .trim()
+    .replace(/^git@github\.com:/, "")
+    .replace(/^https?:\/\/github\.com\//, "")
+    .replace(/\.git$/, "")
+    .toLowerCase();
+}
+
+export function backupRef(project, sha, now = Date.now()) {
+  const stamp = new Date(now).toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
+  return `refs/orb-host/backups/${project.name}/${stamp}-${sha.slice(0, 12)}`;
+}
+
+export async function syncProjectCheckout(project, run, now = Date.now()) {
+  const dirty = await run(["git", "status", "--porcelain"], true);
+  if (dirty) throw new Error("Working tree is dirty");
+
+  const remote = await run(["git", "remote", "get-url", "origin"], true);
+  if (normalizeRepositoryUrl(remote) !== project.repository.toLowerCase())
+    throw new Error("Repository origin mismatch");
+
+  await run(["git", "fetch", "--prune", "origin", project.branch]);
+  await run(["git", "switch", project.branch]);
+
+  const localSha = await run(["git", "rev-parse", "HEAD"], true);
+  const remoteRef = "origin/" + project.branch;
+  const remoteSha = await run(["git", "rev-parse", remoteRef], true);
+
+  if (localSha === remoteSha)
+    return { sha: localSha, mode: "current", backupRef: null, ahead: 0, behind: 0 };
+
+  const counts = await run(
+    ["git", "rev-list", "--left-right", "--count", "HEAD..." + remoteRef],
+    true,
+  );
+  const [aheadRaw, behindRaw] = counts.trim().split(/\s+/);
+  const ahead = Number(aheadRaw);
+  const behind = Number(behindRaw);
+  if (!Number.isSafeInteger(ahead) || !Number.isSafeInteger(behind))
+    throw new Error("Unable to determine checkout divergence");
+
+  if (ahead === 0) {
+    await run(["git", "merge", "--ff-only", remoteRef]);
+    return { sha: remoteSha, mode: "fast-forward", backupRef: null, ahead, behind };
+  }
+
+  const ref = backupRef(project, localSha, now);
+  await run(["git", "update-ref", ref, localSha]);
+  await run(["git", "reset", "--hard", remoteRef]);
+  return { sha: remoteSha, mode: "reset-with-backup", backupRef: ref, ahead, behind };
+}
