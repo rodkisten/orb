@@ -18,6 +18,7 @@ type Commit = {
   sha: string;
   html_url: string;
   commit: { message: string };
+  parents?: { sha: string }[];
   files?: { filename: string; previous_filename?: string }[];
 };
 type Pull = { number: number; title: string; html_url: string; body?: string };
@@ -107,7 +108,17 @@ export function createFileIntelligence(env: McpEnv) {
             references.set(number, evidence);
           }
       }
-      for (const commit of history.data) {
+      const queue = history.data.map(commit => ({ commit, historicalPath: path }));
+      const seen = new Set<string>();
+      const visitedNames = new Set<string>();
+      const processed: { commit: Commit; historicalPath: string }[] = [];
+      let renameHops = 0;
+      for (const { commit, historicalPath } of queue) {
+        const key = commit.sha + ":" + historicalPath;
+        if (seen.has(key)) continue;
+        if (processed.length >= 15) { warnings.push("Rename history commit budget reached"); break; }
+        seen.add(key);
+        processed.push({ commit, historicalPath });
         collectReferences(commit.commit.message, "commit", commit.sha);
         try {
           const detail = await read<Commit>("/commits/" + commit.sha, {
@@ -116,13 +127,22 @@ export function createFileIntelligence(env: McpEnv) {
           if (detail.more)
             warnings.push("Commit files truncated: " + commit.sha);
           for (const file of detail.data.files ?? []) {
-            if (file.filename === path && file.previous_filename)
-              renames.push({
-                commit: commit.sha,
-                from: file.previous_filename,
-                to: path,
-              });
-            if (file.filename !== path) {
+            if (file.filename === historicalPath && file.previous_filename) {
+              renames.push({ commit: commit.sha, from: file.previous_filename, to: historicalPath });
+              const parent = detail.data.parents?.[0]?.sha;
+              const nameKey = parent + ":" + file.previous_filename;
+              if (parent && renameHops < 3 && !visitedNames.has(nameKey)) {
+                visitedNames.add(nameKey);
+                renameHops++;
+                try {
+                  const older = await read<Commit[]>("/commits", { sha: parent, path: file.previous_filename, per_page: String(limit), page: "1" });
+                  queue.push(...older.data.map(commit => ({ commit, historicalPath: file.previous_filename! })));
+                  if (older.more) warnings.push("Earlier name history truncated: " + file.previous_filename);
+                } catch { warnings.push("Earlier name history unavailable: " + file.previous_filename); }
+              } else warnings.push("Rename traversal bounded or parent unavailable: " + historicalPath);
+              if ((detail.data.parents?.length ?? 0) > 1) warnings.push("Rename traversal uses first parent: " + commit.sha);
+            }
+            if (file.filename !== historicalPath) {
               const commits = changes.get(file.filename) ?? new Set<string>();
               commits.add(commit.sha);
               changes.set(file.filename, commits);
@@ -165,8 +185,7 @@ export function createFileIntelligence(env: McpEnv) {
           warnings.push("Issue unavailable: #" + number);
         }
       }
-      if (renames.length)
-        warnings.push("Earlier names require a separate history query");
+      if (renames.length && page > 1) warnings.push("Rename history is scoped to the requested page");
       return reply({
         repository: repo,
         path,
@@ -175,11 +194,13 @@ export function createFileIntelligence(env: McpEnv) {
         nextPage: history.more ? page + 1 : null,
         complete: !history.more && page === 1 && warnings.length === 0,
         warnings,
-        commits: history.data.map((c) => ({
+        commits: processed.map(({ commit: c, historicalPath }) => ({
           sha: c.sha,
           url: c.html_url,
           message: c.commit.message,
+          historicalPath,
         })),
+        renameHops,
         renames,
         relatedFiles: [...changes]
           .map(([target, commits]) => ({

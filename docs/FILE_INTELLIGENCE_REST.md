@@ -8,4 +8,6 @@ The shared context service resolves an immutable SHA, reads GitHub history and r
 
 Unavailable static sections return null in projection queries; empty arrays indicate no matches in the indexed scope only. Related returns separate categories, not a claim of verified causality. Historical co-changes are inferred. PR results include associated commit SHAs; issues include closing-reference provenance (commit SHA or PR number and matched text). References are same-repository only, bounded to five issue lookups; they do not prove the issue was closed. All static projections remain incomplete by design until full indexing coverage is verified.
 
+Rename traversal follows previous_filename at the rename commit's first parent, up to three hops and fifteen processed commit/path pairs. Older-name queries are bounded to one page each; warnings indicate truncation, merge ambiguity or unavailable parents. Main-path pagination remains independent.
+
 Deployment prerequisites: trusted TypeScript installation on Runner, updated Runner release, CI and end-to-end verification. Projection queries currently reuse full context, including history; optimization pending.
