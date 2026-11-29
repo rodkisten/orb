@@ -17,5 +17,9 @@ export function failureEvidence(logs: string) {
       excerpt: lines.slice(Math.max(0, index - 2), index + 4).join("\n").slice(0, 2400),
     }];
   });
-  return matches.filter((item, i) => matches.findIndex((other) => other.message === item.message) === i).slice(0, 8);
+  const unique = new Map(matches.map((item) => [item.message, item]));
+  const priority = (item: (typeof matches)[number]) =>
+    item.kind === "typescript" || item.kind === "module_resolution" ? 0 :
+    item.code ? 1 : /Process completed with exit code/.test(item.message) ? 3 : 2;
+  return [...unique.values()].sort((a, b) => priority(a) - priority(b)).slice(0, 8);
 }

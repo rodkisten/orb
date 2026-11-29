@@ -1,3 +1,4 @@
+import { failureEvidence } from "./failure-evidence";
 import { githubFetch } from "./github-client";
 import { redactDiagnostic } from "./redaction";
 import { githubToken } from "../github-auth";
@@ -63,14 +64,34 @@ export async function readJobLogs(
     let logs = "",
       bytes = 0,
       truncated = false;
+    let scanned = 0;
+    let scanLimitReached = false;
+    let carry = "";
+    const evidence = new Map<string, ReturnType<typeof failureEvidence>[number]>();
+    function collect(text: string) {
+      for (const item of failureEvidence(redactDiagnostic(text, [token]))) {
+        if (evidence.size < 32 || evidence.has(item.message))
+          evidence.set(item.message, item);
+      }
+    }
     try {
-      let scanned = 0;
       while (true) {
         const chunk = await reader.read();
         if (chunk.done) break;
         if (tail) {
-          scanned += chunk.value.byteLength;
-          logs += decoder.decode(chunk.value, { stream: true });
+          const remaining = 8 * 1024 * 1024 - scanned;
+          const part = chunk.value.subarray(0, remaining);
+          scanned += part.byteLength;
+          const decoded = decoder.decode(part, { stream: true });
+          const window = carry + decoded;
+          const boundary = window.lastIndexOf("\n");
+          if (boundary >= 0) {
+            collect(window.slice(0, boundary));
+            carry = window.slice(Math.max(0, boundary - 2048));
+          } else {
+            carry = window.slice(-8192);
+          }
+          logs += decoded;
           if (logs.length > maxBytes) {
             logs = logs.slice(-maxBytes);
             truncated = true;
@@ -78,6 +99,7 @@ export async function readJobLogs(
           bytes = Math.min(scanned, maxBytes);
           if (scanned >= 8 * 1024 * 1024) {
             truncated = true;
+            scanLimitReached = true;
             break;
           }
           continue;
@@ -97,7 +119,10 @@ export async function readJobLogs(
       await reader.cancel().catch(() => {});
     }
     logs = redactDiagnostic(logs, [token]);
-    return reply({ jobId, stepNumber, bytes, truncated, logs });
+    if (tail) collect(carry + "\n" + logs);
+    return reply({ jobId, stepNumber, bytes, truncated, logs,
+      ...(tail ? { scannedBytes: scanned, scanLimitReached, evidence: [...evidence.values()].sort((a,b) => Number(!a.code) - Number(!b.code)).slice(0, 8) } : {}),
+    });
   } catch {
     return reply({ error: "Unable to retrieve job logs" }, true);
   }

@@ -172,14 +172,14 @@ async function diagnose(
                 signal,
                 true,
               );
-              const detail = JSON.parse(result.content[0]!.text) as { logs?: string; error?: string; truncated?: boolean; status?: number };
+              const detail = JSON.parse(result.content[0]!.text) as { logs?: string; error?: string; truncated?: boolean; status?: number; evidence?: ReturnType<typeof failureEvidence> };
               return {
                 jobId: j.id,
                 job: j.name,
                 url: run.html_url + "/job/" + j.id,
                 failedSteps: j.steps?.filter((step) => step.conclusion === "failure"),
                 evidenceStatus: detail.error ? "unavailable" : "retrieved",
-                evidence: failureEvidence(detail.logs ?? ""),
+                evidence: detail.evidence ?? failureEvidence(detail.logs ?? ""),
                 result: detail,
               };
             }),
