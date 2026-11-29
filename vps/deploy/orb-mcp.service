@@ -1,0 +1,22 @@
+[Unit]
+Description=Orb VPS MCP (internal staging)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=orb-mcp
+Group=orb-mcp
+WorkingDirectory=/opt/orb
+EnvironmentFile=/etc/orb-mcp.env
+ExecStart=/usr/bin/env pnpm --filter @orb/vps start
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

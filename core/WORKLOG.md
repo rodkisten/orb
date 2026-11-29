@@ -136,3 +136,15 @@ Source: [file-intelligence registration](https://github.com/rodkisten/orb/blob/1
 - [vps/mcp-handler.ts](../vps/mcp-handler.ts): stateless JSON MCP request handler, constant-time bearer comparison, health route and per-request cleanup.
 
 Internal staging only; static bearer is not OAuth. HTTP listener, OAuth, local index, remaining tools, lockfile and tests pending. No deployment.
+
+## 2026-11-29 — Phase 9c: loopback HTTP listener
+
+Source HEAD: [`18a5db25ee0b25b351f87771e17bd79a09d2f4bc`](https://github.com/rodkisten/orb/commit/18a5db25ee0b25b351f87771e17bd79a09d2f4bc).
+
+Source: [VPS MCP handler](https://github.com/rodkisten/orb/blob/18a5db25ee0b25b351f87771e17bd79a09d2f4bc/vps/mcp-handler.ts).
+
+- [vps/server.ts](../vps/server.ts): loopback-only Node HTTP bridge, 1 MiB body cap, startup credential validation, graceful shutdown.
+- [vps/deploy/orb-mcp.service](../vps/deploy/orb-mcp.service): dedicated unprivileged service template; not installed.
+- Add tsx startup command.
+
+Local index deliberately unavailable; OAuth, lockfile, typecheck and deployment pending. Service requires provisioned user, checkout, pnpm and protected environment file.
