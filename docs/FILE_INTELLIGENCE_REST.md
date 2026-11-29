@@ -10,4 +10,6 @@ Unavailable static sections return null in projection queries; empty arrays indi
 
 Rename traversal follows previous_filename at the rename commit's first parent, up to three hops and fifteen processed commit/path pairs. Older-name queries are bounded to one page each; warnings indicate truncation, merge ambiguity or unavailable parents. Main-path pagination remains independent.
 
+Related queries also return rankedFiles: direct graph evidence scores 100, decreasing seven points per additional hop (floor 70); co-change scores 35 + five per distinct commit (cap 65); filename convention scores 40. Scores are relevance heuristics, not probabilities. Evidence remains separate and historical co-change never establishes a confirmed dependency.
+
 Deployment prerequisites: trusted TypeScript installation on Runner, updated Runner release, CI and end-to-end verification. Projection queries currently reuse full context, including history; optimization pending.
