@@ -11,9 +11,25 @@ const allowed = ["rodkisten/orb"];
 
 test("builds a fixed command with bounded resources", () => {
   const plan = createExecutionPlan(input, allowed);
-  assert.deepEqual(plan.argv, ["pnpm", "test"]);
+  assert.deepEqual(plan.argv, [
+    "pnpm",
+    "--config.verify-deps-before-run=false",
+    "test",
+  ]);
   assert.equal(plan.isolation.network, "none");
   assert.equal(plan.limits.timeoutSeconds, 300);
+});
+
+test("pnpm tasks disable the pre-run install at CLI precedence", () => {
+  const sha = "a".repeat(40);
+  for (const task of ["typecheck", "test", "build", "format"]) {
+    const plan = createExecutionPlan(
+      { repository: "rodkisten/orb", sha, task },
+      allowed,
+    );
+    assert.equal(plan.argv[0], "pnpm");
+    assert.equal(plan.argv[1], "--config.verify-deps-before-run=false");
+  }
 });
 
 test("rejects arbitrary commands, branches and unauthorized repositories", () => {
@@ -34,6 +50,6 @@ test("typescript tasks are workspace-aware and non-interactive", () => {
       { repository: "rodkisten/orb", sha, task: "test" },
       allowed,
     ).argv,
-    ["pnpm", "test"],
+    ["pnpm", "--config.verify-deps-before-run=false", "test"],
   );
 });
