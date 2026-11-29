@@ -26,20 +26,22 @@ export async function mutateResource(
     return reply({ error: "GitHub App required" }, true);
   try {
     const token = await dependencies.token();
-    const response = await githubFetch(dependencies.transport, githubRepositoryUrl(repo) + path, {
-      method,
-      headers: githubHeaders(token, "2022-11-28", true),
-      body: JSON.stringify(body),
-      signal: githubTimeout(15000),
-    });
+    const response = await githubFetch(
+      dependencies.transport,
+      githubRepositoryUrl(repo) + path,
+      {
+        method,
+        headers: githubHeaders(token, "2022-11-28", true),
+        body: JSON.stringify(body),
+        signal: githubTimeout(15000),
+      },
+    );
     if (!response.ok)
       return reply(
         { error: "GitHub rejected operation", status: response.status },
         true,
       );
-    const data = await response
-      .json()
-      .catch(() => null);
+    const data = await response.json().catch(() => null);
     return reply({
       accepted: true,
       id: data?.id,

@@ -27,10 +27,18 @@ type Issue = {
 export interface FileIntelligenceDependencies {
   transport: GithubTransport;
   token: () => Promise<string>;
-  index: (input: { repository: string; sha: string; path: string; depth: number }) => Promise<unknown>;
+  index: (input: {
+    repository: string;
+    sha: string;
+    path: string;
+    depth: number;
+  }) => Promise<unknown>;
 }
 
-export function createFileIntelligence(env: RepositoryPolicy, dependencies: FileIntelligenceDependencies) {
+export function createFileIntelligence(
+  env: RepositoryPolicy,
+  dependencies: FileIntelligenceDependencies,
+) {
   const inputSchema = {
     repository,
     path: z
@@ -293,27 +301,57 @@ export function createFileIntelligence(env: RepositoryPolicy, dependencies: File
     ...inputSchema,
     depth: z.number().int().min(1).max(5).default(3),
   });
-  async function context(input: z.infer<typeof contextSchema>, staticOnly = false) {
+  async function context(
+    input: z.infer<typeof contextSchema>,
+    staticOnly = false,
+  ) {
     const started = Date.now();
     let data;
     if (staticOnly) {
-      if (!repositoryAllowed(env, input.repository)) return reply({ error: "Repository unavailable" }, true);
+      if (!repositoryAllowed(env, input.repository))
+        return reply({ error: "Repository unavailable" }, true);
       const token = await dependencies.token().catch(() => null);
-      if (!token) return reply({ error: "GitHub credentials unavailable" }, true);
+      if (!token)
+        return reply({ error: "GitHub credentials unavailable" }, true);
       try {
         const base = githubRepositoryUrl(input.repository);
         async function readRevision(suffix: string) {
-          const response = await githubFetch(dependencies.transport, new URL(base + suffix), { headers: githubHeaders(token!), signal: AbortSignal.timeout(10000) });
+          const response = await githubFetch(
+            dependencies.transport,
+            new URL(base + suffix),
+            {
+              headers: githubHeaders(token!),
+              signal: AbortSignal.timeout(10000),
+            },
+          );
           if (!response.ok) throw new Error("GitHub HTTP " + response.status);
-          return await response.json() as { default_branch?: string; sha?: string };
+          return (await response.json()) as {
+            default_branch?: string;
+            sha?: string;
+          };
         }
         const revision = input.ref ?? (await readRevision("")).default_branch;
         if (!revision) throw new Error("Default branch unavailable");
-        const sha = (await readRevision("/commits/" + encodeURIComponent(revision))).sha;
-        if (!sha || !/^[a-f0-9]{40}$/.test(sha)) throw new Error("Invalid revision");
-        data = { repository: input.repository, path: input.path, sha, complete: false, warnings: [] };
+        const sha = (
+          await readRevision("/commits/" + encodeURIComponent(revision))
+        ).sha;
+        if (!sha || !/^[a-f0-9]{40}$/.test(sha))
+          throw new Error("Invalid revision");
+        data = {
+          repository: input.repository,
+          path: input.path,
+          sha,
+          complete: false,
+          warnings: [],
+        };
       } catch (error) {
-        return reply({ error: error instanceof Error ? error.message : "Revision unavailable" }, true);
+        return reply(
+          {
+            error:
+              error instanceof Error ? error.message : "Revision unavailable",
+          },
+          true,
+        );
       }
     } else {
       const result = await history(input);
@@ -348,9 +386,16 @@ export function createFileIntelligence(env: RepositoryPolicy, dependencies: File
         ...data,
         complete: false,
         staticAnalysis: index,
-        timings: { revisionAndHistoryMs: revisionMs, indexMs: Date.now() - indexStarted, totalMs: Date.now() - started },
+        timings: {
+          revisionAndHistoryMs: revisionMs,
+          indexMs: Date.now() - indexStarted,
+          totalMs: Date.now() - started,
+        },
         sections: {
-          history: { complete: data.complete, status: staticOnly ? "not_requested" : "queried" },
+          history: {
+            complete: data.complete,
+            status: staticOnly ? "not_requested" : "queried",
+          },
           dependencies: { status: "indexed" },
           tests: { status: "indexed" },
         },
@@ -364,15 +409,24 @@ export function createFileIntelligence(env: RepositoryPolicy, dependencies: File
     return reply({
       ...data,
       complete: false,
-      timings: { revisionAndHistoryMs: revisionMs, indexMs: Date.now() - indexStarted, totalMs: Date.now() - started },
+      timings: {
+        revisionAndHistoryMs: revisionMs,
+        indexMs: Date.now() - indexStarted,
+        totalMs: Date.now() - started,
+      },
       sections: {
-        history: { complete: data.complete, status: staticOnly ? "not_requested" : "queried" },
+        history: {
+          complete: data.complete,
+          status: staticOnly ? "not_requested" : "queried",
+        },
         dependencies: { status: "not_indexed" },
         tests: { status: "not_indexed" },
       },
       warnings: [
         ...data.warnings,
-        staticOnly ? "Static dependency index unavailable." : "Static dependency index unavailable; history evidence only.",
+        staticOnly
+          ? "Static dependency index unavailable."
+          : "Static dependency index unavailable; history evidence only.",
       ],
     });
   }
