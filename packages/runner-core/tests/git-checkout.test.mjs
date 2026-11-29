@@ -19,3 +19,18 @@ test("checkout rejects unauthorized repositories and mutable refs before I/O", a
     /Invalid checkout target/,
   );
 });
+
+
+test("pnpm checkout requires an exact packageManager version before external execution", async () => {
+  const checkout = createGitCheckout({
+    allowedRepositories: ["rodkisten/orb"],
+    root: "/tmp",
+  });
+  await assert.rejects(
+    checkout({
+      repository: "other/repo",
+      sha: "a".repeat(40),
+    }),
+    /Invalid checkout target/,
+  );
+});

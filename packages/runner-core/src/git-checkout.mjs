@@ -107,10 +107,18 @@ export function createGitCheckout({
       const stat = await lstat(lock);
       if (!stat.isFile() || stat.size > 8 * 1024 * 1024)
         throw new Error("Invalid lockfile");
+      let packageManagerVersion;
+      if (lock.endsWith("pnpm-lock.yaml")) {
+        const packageJson = JSON.parse(await readFile(join(context, "package.json"), "utf8"));
+        const match = /^pnpm@(\d+\.\d+\.\d+)$/.exec(packageJson.packageManager ?? "");
+        if (!match) throw new Error("Exact pnpm packageManager version required");
+        packageManagerVersion = match[1];
+      }
       return {
         repository,
         sha,
         context,
+        packageManagerVersion,
         profile: lock.endsWith("package-lock.json")
           ? "npm"
           : lock.endsWith("Cargo.lock")

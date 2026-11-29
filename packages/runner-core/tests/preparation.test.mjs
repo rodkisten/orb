@@ -54,3 +54,27 @@ test("registry accepts only matching preparation provenance", () => {
     registry.close();
   }
 });
+
+
+test("typescript preparation pins the exact pnpm version into the image", () => {
+  const plan = createPreparationPlan(
+    {
+      repository: "rodkisten/orb",
+      sha: "a".repeat(40),
+      profile: "typescript",
+      packageManagerVersion: "12.22.0",
+    },
+    ["rodkisten/orb"],
+    "node@sha256:" + "b".repeat(64),
+    Buffer.from("lock"),
+  );
+  assert.match(preparationDockerfile(plan), /npm install --global pnpm@12\.22\.0/);
+  assert.throws(() =>
+    createPreparationPlan(
+      { repository: "rodkisten/orb", sha: "a".repeat(40), profile: "typescript" },
+      ["rodkisten/orb"],
+      "node@sha256:" + "b".repeat(64),
+      Buffer.from("lock"),
+    ),
+  );
+});

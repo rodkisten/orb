@@ -24,6 +24,12 @@ export function createPreparationPlan(
     throw new Error("Invalid lockfile");
   const lockDigest = digest(lockfile);
   const profile = input.profile ?? "typescript";
+  const packageManagerVersion = input.packageManagerVersion;
+  if (
+    profile === "typescript" &&
+    !/^\d+\.\d+\.\d+$/.test(packageManagerVersion ?? "")
+  )
+    throw new Error("Exact pnpm version required");
   if (!["typescript", "rust", "python", "npm"].includes(profile))
     throw new Error("Unsupported profile");
   const cacheKey = digest(
@@ -33,6 +39,7 @@ export function createPreparationPlan(
       baseImage,
       lockDigest,
       profile,
+      packageManagerVersion ?? null,
     ]),
   );
   return Object.freeze({
@@ -42,6 +49,7 @@ export function createPreparationPlan(
     lockDigest,
     cacheKey,
     profile,
+    packageManagerVersion,
   });
 }
 
@@ -58,6 +66,9 @@ export function preparationDockerfile(plan) {
     "RUN mkdir -p /workspace /opt/cargo && chown 10001:10001 /workspace /opt/cargo",
     "WORKDIR /workspace",
     "COPY --chown=10001:10001 . .",
+    ...(plan.profile === "typescript"
+      ? ["RUN npm install --global pnpm@" + plan.packageManagerVersion]
+      : []),
     "USER 10001:10001",
     "ENV HOME=/tmp",
     ...(plan.profile === "npm"
