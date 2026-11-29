@@ -34,10 +34,7 @@ export function registerRunner(server: McpServer, env: McpEnv) {
       });
       if (config.ORB_RUNNER_ACCESS_ID && config.ORB_RUNNER_ACCESS_SECRET) {
         headers.set("CF-Access-Client-Id", config.ORB_RUNNER_ACCESS_ID);
-        headers.set(
-          "CF-Access-Client-Secret",
-          config.ORB_RUNNER_ACCESS_SECRET,
-        );
+        headers.set("CF-Access-Client-Secret", config.ORB_RUNNER_ACCESS_SECRET);
       }
 
       const response = await fetch(new URL(path, base).toString(), {
