@@ -58,15 +58,13 @@ export function openLogs(filename) {
           "SELECT seq,stream,data,created_at FROM log_chunks WHERE job_id=? AND seq>? ORDER BY seq LIMIT ?",
         )
         .all(jobId, after, limit + 1);
-      const events = rows
-        .slice(0, limit)
-        .map((row) => ({
-          seq: row.seq,
-          stream: row.stream,
-          encoding: "base64",
-          data: Buffer.from(row.data).toString("base64"),
-          createdAt: row.created_at,
-        }));
+      const events = rows.slice(0, limit).map((row) => ({
+        seq: row.seq,
+        stream: row.stream,
+        encoding: "base64",
+        data: Buffer.from(row.data).toString("base64"),
+        createdAt: row.created_at,
+      }));
       return {
         events,
         nextCursor: events.at(-1)?.seq ?? after,

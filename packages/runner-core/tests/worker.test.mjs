@@ -42,7 +42,6 @@ test("interrupted jobs are failed rather than replayed", () => {
   }
 });
 
-
 test("worker emits lifecycle stages to logs", async () => {
   const events = [];
   const queue = {

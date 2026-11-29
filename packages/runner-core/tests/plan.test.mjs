@@ -26,7 +26,6 @@ test("rejects arbitrary commands, branches and unauthorized repositories", () =>
     assert.throws(() => createExecutionPlan({ ...input, ...patch }, allowed));
 });
 
-
 test("typescript tasks are workspace-aware and non-interactive", () => {
   const allowed = ["rodkisten/orb"];
   const sha = "a".repeat(40);
