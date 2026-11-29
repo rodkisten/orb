@@ -22,7 +22,7 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
         return reply({ error: "Host Agent not configured" }, true);
 
       const headers = new Headers({
-        Authorization: [REDACTED] + config.ORB_HOST_AGENT_TOKEN,
+        Authorization: "Bearer " + config.ORB_HOST_AGENT_TOKEN,
         "Content-Type": "application/json",
       });
       if (
@@ -35,6 +35,7 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
           config.ORB_HOST_AGENT_ACCESS_SECRET,
         );
       }
+
       const response = await fetch(new URL(path, base).toString(), {
         method: body === undefined ? "GET" : "POST",
         headers,
@@ -80,6 +81,7 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
     },
     async () => call("/info"),
   );
+
   server.registerTool(
     "host_run",
     {
@@ -90,6 +92,7 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
     },
     async (input) => call("/jobs", input),
   );
+
   server.registerTool(
     "host_status",
     {
@@ -99,6 +102,7 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
     },
     async ({ id }) => call("/jobs/" + id),
   );
+
   server.registerTool(
     "host_logs",
     {
@@ -108,6 +112,7 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
     },
     async ({ id, after }) => call("/jobs/" + id + "/logs?after=" + after),
   );
+
   server.registerTool(
     "host_cancel",
     {
