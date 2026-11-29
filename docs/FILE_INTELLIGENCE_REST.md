@@ -6,6 +6,6 @@ All seven public POST routes under /v1/files/ are implemented in source: context
 
 The shared context service resolves an immutable SHA, reads GitHub history and requests the authenticated Runner static index at that SHA. Runner credentials remain server-side. Internal Runner POST /v1/files/context accepts repository, sha, path, depth.
 
-Unavailable static sections return null in projection queries; empty arrays indicate no matches in the indexed scope only. Related returns separate categories, not a claim of verified causality. Historical co-changes are inferred. All static projections remain incomplete by design until full indexing coverage is verified.
+Unavailable static sections return null in projection queries; empty arrays indicate no matches in the indexed scope only. Related returns separate categories, not a claim of verified causality. Historical co-changes are inferred. PR results include associated commit SHAs; issues include closing-reference provenance (commit SHA or PR number and matched text). References are same-repository only, bounded to five issue lookups; they do not prove the issue was closed. All static projections remain incomplete by design until full indexing coverage is verified.
 
 Deployment prerequisites: trusted TypeScript installation on Runner, updated Runner release, CI and end-to-end verification. Projection queries currently reuse full context, including history; optimization pending.

@@ -93,15 +93,22 @@ export function createFileIntelligence(env: McpEnv) {
       const changes = new Map<string, Set<string>>();
       const renames: { commit: string; from: string; to: string }[] = [];
       const pulls = new Map<number, Pull>();
-      const references = new Set<number>();
-      function collectReferences(message: string) {
+      const pullCommits = new Map<number, Set<string>>();
+      const references = new Map<number, Map<string, { kind: "commit" | "pull_request"; source: string; reference: string }>>();
+      function collectReferences(message: string, kind: "commit" | "pull_request", source: string) {
         for (const match of message.matchAll(
           /(?:^|\s)(?:fix(?:es|ed)?|clos(?:e|es|ed)|resolv(?:e|es|ed))\s+#(\d+)\b/gi,
         ))
-          references.add(Number(match[1]));
+          {
+            const number = Number(match[1]);
+            if (!Number.isSafeInteger(number) || number < 1) continue;
+            const evidence = references.get(number) ?? new Map();
+            evidence.set(kind + ":" + source, { kind, source, reference: match[0].trim() });
+            references.set(number, evidence);
+          }
       }
       for (const commit of history.data) {
-        collectReferences(commit.commit.message);
+        collectReferences(commit.commit.message, "commit", commit.sha);
         try {
           const detail = await read<Commit>("/commits/" + commit.sha, {
             per_page: "100",
@@ -133,7 +140,10 @@ export function createFileIntelligence(env: McpEnv) {
             warnings.push("Associated PRs truncated: " + commit.sha);
           for (const pull of associated.data) {
             pulls.set(pull.number, pull);
-            collectReferences(pull.body ?? "");
+            const commits = pullCommits.get(pull.number) ?? new Set<string>();
+            commits.add(commit.sha);
+            pullCommits.set(pull.number, commits);
+            collectReferences(pull.body ?? "", "pull_request", String(pull.number));
           }
         } catch {
           warnings.push("Associated PRs unavailable: " + commit.sha);
@@ -142,7 +152,7 @@ export function createFileIntelligence(env: McpEnv) {
       const issues: Issue[] = [];
       if (references.size > 5)
         warnings.push("Issue lookup limited to five references");
-      for (const number of [...references].slice(0, 5)) {
+      for (const number of [...references.keys()].slice(0, 5)) {
         try {
           const issue = (await read<Issue>("/issues/" + number)).data;
           if (!issue.pull_request)
@@ -185,11 +195,13 @@ export function createFileIntelligence(env: McpEnv) {
             title,
             url: html_url,
             evidence: "commit_association",
+            commits: [...(pullCommits.get(number) ?? [])],
           }),
         ),
         issues: issues.map((issue) => ({
           ...issue,
           evidence: "closing_reference",
+          sources: [...(references.get(issue.number)?.values() ?? [])],
         })),
       });
     } catch (error) {
