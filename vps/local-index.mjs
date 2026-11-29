@@ -10,7 +10,9 @@ export function createLocalIndex({ allowedRepositories, token }) {
     ttlMs: 300000,
     checkout: async (input) => {
       const credential = await token();
-      return createGitCheckout({ allowedRepositories, token: credential })(input);
+      return createGitCheckout({ allowedRepositories, token: credential })(
+        input,
+      );
     },
   });
 }

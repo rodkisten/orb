@@ -12,5 +12,7 @@ test("claim is exclusive and publication cannot be downgraded", async () => {
     await journal.record("key", "digest", "sha", "published");
     await assert.rejects(journal.record("key", "digest", "sha", "prepared"));
     assert.equal((await journal.claim("key", "digest")).row.state, "published");
-  } finally { journal.close(); }
+  } finally {
+    journal.close();
+  }
 });

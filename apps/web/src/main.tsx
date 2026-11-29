@@ -55,7 +55,13 @@ const root = createRootRoute({
           >
             Previews
           </Link>
-          <Link to="/files" search={{ repository: "", path: "", ref: "main", depth: 3 }} activeProps={{ className: "active" }}>Files</Link>
+          <Link
+            to="/files"
+            search={{ repository: "", path: "", ref: "main", depth: 3 }}
+            activeProps={{ className: "active" }}
+          >
+            Files
+          </Link>
           <Link to="/connectors" activeProps={{ className: "active" }}>
             Connectors
           </Link>
@@ -119,7 +125,12 @@ const previews = createRoute({
 const files = createRoute({
   getParentRoute: () => root,
   path: "/files",
-  validateSearch: z.object({ repository: z.string().catch(""), path: z.string().catch(""), ref: z.string().catch("main"), depth: z.coerce.number().int().min(1).max(5).catch(3) }),
+  validateSearch: z.object({
+    repository: z.string().catch(""),
+    path: z.string().catch(""),
+    ref: z.string().catch("main"),
+    depth: z.coerce.number().int().min(1).max(5).catch(3),
+  }),
   component: FileIntelligencePage,
 });
 const routeTree = root.addChildren([

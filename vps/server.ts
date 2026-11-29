@@ -7,7 +7,10 @@ const port = Number(process.env.ORB_VPS_PORT ?? "8788");
 if (!Number.isInteger(port) || port < 1024 || port > 65535)
   throw new Error("Invalid ORB_VPS_PORT");
 const bearer = process.env.ORB_VPS_MCP_TOKEN ?? "";
-const allowedRepositories = (process.env.ORB_CI_REPOSITORIES ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+const allowedRepositories = (process.env.ORB_CI_REPOSITORIES ?? "")
+  .split(",")
+  .map((value) => value.trim())
+  .filter(Boolean);
 let index: ReturnType<typeof createLocalIndex>;
 const runtime = await createVpsRuntime({
   credentials: environmentCredentials(),
@@ -18,44 +21,53 @@ if (runtime.authMode() === "unconfigured")
   throw new Error("GitHub credentials unavailable");
 index = createLocalIndex({ allowedRepositories, token: runtime.token });
 const handle = createMcpHandler(runtime, bearer);
-const server = createServer({ requestTimeout: 30000, headersTimeout: 10000 }, async (req, res) => {
-  try {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    for await (const chunk of req) {
-      size += chunk.length;
-      if (size > 1024 * 1024) {
-        res.writeHead(413, { Connection: "close" }).end();
+const server = createServer(
+  { requestTimeout: 30000, headersTimeout: 10000 },
+  async (req, res) => {
+    try {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size > 1024 * 1024) {
+          res.writeHead(413, { Connection: "close" }).end();
+          return;
+        }
+        chunks.push(Buffer.from(chunk));
+      }
+      const headers = new Headers();
+      for (const [key, value] of Object.entries(req.headers)) {
+        if (Array.isArray(value))
+          for (const item of value) headers.append(key, item);
+        else if (value !== undefined) headers.set(key, value);
+      }
+      const method = req.method ?? "GET";
+      const target = req.url ?? "/";
+      if (!target.startsWith("/") || target.startsWith("//")) {
+        res.writeHead(400).end();
         return;
       }
-      chunks.push(Buffer.from(chunk));
+      const request = new Request("http://127.0.0.1:" + port + target, {
+        method,
+        headers,
+        ...(method === "GET" || method === "HEAD"
+          ? {}
+          : { body: Buffer.concat(chunks) }),
+      });
+      const response = await handle(request);
+      res.writeHead(response.status, Object.fromEntries(response.headers));
+      res.end(Buffer.from(await response.arrayBuffer()));
+    } catch {
+      if (!res.headersSent)
+        res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Request failed" }));
     }
-    const headers = new Headers();
-    for (const [key, value] of Object.entries(req.headers)) {
-      if (Array.isArray(value)) for (const item of value) headers.append(key, item);
-      else if (value !== undefined) headers.set(key, value);
-    }
-    const method = req.method ?? "GET";
-    const target = req.url ?? "/";
-    if (!target.startsWith("/") || target.startsWith("//")) {
-      res.writeHead(400).end();
-      return;
-    }
-    const request = new Request("http://127.0.0.1:" + port + target, {
-      method,
-      headers,
-      ...(method === "GET" || method === "HEAD" ? {} : { body: Buffer.concat(chunks) }),
-    });
-    const response = await handle(request);
-    res.writeHead(response.status, Object.fromEntries(response.headers));
-    res.end(Buffer.from(await response.arrayBuffer()));
-  } catch {
-    if (!res.headersSent) res.writeHead(500, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ error: "Request failed" }));
-  }
-});
+  },
+);
 server.listen(port, "127.0.0.1", () => {
-  console.info(JSON.stringify({ component: "orb.vps", status: "listening", port }));
+  console.info(
+    JSON.stringify({ component: "orb.vps", status: "listening", port }),
+  );
 });
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {

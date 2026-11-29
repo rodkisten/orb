@@ -2,7 +2,10 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { annotations } from "../core/schemas";
 import type { createFileIntelligence } from "../core/file-intelligence/service";
 
-export function registerFileTools(server: McpServer, service: ReturnType<typeof createFileIntelligence>) {
+export function registerFileTools(
+  server: McpServer,
+  service: ReturnType<typeof createFileIntelligence>,
+) {
   for (const operation of [
     "dependencies",
     "dependents",

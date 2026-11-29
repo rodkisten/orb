@@ -4,8 +4,12 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import type { createVpsRuntime } from "./runtime";
 import { registerFileTools } from "./file-tools";
 
-export function createMcpHandler(runtime: Awaited<ReturnType<typeof createVpsRuntime>>, bearer: string) {
-  if (Buffer.byteLength(bearer) < 32) throw new Error("MCP bearer must be at least 32 bytes");
+export function createMcpHandler(
+  runtime: Awaited<ReturnType<typeof createVpsRuntime>>,
+  bearer: string,
+) {
+  if (Buffer.byteLength(bearer) < 32)
+    throw new Error("MCP bearer must be at least 32 bytes");
   const expected = Buffer.from("Bearer " + bearer);
   return async (request: Request): Promise<Response> => {
     const path = new URL(request.url).pathname;
@@ -14,7 +18,10 @@ export function createMcpHandler(runtime: Awaited<ReturnType<typeof createVpsRun
     if (path !== "/mcp") return new Response(null, { status: 404 });
     const actual = Buffer.from(request.headers.get("authorization") ?? "");
     if (actual.length !== expected.length || !timingSafeEqual(actual, expected))
-      return new Response(null, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
+      return new Response(null, {
+        status: 401,
+        headers: { "WWW-Authenticate": "Bearer" },
+      });
     if (request.method !== "POST")
       return new Response(null, { status: 405, headers: { Allow: "POST" } });
     return runtime.pulse.withTrace(async () => {
