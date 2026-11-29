@@ -12,4 +12,6 @@ Rename traversal follows previous_filename at the rename commit's first parent, 
 
 Related queries also return rankedFiles: direct graph evidence scores 100, decreasing seven points per additional hop (floor 70); co-change scores 35 + five per distinct commit (cap 65); filename convention scores 40. Scores are relevance heuristics, not probabilities. Evidence remains separate and historical co-change never establishes a confirmed dependency.
 
+Runner caches the compiled dependency graph per repository and immutable SHA, not source text. Existing bounded LRU, TTL and in-flight deduplication apply. Static analysis exposes indexBuildMs and graphQueryMs; cached build time describes the original build, not current latency.
+
 Deployment prerequisites: trusted TypeScript installation on Runner, updated Runner release, CI and end-to-end verification. Dependencies, dependents and tests resolve the revision directly without history queries. Context, impact and related retain history. Context and projection responses expose revisionAndHistoryMs, indexMs and totalMs; projections expose runner source-cache hit (null when unavailable).

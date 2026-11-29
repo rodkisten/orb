@@ -2,8 +2,7 @@ import { extractReferences } from "./typescript.mjs";
 import { walkDependencies, discoverTests } from "./dependencies.mjs";
 
 /** Resolve only against supplied repository files, never the host filesystem. */
-export function analyzeCompilerContext(ts, { files, path, depth = 3 }) {
-  if (!Object.hasOwn(files, path)) throw new Error("Target file unavailable");
+export function buildCompilerIndex(ts, files) {
   const absolute = (name) => "/" + name.replace(/^\/+/, "");
   const sources = new Map(
     Object.entries(files).map(([name, value]) => [absolute(name), value]),
@@ -88,6 +87,12 @@ export function analyzeCompilerContext(ts, { files, path, depth = 3 }) {
     }
   }
   const graph = { outgoing, incoming, unresolved };
+  return { graph, evidence, unresolved, warnings };
+}
+
+export function queryCompilerIndex(index, path, depth = 3) {
+  const { graph, evidence, unresolved, warnings } = index;
+  if (!graph.outgoing.has(path)) throw new Error("Target file unavailable");
   return {
     path,
     dependencies: walkDependencies(graph, path, "outgoing", depth),
@@ -100,4 +105,8 @@ export function analyzeCompilerContext(ts, { files, path, depth = 3 }) {
     scope: "provided_files",
     resolution: "typescript_virtual_filesystem",
   };
+}
+
+export function analyzeCompilerContext(ts, { files, path, depth = 3 }) {
+  return queryCompilerIndex(buildCompilerIndex(ts, files), path, depth);
 }

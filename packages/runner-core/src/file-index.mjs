@@ -1,6 +1,6 @@
 import { readdir, lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { analyzeCompilerContext } from "../../file-intelligence/compiler-resolution.mjs";
+import { buildCompilerIndex, queryCompilerIndex } from "../../file-intelligence/compiler-resolution.mjs";
 
 export async function collectSources(
   root,
@@ -107,7 +107,9 @@ export function createFileIndex({
             try {
               if (source.sha !== sha) throw new Error("Index SHA mismatch");
               const data = await collectSources(source.context);
-              const value = { ...data, expires: Date.now() + ttlMs };
+              const started = Date.now();
+              const index = buildCompilerIndex(ts, data.files);
+              const value = { index, warnings: data.warnings, count: data.count, buildMs: Date.now() - started, expires: Date.now() + ttlMs };
               cache.set(key, value);
               while (cache.size > maxEntries)
                 cache.delete(cache.keys().next().value);
@@ -123,17 +125,16 @@ export function createFileIndex({
       cache.delete(key);
       cache.set(key, entry);
     }
-    const result = analyzeCompilerContext(ts, {
-      files: entry.files,
-      path,
-      depth,
-    });
+    const started = Date.now();
+    const result = queryCompilerIndex(entry.index, path, depth);
     return {
       ...result,
       repository,
       sha,
       cached,
       indexedFiles: entry.count,
+      indexBuildMs: entry.buildMs,
+      graphQueryMs: Date.now() - started,
       warnings: [...entry.warnings, ...result.warnings],
     };
   };
