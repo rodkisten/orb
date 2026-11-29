@@ -1,8 +1,11 @@
 name: 🪐 ORB · Host Agent
 
-run-name: "🪐 Host · ${{ inputs.project }} · ${{ inputs.recipe }}"
+run-name: "🪐 Host · ${{ inputs.project || 'orb' }} · ${{ inputs.recipe || 'build' }}"
 
 on:
+  push:
+    paths:
+      - .github/host-agent-trigger
   workflow_dispatch:
     inputs:
       project:
@@ -32,12 +35,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: host-agent-${{ inputs.project }}
+  group: host-agent-${{ inputs.project || 'orb' }}
   cancel-in-progress: false
 
 jobs:
   run:
-    name: "Host · ${{ inputs.project }} · ${{ inputs.recipe }}"
+    name: "Host · ${{ inputs.project || 'orb' }} · ${{ inputs.recipe || 'build' }}"
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 45
@@ -49,8 +52,8 @@ jobs:
           HOST_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
           ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-          PROJECT: ${{ inputs.project }}
-          RECIPE: ${{ inputs.recipe }}
+          PROJECT: ${{ inputs.project || 'orb' }}
+          RECIPE: ${{ inputs.recipe || 'build' }}
         run: |
           set -euo pipefail
           body=$(jq -n --arg project "$PROJECT" --arg recipe "$RECIPE" '{project:$project,recipe:$recipe}')
