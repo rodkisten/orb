@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { Group, Panel, Separator } from "react-resizable-panels";
 import { useQuery } from "@tanstack/react-query";
 import {
   FileSearch,
@@ -64,56 +66,10 @@ export function FileIntelligenceExplorer({
     },
   });
   const data = query.data;
-  return (
-    <section className="explorer">
-      <div className="heading">
-        <div>
-          <p className="eyebrow">REPOSITORY INTELLIGENCE</p>
-          <h1>File Explorer</h1>
-          <p>Discover relationships and evidence at an immutable revision.</p>
-        </div>
-        <FileSearch size={24} />
-      </div>
-      <form
-        className="grid gap-3 sm:grid-cols-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void query.refetch();
-        }}
-      >
-        {(["repository", "path", "ref"] as const).map((key) => (
-          <label key={key} className="grid gap-1 text-sm">
-            {key}
-            <input
-              required
-              value={value[key]}
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              onChange={(event) =>
-                onChange({ ...value, [key]: event.target.value })
-              }
-            />
-          </label>
-        ))}
-        <label className="grid gap-1 text-sm">
-          Depth
-          <select
-            value={value.depth}
-            onChange={(event) =>
-              onChange({ ...value, depth: Number(event.target.value) })
-            }
-          >
-            {[1, 2, 3, 4, 5].map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-        </label>
-        <Button disabled={query.isFetching || !value.repository || !value.path}>
-          {query.isFetching ? "Analyzing…" : "Analyze file"}
-        </Button>
-      </form>
-      {/^[\w.-]+\/[\w.-]+$/.test(value.repository) && (
+  const [compact,setCompact] = useState(()=>window.matchMedia("(max-width: 767px)").matches);
+  const [mobilePanel,setMobilePanel] = useState<"files"|"code"|"relations">("code");
+  useEffect(()=>{const media=window.matchMedia("(max-width: 767px)");const update=()=>setCompact(media.matches);media.addEventListener("change",update);return ()=>media.removeEventListener("change",update);},[]);
+  const navigation = /^[\w.-]+\/[\w.-]+$/.test(value.repository) && (
         <FileNavigation
           key={value.repository + ":" + (data?.sha ?? value.ref)}
           repo={value.repository}
@@ -121,14 +77,14 @@ export function FileIntelligenceExplorer({
           selected={value.path}
           related={data?.items?.rankedFiles?.map((file) => file.target) ?? []}
           onOpen={(path) =>
-            onChange({ ...value, path, ref: data?.sha ?? value.ref })
+            (onChange({ ...value, path, ref: data?.sha ?? value.ref }), setMobilePanel("code"))
           }
         />
-      )}
-      {/^[\w.-]+\/[\w.-]+$/.test(value.repository) && (
+      );
+  const preview = /^[\w.-]+\/[\w.-]+$/.test(value.repository) && (
         <FilePreview key={value.repository + ":" + (data?.sha ?? value.ref)} repo={value.repository} revision={data?.sha ?? value.ref} path={value.path} onOpen={path => onChange({...value,path,ref:data?.sha ?? value.ref})}/>
-      )}
-      {query.isError && (
+      );
+  const relations = <>      {query.isError && (
         <p role="alert" className="error">
           {query.error.message}
         </p>
@@ -193,6 +149,68 @@ export function FileIntelligenceExplorer({
           )}
         </div>
       )}
+</>;
+  return (
+    <section className="explorer">
+      <div className="heading">
+        <div>
+          <p className="eyebrow">REPOSITORY INTELLIGENCE</p>
+          <h1>File Explorer</h1>
+          <p>Discover relationships and evidence at an immutable revision.</p>
+        </div>
+        <FileSearch size={24} />
+      </div>
+      <form
+        className="grid gap-3 sm:grid-cols-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void query.refetch();
+        }}
+      >
+        {(["repository", "path", "ref"] as const).map((key) => (
+          <label key={key} className="grid gap-1 text-sm">
+            {key}
+            <input
+              required
+              value={value[key]}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              onChange={(event) =>
+                onChange({ ...value, [key]: event.target.value })
+              }
+            />
+          </label>
+        ))}
+        <label className="grid gap-1 text-sm">
+          Depth
+          <select
+            value={value.depth}
+            onChange={(event) =>
+              onChange({ ...value, depth: Number(event.target.value) })
+            }
+          >
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </label>
+        <Button disabled={query.isFetching || !value.repository || !value.path}>
+          {query.isFetching ? "Analyzing…" : "Analyze file"}
+        </Button>
+      </form>
+      {compact ? <div className="grid gap-2">
+        <div className="flex gap-2" role="group" aria-label="Explorer panels">{(["files","code","relations"] as const).map(panel => <Button key={panel} type="button" aria-pressed={mobilePanel===panel} onClick={()=>setMobilePanel(panel)}>{panel}</Button>)}</div>
+        <div hidden={mobilePanel!=="files"}>{navigation}</div>
+        <div hidden={mobilePanel!=="code"}>{preview}</div>
+        <div hidden={mobilePanel!=="relations"}>{relations}</div>
+      </div> : <Group orientation="horizontal" className="min-h-[480px] rounded-md border">
+        <Panel defaultSize="22%" minSize="15%"><div className="p-2 overflow-auto">{navigation}</div></Panel>
+        <Separator className="w-1 bg-border hover:bg-primary"/>
+        <Panel defaultSize="48%" minSize="25%"><div className="p-2 min-w-0">{preview}</div></Panel>
+        <Separator className="w-1 bg-border hover:bg-primary"/>
+        <Panel defaultSize="30%" minSize="20%"><div className="p-2 overflow-auto">{relations}</div></Panel>
+      </Group>}
     </section>
   );
 }
