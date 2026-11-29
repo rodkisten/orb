@@ -4,24 +4,24 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 node=/opt/orb/runtime/bin/node
+user=rod
+home=/home/rod
+uid=$(id -u "$user")
 
 echo "━━━ HOST AGENT TESTS ━━━"
 "$node" --test "$root"/packages/host-agent/tests/*.test.mjs
 
-systemctl stop orb-host-agent 2>/dev/null || true
 bash "$root/deploy/host-agent/install.sh"
-systemctl enable orb-host-agent >/dev/null
-systemctl start orb-host-agent
 
-for _ in {1..20}; do
+for _ in {1..30}; do
   code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8790/info || true)
   if [[ "$code" == 401 ]]; then
-    echo "Host Agent healthy"
-    /opt/orb/bin/orb-host-agent info
+    echo "Host Agent user service healthy"
+    runuser -u "$user" -- "$home/.local/bin/orb-host-agent" info
     exit 0
   fi
   sleep 0.5
 done
 
-journalctl -u orb-host-agent -n 60 --no-pager >&2 || true
+runuser -u "$user" -- env   XDG_RUNTIME_DIR="/run/user/$uid"   DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus"   journalctl --user -u orb-host-agent -n 80 --no-pager >&2 || true
 exit 1

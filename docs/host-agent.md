@@ -43,3 +43,16 @@ Projects: `/etc/orb-host-agent.projects.json`. Bootstrap/config: `/etc/orb-host-
 After the initial root install, the `self-update` recipe can refresh Host Agent application code without granting arbitrary sudo. The sudo rule allows only `/usr/local/sbin/orb-host-agent-refresh`.
 
 The root-owned helper requires the checkout to be clean and exactly at `origin/main`, copies only Host Agent JavaScript/package metadata that later executes as `rod`, and schedules a service restart after the job can persist its result. It does not execute checkout scripts as root and it does not replace the systemd unit or sudoers policy during self-update.
+
+
+## User-service runtime
+
+The Host Agent runs as a lingering **systemd user service** for `rod`. The unit keeps `NoNewPrivileges=true`; self-update never invokes sudo.
+
+Runtime code is versioned under:
+
+`~/.local/share/orb-host-agent/runtime/<sha>`
+
+and `runtime/current` moves atomically after the checkout is verified clean and equal to `origin/main`. The user-owned updater then schedules a user-service restart through `systemd-run --user`.
+
+The one-time root migration enables linger, moves configuration to `~/.config/orb-host-agent`, preserves the existing bearer token, disables the old system service, and removes the previous sudo helper.

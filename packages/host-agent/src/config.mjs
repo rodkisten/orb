@@ -28,7 +28,7 @@ export function readServiceConfig(env = process.env) {
   const port = Number(env.ORB_HOST_PORT ?? 8790);
   const data = env.ORB_HOST_DATA ?? "/home/rod/.local/share/orb-host-agent";
   const root = env.ORB_HOST_ROOT ?? "/home/rod/code";
-  const projects = env.ORB_HOST_PROJECTS ?? "/etc/orb-host-agent.projects.json";
+  const projects = env.ORB_HOST_PROJECTS ?? "/home/rod/.config/orb-host-agent/projects.json";
   const token = env.ORB_HOST_TOKEN ?? "";
   const path =
     env.ORB_HOST_PATH ??

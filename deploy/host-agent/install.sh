@@ -6,40 +6,81 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 node=/opt/orb/runtime/bin/node
 user=rod
 group=rod
+home=/home/rod
+uid=$(id -u "$user")
+runtime="$home/.local/share/orb-host-agent/runtime"
+config_dir="$home/.config/orb-host-agent"
+user_unit_dir="$home/.config/systemd/user"
 
 id "$user" >/dev/null 2>&1 || { echo "User $user is required" >&2; exit 1; }
 test -x "$node"
 "$node" --input-type=module -e 'import { DatabaseSync } from "node:sqlite"; new DatabaseSync(":memory:").close()'
 
-install -d -m 0755 /opt/orb/packages/host-agent /opt/orb/bin /opt/orb/share
-rm -rf /opt/orb/packages/host-agent/src
-cp -R "$root/packages/host-agent/src" /opt/orb/packages/host-agent/
-cp "$root/packages/host-agent/package.json" /opt/orb/packages/host-agent/package.json
-install -m 0755 "$root/deploy/host-agent/control.sh" /opt/orb/bin/orb-host-agent
-install -m 0644 "$root/deploy/host-agent/orb-host-agent.service" /etc/systemd/system/orb-host-agent.service
-install -m 0644 "$root/deploy/host-agent/orb-host-notify.zsh" /opt/orb/share/orb-host-notify.zsh
-install -m 0755 "$root/deploy/host-agent/self-update.sh" /usr/local/sbin/orb-host-agent-refresh
-install -m 0440 "$root/deploy/host-agent/orb-host-agent.sudoers" /etc/sudoers.d/orb-host-agent-refresh
-visudo -cf /etc/sudoers.d/orb-host-agent-refresh >/dev/null
+loginctl enable-linger "$user"
+systemctl start "user@$uid.service"
 
-if [[ ! -e /etc/orb-host-agent.env ]]; then
-  token=$("$node" -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))')
-  install -m 0600 /dev/null /etc/orb-host-agent.env
-  sed "s/^ORB_HOST_TOKEN=$/ORB_HOST_TOKEN=$token/"     "$root/deploy/host-agent/host-agent.env.example" > /etc/orb-host-agent.env
-  chmod 0600 /etc/orb-host-agent.env
-fi
-
-if [[ ! -e /etc/orb-host-agent.projects.json ]]; then
-  install -m 0640 -o root -g "$group"     "$root/deploy/host-agent/projects.example.json"     /etc/orb-host-agent.projects.json
-fi
-
-install -d -m 0700 -o "$user" -g "$group"   /home/rod/.local/share/orb-host-agent   /home/rod/.local/state/orb-host-agent
-
-hook='[[ -r /opt/orb/share/orb-host-notify.zsh ]] && source /opt/orb/share/orb-host-notify.zsh'
-touch /home/rod/.zshrc
-if ! grep -Fqx "$hook" /home/rod/.zshrc; then printf '\n%s\n' "$hook" >> /home/rod/.zshrc; fi
-chown "$user:$group" /home/rod/.zshrc
-
-chown -R root:root /opt/orb/packages/host-agent /opt/orb/bin/orb-host-agent /opt/orb/share/orb-host-notify.zsh
-chmod -R go-w /opt/orb/packages/host-agent /opt/orb/bin/orb-host-agent /opt/orb/share/orb-host-notify.zsh
+systemctl stop orb-host-agent 2>/dev/null || true
+systemctl disable orb-host-agent 2>/dev/null || true
+rm -f /etc/systemd/system/orb-host-agent.service
 systemctl daemon-reload
+
+install -d -m 0700 -o "$user" -g "$group"   "$home/.local/share/orb-host-agent"   "$home/.local/state/orb-host-agent"   "$runtime"   "$config_dir"
+install -d -m 0755 -o "$user" -g "$group"   "$home/.local/bin"   "$home/.config/systemd"   "$user_unit_dir"
+
+sha=$(runuser -u "$user" -- git -C "$root" rev-parse HEAD)
+release="$runtime/$sha"
+rm -rf "$release"
+install -d -m 0700 -o "$user" -g "$group" "$release"
+cp -R "$root/packages/host-agent/src" "$release/"
+cp "$root/packages/host-agent/package.json" "$release/package.json"
+chown -R "$user:$group" "$release"
+chmod -R u=rwX,go= "$release"
+ln -sfn "$release" "$runtime/current"
+chown -h "$user:$group" "$runtime/current"
+
+install -m 0755 -o "$user" -g "$group"   "$root/deploy/host-agent/control.sh"   "$home/.local/bin/orb-host-agent"
+install -m 0755 -o "$user" -g "$group"   "$root/deploy/host-agent/self-update.sh"   "$home/.local/bin/orb-host-agent-refresh"
+install -m 0644 -o "$user" -g "$group"   "$root/deploy/host-agent/orb-host-notify.zsh"   "$home/.local/share/orb-host-agent/orb-host-notify.zsh"
+install -m 0644 -o "$user" -g "$group"   "$root/deploy/host-agent/orb-host-agent.service"   "$user_unit_dir/orb-host-agent.service"
+
+env_target="$config_dir/env"
+if [[ ! -e "$env_target" ]]; then
+  if [[ -r /etc/orb-host-agent.env ]]; then
+    cp /etc/orb-host-agent.env "$env_target"
+    sed -i       's#^ORB_HOST_PROJECTS=.*#ORB_HOST_PROJECTS=/home/rod/.config/orb-host-agent/projects.json#'       "$env_target"
+  else
+    token=$("$node" -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))')
+    sed "s/^ORB_HOST_TOKEN=$/ORB_HOST_TOKEN=$token/"       "$root/deploy/host-agent/host-agent.env.example" > "$env_target"
+  fi
+fi
+chown "$user:$group" "$env_target"
+chmod 0600 "$env_target"
+
+projects_target="$config_dir/projects.json"
+if [[ ! -e "$projects_target" ]]; then
+  if [[ -r /etc/orb-host-agent.projects.json ]]; then
+    cp /etc/orb-host-agent.projects.json "$projects_target"
+  else
+    cp "$root/deploy/host-agent/projects.example.json" "$projects_target"
+  fi
+fi
+chown "$user:$group" "$projects_target"
+chmod 0600 "$projects_target"
+
+hook='[[ -r "$HOME/.local/share/orb-host-agent/orb-host-notify.zsh" ]] && source "$HOME/.local/share/orb-host-agent/orb-host-notify.zsh"'
+touch "$home/.zshrc"
+if ! grep -Fqx "$hook" "$home/.zshrc"; then
+  printf '\n%s\n' "$hook" >> "$home/.zshrc"
+fi
+chown "$user:$group" "$home/.zshrc"
+
+rm -f /usr/local/sbin/orb-host-agent-refresh
+rm -f /etc/sudoers.d/orb-host-agent-refresh
+
+user_systemctl() {
+  runuser -u "$user" -- env     XDG_RUNTIME_DIR="/run/user/$uid"     DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus"     systemctl --user "$@"
+}
+
+user_systemctl daemon-reload
+user_systemctl enable orb-host-agent >/dev/null
+user_systemctl restart orb-host-agent

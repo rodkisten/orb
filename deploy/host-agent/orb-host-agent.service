@@ -5,11 +5,9 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=rod
-Group=rod
-WorkingDirectory=/opt/orb
-EnvironmentFile=/etc/orb-host-agent.env
-ExecStart=/opt/orb/runtime/bin/node /opt/orb/packages/host-agent/src/main.mjs
+WorkingDirectory=/home/rod/code/orb
+EnvironmentFile=%h/.config/orb-host-agent/env
+ExecStart=/opt/orb/runtime/bin/node %h/.local/share/orb-host-agent/runtime/current/src/main.mjs
 Restart=on-failure
 RestartSec=3
 UMask=0077
@@ -24,4 +22,4 @@ LockPersonality=true
 TimeoutStopSec=60
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target

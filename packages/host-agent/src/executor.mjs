@@ -126,7 +126,7 @@ export async function executeHostJob(
             steps: [
               {
                 name: "host-agent:self-update",
-                argv: ["sudo", "-n", "/usr/local/sbin/orb-host-agent-refresh"],
+                argv: ["orb-host-agent-refresh"],
               },
             ],
             producesBuild: false,
