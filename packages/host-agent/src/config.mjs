@@ -16,6 +16,7 @@ const recipes = new Set([
   "go",
   "npm",
   "pnpm",
+  "self-update",
 ]);
 
 function within(root, directory) {

@@ -58,7 +58,18 @@ export async function executeHostJob(
       );
     }
     const context = await inspectProject(project.directory);
-    const plan = createPlan(context, recipe);
+    const plan =
+      recipe === "self-update"
+        ? {
+            steps: [
+              {
+                name: "host-agent:self-update",
+                argv: ["sudo", "-n", "/usr/local/sbin/orb-host-agent-refresh"],
+              },
+            ],
+            producesBuild: false,
+          }
+        : createPlan(context, recipe);
     const projectEnv = await infisicalEnvironment(project, baseEnv);
 
     const runProject = async (argv, detail = {}) => {

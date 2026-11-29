@@ -7,13 +7,14 @@ The Host Agent is the trusted complement to the isolated Orb Runner. Runner rema
 - runs as `rod`, never root;
 - binds only to `127.0.0.1:8790`;
 - fixed project allowlist and fixed recipes, never arbitrary shell;
-- refuses dirty trees and verifies GitHub origin;\n- fast-forwards clean behind checkouts; clean ahead/diverged checkouts are preserved under `refs/orb-host/backups/<project>/...` before resetting to the configured remote branch;
+- refuses dirty trees and verifies GitHub origin;
+- fast-forwards clean behind checkouts; clean ahead/diverged checkouts are preserved under `refs/orb-host/backups/<project>/...` before resetting to the configured remote branch;
 - serializes host jobs;
-- requires its own Bearer token.
+- requires its own Bearer [REDACTED]
 
 ## Recipes
 
-`update`, `verify`, `build`, `typecheck`, `prettier`, `oxlint`, `oxfmt` (`oxformat` alias), `cargo`, `go`, `npm`, `pnpm`.
+`update`, `verify`, `build`, `typecheck`, `prettier`, `oxlint`, `oxfmt` (`oxformat` alias), `cargo`, `go`, `npm`, `pnpm`, `self-update`.
 
 The generic `build` recipe verifies first and builds only after checks/tests pass.
 
@@ -36,3 +37,10 @@ The agent tries tmux broadcast first. Without tmux it spools notifications and t
 `sudo bash deploy/host-agent/upgrade.sh`
 
 Projects: `/etc/orb-host-agent.projects.json`. Bootstrap/config: `/etc/orb-host-agent.env`.
+
+
+## Self-update
+
+After the initial root install, the `self-update` recipe can refresh Host Agent application code without granting arbitrary sudo. The sudo rule allows only `/usr/local/sbin/orb-host-agent-refresh`.
+
+The root-owned helper requires the checkout to be clean and exactly at `origin/main`, copies only Host Agent JavaScript/package metadata that later executes as `rod`, and schedules a service restart after the job can persist its result. It does not execute checkout scripts as root and it does not replace the systemd unit or sudoers policy during self-update.

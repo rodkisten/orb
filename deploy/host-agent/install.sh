@@ -18,6 +18,9 @@ cp "$root/packages/host-agent/package.json" /opt/orb/packages/host-agent/package
 install -m 0755 "$root/deploy/host-agent/control.sh" /opt/orb/bin/orb-host-agent
 install -m 0644 "$root/deploy/host-agent/orb-host-agent.service" /etc/systemd/system/orb-host-agent.service
 install -m 0644 "$root/deploy/host-agent/orb-host-notify.zsh" /opt/orb/share/orb-host-notify.zsh
+install -m 0755 "$root/deploy/host-agent/self-update.sh" /usr/local/sbin/orb-host-agent-refresh
+install -m 0440 "$root/deploy/host-agent/orb-host-agent.sudoers" /etc/sudoers.d/orb-host-agent-refresh
+visudo -cf /etc/sudoers.d/orb-host-agent-refresh >/dev/null
 
 if [[ ! -e /etc/orb-host-agent.env ]]; then
   token=$("$node" -e 'console.log(require("node:crypto").randomBytes(32).toString("hex"))')

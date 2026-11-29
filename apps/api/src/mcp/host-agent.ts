@@ -22,7 +22,7 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
         return reply({ error: "Host Agent not configured" }, true);
 
       const headers = new Headers({
-        Authorization: "Bearer " + config.ORB_HOST_AGENT_TOKEN,
+        Authorization: [REDACTED] + config.ORB_HOST_AGENT_TOKEN,
         "Content-Type": "application/json",
       });
       if (
@@ -68,6 +68,7 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
     "go",
     "npm",
     "pnpm",
+    "self-update",
   ]);
 
   server.registerTool(

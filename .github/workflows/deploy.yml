@@ -21,6 +21,7 @@ on:
         type: choice
         options:
           [
+            self-update,
             update,
             verify,
             build,
@@ -151,8 +152,8 @@ jobs:
           body=$(jq -n --arg project "$PROJECT" --arg recipe "$RECIPE" '{project:$project,recipe:$recipe}')
           response=$(curl --fail --silent --show-error \
             -H "CF-Access-Client-Id: $ACCESS_ID" \
-            -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
-            -H "Authorization: Bearer $HOST_TOKEN" \
+            -H "CF-Access-Client-Secret: [REDACTED] \
+            -H "Authorization: [REDACTED] $HOST_TOKEN" \
             -H "Content-Type: application/json" \
             --data "$body" \
             "$HOST_URL/jobs")
@@ -174,13 +175,13 @@ jobs:
           for _ in $(seq 1 1800); do
             status=$(curl --fail --silent --show-error \
               -H "CF-Access-Client-Id: $ACCESS_ID" \
-              -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
-              -H "Authorization: Bearer $HOST_TOKEN" \
+              -H "CF-Access-Client-Secret: [REDACTED] \
+              -H "Authorization: [REDACTED] $HOST_TOKEN" \
               "$HOST_URL/jobs/$JOB_ID")
             page=$(curl --fail --silent --show-error \
               -H "CF-Access-Client-Id: $ACCESS_ID" \
-              -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
-              -H "Authorization: Bearer $HOST_TOKEN" \
+              -H "CF-Access-Client-Secret: [REDACTED] \
+              -H "Authorization: [REDACTED] $HOST_TOKEN" \
               "$HOST_URL/jobs/$JOB_ID/logs?after=$cursor&limit=128")
             jq -r '.events[]? | .data' <<<"$page" | while IFS= read -r encoded; do
               [[ -n "$encoded" ]] && printf '%s' "$encoded" | base64 --decode
@@ -266,7 +267,7 @@ jobs:
           CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
-          curl --retry 8 --retry-all-errors --retry-max-time 180 --fail --silent --show-error -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" https://orb.migos.club/ -o /tmp/orb-index.html
+          curl --retry 8 --retry-all-errors --retry-max-time 180 --fail --silent --show-error -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: [REDACTED] https://orb.migos.club/ -o /tmp/orb-index.html
           grep -q 'id="root"' /tmp/orb-index.html
       - name: Verify federated module
         uses: rodkisten/github/verify-module@886676e564c8a1fb351b02d61b3d7124f299fe6f
