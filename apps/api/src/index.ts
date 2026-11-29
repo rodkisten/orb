@@ -1,6 +1,7 @@
 import { listPreviews, updatePreview } from "./previews/registry";
 import { serveDispatchMcp } from "./mcp/server";
 import { createFileIntelligence } from "./mcp/file-intelligence";
+import { filePathIndex } from "./file-path-index";
 import { dispatchWorkflow } from "./github-dispatch";
 import type { JardimBindings } from "./jardim";
 import { processDelivery, replayDelivery } from "./delivery";
@@ -85,6 +86,12 @@ function createApp(env: Bindings) {
         },
       }),
     )
+    .post("/files/index", async ({request,body,set}) => {
+      set.headers["cache-control"]="no-store";
+      if (!(await accessIdentity(request,env))) {set.status=401;return {error:"Unauthorized"};}
+      try {return await filePathIndex(env,body.repository,body.ref);}
+      catch {set.status=400;return {error:"File index unavailable"};}
+    }, {body:t.Object({repository:t.String({pattern:"^[A-Za-z0-9-]{1,39}/[A-Za-z0-9_.-]{1,100}$"}),ref:t.String({minLength:1,maxLength:256})}),detail:{tags:["File Intelligence"]}})
     .post(
       "/files/:operation",
       async ({ request, body, params, set }) => {

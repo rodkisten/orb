@@ -117,9 +117,14 @@ export function FileNavigation({
       ]),
     [],
   );
+  const index = useQuery({queryKey:["file-path-index",repo,ref],enabled:open,staleTime:/^[a-f0-9]{40}$/.test(ref)?Infinity:30000,retry:false,queryFn:async({signal}):Promise<{sha:string;paths:string[];complete:boolean}>=>{
+    const response=await fetch("/v1/files/index",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({repository:repo,ref}),signal});
+    if(!response.ok)throw Error("Repository index unavailable");
+    return response.json();
+  }});
   const paths = useMemo(
-    () => [...new Set([...seen, ...related])],
-    [seen, related],
+    () => index.data?.complete ? index.data.paths : [...new Set([...(index.data?.paths ?? []),...seen,...related])],
+    [index.data,seen,related],
   );
   const fuse = useMemo(() => new Fuse(paths, { threshold: 0.4 }), [paths]);
   const results = q
@@ -152,7 +157,7 @@ export function FileNavigation({
           <input
             autoFocus
             value={q}
-            placeholder="Search discovered files…"
+            placeholder="Search repository files…"
             onChange={(e) => {
               setQ(e.target.value);
               setActive(0);
@@ -172,7 +177,7 @@ export function FileNavigation({
               if (e.key === "Enter" && results[active]) choose(results[active]);
             }}
           />
-          <p className="text-xs">Expanded directories and related files</p>
+          <p className="text-xs">{index.isFetching ? "Indexing repository…" : index.data?.complete ? paths.length + " repository files" : "Partial index · " + paths.length + " discovered files"}</p>
           {results.map((p, i) => (
             <button
               key={p}
