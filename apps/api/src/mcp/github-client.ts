@@ -1,4 +1,4 @@
-import { pulse } from "../pulse";
+import { pulse } from "../pulse.ts";
 
 /** Shared GitHub REST request primitives. Never forward these headers to signed download URLs. */
 export function githubHeaders(

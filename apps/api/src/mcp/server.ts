@@ -1,4 +1,4 @@
-import { pulse } from "../pulse";
+import { pulse } from "../pulse.ts";
 import { registerRunner } from "./runner";
 import { registerHostAgent } from "./host-agent";
 import { registerFileIntelligence } from "./file-intelligence";
