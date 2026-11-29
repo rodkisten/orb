@@ -1,4 +1,4 @@
-import { replaceUnique } from "./commit-edits";
+import { applyHunks, replaceUnique } from "./commit-edits";
 import { githubFetch } from "./github-client";
 import { redactDiagnostic } from "./redaction";
 import { z } from "zod";
@@ -39,11 +39,13 @@ export function registerGit(server: McpServer, env: McpEnv) {
           ),
         message: z.string().min(1).max(4000),
         dryRun: z.boolean().optional(),
+        recoverCommitSha: z.string().regex(/^[a-f0-9]{40}$/).optional(),
         files: z
           .array(
             z.object({
               path: z.string().min(1).max(512),
               content: z.string().max(262144).optional(),
+              patch: z.string().min(1).max(262144).optional(),
               delete: z.boolean().optional(),
               renameTo: z.string().min(1).max(512).optional(),
               replacements: z.array(z.object({ search: z.string().min(1).max(65536), replacement: z.string().max(65536) })).min(1).max(50).optional(),
@@ -62,6 +64,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
       files,
       allowDefaultBranch,
       dryRun,
+      recoverCommitSha,
     }) => {
       if (!repositoryAllowed(env, repo))
         return reply({ error: "Repository unavailable" }, true);
@@ -85,7 +88,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
       )
         return reply({ error: "Commit identities not configured" }, true);
       const allPaths = files.flatMap((f) => f.renameTo ? [f.path, f.renameTo] : [f.path]);
-      if (files.some((f) => Number(f.content !== undefined) + Number(f.delete === true) + Number(f.renameTo !== undefined) + Number(f.replacements !== undefined) !== 1))
+      if (files.some((f) => Number(f.patch !== undefined) + Number(f.content !== undefined) + Number(f.delete === true) + Number(f.renameTo !== undefined) + Number(f.replacements !== undefined) !== 1))
         return reply({ error: "Exactly one operation per file required" }, true);
       if (
         /^Co-authored-by:/im.test(message) ||
@@ -137,8 +140,14 @@ export function registerGit(server: McpServer, env: McpEnv) {
           "/git/refs/heads/" +
           branch.split("/").map(encodeURIComponent).join("/");
         const head = await api<{ object: { sha: string } }>(refPath);
+        if (recoverCommitSha) {
+          const comparison = await api<{ status: string }>("/compare/" + recoverCommitSha + "..." + head.object.sha);
+          if (["identical", "ahead"].includes(comparison.status))
+            return reply({ sha: recoverCommitSha, recovered: true, branch, currentHeadSha: head.object.sha });
+          return reply({ error: "Publication not confirmed", commitSha: recoverCommitSha, currentHeadSha: head.object.sha, hint: "Inspect commit and branch; no mutation performed" }, true);
+        }
         if (head.object.sha !== expectedHeadSha)
-          return reply({ error: "Branch head changed" }, true);
+          return reply({ error: "Branch head changed", actualHeadSha: head.object.sha }, true);
         const parent = await api<{ tree: { sha: string } }>(
           "/git/commits/" + expectedHeadSha,
         );
@@ -197,10 +206,10 @@ export function registerGit(server: McpServer, env: McpEnv) {
           const source = new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
           if (source.includes("\0")) return reply({ error: "Binary source", path: file.path }, true);
           let content: string;
-          try { content = replaceUnique(source, file.replacements ?? []); }
-          catch { return reply({ error: "Replacement missing, ambiguous or too large", path: file.path }, true); }
+          try { content = file.patch !== undefined ? applyHunks(source, file.patch) : replaceUnique(source, file.replacements ?? []); }
+          catch { return reply({ error: "Patch or replacement invalid, ambiguous or too large", path: file.path }, true); }
           changes.push({ path: file.path, mode, type: "blob", content });
-          plan.push({ path: file.path, operation: "replace", replacements: file.replacements?.length });
+          plan.push({ path: file.path, operation: file.patch !== undefined ? "patch" : "replace", replacements: file.replacements?.length });
         }
         if (new TextEncoder().encode(JSON.stringify(changes)).length > 1048576)
           return reply({ error: "Expanded payload too large" }, true);
