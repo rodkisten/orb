@@ -1,0 +1,43 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { mkdtemp, mkdir, rm, readFile, lstat } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+
+const exec = promisify(execFile);
+
+// Fetch only an authorized immutable commit. Export tracked files without .git.
+export function createGitCheckout({ allowedRepositories, token, root = tmpdir() }) {
+  const allowed = new Set(allowedRepositories.map((name) => name.toLowerCase()));
+  return async ({ repository, sha, signal }) => {
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) ||
+        !allowed.has(repository.toLowerCase()) || !/^[a-f0-9]{40}$/.test(sha))
+      throw new Error("Invalid checkout target");
+    if (token && !/^[A-Za-z0-9_-]+$/.test(token)) throw new Error("Invalid Git token");
+    const dir = await mkdtemp(join(root, "orb-checkout-"));
+    const gitDir = join(dir, "repository");
+    const context = join(dir, "context");
+    const cleanup = () => rm(dir, { recursive: true, force: true });
+    const env = { PATH: "/usr/bin:/bin", HOME: dir, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0" };
+    const git = (args, extra = {}) => exec("/usr/bin/git", args, { cwd: gitDir, env, signal, timeout: 120000, maxBuffer: 1024 * 1024, ...extra });
+    try {
+      await mkdir(gitDir);
+      await mkdir(context);
+      await git(["init", "--bare"]);
+      const auth = token ? { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "http.https://github.com/.extraheader", GIT_CONFIG_VALUE_0: "Authorization: Basic " + Buffer.from("x-access-token:" + token).toString("base64") } : {};
+      await git(["-c", "http.followRedirects=false", "fetch", "--depth=1", "--no-tags", "https://github.com/" + repository + ".git", sha], { env: { ...env, ...auth } });
+      const { stdout } = await git(["rev-parse", "FETCH_HEAD^{commit}"]);
+      if (stdout.trim() !== sha) throw new Error("Checkout SHA mismatch");
+      const archive = join(dir, "source.tar");
+      await git(["archive", "--format=tar", "--output=" + archive, sha]);
+      await exec("/usr/bin/tar", ["--extract", "--file", archive, "--directory", context, "--no-same-owner", "--no-same-permissions"], { env, signal, timeout: 120000 });
+      const lock = join(context, "pnpm-lock.yaml");
+      const stat = await lstat(lock);
+      if (!stat.isFile() || stat.size > 8 * 1024 * 1024) throw new Error("Invalid lockfile");
+      return { repository, sha, context, lockfile: await readFile(lock), cleanup };
+    } catch {
+      await cleanup();
+      throw new Error("Git checkout failed");
+    }
+  };
+}
