@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $EUID -ne 0 ]] || { echo "Run as deployment user"; exit 1; }
+source_dir="$(git -C "${1:-.}" rev-parse --show-toplevel)"
+sha="$(git -C "$source_dir" rev-parse HEAD)"
+[[ -z "$(git -C "$source_dir" status --porcelain)" ]] || { echo "Clean checkout required"; exit 1; }
+stage="$(mktemp -d)"
+trap 'rm -rf -- "$stage"' EXIT
+git -C "$source_dir" archive "$sha" | tar -xf - -C "$stage"
+(cd "$stage" && pnpm install --frozen-lockfile && pnpm --filter @orb/core typecheck && pnpm --filter @orb/mcp typecheck && pnpm --filter @orb/vps typecheck && pnpm --filter @orb/core test && pnpm --filter @orb/vps test)
+printf '%s\n' "$sha" > "$stage/.orb-release"
+sudo bash "$source_dir/vps/deploy/switch-release.sh" "$stage" "$sha"

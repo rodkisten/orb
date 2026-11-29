@@ -179,3 +179,9 @@ Added idempotent install-only script, private state directory and provisioning i
 Source HEAD: [`93a6fccc883174651291a72ed80edfb67a606c6a`](https://github.com/rodkisten/orb/commit/93a6fccc883174651291a72ed80edfb67a606c6a). Source: [service unit](https://github.com/rodkisten/orb/blob/93a6fccc883174651291a72ed80edfb67a606c6a/vps/deploy/orb-mcp.service).
 
 Added initial clean-checkout provisioning with frozen install and validation gates, optional Infisical CLI injection, and service launcher. Existing installation refused; no activation, upgrade, OAuth or token renewal. CLI compatibility and scripts not tested on VPS.
+
+## 2026-11-29 — Phase 9g: validated release updates
+
+Source HEAD: [`194047b9e1321c077f744d8fce6c830e0040b8e8`](https://github.com/rodkisten/orb/commit/194047b9e1321c077f744d8fce6c830e0040b8e8). Source: [provisioning](https://github.com/rodkisten/orb/blob/194047b9e1321c077f744d8fce6c830e0040b8e8/vps/deploy/provision.sh).
+
+Added release staging, frozen dependency installation, typecheck and test gates, serialized switch and health-check rollback for active service. Existing Infisical instance retained. Scripts not executed; no service activation. Previous release retention requires operator review before another update.

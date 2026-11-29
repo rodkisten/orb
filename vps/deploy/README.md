@@ -15,3 +15,7 @@ From a clean, trusted checkout, run `bash vps/deploy/provision.sh`. It validates
 ## Infisical (optional)
 
 Set ORB_VPS_SECRET_PROVIDER=infisical, INFISICAL_PROJECT_ID, INFISICAL_ENV, INFISICAL_SECRET_PATH and a scoped INFISICAL_TOKEN in the protected systemd environment file. For self-hosted Infisical configure the CLI endpoint using INFISICAL_API_URL as appropriate for your installed CLI. The CLI injects secrets into the process, not into a generated plaintext file. Token renewal is not implemented; provision a valid scoped token and rotate it securely. Verify CLI flags against the installed version before activation. Default provider remains environment.
+
+## Release updates
+
+Run `bash vps/deploy/update.sh` from a clean trusted checkout after initial provisioning. The script validates a frozen installation before requesting sudo. It retains /opt/orb-previous and rolls back if the active service fails its loopback health check. Review and archive the previous release before another update. If the service was inactive it remains inactive. Custom health ports require ORB_VPS_HEALTH_PORT in the privileged invocation. Unit changes and credential rotation are separate. Only trusted deployment users may invoke the privileged switch script; do not grant unrestricted passwordless sudo for it.
