@@ -12,6 +12,8 @@ import { prepareCommit } from "./builder.mjs";
 import { createGitCheckout } from "./git-checkout.mjs";
 import { createBuildkitAdapter } from "./buildkit.mjs";
 import { createImagePuller } from "./image-pull.mjs";
+import { createWorkerPool } from "./worker-pool.mjs";
+import { createPreparationCoordinator } from "./preparation-coordinator.mjs";
 
 export function readConfig(env) {
   const repositories = (env.ORB_RUNNER_REPOSITORIES ?? "")
@@ -19,10 +21,14 @@ export function readConfig(env) {
     .map((v) => v.trim())
     .filter(Boolean);
   const port = Number(env.ORB_RUNNER_PORT ?? 8789);
+  const concurrency = Number(env.ORB_RUNNER_CONCURRENCY ?? 2);
   if (
     !repositories.length ||
     repositories.some((v) => !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(v)) ||
     !Number.isInteger(port) ||
+    !Number.isInteger(concurrency) ||
+    concurrency < 1 ||
+    concurrency > 4 ||
     port < 1 ||
     port > 65535 ||
     !isAbsolute(env.ORB_RUNNER_DATA ?? "") ||
@@ -34,6 +40,7 @@ export function readConfig(env) {
     port,
     data: env.ORB_RUNNER_DATA,
     token: env.ORB_RUNNER_TOKEN,
+    concurrency,
   };
 }
 
@@ -75,22 +82,20 @@ export async function startService(env = process.env) {
   const lock = await open(lockPath, "wx", 0o600);
   const resources = [];
   let server;
-  let worker;
-  let timer;
-  let active;
+  let pool;
+  let preparationCoordinator;
   let stopping = false;
   let shutdown;
   const stop = () =>
     (shutdown ??= (async () => {
       stopping = true;
-      clearTimeout(timer);
-      worker?.stop();
       if (server?.listening) {
         const closed = new Promise((resolve) => server.close(resolve));
         server.closeAllConnections();
         await closed;
       }
-      await active;
+      preparationCoordinator?.stop();
+      await pool?.stop();
       for (const resource of resources.reverse()) resource.close();
       await lock.close();
       await unlink(lockPath);
@@ -106,41 +111,39 @@ export async function startService(env = process.env) {
     const images = openPreparedImages(join(config.data, "images.sqlite"));
     resources.push(images);
     // Interrupted jobs require explicit operator recovery after orphan cleanup.
-    worker = createWorker({
-      queue,
-      logs,
-      images,
-      allowedRepositories: config.repositories,
-      ensureImage,
-      execute: (input, options) =>
-        executePreparedImage(input, { ...options, dockerHost, dockerConfig }),
-      prepare: (input, signal) =>
-        prepareCommit(input, {
-          checkout,
-          build,
-          registry: images,
-          allowedRepositories: config.repositories,
-          baseImages,
-          signal,
-        }),
+    preparationCoordinator = createPreparationCoordinator((input, signal) =>
+      prepareCommit(input, {
+        checkout,
+        build,
+        registry: images,
+        allowedRepositories: config.repositories,
+        baseImages,
+        signal,
+      }),
+    );
+    const workers = Array.from({ length: config.concurrency }, () =>
+      createWorker({
+        queue,
+        logs,
+        images,
+        allowedRepositories: config.repositories,
+        ensureImage,
+        execute: (input, options) =>
+          executePreparedImage(input, { ...options, dockerHost, dockerConfig }),
+        prepare: (input, signal) =>
+          preparationCoordinator.run(input, signal),
+      }),
+    );
+    pool = createWorkerPool({
+      workers,
+      onError: () => console.error("Runner slot failed"),
     });
-    server = createRunnerServer({ queue, worker, logs, token: config.token });
+    server = createRunnerServer({ queue, worker: pool, logs, token: config.token });
     await new Promise((resolve, reject) => {
       server.once("error", reject);
       server.listen(config.port, "127.0.0.1", resolve);
     });
-    const tick = () => {
-      if (stopping) return;
-      active = worker
-        .tick()
-        .catch(() => {
-          console.error("Runner tick failed");
-        })
-        .finally(() => {
-          if (!stopping) timer = setTimeout(tick, 500);
-        });
-    };
-    tick();
+    pool.start();
     return { stop, address: server.address() };
   } catch (error) {
     await stop();
