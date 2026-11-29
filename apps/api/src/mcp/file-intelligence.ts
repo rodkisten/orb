@@ -410,7 +410,12 @@ export function createFileIntelligence(env: McpEnv) {
             dependents: index?.dependents ?? null,
             tests: index?.tests ?? null,
             historicalCoChanges: data.relatedFiles ?? [],
-            rankedFiles: rankFiles({ dependencies: index?.dependencies, dependents: index?.dependents, tests: index?.tests, historicalCoChanges: data.relatedFiles }),
+            rankedFiles: rankFiles({
+              dependencies: index?.dependencies,
+              dependents: index?.dependents,
+              tests: index?.tests,
+              historicalCoChanges: data.relatedFiles,
+            }),
             pullRequests: data.pullRequests ?? [],
             issues: data.issues ?? [],
           }
