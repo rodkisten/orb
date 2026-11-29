@@ -1,13 +1,60 @@
 # Orb Runner
 
-The runner contract accepts an allowlisted repository, immutable commit SHA and fixed task. It does not accept shell strings or arbitrary arguments.
+The Orb Runner executes a small allowlisted set of tasks for immutable Git commit SHAs on a dedicated VPS. It never accepts arbitrary shell commands or mutable refs.
 
-## Execution boundary
+## Trust boundary
 
-A future VPS executor must enforce the plan with a disposable non-root container, no network during execution, read-only root filesystem, no Docker socket, no host credentials, bounded writable workspace, CPU/memory/PID limits, deadline and bounded output. Source acquisition and dependency preparation must be separate from execution, with credentials removed before untrusted code runs. Repository scripts are untrusted even when the task name is fixed.
+Execution is split into two phases.
 
-The current package only constructs plans. It does not start containers, expose HTTP endpoints or provision infrastructure. The executor must fail closed when any isolation requirement cannot be enforced.
+### Preparation
+
+Preparation may use network access. The runner:
+
+- checks out an allowlisted repository at an immutable 40-character commit SHA;
+- validates the repository package-manager profile;
+- verifies the lockfile and supply-chain policy;
+- installs dependencies with the exact pinned package-manager version;
+- builds and publishes a digest-pinned prepared image;
+- registers the image only when repository, SHA and lockfile provenance match.
+
+Credentials used during checkout or image publication are not passed to the job container.
+
+### Execution
+
+Repository code and package scripts are untrusted. Jobs run in disposable rootless Docker containers with:
+
+- `--network=none`;
+- a read-only root filesystem;
+- non-root UID/GID `10001:10001`;
+- all Linux capabilities dropped;
+- `no-new-privileges`;
+- bounded CPU, memory, PID count, timeout and log output;
+- writable tmpfs only for `/tmp` and `/scratch`;
+- digest-pinned images with `--pull=never`;
+- no Docker socket or host credentials.
+
+The prepared workspace remains immutable. Source files are copied into `/scratch`. For pnpm workspaces, `/scratch/node_modules` is a real writable directory so pnpm can maintain its task-run state, while dependency entries point back to the immutable prepared image.
+
+## pnpm offline execution
+
+Prepared TypeScript images are created with a frozen lockfile and supply-chain verification before execution. Runtime jobs therefore set:
+
+`PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false`
+
+This disables pnpm's pre-script dependency reconciliation, which would otherwise spawn another `pnpm install` inside the network-isolated container. It does not disable the preparation-time frozen install or lockfile verification.
+
+The runner also reuses the verified pnpm metadata cache from the prepared image. Runtime network access remains disabled.
 
 ## Lifecycle
 
-Queued → preparing → running → succeeded / failed / timed_out / canceled. Persist operation IDs and bounded logs before adding remote execution.
+Jobs move through:
+
+`queued → running → succeeded | failed | timed_out | canceled`
+
+The worker persists bounded binary logs with cursors, exposes authenticated status/log/cancel operations, recovers interrupted jobs as failed after startup cleanup, and prevents overlapping execution in the current single-active worker.
+
+## Remote edge
+
+The local HTTP service listens on loopback and is exposed through the dedicated Cloudflare Tunnel at `runner.orb.migos.club`. Cloudflare Access service authentication protects the edge, and the Runner itself requires a separate bearer token.
+
+The Orb MCP server exposes fixed tools for submit, status, logs and cancellation. Production deploy smoke tests verify both Access protection and MCP-to-Runner routing.
