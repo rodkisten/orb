@@ -10,6 +10,7 @@ import { createWorker } from "./worker.mjs";
 import { createRunnerServer } from "./http.mjs";
 import { prepareCommit } from "./builder.mjs";
 import { createGitCheckout } from "./git-checkout.mjs";
+import { createFileIndex } from "./file-index.mjs";
 import { createBuildkitAdapter } from "./buildkit.mjs";
 import { createImagePuller } from "./image-pull.mjs";
 import { createWorkerPool } from "./worker-pool.mjs";
@@ -143,7 +144,11 @@ export async function startService(env = process.env) {
       workers,
       onError: () => console.error("Runner slot failed"),
     });
+    // Compiler is optional on existing runner installations; never load it from a target checkout.
+    const compiler = await import("typescript").catch(() => null);
+    const fileIndex = compiler ? createFileIndex({ checkout, ts: compiler.default ?? compiler, allowedRepositories: config.repositories }) : undefined;
     server = createRunnerServer({
+      fileIndex,
       queue,
       worker: pool,
       logs,
