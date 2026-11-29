@@ -73,21 +73,25 @@ export async function repositoryRead(
     redirect: "manual",
     signal: AbortSignal.timeout(15000),
   }).catch((error: unknown) => {
-    console.warn(JSON.stringify({
-      component: "orb.github.read",
-      resource,
-      reason: "transport_failure",
-      errorType: error instanceof TypeError ? "TypeError" : "Error",
-    }));
+    console.warn(
+      JSON.stringify({
+        component: "orb.github.read",
+        resource,
+        reason: "transport_failure",
+        errorType: error instanceof TypeError ? "TypeError" : "Error",
+      }),
+    );
     throw new GatewayError(502, "GitHub transport failed");
   });
   if (!response.ok) {
-    console.warn(JSON.stringify({
-      component: "orb.github.read",
-      resource,
-      status: response.status,
-      reason: "upstream_rejected",
-    }));
+    console.warn(
+      JSON.stringify({
+        component: "orb.github.read",
+        resource,
+        status: response.status,
+        reason: "upstream_rejected",
+      }),
+    );
   }
   if (
     response.status === 429 ||
@@ -97,7 +101,10 @@ export async function repositoryRead(
   if (response.status === 404)
     throw new GatewayError(404, "Repository resource unavailable");
   if (!response.ok)
-    throw new GatewayError(502, `GitHub request failed (HTTP ${response.status})`);
+    throw new GatewayError(
+      502,
+      `GitHub request failed (HTTP ${response.status})`,
+    );
   const data: unknown = await response.json();
   return {
     data,
