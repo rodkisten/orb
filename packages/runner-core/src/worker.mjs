@@ -1,6 +1,6 @@
 import { executePreparedImage } from "./executor.mjs";
 
-export function createWorker({ queue, images, allowedRepositories, execute = executePreparedImage }) {
+export function createWorker({ queue, images, logs, allowedRepositories, execute = executePreparedImage }) {
   let active = null;
   let stopping = false;
   return {
@@ -17,6 +17,7 @@ export function createWorker({ queue, images, allowedRepositories, execute = exe
             allowedRepositories,
             resolvePreparedImage: (repo,sha) => images.resolve(repo,sha),
             signal: controller.signal,
+            onOutput: (stream, chunk) => logs?.append(job.id, stream, chunk),
           });
         } catch {
           result = {status:"failed",reason:"execution_unconfirmed"};

@@ -48,17 +48,18 @@ export async function executePreparedImage(input, options) {
     stopReason = reason;
     void remove().finally(() => child.kill("SIGKILL"));
   };
-  const capture = (chunk) => {
+  const capture = (stream, chunk) => {
     const remaining = plan.limits.outputBytes - bytes;
     if (chunk.length > remaining) truncated = true;
     if (remaining > 0) {
       const part = chunk.subarray(0, remaining);
       chunks.push(part);
       bytes += part.length;
+      try { options.onOutput?.(stream, part); } catch { stop("failed"); }
     }
   };
-  child.stdout.on("data", capture);
-  child.stderr.on("data", capture);
+  child.stdout.on("data", (chunk) => capture("stdout", chunk));
+  child.stderr.on("data", (chunk) => capture("stderr", chunk));
   const abort = () => stop("canceled");
   options.signal?.addEventListener("abort", abort, { once: true });
   if (options.signal?.aborted) abort();
