@@ -41,6 +41,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
         message: z.string().min(1).max(4000),
         dryRun: z.boolean().optional(),
         resumePrepared: z.boolean().optional(),
+        allowSafeRebase: z.boolean().optional(),
         operationId: z.string().min(8).max(100).regex(/^[A-Za-z0-9_.-]+$/).optional(),
         recoverCommitSha: z.string().regex(/^[a-f0-9]{40}$/).optional(),
         files: z
@@ -69,6 +70,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
       dryRun,
       operationId,
       resumePrepared,
+      allowSafeRebase,
       recoverCommitSha,
     }) => {
       if (!repositoryAllowed(env, repo))
@@ -155,7 +157,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
         if (operationId && !dryRun && !db) return reply({ error: "Commit journal unavailable" }, true);
         const journal = operationId && !dryRun && db ? new CommitJournal(db) : undefined;
         const key = repo.toLowerCase() + ":" + branch + ":" + operationId;
-        const digest = journal ? await operationDigest([repo.toLowerCase(), branch, expectedHeadSha, message, files]) : "";
+        const digest = journal ? await operationDigest([repo.toLowerCase(), branch, expectedHeadSha, message, files, Boolean(allowSafeRebase)]) : "";
         if (journal) {
           const existing = await db!.prepare("SELECT digest,state,commit_sha FROM commit_operations WHERE operation_key=?").bind(key).first<{digest:string;state:string;commit_sha:string|null}>();
           if (existing) {
@@ -166,9 +168,9 @@ export function registerGit(server: McpServer, env: McpEnv) {
                 await journal.record(key, digest, existing.commit_sha, "published");
                 return reply({ sha: existing.commit_sha, recovered: true, operationId });
               }
-              if (resumePrepared && existing.state === "prepared" && head.object.sha === expectedHeadSha) {
+              if (resumePrepared && existing.state === "prepared") {
                 const prepared = await api<{ parents: Array<{sha:string}> }>("/git/commits/" + existing.commit_sha);
-                if (prepared.parents.length !== 1 || prepared.parents[0]?.sha !== expectedHeadSha)
+                if (prepared.parents.length !== 1 || prepared.parents[0]?.sha !== head.object.sha)
                   return reply({ error: "Prepared commit parent mismatch", operationId }, true);
                 try {
                   await api(refPath, "PATCH", { sha: existing.commit_sha, force: false });
@@ -182,10 +184,16 @@ export function registerGit(server: McpServer, env: McpEnv) {
             return reply({ error: "Existing operation requires reconciliation", operationId, state: existing.state, commitSha: existing.commit_sha }, true);
           }
         }
-        if (head.object.sha !== expectedHeadSha)
-          return reply({ error: "Branch head changed", actualHeadSha: head.object.sha, expectedHeadSha, retryStrategy: "Read latest files and submit a new operation; never replay blindly" }, true);
+        const effectiveHeadSha = head.object.sha;
+        const rebased = effectiveHeadSha !== expectedHeadSha;
+        if (rebased && !allowSafeRebase)
+          return reply({ error: "Branch head changed", actualHeadSha: effectiveHeadSha, expectedHeadSha, retryStrategy: "Read latest files or explicitly request safe rebase" }, true);
+        if (rebased) {
+          const comparison = await api<{status:string}>("/compare/" + expectedHeadSha + "..." + effectiveHeadSha);
+          if (comparison.status !== "ahead") return reply({ error: "HEAD is not a descendant of expected HEAD" }, true);
+        }
         const parent = await api<{ tree: { sha: string } }>(
-          "/git/commits/" + expectedHeadSha,
+          "/git/commits/" + effectiveHeadSha,
         );
         // Walk the immutable parent tree, never infer absence from a truncated tree.
         type Entry = { path: string; mode: string; type: string; sha: string };
@@ -204,8 +212,8 @@ export function registerGit(server: McpServer, env: McpEnv) {
         const paths = new Set(allPaths);
         if (allPaths.some((path) => path.split("/").some((_, i, parts) => i > 0 && paths.has(parts.slice(0, i).join("/")))))
           return reply({ error: "Conflicting file paths" }, true);
-        async function lookup(path: string): Promise<Entry | undefined> {
-          let sha = parent.tree.sha;
+        async function lookup(path: string, root = parent.tree.sha): Promise<Entry | undefined> {
+          let sha = root;
           const parts = path.split("/");
           for (let i = 0; i < parts.length; i++) {
             const entry = (await entries(sha)).find((item) => item.path === parts[i]);
@@ -214,6 +222,18 @@ export function registerGit(server: McpServer, env: McpEnv) {
             if (entry.type !== "tree") throw new Error("Parent path is not a directory");
             sha = entry.sha;
           }
+        }
+        if (rebased) {
+          const original = await api<{tree:{sha:string}}>("/git/commits/" + expectedHeadSha);
+          const conflicts: string[] = [];
+          for (const path of allPaths) {
+            try {
+              const before = await lookup(path, original.tree.sha);
+              const after = await lookup(path);
+              if (before?.sha !== after?.sha || before?.mode !== after?.mode || before?.type !== after?.type) conflicts.push(path);
+            } catch { conflicts.push(path); }
+          }
+          if (conflicts.length) return reply({ error: "Concurrent file changes", conflicts, actualHeadSha: effectiveHeadSha }, true);
         }
         const changes: Array<{ path: string; mode: string; type: "blob"; content?: string; sha?: string | null }> = [];
         const plan = [];
@@ -249,7 +269,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
         }
         if (new TextEncoder().encode(JSON.stringify(changes)).length > 1048576)
           return reply({ error: "Expanded payload too large" }, true);
-        if (dryRun) return reply({ dryRun: true, branch, expectedHeadSha, plan });
+        if (dryRun) return reply({ dryRun: true, branch, expectedHeadSha, effectiveHeadSha, rebased, plan });
         if (journal) {
           const claim = await journal.claim(key, digest);
           if (!claim.acquired) return reply({ error: "Operation already claimed; inspect before retrying", operationId }, true);
@@ -265,12 +285,12 @@ export function registerGit(server: McpServer, env: McpEnv) {
             botEmail +
             ">",
           tree: tree.sha,
-          parents: [expectedHeadSha],
+          parents: [effectiveHeadSha],
           author,
         });
         if (journal) await journal.record(key, digest, commit.sha, "prepared");
         const latest = await api<{ object: { sha: string } }>(refPath);
-        if (latest.object.sha !== expectedHeadSha)
+        if (latest.object.sha !== effectiveHeadSha)
           return reply(
             { error: "Branch head changed before publication" },
             true,
@@ -297,6 +317,8 @@ export function registerGit(server: McpServer, env: McpEnv) {
         if (journal) await journal.record(key, digest, commit.sha, "published");
         return reply({
           operationId,
+          rebased,
+          effectiveHeadSha,
           sha: commit.sha,
           url: "https://github.com/" + repo + "/commit/" + commit.sha,
         });
