@@ -1,0 +1,62 @@
+import { createServer } from "node:http";
+import { createHash, timingSafeEqual } from "node:crypto";
+
+const digest = (value) => createHash("sha256").update(value).digest();
+
+export function createRunnerServer({ queue, worker, logs, token }) {
+  if (typeof token !== "string" || token.length < 32)
+    throw new Error("Runner token must contain at least 32 characters");
+  const expected = digest("Bearer " + token);
+  return createServer({ requestTimeout: 10000, headersTimeout: 5000 }, async (req, res) => {
+    const reply = (status, value) => {
+      res.writeHead(status, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      });
+      res.end(JSON.stringify(value));
+    };
+    if (!timingSafeEqual(digest(req.headers.authorization ?? ""), expected)) {
+      req.resume();
+      return reply(401, { error: "Unauthorized" });
+    }
+    try {
+      const url = new URL(req.url, "http://localhost");
+      if (req.method === "POST" && url.pathname === "/jobs") {
+        let size = 0;
+        const chunks = [];
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > 8192) {
+            req.destroy();
+            return;
+          }
+          chunks.push(chunk);
+        }
+        const input = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        return reply(202, { id: queue.enqueue(input) });
+      }
+      const match = /^\/jobs\/([a-f0-9-]{36})(?:\/(logs|cancel))?$/.exec(url.pathname);
+      if (!match) return reply(404, { error: "Not found" });
+      const [, id, action] = match;
+      const job = queue.get(id);
+      if (!job) return reply(404, { error: "Not found" });
+      if (req.method === "GET" && !action) {
+        const { result, ...metadata } = job;
+        const parsed = result ? JSON.parse(result) : null;
+        if (parsed) delete parsed.output;
+        return reply(200, { ...metadata, result: parsed });
+      }
+      if (req.method === "GET" && action === "logs") {
+        return reply(200, logs.read(id, Number(url.searchParams.get("after") ?? 0), Number(url.searchParams.get("limit") ?? 32)));
+      }
+      if (req.method === "POST" && action === "cancel") {
+        req.resume();
+        const accepted = worker.cancel(id);
+        return reply(accepted ? 202 : 409, { accepted });
+      }
+      return reply(405, { error: "Method not allowed" });
+    } catch {
+      return reply(400, { error: "Invalid or unavailable operation" });
+    }
+  });
+}
