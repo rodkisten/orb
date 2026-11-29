@@ -27,3 +27,15 @@ Source: [shared.ts](https://github.com/rodkisten/orb/blob/a42db2dac57a94b77c3275
 - Zod dependency will be declared in the core workspace package during integration; production imports unchanged.
 
 Validation: inspected source and preserved schema definitions and helper behavior; automated tests pending.
+
+## 2026-11-29 — Phase 3: tool registry
+
+Source HEAD: [`e109d470754231a7761015e04301146a1908fe20`](https://github.com/rodkisten/orb/commit/e109d470754231a7761015e04301146a1908fe20).
+
+Source: [server.ts](https://github.com/rodkisten/orb/blob/e109d470754231a7761015e04301146a1908fe20/apps/api/src/mcp/server.ts).
+
+- [tool-registry.ts](tool-registry.ts): typed registry of all 13 existing registration groups in original order; runtime adapters supply implementations.
+- [tool-registry.test.mjs](tool-registry.test.mjs): verifies unique groups, order and argument forwarding.
+- Individual tool schemas and handlers remain in Worker until extraction; telemetry and transport remain outside the registry.
+
+Validation: compared registration order against source; test added but not executed. Production imports unchanged.
