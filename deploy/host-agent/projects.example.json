@@ -1,0 +1,11 @@
+{
+  "projects": {
+    "orb": {
+      "repository": "rodkisten/orb",
+      "directory": "/home/rod/code/orb",
+      "branch": "main",
+      "env": { "provider": "none" },
+      "artifacts": []
+    }
+  }
+}
