@@ -67,3 +67,18 @@ test("stopping coordinator aborts shared preparations", async () => {
   coordinator.stop();
   await assert.rejects(pending, /aborted/);
 });
+
+test("different immutable commits prepare independently", async () => {
+  let calls = 0;
+  const coordinator = createPreparationCoordinator(async ({ sha }) => {
+    calls++;
+    return sha;
+  });
+  const [first, second] = await Promise.all([
+    coordinator.run({ repository: "rodkisten/orb", sha: "d".repeat(40) }),
+    coordinator.run({ repository: "rodkisten/orb", sha: "e".repeat(40) }),
+  ]);
+  assert.equal(calls, 2);
+  assert.equal(first, "d".repeat(40));
+  assert.equal(second, "e".repeat(40));
+});
