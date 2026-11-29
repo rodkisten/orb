@@ -13,6 +13,7 @@ for (const key of requiredEnv) {
 }
 
 const requiredTools = [
+  "runner_info",
   "runner_submit",
   "runner_status",
   "runner_logs",
@@ -30,9 +31,9 @@ const transport = new StreamableHTTPClientTransport(
     requestInit: {
       redirect: "error",
       headers: {
-        Authorization: "Bearer " + process.env.ORB_DISPATCH_TOKEN,
+        Authorization: [REDACTED] + process.env.ORB_DISPATCH_TOKEN,
         "CF-Access-Client-Id": process.env.CF_ACCESS_CLIENT_ID,
-        "CF-Access-Client-Secret": process.env.CF_ACCESS_CLIENT_SECRET,
+        "CF-Access-Client-Secret": [REDACTED],
       },
     },
   },

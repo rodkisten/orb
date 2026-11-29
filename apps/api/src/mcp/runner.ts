@@ -27,7 +27,7 @@ export function registerRunner(server: McpServer, env: McpEnv) {
       )
         return reply({ error: "Runner not configured" }, true);
       const headers = new Headers({
-        Authorization: "Bearer " + config.ORB_RUNNER_TOKEN,
+        Authorization: [REDACTED] + config.ORB_RUNNER_TOKEN,
         "Content-Type": "application/json",
       });
       if (config.ORB_RUNNER_ACCESS_ID && config.ORB_RUNNER_ACCESS_SECRET) {
@@ -52,6 +52,15 @@ export function registerRunner(server: McpServer, env: McpEnv) {
     }
   }
   const id = z.string().uuid();
+  server.registerTool(
+    "runner_info",
+    {
+      description: "Read the installed Runner release identity and concurrency",
+      inputSchema: {},
+      annotations,
+    },
+    async () => call("/info"),
+  );
   server.registerTool(
     "runner_submit",
     {

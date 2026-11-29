@@ -33,6 +33,9 @@ fi
 if [[ -f /opt/orb/bin/orb-runner ]]; then
   cp -a /opt/orb/bin/orb-runner "$backup/control.sh"
 fi
+if [[ -f /opt/orb/RELEASE_SHA ]]; then
+  cp -a /opt/orb/RELEASE_SHA "$backup/RELEASE_SHA"
+fi
 
 rollback() {
   echo "Upgrade failed; rolling back" >&2
@@ -46,6 +49,9 @@ rollback() {
   fi
   if [[ -f "$backup/control.sh" ]]; then
     install -m 0755 "$backup/control.sh" /opt/orb/bin/orb-runner
+  fi
+  if [[ -f "$backup/RELEASE_SHA" ]]; then
+    cp -a "$backup/RELEASE_SHA" /opt/orb/RELEASE_SHA
   fi
   systemctl daemon-reload
   if [[ "$desired_running" == true ]]; then
@@ -66,7 +72,9 @@ if [[ "$desired_running" == true ]]; then
     code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8789/jobs || true)
     if [[ "$code" == 401 ]]; then
       trap - ERR
+      info=$(/opt/orb/bin/orb-runner info)
       echo "Runner upgrade healthy"
+      echo "Runner info: $info"
       exit 0
     fi
     printf 'Waiting for runner health... %s/20\r' "$((_ + 1))"

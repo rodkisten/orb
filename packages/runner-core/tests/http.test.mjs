@@ -12,13 +12,22 @@ test("authenticated job submission, status, logs and cancellation", async () => 
     queue,
     logs,
     token,
+    info: {
+      releaseSha: "f".repeat(40),
+      concurrency: 2,
+      nodeVersion: process.version,
+    },
     worker: { cancel: (id) => queue.cancelQueued(id) },
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = "http://127.0.0.1:" + server.address().port;
-  const headers = { Authorization: "Bearer " + token };
+  const headers = { Authorization: [REDACTED] + token };
   try {
     assert.equal((await fetch(base + "/jobs")).status, 401);
+    const info = await (await fetch(base + "/info", { headers })).json();
+    assert.equal(info.releaseSha, "f".repeat(40));
+    assert.equal(info.concurrency, 2);
+    assert.equal(info.nodeVersion, process.version);
     const response = await fetch(base + "/jobs", {
       method: "POST",
       headers,

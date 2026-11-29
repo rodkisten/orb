@@ -1,6 +1,6 @@
 import { dockerEnvironment } from "./docker-env.mjs";
 import { executePreparedImage } from "./executor.mjs";
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { mkdir, open, unlink } from "node:fs/promises";
 import { join, isAbsolute } from "node:path";
 import { openQueue } from "./queue.mjs";
@@ -46,6 +46,12 @@ export function readConfig(env) {
 
 export async function startService(env = process.env) {
   const config = readConfig(env);
+  const releaseSha = (
+    env.ORB_RUNNER_RELEASE_SHA ??
+    (await readFile("/opt/orb/RELEASE_SHA", "utf8"))
+  ).trim();
+  if (!/^[a-f0-9]{40}$/.test(releaseSha))
+    throw new Error("Invalid runner release identity");
   const dockerHost = env.ORB_RUNNER_DOCKER_HOST;
   const dockerConfig = env.ORB_RUNNER_DOCKER_CONFIG;
   if (!dockerHost || !dockerConfig)
@@ -142,6 +148,11 @@ export async function startService(env = process.env) {
       worker: pool,
       logs,
       token: config.token,
+      info: {
+        releaseSha,
+        concurrency: config.concurrency,
+        nodeVersion: process.version,
+      },
     });
     await new Promise((resolve, reject) => {
       server.once("error", reject);
