@@ -39,7 +39,7 @@ export function openHostStore(filename, projects) {
       return (
         db
           .prepare(
-            "UPDATE jobs SET state='running',started_at=? WHERE id=(SELECT id FROM jobs WHERE state='queued' ORDER BY created_at,id LIMIT 1) AND state='queued' RETURNING *",
+            "UPDATE jobs SET state='running',started_at=? WHERE id=(SELECT id FROM jobs WHERE state='queued' ORDER BY created_at,rowid LIMIT 1) AND state='queued' RETURNING *",
           )
           .get(Date.now()) ?? null
       );
