@@ -411,7 +411,9 @@ async function deploy() {
   await log.step("Validate commit identities", () => {
     const configured = identityKeys.filter((key) => process.env[key]);
     if (configured.length === 0) {
-      console.log("No commit identity overrides supplied; preserving existing Worker bindings.");
+      console.log(
+        "No commit identity overrides supplied; preserving existing Worker bindings.",
+      );
       return;
     }
     if (configured.length !== identityKeys.length)
