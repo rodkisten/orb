@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { useQuery } from "@tanstack/react-query";
 import {
-  FileSearch,
+  FolderTree,
+  Code2,
+  Network,
+  GitBranch,
+  SlidersHorizontal,
   GitCommit,
   GitPullRequest,
   CircleAlert,
@@ -41,10 +45,12 @@ export function FileIntelligenceExplorer({
   value,
   onChange,
   endpoint = "/v1/files/related",
+  repositories = [],
 }: {
   value: FileQuery;
   onChange: (value: FileQuery) => void;
   endpoint?: string;
+  repositories?: string[];
 }) {
   const query = useQuery({
     queryKey: ["file-intelligence", endpoint, value],
@@ -71,7 +77,7 @@ export function FileIntelligenceExplorer({
   );
   const [mobilePanel, setMobilePanel] = useState<
     "files" | "code" | "relations"
-  >("code");
+  >("files");
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
     const update = () => setCompact(media.matches);
@@ -173,64 +179,40 @@ export function FileIntelligenceExplorer({
     </>
   );
   return (
-    <section className="explorer">
-      <div className="heading">
-        <div>
-          <p className="eyebrow">REPOSITORY INTELLIGENCE</p>
-          <h1>File Explorer</h1>
-          <p>Discover relationships and evidence at an immutable revision.</p>
-        </div>
-        <FileSearch size={24} />
+    <section className="grid min-w-0 gap-2 p-2">
+      <div className="flex min-w-0 items-center gap-2">
+        <FolderTree size={18} className="shrink-0 text-muted-foreground" />
+        <select aria-label="Repository" className="min-w-0 flex-1 rounded-md border bg-background px-2 py-1 text-base" value={value.repository} onChange={event=>{onChange({...value,repository:event.target.value,path:"",ref:"main"});setMobilePanel("files");}}>
+          <option value="">Select repository</option>
+          {[...new Set([...repositories,...(value.repository?[value.repository]:[])])].map(repo=><option key={repo} value={repo}>{repo.split("/").at(-1)}</option>)}
+        </select>
+        <details className="relative shrink-0">
+          <summary aria-label="Revision and analysis settings" className="list-none rounded-md border p-2 cursor-pointer"><SlidersHorizontal size={16}/></summary>
+          <div className="absolute right-0 z-30 mt-1 grid w-64 gap-2 rounded-md border bg-background p-3 shadow-lg">
+            <label className="grid gap-1 text-xs">Revision<input className="text-base" value={value.ref} onChange={e=>onChange({...value,ref:e.target.value})}/></label>
+            <label className="grid gap-1 text-xs">Depth<select value={value.depth} onChange={e=>onChange({...value,depth:Number(e.target.value)})}>{[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}</select></label>
+          </div>
+        </details>
       </div>
-      <form
-        className="grid gap-3 sm:grid-cols-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void query.refetch();
-        }}
-      >
-        {(["repository", "path", "ref"] as const).map((key) => (
-          <label key={key} className="grid gap-1 text-sm">
-            {key}
-            <input
-              required
-              value={value[key]}
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              onChange={(event) =>
-                onChange({ ...value, [key]: event.target.value })
-              }
-            />
-          </label>
-        ))}
-        <label className="grid gap-1 text-sm">
-          Depth
-          <select
-            value={value.depth}
-            onChange={(event) =>
-              onChange({ ...value, depth: Number(event.target.value) })
-            }
-          >
-            {[1, 2, 3, 4, 5].map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-        </label>
-        <Button disabled={query.isFetching || !value.repository || !value.path}>
-          {query.isFetching ? "Analyzing…" : "Analyze file"}
-        </Button>
-      </form>
-      {compact ? (
+      <div className="flex min-w-0 items-center gap-2 border-b pb-2 text-xs text-muted-foreground">
+        <GitBranch size={14}/><span className="truncate">{value.ref}</span>
+        <span className="flex-1 truncate text-right">{value.path || "No file selected"}</span>
+        <Button size="sm" variant="outline" disabled={!value.path || query.isFetching} onClick={()=>{setMobilePanel("relations");void query.refetch();}}><Network size={14}/>{query.isFetching?"Analyzing":"Analyze"}</Button>
+      </div>
+      {!value.repository ? <div className="grid min-h-48 place-content-center gap-2 text-center text-muted-foreground"><FolderTree className="mx-auto" size={32}/><p className="text-sm">Choose a repository to browse its files.</p></div> : (
+      compact ? (
         <div className="grid gap-2">
           <div className="flex gap-2" role="group" aria-label="Explorer panels">
             {(["files", "code", "relations"] as const).map((panel) => (
               <Button
                 key={panel}
                 type="button"
+                size="sm"
+                variant={mobilePanel===panel?"secondary":"ghost"}
                 aria-pressed={mobilePanel === panel}
                 onClick={() => setMobilePanel(panel)}
               >
+                {panel === "files" ? <FolderTree size={14}/> : panel === "code" ? <Code2 size={14}/> : <Network size={14}/>}
                 {panel}
               </Button>
             ))}
@@ -256,7 +238,7 @@ export function FileIntelligenceExplorer({
             <div className="p-2 overflow-auto">{relations}</div>
           </Panel>
         </Group>
-      )}
+      ))}
     </section>
   );
 }
