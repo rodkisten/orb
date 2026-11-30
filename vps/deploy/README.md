@@ -4,13 +4,13 @@ Use a trusted checkout at /opt/orb, with dependencies installed as a non-root bu
 
 Run `sudo bash /opt/orb/vps/deploy/install.sh`. It creates a dedicated account, private state directory and root-only environment file, and installs the unit. It does not enable or start it.
 
-Populate /etc/orb-mcp.env securely using your secret manager. Required configuration includes ORB_VPS_MCP_TOKEN (at least 32 bytes), ORB_CI_REPOSITORIES (explicit comma-separated allowlist), and GitHub App credentials. Never commit the environment file. Infisical automated injection is a separate pending step.
+Populate /etc/orb-mcp.env securely using your secret manager. Required configuration includes ORB_VPS_MCP_TOKEN (at least 32 bytes), ORB_CI_REPOSITORIES (explicit comma-separated allowlist), and GitHub App credentials. Never commit the environment file. Optional Infisical injection is described below; automatic token renewal remains pending.
 
 Before activation verify the service user's access to Node, pnpm and the checkout. The current endpoint is internal bearer-only staging, not OAuth. Do not expose it via a public tunnel yet.
 
 ## Initial provisioning
 
-From a clean, trusted checkout, run `bash vps/deploy/provision.sh`. It validates a tracked-source archive with the frozen lockfile before installing it under /opt/orb. Existing installations are refused. No automatic upgrade or rollback yet.
+From a clean, trusted checkout, run `bash vps/deploy/provision.sh`. It validates a tracked-source archive with the frozen lockfile before installing it under /opt/orb. Existing installations are refused. For subsequent releases see Release updates. If /opt/orb is shared with the isolated runner, do not replace it until both services have a coordinated release procedure.
 
 ## Infisical (optional)
 
