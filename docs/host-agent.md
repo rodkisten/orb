@@ -10,7 +10,7 @@ The Host Agent is the trusted complement to the isolated Orb Runner. Runner rema
 - refuses dirty trees and verifies GitHub origin;
 - fast-forwards clean behind checkouts; clean ahead/diverged checkouts are preserved under `refs/orb-host/backups/<project>/...` before resetting to the configured remote branch;
 - serializes host jobs;
-- requires its own Bearer [REDACTED]
+- requires its own bearer authentication token
 
 ## Recipes
 
@@ -36,22 +36,58 @@ The agent tries tmux broadcast first. Without tmux it spools notifications and t
 
 `sudo bash deploy/host-agent/upgrade.sh`
 
-Projects: `/etc/orb-host-agent.projects.json`. Bootstrap/config: `/etc/orb-host-agent.env`.
+The migration moves configuration into `~/.config/orb-host-agent`; legacy system configuration is used for bootstrap.
 
-## Self-update
+## Self-update architecture
 
-After the initial root install, the `self-update` recipe can refresh Host Agent application code without granting arbitrary sudo. The sudo rule allows only `/usr/local/sbin/orb-host-agent-refresh`.
+The agent runs as a lingering systemd user service for rod, with NoNewPrivileges=true. Self-update does not invoke sudo. The initial root migration enables linger, migrates configuration and removes the old privileged helper.
 
-The root-owned helper requires the checkout to be clean and exactly at `origin/main`, copies only Host Agent JavaScript/package metadata that later executes as `rod`, and schedules a service restart after the job can persist its result. It does not execute checkout scripts as root and it does not replace the systemd unit or sudoers policy during self-update.
+The user-owned helper schedules an independent transient systemd user unit. The supervisor acquires a lock, requires a clean main checkout, fetches origin/main and merges only with --ff-only. Divergent local history is not discarded by this supervisor (the generic project update recipe has a separate backup/reset policy).
 
-## User-service runtime
+Runtime releases live at ~/.local/share/orb-host-agent/runtime/<sha>. The supervisor publishes the runtime and atomically switches current, restarts the service and checks the authenticated info response for the expected runtimeSha. If verification fails it restores the previous symlink and restarts again. Legacy rollback targets may omit runtimeSha.
 
-The Host Agent runs as a lingering **systemd user service** for `rod`. The unit keeps `NoNewPrivileges=true`; self-update never invokes sudo.
+After success, helper scripts are refreshed and retention runs under the update lock. The five newest releases by directory modification time are retained, plus active and previous releases. Non-SHA directories and symlinks are ignored. Retention failure does not invalidate a healthy runtime.
 
-Runtime code is versioned under:
+## Status and MCP
 
-`~/.local/share/orb-host-agent/runtime/<sha>`
+GET /info includes runtimeSha and selfUpdate. GET /self-update/status exposes the dedicated status contract. The persisted file is self-update.status under ORB_HOST_STATE (default ~/.local/state/orb-host-agent).
 
-and `runtime/current` moves atomically after the checkout is verified clean and equal to `origin/main`. The user-owned updater then schedules a user-service restart through `systemd-run --user`.
+| State | Meaning |
+| --- | --- |
+| applying | Supervisor started applying a release |
+| healthy | Runtime passed health and SHA verification |
+| rolled_back | Update failed and previous release was restored |
+| rollback_failed | Manual intervention required |
 
-The one-time root migration enables linger, moves configuration to `~/.config/orb-host-agent`, preserves the existing bearer token, disables the old system service, and removes the previous sudo helper.
+The status contains state, targetSha and updatedAt. The runtimeSha identifies the running release, not merely the checkout.
+
+MCP tools: host_info, host_run (project orb, recipe self-update), host_status, host_logs, host_cancel and host_self_update_status. Registration in source does not prove the deployed connector has discovered these tools.
+
+## Operations and troubleshooting
+
+```bash
+# Consulta o estado do serviço do usuário.
+systemctl --user status orb-host-agent
+# Consulta a versão em execução pela API autenticada local.
+~/.local/bin/orb-host-agent info
+# Exibe o destino atual do runtime.
+readlink -f ~/.local/share/orb-host-agent/runtime/current
+# Consulta os logs do serviço sem reiniciá-lo.
+journalctl --user -u orb-host-agent -n 100 --no-pager
+# Executa testes a partir da raiz do repositório.
+npm --prefix packages/host-agent test
+```
+
+The Zsh precmd hook displays queued update outcome notifications on the next prompt. No tmux is required.
+
+## Validation and open work
+
+- Runtime tests workflow: .github/workflows/host-agent-tests.yml. Bash syntax and unit/retention tests run on Node 22.
+- Verified successful CI run: https://github.com/rodkisten/orb/actions/runs/46428403334 (5a65040).
+- The earlier contract test failure was caused by paths relative to the working directory; fixtures now resolve relative to import.meta.url.
+- Pending: supervisor failure/rollback integration tests, interrupted update recovery, workflow polling of the persistent supervisor outcome instead of treating job scheduling as success, deployment/connector discovery and real VPS end-to-end validation.
+- No real VPS retention or rollback has been verified in this development sequence.
+
+## Documentation maintenance
+
+Each implementation batch should update the relevant documentation alongside code, recording architecture decisions, operational commands, security boundaries, API/MCP contracts, tests, known limitations and verified outcomes. Do not describe a published change as deployed or validated without evidence.
