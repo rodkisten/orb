@@ -30,12 +30,27 @@ remote=$(git -C "$repo" rev-parse origin/main)
 release="$runtime_root/$head"
 next="$runtime_root/.next-$head-$$"
 mkdir -p "$runtime_root" "$HOME/.local/bin" "$HOME/.local/share/orb-host-agent"
-rm -rf "$next"
-mkdir -p "$next"
-cp -R "$source_dir/src" "$next/"
-cp "$source_dir/package.json" "$next/package.json"
-chmod -R u=rwX,go= "$next"
-mv "$next" "$release"
+# Serializa atualizações concorrentes.
+exec 9>"$runtime_root/.update.lock"
+flock -n 9 || { echo "Another self-update is running" >&2; exit 1; }
+
+# Limpa somente os temporários desta execução.
+trap 'rm -rf -- "$next"; rm -f -- "$runtime_root/.current-$"' EXIT
+
+# Preserva releases existentes e publica sem aninhar diretórios.
+if [[ ! -e "$release" && ! -L "$release" ]]; then
+  mkdir -m 0700 "$next"
+  cp -R "$source_dir/src" "$next/"
+  cp "$source_dir/package.json" "$next/package.json"
+  chmod -R u=rwX,go= "$next"
+  mv -T "$next" "$release"
+fi
+
+# Recusa releases incompletas.
+[[ ! -L "$release" && -f "$release/src/main.mjs" && -f "$release/package.json" ]] || {
+  echo "Invalid existing runtime release" >&2
+  exit 1
+}
 
 link="$runtime_root/.current-$$"
 rm -f "$link"
