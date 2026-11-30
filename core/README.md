@@ -26,3 +26,7 @@ Canonical implementation: [auth/github-auth.ts](auth/github-auth.ts). Worker ada
 ### Telemetry
 
 Canonical tracing and event contract: [telemetry/pulse.ts](telemetry/pulse.ts). All start values use performance.now(), converted to epoch milliseconds for startedAt. Worker adapter retains request-local environment and delegates to mcp/pulse-sink.ts; VPS uses its injected sink. No global mutable environment or shared telemetry backend is required. Sink failures do not alter operation results.
+
+### Git utilities and mutations
+
+Canonical helpers: redaction.ts, merge-policy.ts, github/code-search.ts, github/commit-edits.ts, github/failure-evidence.ts, github/commit-revert.ts. Worker compatibility exports preserve existing imports. github/mutations.ts owns generic resource writes, including repository allowlist and GitHub App requirement; runtime supplies transport and credentials. This does not yet migrate full Git, PR or issue tool registration or journal persistence.
