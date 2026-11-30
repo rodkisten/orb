@@ -10,7 +10,6 @@ import { EditorState } from "@codemirror/state";
 import { EditorView, gutter, GutterMarker } from "@codemirror/view";
 import { RangeSetBuilder, StateField } from "@codemirror/state";
 import { basicSetup } from "codemirror";
-import { yaml } from "@codemirror/lang-yaml";
 import { oneDark } from "@codemirror/theme-one-dark";
 import {
   X,
@@ -22,6 +21,30 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { prepareCommit } from "./file-commit-plan";
+
+
+import { javascript } from "@codemirror/lang-javascript";
+import { json } from "@codemirror/lang-json";
+import { css } from "@codemirror/lang-css";
+import { html } from "@codemirror/lang-html";
+import { markdown } from "@codemirror/lang-markdown";
+import { yaml } from "@codemirror/lang-yaml";
+
+function languageExtension(path: string) {
+  if (/\.ya?ml$/i.test(path)) return [yaml()];
+  if (/\.(tsx|ts)$/i.test(path)) return [javascript({ typescript: true, jsx: path.endsWith("x") })];
+  if (/\.(jsx|js|mjs|cjs)$/i.test(path)) return [javascript({ jsx: path.endsWith("x") })];
+  if (/\.json$/i.test(path)) return [json()];
+  if (/\.css$/i.test(path)) return [css()];
+  if (/\.html?$/i.test(path)) return [html()];
+  if (/\.md$/i.test(path)) return [markdown()];
+  return [];
+}
+
+
+
+
+
 const darker = EditorView.theme(
   {
     "&": {
@@ -113,15 +136,16 @@ function CodePreview({
       state: EditorState.create({
         doc: source,
         extensions: [
-          basicSetup,
-          oneDark,
-          darker,
-          changedGutter(base),
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged) edit.current(update.state.doc.toString());
-          }),
-          ...(/\.ya?ml$/i.test(path) ? [yaml()] : []),
-        ],
+  basicSetup,
+  oneDark,
+  darker,
+  changedGutter(base),
+  EditorView.updateListener.of((update) => {
+    if (update.docChanged) edit.current(update.state.doc.toString());
+  }),
+  ...languageExtension(path),
+],
+
       }),
     });
     let live = true;
