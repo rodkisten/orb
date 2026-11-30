@@ -109,20 +109,20 @@ export function FileIntelligenceExplorer({
       ref={data?.sha ?? value.ref}
       selected={value.path}
       related={data?.items?.rankedFiles?.map((file) => file.target) ?? []}
-      onOpen={(path, revision) => (
-        onChange({ ...value, path, ref: revision ?? data?.sha ?? value.ref }),
+      onOpen={(path) => (
+        onChange({ ...value, path }),
         setMobilePanel("code")
       )}
     />
   );
   const preview = /^[\w.-]+\/[\w.-]+$/.test(value.repository) && (
     <FilePreview
-      key={value.repository + ":" + (data?.sha ?? value.ref)}
+      key={value.repository + ":" + value.ref}
       repo={value.repository}
-      revision={data?.sha ?? value.ref}
+      revision={value.ref}
       path={value.path}
       onOpen={(path) =>
-        onChange({ ...value, path, ref: data?.sha ?? value.ref })
+        onChange({ ...value, path })
       }
     />
   );
@@ -169,7 +169,7 @@ export function FileIntelligenceExplorer({
             path={data.path}
             files={data.items?.rankedFiles ?? []}
             onOpen={(path) => {
-              onChange({ ...value, path, ref: data.sha });
+              onChange({ ...value, path });
               setMobilePanel("code");
             }}
           />

@@ -156,6 +156,9 @@ export function FilePreview({
   const draft = draftsReady ? drafts[path] : undefined;
   const dirty = !!draft && draft.base !== draft.text;
   const [generation, setGeneration] = useState(0);
+  const changes = draftsReady ? Object.entries(drafts).filter(([,d])=>d.base!==d.text) : [];
+  const staged = changes.filter(([,d])=>d.staged);
+  const [message,setMessage] = useFileState<string>(fileStateKey(repo,revision,"commit-message"),"");
   function close(tab: string) {
     const next = tabs.filter((t) => t !== tab);
     setTabs(next);
@@ -234,6 +237,19 @@ export function FilePreview({
           </button>
         </div>
       )}
+      {changes.length>0 && <details className="border-b border-muted px-2 py-1 text-xs">
+        <summary className="cursor-pointer py-1">Source control · {changes.length} modified · {staged.length} staged</summary>
+        <div className="grid gap-1 py-2">
+          {changes.map(([file,d])=><div key={file} className="flex min-w-0 items-center gap-2">
+            <button type="button" className="min-w-0 flex-1 truncate !border-0 !bg-transparent !p-1 text-left" onClick={()=>onOpen(file)} title={file}>{file}</button>
+            <span className="text-amber-400">M</span>
+            <button type="button" className="!p-1 !text-xs" onClick={()=>setDrafts(old=>({...old,[file]:{...old[file],staged:!d.staged}}))}>{d.staged?"Unstage":"Stage"}</button>
+          </div>)}
+          <textarea aria-label="Commit message draft" placeholder="Commit message" className="w-full min-w-0 text-base" value={message} onChange={e=>setMessage(e.target.value)}/>
+          <button type="button" disabled={!staged.length} onClick={()=>setMessage("chore: update "+staged.map(([file])=>file.split("/").at(-1)).join(", ").slice(0,140))}>Suggest message</button>
+          <p className="text-muted-foreground">Local batch only · remote commit not enabled</p>
+        </div>
+      </details>}
       {!path ? (
         <div className="grid min-h-48 place-content-center gap-2 text-center text-muted-foreground">
           <FileCode size={32} className="mx-auto" />
