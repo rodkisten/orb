@@ -96,6 +96,10 @@ The self-update dispatch polls authenticated /info after the scheduling job succ
 
 On 2026-11-30 remote dispatch 46430628903 failed with HTTP 530 before the job was queued. DNS pointed to the down orb-runner-vps tunnel. A separate remotely managed orb-host-kvm4 tunnel was created (17e6ab82-d585-4270-a53d-7404ec8da6e3), routing host.orb.migos.club to http://127.0.0.1:8790 with a default 404. Existing Access service authentication policy was verified and ingress JWT validation enabled for its audience and photointel team. DNS remains unchanged until the new connector is healthy. Install a dedicated host-network cloudflared service using a securely supplied tunnel token; never commit the token or expose port 8790. Verify authenticated /info before retrying self-update. Existing Docker tunnel and Runner routes remain untouched.
 
+### Dedicated connector bootstrap
+
+Run `sudo bash deploy/host-agent/install-tunnel.sh` from a trusted checkout with cloudflared installed. Paste the dedicated tunnel token from Zero Trust into the hidden prompt. The script creates only orb-host-tunnel.service and stores the token in a root-only file. Check `systemctl status orb-host-tunnel` and Cloudflare tunnel health before migrating DNS. Existing cloudflared services are not restarted.
+
 ## Documentation maintenance
 
 Each implementation batch should update the relevant documentation alongside code, recording architecture decisions, operational commands, security boundaries, API/MCP contracts, tests, known limitations and verified outcomes. Do not describe a published change as deployed or validated without evidence.
