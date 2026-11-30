@@ -216,15 +216,27 @@ export function FilePreview({
     fileStateKey(repo, revision, "commit-message"),
     "",
   );
-  const [checking,setChecking]=useState(false);
-  const [planStatus,setPlanStatus]=useState("");
-  async function verifyBatch(){
-    setChecking(true);setPlanStatus("");
-    try{
-      const plan=await prepareCommit(repo,revision,staged,message);
-      setPlanStatus("Verified "+plan.files.length+" files at "+plan.expectedHeadSha.slice(0,8)+" · not published");
-    }catch(error){setPlanStatus(error instanceof Error?error.message:"Verification failed");}
-    finally{setChecking(false);}
+  const [checking, setChecking] = useState(false);
+  const [planStatus, setPlanStatus] = useState("");
+  async function verifyBatch() {
+    setChecking(true);
+    setPlanStatus("");
+    try {
+      const plan = await prepareCommit(repo, revision, staged, message);
+      setPlanStatus(
+        "Verified " +
+          plan.files.length +
+          " files at " +
+          plan.expectedHeadSha.slice(0, 8) +
+          " · not published",
+      );
+    } catch (error) {
+      setPlanStatus(
+        error instanceof Error ? error.message : "Verification failed",
+      );
+    } finally {
+      setChecking(false);
+    }
   }
   function close(tab: string) {
     const next = tabs.filter((t) => t !== tab);
@@ -363,10 +375,22 @@ export function FilePreview({
           </div>
         </details>
       )}
-      {staged.length>0&&<div className="grid gap-1 border-b border-muted p-2 text-xs">
-        <button type="button" disabled={checking||!message.trim()} onClick={()=>void verifyBatch()}>{checking?"Checking remote base…":"Verify staged batch"}</button>
-        {planStatus&&<p role="status" className="break-words">{planStatus}</p>}
-      </div>}
+      {staged.length > 0 && (
+        <div className="grid gap-1 border-b border-muted p-2 text-xs">
+          <button
+            type="button"
+            disabled={checking || !message.trim()}
+            onClick={() => void verifyBatch()}
+          >
+            {checking ? "Checking remote base…" : "Verify staged batch"}
+          </button>
+          {planStatus && (
+            <p role="status" className="break-words">
+              {planStatus}
+            </p>
+          )}
+        </div>
+      )}
       {!path ? (
         <div className="grid min-h-48 place-content-center gap-2 text-center text-muted-foreground">
           <FileCode size={32} className="mx-auto" />
