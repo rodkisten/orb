@@ -6,10 +6,16 @@ import {
   saveScroll,
 } from "./file-persistence";
 import { useQuery } from "@tanstack/react-query";
-import { EditorState } from "@codemirror/state";
+import {
+  Compartment,
+  EditorState,
+  RangeSetBuilder,
+  StateField,
+} from "@codemirror/state";
 import { EditorView, gutter, GutterMarker } from "@codemirror/view";
-import { RangeSetBuilder, StateField } from "@codemirror/state";
 import { basicSetup } from "codemirror";
+import { LanguageDescription } from "@codemirror/language";
+import { languages } from "@codemirror/language-data";
 import { oneDark } from "@codemirror/theme-one-dark";
 import {
   X,
@@ -21,29 +27,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { prepareCommit } from "./file-commit-plan";
-
-
-import { javascript } from "@codemirror/lang-javascript";
-import { json } from "@codemirror/lang-json";
-import { css } from "@codemirror/lang-css";
-import { html } from "@codemirror/lang-html";
-import { markdown } from "@codemirror/lang-markdown";
-import { yaml } from "@codemirror/lang-yaml";
-
-function languageExtension(path: string) {
-  if (/\.ya?ml$/i.test(path)) return [yaml()];
-  if (/\.(tsx|ts)$/i.test(path)) return [javascript({ typescript: true, jsx: path.endsWith("x") })];
-  if (/\.(jsx|js|mjs|cjs)$/i.test(path)) return [javascript({ jsx: path.endsWith("x") })];
-  if (/\.json$/i.test(path)) return [json()];
-  if (/\.css$/i.test(path)) return [css()];
-  if (/\.html?$/i.test(path)) return [html()];
-  if (/\.md$/i.test(path)) return [markdown()];
-  return [];
-}
-
-
-
-
 
 const darker = EditorView.theme(
   {
@@ -66,10 +49,13 @@ const darker = EditorView.theme(
   },
   { dark: true },
 );
+
 class ChangedMarker extends GutterMarker {
   elementClass = "orb-changed-line";
 }
+
 const changedMarker = new ChangedMarker();
+
 function changedGutter(base: string) {
   const build = (doc: EditorState["doc"]) => {
     const before = base.split("\n");
@@ -97,10 +83,12 @@ function changedGutter(base: string) {
     }
     return builder.finish();
   };
+
   const field = StateField.define({
     create: (state) => build(state.doc),
     update: (value, tr) => (tr.docChanged ? build(tr.state.doc) : value),
   });
+
   return [
     field,
     gutter({
@@ -113,6 +101,7 @@ function changedGutter(base: string) {
     }),
   ];
 }
+
 function CodePreview({
   source,
   base,
@@ -129,27 +118,45 @@ function CodePreview({
   const host = useRef<HTMLDivElement>(null);
   const edit = useRef(onEdit);
   edit.current = onEdit;
+
   useEffect(() => {
     if (!host.current) return;
+
+    // Compartment permite injetar a linguagem assincronamente após o editor montar
+    const languageCompartment = new Compartment();
+
     const editor = new EditorView({
       parent: host.current,
       state: EditorState.create({
         doc: source,
         extensions: [
-  basicSetup,
-  oneDark,
-  darker,
-  changedGutter(base),
-  EditorView.updateListener.of((update) => {
-    if (update.docChanged) edit.current(update.state.doc.toString());
-  }),
-  ...languageExtension(path),
-],
-
+          basicSetup,
+          oneDark,
+          darker,
+          changedGutter(base),
+          languageCompartment.of([]),
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) edit.current(update.state.doc.toString());
+          }),
+        ],
       }),
     });
+
     let live = true;
     let touched = false;
+
+    // Detecta a linguagem pelo nome/extensão do arquivo e carrega o parser sob demanda
+    const fileName = path.split("/").at(-1) ?? path;
+    const langDesc = LanguageDescription.matchFilename(languages, fileName);
+    if (langDesc) {
+      void langDesc.load().then((support) => {
+        if (!live) return;
+        editor.dispatch({
+          effects: languageCompartment.reconfigure(support),
+        });
+      });
+    }
+
     const mark = () => {
       touched = true;
     };
@@ -157,6 +164,7 @@ function CodePreview({
     void readScroll(scrollKey).then((top) => {
       if (live && !touched) editor.scrollDOM.scrollTop = top;
     });
+
     return () => {
       live = false;
       editor.scrollDOM.removeEventListener("scroll", mark);
@@ -165,6 +173,7 @@ function CodePreview({
     };
     // The initial document is restored on mount; subsequent edits belong to CodeMirror.
   }, [path, scrollKey]);
+
   return (
     <div
       ref={host}
@@ -173,6 +182,7 @@ function CodePreview({
     />
   );
 }
+
 export function FilePreview({
   repo,
   revision,
@@ -188,10 +198,12 @@ export function FilePreview({
     fileStateKey(repo, revision, "tabs"),
     [],
   );
+
   useEffect(() => {
     if (hydrated && path && !tabs.includes(path))
       setTabs((old) => (old.includes(path) ? old : [...old, path].slice(-20)));
   }, [path, tabs, setTabs, hydrated]);
+
   const query = useQuery({
     queryKey: ["intelligence-preview", repo, revision, path],
     enabled: !!path,
@@ -224,6 +236,7 @@ export function FilePreview({
       return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     },
   });
+
   type Draft = { base: string; text: string; staged: boolean };
   const [drafts, setDrafts, draftsReady] = useFileState<Record<string, Draft>>(
     fileStateKey(repo, revision, "drafts"),
@@ -232,16 +245,19 @@ export function FilePreview({
   const draft = draftsReady ? drafts[path] : undefined;
   const dirty = !!draft && draft.base !== draft.text;
   const [generation, setGeneration] = useState(0);
+
   const changes = draftsReady
     ? Object.entries(drafts).filter(([, d]) => d.base !== d.text)
     : [];
   const staged = changes.filter(([, d]) => d.staged);
+
   const [message, setMessage] = useFileState<string>(
     fileStateKey(repo, revision, "commit-message"),
     "",
   );
   const [checking, setChecking] = useState(false);
   const [planStatus, setPlanStatus] = useState("");
+
   async function verifyBatch() {
     setChecking(true);
     setPlanStatus("");
@@ -262,11 +278,13 @@ export function FilePreview({
       setChecking(false);
     }
   }
+
   function close(tab: string) {
     const next = tabs.filter((t) => t !== tab);
     setTabs(next);
     if (path === tab) onOpen(next.at(-1) ?? "");
   }
+
   return (
     <section className="w-full min-w-0 max-w-full overflow-hidden rounded-md border border-muted bg-background">
       <div
@@ -309,6 +327,7 @@ export function FilePreview({
           </div>
         ))}
       </div>
+
       {path && (
         <div className="flex min-w-0 items-center gap-2 border-b border-muted px-2 py-1">
           <div
@@ -340,6 +359,7 @@ export function FilePreview({
           </button>
         </div>
       )}
+
       {changes.length > 0 && (
         <details className="border-b border-muted px-2 py-1 text-xs">
           <summary className="cursor-pointer py-1">
@@ -399,6 +419,7 @@ export function FilePreview({
           </div>
         </details>
       )}
+
       {staged.length > 0 && (
         <div className="grid gap-1 border-b border-muted p-2 text-xs">
           <button
@@ -415,6 +436,7 @@ export function FilePreview({
           )}
         </div>
       )}
+
       {!path ? (
         <div className="grid min-h-48 place-content-center gap-2 text-center text-muted-foreground">
           <FileCode size={32} className="mx-auto" />
@@ -450,6 +472,7 @@ export function FilePreview({
       ) : (
         <p className="p-2 text-xs">Restoring local drafts…</p>
       )}
+
       {path && (
         <div className="flex items-center gap-2 border-t px-2 py-1 text-xs text-muted-foreground">
           <LockKeyhole size={12} />
