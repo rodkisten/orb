@@ -42,13 +42,27 @@ jobs:
           trap 'rm -rf "$tmp"' EXIT
           # Autentica pela API oficial, sem seguir redirecionamentos.
           status=$(jq -n '{clientId:env.CLIENT_ID,clientSecret:env.CLIENT_SECRET}' |
-            curl -sS --max-time 20 -o "$tmp/auth" -w '%{http_code}' \
+            curl -sS --max-time 20 -D "$tmp/headers" -o "$tmp/auth" -w '%{http_code}' \
               -H "CF-Access-Client-Id: $ACCESS_ID" \
               -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
               -H 'Content-Type: application/json' --data-binary @- \
               "${BASE_URL%/}/api/v1/auth/universal-auth/login")
           echo "Authentication HTTP $status"
-          [[ "$status" == 200 ]]
+          if [[ "$status" != 200 ]]; then
+            # Classifica a resposta sem imprimir headers ou conteúdo sensível.
+            if grep -qi '^cf-access-' "$tmp/headers"; then
+              echo "Cloudflare Access response header detected"
+            fi
+            if jq -e 'type == "object"' "$tmp/auth" >/dev/null 2>&1; then
+              echo "Authentication response format: JSON"
+            else
+              echo "Authentication response format: non-JSON"
+            fi
+            if grep -qi 'cloudflare access' "$tmp/auth"; then
+              echo "Cloudflare Access page detected"
+            fi
+            exit 1
+          fi
           token=$(jq -er '.accessToken' "$tmp/auth")
           echo "::add-mask::$token"
           # Consulta somente a pasta autorizada; não imprime valores.
