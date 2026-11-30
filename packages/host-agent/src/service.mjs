@@ -1,5 +1,6 @@
-import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readFile, realpath } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { loadProjects, readServiceConfig } from "./config.mjs";
 import { openHostStore } from "./store.mjs";
 import { createHostWorker } from "./worker.mjs";
@@ -25,7 +26,24 @@ export async function startHostService(env = process.env) {
     path: toolchainPath,
     env,
   });
+  // Capture the actual loaded release once, never the mutable current link.
+  const runtimeDirectory = dirname(dirname(await realpath(fileURLToPath(import.meta.url))));
+  const runtimeName = basename(runtimeDirectory);
+  const runtimeSha = /^[a-f0-9]{40}$/.test(runtimeName) ? runtimeName : null;
+  const readUpdateStatus = async () => {
+    try {
+      const raw = await readFile(join(stateDirectory, "self-update.status"), "utf8");
+      const [state, targetSha, updatedAt] = raw.trim().split(/\s+/);
+      if (!["applying", "healthy", "rolled_back", "rollback_failed"].includes(state) ||
+          !/^[a-f0-9]{40}$/.test(targetSha) || !Number.isFinite(Date.parse(updatedAt))) return null;
+      return { state, targetSha, updatedAt };
+    } catch (error) {
+      if (error?.code === "ENOENT") return null;
+      throw error;
+    }
+  };
   const server = createHostServer({
+    readUpdateStatus,
     store,
     worker,
     projects,
@@ -34,6 +52,7 @@ export async function startHostService(env = process.env) {
       user: process.env.USER ?? "unknown",
       root: config.root,
       nodeVersion: process.version,
+      runtimeSha,
       pathEntries: toolchainPath.split(":"),
     },
   });
