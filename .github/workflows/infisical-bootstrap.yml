@@ -1,0 +1,73 @@
+name: 🗝️ ORB · Infisical Bootstrap
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infisical-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    name: 🌱 Provision Orb credentials
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    environment: infisical-bootstrap
+
+    steps:
+      - name: 🔎 Validate configuration
+        env:
+          INFISICAL_CLIENT_ID: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
+          INFISICAL_URL: ${{ vars.ORB_INFISICAL_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Valida a presença das configurações sem imprimir valores.
+          for key in \
+            INFISICAL_CLIENT_ID \
+            INFISICAL_CLIENT_SECRET \
+            INFISICAL_URL
+          do
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error::$key não configurado"
+              exit 1
+            fi
+          done
+
+      - name: 🔐 Validate Infisical connection
+        uses: Infisical/secrets-action@v1.0.9
+        with:
+          method: universal
+          client-id: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
+          domain: ${{ vars.ORB_INFISICAL_URL }}
+          project-slug: ${{ vars.ORB_INFISICAL_PROJECT_SLUG }}
+          env-slug: prod
+          secret-path: /orb
+          export-type: env
+
+      - name: 🪐 Confirm Orb configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Confirma a presença das configurações já migradas.
+          for key in \
+            ORB_CI_REPOSITORIES \
+            ORB_VPS_PORT \
+            ORB_VPS_SECRET_PROVIDER
+          do
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error::$key indisponível"
+              exit 1
+            fi
+
+            echo "✓ $key"
+          done
