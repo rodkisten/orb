@@ -80,6 +80,8 @@ jobs:
           RECIPE: ${{ steps.resolve.outputs.recipe }}
         run: |
           set -euo pipefail
+          # Registra o início da solicitação para rejeitar status antigos.
+          echo "requested_at=$(date -u +%FT%TZ)" >> "$GITHUB_OUTPUT"
           body=$(jq -n --arg project "$PROJECT" --arg recipe "$RECIPE" '{project:$project,recipe:$recipe}')
           response=$(curl --fail --silent --show-error \
             -H "CF-Access-Client-Id: $ACCESS_ID" \
@@ -142,3 +144,42 @@ jobs:
           done
           echo "Timed out waiting for Host Agent job" >&2
           exit 1
+
+      - name: 🩺 Confirm supervisor outcome
+        if: steps.resolve.outputs.recipe == 'self-update'
+        env:
+          HOST_URL: ${{ vars.ORB_HOST_AGENT_URL }}
+          HOST_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
+          ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          REQUESTED_AT: ${{ steps.queue.outputs.requested_at }}
+        run: |
+          set -euo pipefail
+          # Aguarda o restart e rejeita resultados de atualizações anteriores.
+          for _ in $(seq 1 120); do
+            if response=$(curl --fail --silent --show-error --max-time 5 \
+              -H "CF-Access-Client-Id: $ACCESS_ID" \
+              -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
+              -H "Authorization: Bearer $HOST_TOKEN" \
+              "$HOST_URL/info"); then
+              if jq -e --arg since "$REQUESTED_AT" '(.selfUpdate.updatedAt // "") >= $since' <<<"$response" >/dev/null; then
+                state=$(jq -r '.selfUpdate.state' <<<"$response")
+                case "$state" in
+                  healthy)
+                    if jq -e '.runtimeSha != null and .runtimeSha == .selfUpdate.targetSha' <<<"$response" >/dev/null; then
+                      echo "Runtime verified: $(jq -r .runtimeSha <<<"$response")"
+                      exit 0
+                    fi
+                    ;;
+                  rolled_back|rollback_failed)
+                    echo "Supervisor outcome: $state" >&2
+                    exit 1
+                    ;;
+                esac
+              fi
+            fi
+            sleep 2
+          done
+          echo "Supervisor outcome not verified before timeout" >&2
+          exit 1
+

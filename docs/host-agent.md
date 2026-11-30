@@ -80,12 +80,16 @@ npm --prefix packages/host-agent test
 
 The Zsh precmd hook displays queued update outcome notifications on the next prompt. No tmux is required.
 
+## Workflow outcome verification
+
+The self-update dispatch polls authenticated /info after the scheduling job succeeds. It ignores status timestamps older than the request, tolerates temporary connection failures during restart, requires healthy plus matching runtimeSha and targetSha, and fails on rollback or timeout. Timestamp correlation assumes synchronized clocks and no concurrent external self-update requests; a per-request identifier remains future work.
+
 ## Validation and open work
 
 - Runtime tests workflow: .github/workflows/host-agent-tests.yml. Bash syntax and unit/retention tests run on Node 22.
 - Verified successful CI run: https://github.com/rodkisten/orb/actions/runs/46428403334 (5a65040).
 - The earlier contract test failure was caused by paths relative to the working directory; fixtures now resolve relative to import.meta.url.
-- Pending: supervisor failure/rollback integration tests, interrupted update recovery, workflow polling of the persistent supervisor outcome instead of treating job scheduling as success, deployment/connector discovery and real VPS end-to-end validation.
+- Pending: supervisor failure/rollback integration tests, interrupted update recovery, deployment/connector discovery and real VPS end-to-end validation.
 - No real VPS retention or rollback has been verified in this development sequence.
 
 ## Documentation maintenance
