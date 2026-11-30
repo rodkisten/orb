@@ -3,22 +3,46 @@ import { createVpsRuntime, environmentCredentials } from "./runtime";
 import { createMcpHandler } from "./mcp-handler";
 import { createLocalIndex } from "./local-index.mjs";
 
-const port = Number(process.env.ORB_VPS_PORT ?? "8788");
+import { vpsEnvironment } from "./infisical";
+
+const config = await vpsEnvironment();
+const port = Number(config.ORB_VPS_PORT ?? "8788");
 if (!Number.isInteger(port) || port < 1024 || port > 65535)
   throw new Error("Invalid ORB_VPS_PORT");
-const bearer = process.env.ORB_VPS_MCP_TOKEN ?? "";
-const allowedRepositories = (process.env.ORB_CI_REPOSITORIES ?? "")
+const bearer = config.ORB_VPS_MCP_TOKEN ?? "";
+const allowedRepositories = (config.ORB_CI_REPOSITORIES ?? "")
   .split(",")
   .map((value) => value.trim())
   .filter(Boolean);
 let index: ReturnType<typeof createLocalIndex>;
 const runtime = await createVpsRuntime({
-  credentials: environmentCredentials(),
-  policy: { ORB_CI_REPOSITORIES: process.env.ORB_CI_REPOSITORIES },
+  credentials: environmentCredentials(config),
+  policy: { ORB_CI_REPOSITORIES: config.ORB_CI_REPOSITORIES },
   index: (input) => index(input),
 });
-if (runtime.authMode() === "unconfigured")
-  throw new Error("GitHub credentials unavailable");
+if (runtime.authMode() === "unconfigured") {
+  const missing = [
+    "ORB_GITHUB_APP_ID",
+    "ORB_GITHUB_APP_INSTALLATION_ID",
+    "ORB_GITHUB_APP_PRIVATE_KEY",
+  ].filter((key) => !config[key]?.trim());
+  throw new Error(
+    "GitHub credentials unavailable; missing " + missing.join(", "),
+  );
+}
+if (!bearer) throw new Error("Missing ORB_VPS_MCP_TOKEN");
+if (
+  process.env.ORB_VPS_SECRET_PROVIDER === "infisical" &&
+  !allowedRepositories.length
+)
+  throw new Error("Missing ORB_CI_REPOSITORIES");
+console.info(
+  JSON.stringify({
+    component: "orb.vps",
+    secretProvider: process.env.ORB_VPS_SECRET_PROVIDER || "environment",
+    githubAuth: runtime.authMode(),
+  }),
+);
 index = createLocalIndex({ allowedRepositories, token: runtime.token });
 const handle = createMcpHandler(runtime, bearer);
 const server = createServer(

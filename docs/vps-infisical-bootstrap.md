@@ -1,28 +1,53 @@
-# VPS MCP credential bootstrap
+# Orb MCP na VPS
 
-The production Worker and VPS MCP have independent credential environments. GitHub Actions and Cloudflare Worker secrets are write-only through their administrative APIs.
+O serviço systemd `orb-mcp` roda como usuário dedicado e atende Streamable HTTP em `http://127.0.0.1:8788/mcp`. O Worker em `api.orb.migos.club` tem autenticação e deploy próprios. O runner Docker usa a porta 8789 e o Host Agent existente usa a 8790 como serviço de usuário de `rod`. O MCP nativo registra ferramentas de leitura GitHub. O Worker expõe as ferramentas do Host Agent e seu conjunto de receitas autorizadas. Consulte [o runbook do Host Agent](host-agent.md).
 
-## Required configuration
+## Infisical e permissões
 
-- Infisical project: Orb, environment `prod`, path `/`.
-- Local API: `http://127.0.0.1:8093/api`.
-- GitHub App: `ORB_GITHUB_APP_ID`, `ORB_GITHUB_APP_INSTALLATION_ID`, `ORB_GITHUB_APP_PRIVATE_KEY` (or `ORB_CI_READ_TOKEN` as fallback).
-- MCP authentication: `ORB_VPS_MCP_TOKEN`.
-- Repository allowlist: `ORB_CI_REPOSITORIES`.
+Use o projeto Orb (`29b995b4-85d7-4afc-9913-6480500f9a5a`), ambiente `prod`, pasta `/orb`. O runtime consulta `http://127.0.0.1:8093`. O painel continua em `https://secrets-kvm.migos.club` atrás do Access.
 
-## Secure synchronization design
+- `orb-vps` precisa de leitura de secrets em `prod/orb`. Restrinja a política à pasta exata e verifique que uma consulta à raiz recebe 403. Prefira Universal Auth, com client secret rotacionado separadamente.
+- `orb-bootstrap` precisa ler e criar secrets em `prod/orb` durante a janela de provisionamento. Revogue o acesso temporário após validar o MCP. Se a política do Access for compartilhada, retire a regra dedicada ao token temporário e preserve os demais seletores e o acesso humano. Evite app Access separado para `secrets-kvm.migos.club/api`.
+- O GitHub App precisa de acesso aos repositórios explicitamente permitidos. As ferramentas de histórico usam leitura de conteúdo, metadados, PRs e issues. Mantenha a instalação e a allowlist restritas aos repositórios autorizados.
 
-Use a manually dispatched workflow on the trusted main branch. Source the GitHub App private key from Actions secrets and the IDs from Actions variables. Use a dedicated Infisical machine identity with write permission limited to the required destination. Use a dedicated Cloudflare Access service token scoped to the Infisical API, not the shared KVM application. Preserve existing human access. Never log secret values, upload them as artifacts, or expose them in workflow outputs. Do not overwrite unrelated secrets. Verify names and successful authentication before restarting the service.
+## Provisionamento
 
-## Recovery checks
+1. Prepare a pasta e cadastre `ORB_CI_REPOSITORIES` como lista de `owner/repo` separada por vírgulas, `ORB_VPS_PORT=8788` e `ORB_VPS_SECRET_PROVIDER=infisical`.
+2. Configure o ambiente GitHub `infisical-bootstrap` com os quatro secrets de Universal Auth e Cloudflare Access e com as variáveis de URL e ID do projeto. Use a chave do GitHub App no secret de repositório `ORB_GITHUB_APP_PRIVATE_KEY` e os IDs nas variáveis `ORB_GITHUB_APP_ID` e `ORB_GITHUB_APP_INSTALLATION_ID`.
+3. Execute o workflow abaixo. Ele cria os três secrets do App e gera `ORB_VPS_MCP_TOKEN` aleatório. Uma nova execução preserva secrets existentes. A execução [46477225686](https://github.com/rodkisten/orb/actions/runs/46477225686) criou os quatro secrets.
+4. Configure `/etc/orb-mcp.env` com modo 0600 e dono root. Use `ORB_VPS_SECRET_PROVIDER=infisical`, `INFISICAL_PROJECT_ID`, `INFISICAL_ENV=prod`, `INFISICAL_SECRET_PATH=/orb` e `INFISICAL_API_URL=http://127.0.0.1:8093`. Forneça `INFISICAL_CLIENT_ID` e `INFISICAL_CLIENT_SECRET` de `orb-vps` por meio seguro. O modo de compatibilidade aceita `INFISICAL_TOKEN`. Um token fixo precisa ser substituído antes da expiração. O provedor carrega os valores em memória a cada inicialização, sem CLI, imports ou recursão. Após mudar valores no Infisical, reinicie o serviço e execute o smoke.
+5. Instale Node >=22.13 confiável em `/opt/orb-mcp-runtime/bin/node` e tenha pnpm na versão do `packageManager` disponível ao usuário de deploy. Instale git, tar, Bash, curl e systemd. A instalação do pnpm e a verificação do código ocorrem como usuário de deploy.
+6. Do checkout limpo e sincronizado, execute os comandos de instalação abaixo. Os releases pertencem a root em `/opt/orb-mcp/releases/<sha>`. O link `/opt/orb-mcp/current` seleciona o release. O checkout em `/opt/orb` pode continuar servindo ao runner.
 
-```sh
-sudo systemctl status orb-mcp --no-pager
-sudo journalctl -u orb-mcp -n 50 --no-pager
+```bash
+# Cria exclusivamente as credenciais ausentes no Infisical.
+gh workflow run infisical-bootstrap.yml --ref main -f provision=true
+# Testa, publica o release e instala a unidade verificada.
+bash vps/deploy/provision.sh
+# Ativa a unidade e configura sua inicialização no boot.
+sudo systemctl enable --now orb-mcp
+# Verifica autenticação, descoberta e uma leitura real do GitHub.
+sudo bash /opt/orb-mcp/current/vps/deploy/smoke.sh
 ```
 
-If the service reports `GitHub credentials unavailable`, verify presence of all three GitHub App variables inside the actual Infisical-injected service environment without printing values. Verify the MCP token independently. Keep local bootstrap tokens root-readable only. Do not copy secrets into the checkout.
+O modo legado `environment` lê as variáveis GitHub, a allowlist e o bearer de `/etc/orb-mcp.env`. Ambos os modos aceitam `ORB_CI_READ_TOKEN` como fallback do GitHub App. O bearer MCP precisa ter pelo menos 32 bytes.
 
-## Provisioning status
+## Atualização, rollback e recuperação
 
-The dedicated Access policy, synchronization identity and workflow still require provisioning and end-to-end validation. This document records the intended procedure, not a completed deployment.
+```bash
+# Avança a main sem reescrever histórico e testa o commit antes da publicação.
+git pull --ff-only origin main
+bash vps/deploy/update.sh
+# Confirma o estado, a ativação no boot e o release publicado.
+systemctl is-active orb-mcp
+systemctl is-enabled orb-mcp
+readlink /opt/orb-mcp/current
+# Consulta apenas os registros deste serviço.
+sudo journalctl -u orb-mcp -n 50 --no-pager
+# Executa a validação autenticada completa.
+sudo bash /opt/orb-mcp/current/vps/deploy/smoke.sh
+```
+
+O update serializa a troca do link e restaura o release anterior se o teste autenticado falhar. Para rollback manual, use `sudo bash /opt/orb-mcp/current/vps/deploy/switch-release.sh /opt/orb-mcp/releases/<sha> <sha>`. Para atualizar a unidade, rode `install.sh` do release corrente e reinicie `orb-mcp`. Use `ORB_VPS_HEALTH_PORT` no ambiente privilegiado do switch se mudar a porta. O smoke pressupõe que `rodkisten/orb` está na allowlist.
+
+Depois de um reboot, confirme o Infisical local e o estado da unidade, depois rode o smoke. O cliente limita cada requisição ao Infisical a cinco segundos, com até três tentativas para falhas de conexão, 429 e 5xx. HTTP 401/403 exige verificar credencial, escopo e associação da identidade ao projeto. `GitHub credentials unavailable` no startup identifica variáveis ausentes. Se a ferramenta retornar esse erro após startup, confira o modo de autenticação nos logs, o PEM, os IDs e a instalação GitHub App. `/health` mede disponibilidade HTTP. Use o smoke para testar a cadeia completa.

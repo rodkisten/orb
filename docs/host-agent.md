@@ -107,3 +107,7 @@ Job status and log GET requests tolerate transient restart failures with bounded
 ## Documentation maintenance
 
 Each implementation batch should update the relevant documentation alongside code, recording architecture decisions, operational commands, security boundaries, API/MCP contracts, tests, known limitations and verified outcomes. Do not describe a published change as deployed or validated without evidence.
+
+## Verificação local na VPS
+
+O serviço de usuário e o túnel dedicado estavam ativos durante o provisionamento do MCP nativo. `~/.local/bin/orb-host-agent info` confirmou o projeto `orb`, o SHA do runtime e as receitas listadas neste documento. O endpoint público de Host Agent respondeu HTTP 403 sem autenticação. Para acesso remoto, use o Worker e a política de Access já configurados.
