@@ -2,7 +2,13 @@ import { useEffect, useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Fuse from "fuse.js";
 import { fileStateKey, useFileState } from "./file-persistence";
-import { Folder, FileCode, Search } from "lucide-react";
+import { Folder, FolderOpen, FileCode, FileText, FileJson, Search, ChevronRight, ChevronDown, FlaskConical, Terminal, Settings2 } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+function FileIcon({name}:{name:string}) {
+  const icon = /(?:\.test\.|\.spec\.)/.test(name) ? FlaskConical : /\.jsonc?$/.test(name) ? FileJson : /\.(sh|zsh|bash)$/.test(name) ? Terminal : /\.(yaml|yml|toml)$/.test(name) ? Settings2 : /\.(md|txt)$/.test(name) ? FileText : FileCode;
+  const Icon = icon;
+  return <Icon size={15} className={"shrink-0 "+(/(?:\.test\.|\.spec\.)/.test(name)?"text-emerald-500":/\.tsx?$/.test(name)?"text-sky-500":"text-muted-foreground")}/>;
+}
 type Entry = { name: string; path: string; type: string };
 function Directory({
   repo,
@@ -41,7 +47,7 @@ function Directory({
   if (query.isPending) return <p className="text-xs">Loading…</p>;
   if (query.isError) return <p role="alert">{query.error.message}</p>;
   return (
-    <div className="pl-3">
+    <div className={path ? "ml-2 border-l border-border/50 pl-2" : "min-w-0"}>
       {[...(query.data ?? [])]
         .sort(
           (a, b) =>
@@ -60,10 +66,10 @@ function Directory({
               key={entry.path}
               title={entry.path}
               aria-current={entry.path === selected ? "true" : undefined}
-              className="flex w-full items-center gap-1 rounded px-1 py-1 text-left text-xs hover:bg-muted aria-[current=true]:bg-muted"
+              className="flex min-h-8 w-full min-w-0 items-center gap-2 rounded-sm px-2 text-left text-sm hover:bg-muted aria-[current=true]:bg-accent aria-[current=true]:text-accent-foreground"
               onClick={() => onOpen(entry.path)}
             >
-              <FileCode size={14} />
+              <FileIcon name={entry.name}/>
               <span className="truncate">{entry.name}</span>
             </button>
           ) : null,
@@ -83,12 +89,12 @@ function FolderRow({
     <div>
       <button
         aria-expanded={open}
-        className="flex items-center gap-1 py-1 text-xs"
+        className="flex min-h-8 w-full min-w-0 items-center gap-2 rounded-sm px-1 text-left text-sm hover:bg-muted"
         onClick={() => setOpen(!open)}
       >
-        <span>{open ? "▾" : "▸"}</span>
-        <Folder size={14} />
-        {entry.name}
+        {open?<ChevronDown size={12} className="shrink-0 text-muted-foreground"/>:<ChevronRight size={12} className="shrink-0 text-muted-foreground"/>}
+        {open?<FolderOpen size={15} className="shrink-0 text-amber-500"/>:<Folder size={15} className="shrink-0 text-amber-500"/>}
+        <span className="truncate">{entry.name}</span>
       </button>
       {open && <Directory {...props} path={entry.path} />}
     </div>
@@ -173,17 +179,18 @@ export function FileNavigation({
     setOpen(false);
   };
   return (
-    <aside className="grid gap-2 rounded-md border p-2">
+    <aside className="grid min-w-0 gap-2">
       <button
-        className="flex items-center gap-2 text-sm"
-        onClick={() => setOpen(!open)}
+        className="flex min-h-9 w-full items-center gap-2 rounded-md border bg-muted/30 px-2 text-left text-sm text-muted-foreground"
+        onClick={() => setOpen(true)}
       >
-        <Search size={14} /> Quick open <kbd>⌘K</kbd>
+        <Search size={15}/> <span className="flex-1">Find a file…</span><kbd className="rounded border px-1 text-xs">⌘K</kbd>
       </button>
-      {open && (
-        <div className="rounded border p-2">
+      <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Portal><Dialog.Overlay className="fixed inset-0 z-50 bg-black/60"/><Dialog.Content className="fixed left-1/2 top-[12%] z-50 grid max-h-[70dvh] w-[calc(100%-24px)] max-w-xl -translate-x-1/2 gap-2 overflow-hidden rounded-xl border bg-background p-3 shadow-xl"><Dialog.Title className="sr-only">Quick open</Dialog.Title><Dialog.Description className="sr-only">Search repository files by name or path</Dialog.Description>
           <input
             autoFocus
+            className="w-full rounded-md border bg-background px-3 py-2 text-base"
             value={q}
             placeholder="Search repository files…"
             onChange={(e) => {
@@ -212,21 +219,22 @@ export function FileNavigation({
                 ? paths.length + " repository files"
                 : "Partial index · " + paths.length + " discovered files"}
           </p>
-          {results.map((p, i) => (
+          <div className="min-h-0 overflow-y-auto">{results.map((p, i) => (
             <button
               key={p}
               className={
-                "block w-full truncate text-left text-xs p-1 " +
+                "flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-2 text-left text-sm " +
                 (i === active ? "bg-muted" : "")
               }
               onClick={() => choose(p)}
             >
-              {p}
+              <FileIcon name={p}/><span className="min-w-0 flex-1"><span className="block truncate">{p.split("/").at(-1)}</span><span className="block truncate text-xs text-muted-foreground">{p}</span></span>
             </button>
-          ))}
-        </div>
-      )}
-      <div className="max-h-96 overflow-auto">
+          ))}</div>
+        </Dialog.Content></Dialog.Portal>
+      </Dialog.Root>
+      <div className="flex items-center justify-between px-1 text-xs font-medium text-muted-foreground"><span>EXPLORER</span><span>{repo.split("/").at(-1)}</span></div>
+      <div className="max-h-[65dvh] overflow-auto">
         <Directory {...{ repo, ref, selected, onOpen, onSeen }} path="" />
       </div>
     </aside>
