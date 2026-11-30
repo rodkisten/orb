@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { FileInspector } from "./file-inspector";
+import { FileTimeline } from "./file-timeline";
 import { FileNavigation } from "./file-navigation";
 import { FilePreview } from "./file-preview";
 export type FileQuery = {
@@ -34,6 +35,7 @@ type Result = {
   warnings?: unknown[];
   items?: {
     rankedFiles?: Ranked[];
+    commits?: unknown[];
     pullRequests?: unknown[];
     issues?: unknown[];
     tests?: unknown[] | null;
@@ -148,6 +150,7 @@ export function FileIntelligenceExplorer({
             <span>{data.items?.issues?.length ?? 0} issues</span>
           </div>
           <FileInspector path={data.path} files={data.items?.rankedFiles ?? []} onOpen={path=>{onChange({...value,path,ref:data.sha});setMobilePanel("code");}}/>
+          <FileTimeline commits={data.items?.commits} pulls={data.items?.pullRequests} issues={data.items?.issues}/>
           {data.items?.tests == null && <p>Static test index unavailable.</p>}
           {!!data.warnings?.length && (
             <details>

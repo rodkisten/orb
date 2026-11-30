@@ -467,6 +467,7 @@ export function createFileIntelligence(
               tests: index?.tests,
               historicalCoChanges: data.relatedFiles,
             }),
+            commits: data.commits ?? [],
             pullRequests: data.pullRequests ?? [],
             issues: data.issues ?? [],
           }
