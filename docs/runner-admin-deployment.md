@@ -23,3 +23,7 @@ Do not add unrestricted sudo, Docker socket access or a root shell endpoint. A o
 - Confirm authenticated live SHA.
 - Verify offline typecheck and build.
 - Record rollback and smoke-test evidence in runner-validation.md.
+
+## Administrative preflight
+
+`deploy/runner/supervisor-preflight.sh` checks the fixed `/opt/orb-admin/source` checkout, root ownership, writable permissions, expected HTTPS origin, main branch and clean worktree. It does not install or update anything. This is a preliminary filesystem check, not cryptographic release verification or a complete supervisor. The administrator must independently establish trusted provenance and dependency integrity before executing an upgrade.
