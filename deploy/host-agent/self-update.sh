@@ -86,12 +86,19 @@ switch_release() {
   mv -Tf "$link" "$runtime_root/current"
 }
 
-# Consulta a API autenticada através do cliente local existente.
+# Confirma o SHA servido; no rollback legado, aceita API sem runtimeSha.
 healthy() {
-  local attempt
+  local expected="$1" legacy="${2:-false}" attempt response
   for ((attempt=0; attempt<30; attempt++)); do
     if systemctl --user is-active --quiet orb-host-agent &&
-      timeout 3 "$HOME/.local/bin/orb-host-agent" info >/dev/null 2>&1; then
+      response=$(timeout 3 "$HOME/.local/bin/orb-host-agent" info 2>/dev/null) &&
+      printf '%s' "$response" | /opt/orb/runtime/bin/node -e '
+        const fs = require("node:fs");
+        const info = JSON.parse(fs.readFileSync(0, "utf8"));
+        const [expected, legacy] = process.argv.slice(1);
+        process.exit(info.runtimeSha === expected ||
+          (legacy === "true" && info.runtimeSha == null) ? 0 : 1);
+      ' "$expected" "$legacy"; then
       return 0
     fi
     sleep 1
@@ -99,18 +106,29 @@ healthy() {
   return 1
 }
 
+# Notifica o hook precmd existente sem expor tokens ou logs.
+notify() {
+  /opt/orb/runtime/bin/node -e '
+    const fs = require("node:fs");
+    fs.appendFileSync(process.argv[1], JSON.stringify({message: process.argv[2]}) + "\n", {mode: 0o600});
+  ' "$state/notifications.ndjson" "$1" || true
+}
+
 record applying
 switch_release "$release"
-if ! systemctl --user restart orb-host-agent || ! healthy; then
+if ! systemctl --user restart orb-host-agent || ! healthy "$head"; then
   switch_release "$previous"
-  if systemctl --user restart orb-host-agent && healthy; then
+  if systemctl --user restart orb-host-agent && healthy "${previous##*/}" true; then
     record rolled_back
+    notify "🪐 Orb: update failed; previous release restored."
   else
     record rollback_failed
+    notify "🪐 Orb: rollback failed; manual intervention required."
   fi
   exit 1
 fi
 record healthy
+notify "🪐 Orb: runtime $head healthy."
 
 # Atualiza os auxiliares somente após validar o novo runtime.
 helper_next="$helper_target.next-$$"
