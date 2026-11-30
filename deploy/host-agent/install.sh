@@ -29,14 +29,39 @@ install -d -m 0755 -o "$user" -g "$group"   "$home/.local/bin"   "$home/.config/
 
 sha=$(runuser -u "$user" -- git -C "$root" rev-parse HEAD)
 release="$runtime/$sha"
-rm -rf "$release"
-install -d -m 0700 -o "$user" -g "$group" "$release"
-cp -R "$root/packages/host-agent/src" "$release/"
-cp "$root/packages/host-agent/package.json" "$release/package.json"
-chown -R "$user:$group" "$release"
-chmod -R u=rwX,go= "$release"
-ln -sfn "$release" "$runtime/current"
-chown -h "$user:$group" "$runtime/current"
+# Usa o mesmo lock do self-update e publica como o usuário do agente.
+runuser -u "$user" -- bash -s -- "$root" "$runtime" "$sha" <<'RELEASE'
+set -euo pipefail
+root=$1
+runtime=$2
+sha=$3
+release="$runtime/$sha"
+
+# Impede concorrência durante a publicação.
+exec 9>"$runtime/.update.lock"
+flock -n 9 || { echo "Another update is running" >&2; exit 1; }
+
+# Cria temporários exclusivos e remove-os mesmo em caso de erro.
+stage=$(mktemp -d "$runtime/.install-XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+
+# Nunca modifica uma release já publicada.
+if [[ ! -e "$release" && ! -L "$release" ]]; then
+  mkdir -m 0700 "$stage/release"
+  cp -R "$root/packages/host-agent/src" "$stage/release/"
+  cp "$root/packages/host-agent/package.json" "$stage/release/package.json"
+  chmod -R u=rwX,go= "$stage/release"
+  mv -T "$stage/release" "$release"
+fi
+
+# Valida a estrutura antes de trocar o ponteiro atomicamente.
+[[ ! -L "$release" && -f "$release/src/main.mjs" && -f "$release/package.json" ]] || {
+  echo "Invalid runtime release" >&2
+  exit 1
+}
+ln -s "$release" "$stage/current"
+mv -Tf "$stage/current" "$runtime/current"
+RELEASE
 
 install -m 0755 -o "$user" -g "$group"   "$root/deploy/host-agent/control.sh"   "$home/.local/bin/orb-host-agent"
 install -m 0755 -o "$user" -g "$group"   "$root/deploy/host-agent/self-update.sh"   "$home/.local/bin/orb-host-agent-refresh"
