@@ -77,6 +77,11 @@ if [[ "$desired_running" == true ]]; then
     if [[ "$code" == 401 ]]; then
       info=$(/opt/orb/bin/orb-runner info)
       installed_sha=$(cat /opt/orb/RELEASE_SHA)
+      live_sha=$(printf '%s' "$info" | "$node" -e 'const fs = require("node:fs"); const info = JSON.parse(fs.readFileSync(0, "utf8")); if (!/^[a-f0-9]{40}$/.test(info.releaseSha ?? "")) process.exit(1); console.log(info.releaseSha)')
+      if [[ "$live_sha" != "$expected_sha" ]]; then
+        echo "Running service release mismatch: expected $expected_sha, got $live_sha" >&2
+        false
+      fi
       if [[ "$installed_sha" != "$expected_sha" ]]; then
         echo "Runner release mismatch: expected $expected_sha, got $installed_sha" >&2
         false
