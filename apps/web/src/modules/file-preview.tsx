@@ -26,7 +26,8 @@ const darker = EditorView.theme(
       backgroundColor: "#212121",
       color: "#eeffff",
       fontSize: "16px",
-      height: "clamp(320px, 60dvh, 900px)",
+      height: "clamp(240px, 48dvh, 900px)",
+      maxWidth: "100%",
       fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
       lineHeight: "1.6",
     },
@@ -85,7 +86,7 @@ function CodePreview({
   return (
     <div
       ref={host}
-      className="min-w-0 overflow-hidden"
+      className="w-full min-w-0 max-w-full overflow-hidden"
       aria-label="Read-only source preview"
     />
   );
@@ -147,16 +148,16 @@ export function FilePreview({
     if (path === tab) onOpen(next.at(-1) ?? "");
   }
   return (
-    <section className="min-w-0 overflow-hidden rounded-md border bg-background">
+    <section className="w-full min-w-0 max-w-full overflow-hidden rounded-md border border-muted bg-background">
       <div
-        className="flex overflow-x-auto border-b bg-muted/30"
+        className="flex min-w-0 max-w-full overflow-x-auto border-b border-muted bg-muted/30"
         aria-label="Open files"
       >
         {tabs.map((tab) => (
           <div
             key={tab}
             className={
-              "flex shrink-0 items-center gap-1 border-r border-t-2 px-2 py-1.5 " +
+              "flex shrink-0 items-center gap-1 border-r border-r-muted border-t-2 px-1.5 py-0.5 " +
               (tab === path
                 ? "border-t-primary bg-background"
                 : "border-t-transparent text-muted-foreground")
@@ -165,14 +166,14 @@ export function FilePreview({
             <button
               title={tab}
               aria-current={tab === path ? "true" : undefined}
-              className="flex min-h-7 items-center gap-1.5 text-xs"
+              className="!flex !min-h-0 !items-center !gap-1.5 !rounded-none !border-0 !bg-transparent !p-1 !text-xs !shadow-none"
               onClick={() => onOpen(tab)}
             >
               <FileCode size={14} />
               {tab.split("/").at(-1)}
             </button>
             <button
-              className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="!min-h-0 !border-0 !bg-transparent !p-1 !shadow-none text-muted-foreground hover:text-foreground"
               aria-label={"Close " + tab}
               onClick={() => close(tab)}
             >
@@ -182,7 +183,7 @@ export function FilePreview({
         ))}
       </div>
       {path && (
-        <div className="flex min-w-0 items-center gap-2 border-b px-2 py-1.5">
+        <div className="flex min-w-0 items-center gap-2 border-b border-muted px-2 py-1">
           <div
             className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap text-xs text-muted-foreground"
             aria-label="File path"
@@ -199,7 +200,7 @@ export function FilePreview({
             ))}
           </div>
           <button
-            className="shrink-0 rounded p-1 hover:bg-muted"
+            className="shrink-0 !min-h-0 !border-0 !bg-transparent !p-1 !shadow-none"
             aria-label="Copy file path"
             onClick={() =>
               void navigator.clipboard
@@ -239,7 +240,7 @@ export function FilePreview({
           Read-only
           <span className="flex-1" />
           {query.data !== undefined && (
-            <span>{query.data.split("\\n").length} lines</span>
+            <span>{query.data.split("\n").length} lines</span>
           )}
           <span>UTF-8</span>
         </div>

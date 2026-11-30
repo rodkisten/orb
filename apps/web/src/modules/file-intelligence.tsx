@@ -63,13 +63,14 @@ export function FileIntelligenceExplorer({
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(value),
+        body: JSON.stringify({repository:value.repository,path:value.path,ref:value.ref,depth:Number(value.depth),page:1,limit:3}),
         signal,
       });
-      if (!response.ok)
-        throw new Error(
-          "File intelligence unavailable (" + response.status + ")",
-        );
+      if (!response.ok) {
+        const problem = await response.json().catch(()=>null) as {message?:unknown;error?:unknown}|null;
+        const detail = problem?.message ?? problem?.error;
+        throw new Error("File intelligence unavailable (" + response.status + ")" + (typeof detail === "string" ? ": " + detail.slice(0,300) : ""));
+      }
       return response.json();
     },
   });
@@ -176,7 +177,7 @@ export function FileIntelligenceExplorer({
     </>
   );
   return (
-    <section className="grid min-w-0 gap-2 p-2">
+    <section className="grid w-full min-w-0 max-w-full grid-cols-[minmax(0,1fr)] gap-2 overflow-hidden p-2">
       <div className="flex min-w-0 items-center gap-2">
         <FolderTree size={18} className="shrink-0 text-muted-foreground" />
         <select
@@ -239,7 +240,7 @@ export function FileIntelligenceExplorer({
       </div>
       <div className="flex min-w-0 items-center gap-2 border-b pb-2 text-xs text-muted-foreground">
         <GitBranch size={14} />
-        <span className="truncate">{value.ref}</span>
+        <span className="max-w-20 shrink-0 truncate">{value.ref}</span>
         <span className="flex-1 truncate text-right">
           {value.path || "No file selected"}
         </span>
@@ -262,8 +263,8 @@ export function FileIntelligenceExplorer({
           <p className="text-sm">Choose a repository to browse its files.</p>
         </div>
       ) : compact ? (
-        <div className="grid gap-2">
-          <div className="flex gap-2" role="group" aria-label="Explorer panels">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+          <div className="flex min-w-0 gap-1 overflow-x-auto" role="group" aria-label="Explorer panels">
             {(["files", "code", "relations"] as const).map((panel) => (
               <Button
                 key={panel}
@@ -285,7 +286,7 @@ export function FileIntelligenceExplorer({
             ))}
           </div>
           <div hidden={mobilePanel !== "files"}>{navigation}</div>
-          <div hidden={mobilePanel !== "code"}>{preview}</div>
+          <div className="min-w-0 max-w-full overflow-hidden" hidden={mobilePanel !== "code"}>{preview}</div>
           <div hidden={mobilePanel !== "relations"}>{relations}</div>
         </div>
       ) : (
