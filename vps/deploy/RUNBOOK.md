@@ -29,13 +29,13 @@ A permission error canonicalizing `--dir .` occurred when testing from /home/rod
 
 The transient systemd test succeeded but pnpm fell back from the pinned 12.22.0 to 12.23.0 with ERR_PNPM_STORE_DIR_OPEN_OPERATION_LOCK. Creating writable XDG cache/data/config directories and setting PNPM_HOME and npm_config_store_dir did not resolve the engine lock. These are diagnostic attempts, not a validated fix.
 
-Next candidate: avoid pnpm at service startup and invoke the already installed tsx CLI directly. Validate the entrypoint under the real sandbox before changing the service. Keep pnpm for installation and tests.
+Resolution: main now invokes Node with the installed tsx loader directly in both startup modes. Keep pnpm for installation and tests. The operator confirmed the loader import probe succeeds under the protected systemd sandbox.
 
 ```sh
-sudo systemd-run --wait --pipe --collect -p User=orb-mcp -p ProtectHome=true -p ProtectSystem=strict -p ReadWritePaths=/var/lib/orb-mcp -p WorkingDirectory=/opt/orb /opt/orb-mcp-runtime/bin/node --import tsx --input-type=module -e 'console.log("tsx ready")'
+sudo systemd-run --wait --pipe --collect -p User=orb-mcp -p ProtectHome=true -p ProtectSystem=strict -p ReadWritePaths=/var/lib/orb-mcp -p WorkingDirectory=/opt/orb/vps /opt/orb-mcp-runtime/bin/node --import tsx --input-type=module -e 'console.log("tsx ready")'
 ```
 
-Run the import probe from /opt/orb/vps instead if tsx is only linked in that workspace. This candidate has not yet been validated on the host.
+The import probe is validated; full server startup remains pending credentials. On a shared release, review and apply only the updated start.sh from a trusted commit after bash syntax validation, preserving a backup. Do not replace the runner release. Record the local override until a coordinated update.
 
 ## 5. Secrets and activation (pending)
 
