@@ -30,3 +30,5 @@ Canonical tracing and event contract: [telemetry/pulse.ts](telemetry/pulse.ts). 
 ### Git utilities and mutations
 
 Canonical helpers: redaction.ts, merge-policy.ts, github/code-search.ts, github/commit-edits.ts, github/failure-evidence.ts, github/commit-revert.ts. Worker compatibility exports preserve existing imports. github/mutations.ts owns generic resource writes, including repository allowlist and GitHub App requirement; runtime supplies transport and credentials. This does not yet migrate full Git, PR or issue tool registration or journal persistence.
+
+Issue and label registration is canonical in github/issues.ts (four write tools). Worker delegates; VPS write registration is not enabled yet.
