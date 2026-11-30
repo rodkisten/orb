@@ -4,10 +4,25 @@ import { readFile } from "node:fs/promises";
 
 test("Host Agent self-update stays inside the rod user boundary", async () => {
   const [executor, updater, unit, installer] = await Promise.all([
-    readFile(new URL("../../../packages/host-agent/src/executor.mjs", import.meta.url), "utf8"),
-    readFile(new URL("../../../deploy/host-agent/self-update.sh", import.meta.url), "utf8"),
-    readFile(new URL("../../../deploy/host-agent/orb-host-agent.service", import.meta.url), "utf8"),
-    readFile(new URL("../../../deploy/host-agent/install.sh", import.meta.url), "utf8"),
+    readFile(
+      new URL("../../../packages/host-agent/src/executor.mjs", import.meta.url),
+      "utf8",
+    ),
+    readFile(
+      new URL("../../../deploy/host-agent/self-update.sh", import.meta.url),
+      "utf8",
+    ),
+    readFile(
+      new URL(
+        "../../../deploy/host-agent/orb-host-agent.service",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+    readFile(
+      new URL("../../../deploy/host-agent/install.sh", import.meta.url),
+      "utf8",
+    ),
   ]);
 
   assert.match(executor, /argv: \["orb-host-agent-refresh"\]/);
