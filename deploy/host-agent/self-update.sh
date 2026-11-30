@@ -23,12 +23,22 @@ fi
   exit 1
 }
 
+mkdir -p "$runtime_root" "$HOME/.local/bin" "$HOME/.local/share/orb-host-agent"
+# Serializa atualizações concorrentes.
+exec 9>"$runtime_root/.update.lock"
+flock -n 9 || { echo "Another self-update is running" >&2; exit 1; }
+
+
+# Atualiza somente main limpa, sem reset destrutivo.
+[[ "$(git -C "$repo" symbolic-ref --short HEAD)" == main ]] || { echo "Expected main branch" >&2; exit 1; }
 dirty=$(git -C "$repo" status --porcelain)
 [[ -z "$dirty" ]] || {
   echo "Refusing self-update from a dirty checkout" >&2
   exit 1
 }
 
+git -C "$repo" fetch origin main
+git -C "$repo" merge --ff-only origin/main
 head=$(git -C "$repo" rev-parse HEAD)
 remote=$(git -C "$repo" rev-parse origin/main)
 [[ "$head" == "$remote" ]] || {
@@ -38,11 +48,6 @@ remote=$(git -C "$repo" rev-parse origin/main)
 
 release="$runtime_root/$head"
 next="$runtime_root/.next-$head-$$"
-mkdir -p "$runtime_root" "$HOME/.local/bin" "$HOME/.local/share/orb-host-agent"
-# Serializa atualizações concorrentes.
-exec 9>"$runtime_root/.update.lock"
-flock -n 9 || { echo "Another self-update is running" >&2; exit 1; }
-
 # Limpa somente os temporários desta execução.
 trap 'rm -rf -- "$next"; rm -f -- "${link:-$next.link}"' EXIT
 

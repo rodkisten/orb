@@ -19,6 +19,7 @@ on:
         default: build
         type: choice
         options:
+          - self-update
           - update
           - verify
           - build

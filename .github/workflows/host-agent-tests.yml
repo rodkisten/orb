@@ -1,0 +1,27 @@
+name: 🧪 Host Agent · Runtime tests
+on:
+  push:
+    paths: ['deploy/host-agent/**', 'packages/host-agent/**', '.github/workflows/host-agent-tests.yml']
+  pull_request:
+    paths: ['deploy/host-agent/**', 'packages/host-agent/**', '.github/workflows/host-agent-tests.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: host-agent-tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 📦 Checkout
+        uses: actions/checkout@v4
+      - name: 🧬 Node runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 🐚 Validate Bash syntax
+        run: |
+          for file in deploy/host-agent/*.sh; do bash -n "$file"; done
+      - name: 🧪 Unit and retention tests
+        run: npm --prefix packages/host-agent test
