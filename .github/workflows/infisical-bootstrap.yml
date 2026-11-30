@@ -2,6 +2,11 @@ name: 🗝️ ORB · Infisical Bootstrap
 
 on:
   workflow_dispatch:
+    inputs:
+      provision:
+        description: Criar credenciais ausentes em prod/orb
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -11,7 +16,7 @@ concurrency:
 
 jobs:
   bootstrap:
-    name: 🌱 Validate Orb provisioning connection
+    name: 🌱 Provision Orb credentials
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -26,6 +31,10 @@ jobs:
           ACCESS_SECRET: ${{ secrets.ORB_INFISICAL_ACCESS_SECRET }}
           BASE_URL: ${{ vars.ORB_INFISICAL_URL }}
           PROJECT_ID: ${{ vars.ORB_INFISICAL_PROJECT_ID }}
+          PROVISION: ${{ inputs.provision }}
+          ORB_GITHUB_APP_ID: ${{ vars.ORB_GITHUB_APP_ID }}
+          ORB_GITHUB_APP_INSTALLATION_ID: ${{ vars.ORB_GITHUB_APP_INSTALLATION_ID }}
+          ORB_GITHUB_APP_PRIVATE_KEY: ${{ secrets.ORB_GITHUB_APP_PRIVATE_KEY }}
         run: |
           set -euo pipefail
           # Valida as configurações sem revelar valores.
@@ -72,9 +81,38 @@ jobs:
             -H "Authorization: Bearer $token" \
             --data-urlencode "workspaceId=$PROJECT_ID" \
             --data-urlencode 'environment=prod' \
+            --data-urlencode 'include_imports=false' \
             --data-urlencode 'secretPath=/orb' \
             "${BASE_URL%/}/api/v3/secrets/raw")
           echo "Scoped read HTTP $status"
           [[ "$status" == 200 ]]
           jq -e '.secrets | map(.secretKey) | contains(["ORB_CI_REPOSITORIES","ORB_VPS_PORT","ORB_VPS_SECRET_PROVIDER"])' "$tmp/list" >/dev/null
           echo "✓ Scoped connection verified"
+
+          if [[ "$PROVISION" != true ]]; then exit 0; fi
+          # Valida o material do GitHub App antes de criar qualquer credencial.
+          for key in ORB_GITHUB_APP_ID ORB_GITHUB_APP_INSTALLATION_ID; do
+            [[ "${!key:-}" =~ ^[1-9][0-9]*$ ]] || { echo "::error::$key inválido"; exit 1; }
+          done
+          printf '%s' "${ORB_GITHUB_APP_PRIVATE_KEY:-}" | openssl pkey -noout 2>/dev/null
+          # Gera o bearer somente em memória e preserva todo secret já existente.
+          ORB_VPS_MCP_TOKEN=$(openssl rand -hex 32)
+          echo "::add-mask::$ORB_VPS_MCP_TOKEN"
+          export ORB_VPS_MCP_TOKEN
+          for key in ORB_GITHUB_APP_ID ORB_GITHUB_APP_INSTALLATION_ID ORB_GITHUB_APP_PRIVATE_KEY ORB_VPS_MCP_TOKEN; do
+            if jq -e --arg key "$key" 'any(.secrets[]; .secretKey == $key)' "$tmp/list" >/dev/null; then
+              echo "Preservado: $key"
+              continue
+            fi
+            status=$(jq -n --arg key "$key" '{workspaceId:env.PROJECT_ID, environment:"prod", secretPath:"/orb", type:"shared", secretValue:env[$key]}' |
+              curl -sS --max-time 20 -o /dev/null -w '%{http_code}' \
+                -H "CF-Access-Client-Id: $ACCESS_ID" \
+                -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
+                -H "Authorization: Bearer $token" \
+                -H 'Content-Type: application/json' --data-binary @- \
+                "${BASE_URL%/}/api/v3/secrets/raw/$key")
+            case "$status" in
+              200|201) echo "Criado: $key" ;;
+              *) echo "::error::Criação de $key retornou HTTP $status"; exit 1 ;;
+            esac
+          done
