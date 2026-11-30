@@ -47,7 +47,8 @@ export function registerSecretSync(
           ),
         );
         if (
-          (raw !== undefined && (typeof raw !== "string" || raw.length > 32768)) ||
+          (raw !== undefined &&
+            (typeof raw !== "string" || raw.length > 32768)) ||
           githubAuthMode(env) !== "app"
         )
           return reply({ error: "Secret synchronization unavailable" }, true);
