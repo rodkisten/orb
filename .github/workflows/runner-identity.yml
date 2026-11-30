@@ -1,0 +1,31 @@
+name: 🪐 ORB · Runner Identity
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  identity:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - name: 🪪 Verify authenticated runner identity
+        env:
+          RUNNER_URL: ${{ vars.ORB_RUNNER_URL }}
+          RUNNER_TOKEN: ${{ secrets.ORB_RUNNER_TOKEN }}
+          ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          # Consulta somente leitura; nunca imprime credenciais.
+          response=$(curl --fail --silent --show-error --max-time 20 \
+            -H "CF-Access-Client-Id: $ACCESS_ID" \
+            -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
+            -H "Authorization: Bearer $RUNNER_TOKEN" \
+            "${RUNNER_URL%/}/info")
+          sha=$(jq -er '.releaseSha | select(type == "string" and test("^[a-f0-9]{40}$"))' <<<"$response")
+          echo "Installed runner release: $sha"
+          echo "Expected workflow release: $GITHUB_SHA"
+          if [[ "$sha" != "$GITHUB_SHA" ]]; then
+            echo "::warning::Runner release differs from workflow checkout"
+          fi
