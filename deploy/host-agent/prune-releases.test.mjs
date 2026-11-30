@@ -8,7 +8,9 @@ import { pruneReleases } from "./prune-releases.mjs";
 test("retains active, rollback and newest releases; ignores unrelated paths", async () => {
   const root = await mkdtemp(join(tmpdir(), "orb-retention-"));
   try {
-    const paths = Array.from({ length: 9 }, (_, i) => join(root, String(i).repeat(40)));
+    const paths = Array.from({ length: 9 }, (_, i) =>
+      join(root, String(i).repeat(40)),
+    );
     for (const [i, path] of paths.entries()) {
       await mkdir(path);
       await utimes(path, i + 1, i + 1);
@@ -20,7 +22,8 @@ test("retains active, rollback and newest releases; ignores unrelated paths", as
     const names = await readdir(root);
     assert.equal(names.includes("2".repeat(40)), false);
     assert.equal(names.includes("3".repeat(40)), false);
-    for (const i of [0, 1, 4, 5, 6, 7, 8]) assert.ok(names.includes(String(i).repeat(40)));
+    for (const i of [0, 1, 4, 5, 6, 7, 8])
+      assert.ok(names.includes(String(i).repeat(40)));
     assert.ok(names.includes("unrelated"));
     assert.ok(names.includes("a".repeat(40)));
   } finally {
