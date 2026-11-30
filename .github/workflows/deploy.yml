@@ -245,7 +245,7 @@ jobs:
           pnpm --filter @orb/web add -D --save-exact @module-federation/vite@1.25.1
           pnpm --filter @orb/web exec vite build --config vite.federation.config.mts
       - name: Prepare federated module publication
-        uses: rodkisten/github/publish-module@886676e564c8a1fb351b02d61b3d7124f299fe6f
+        uses: rodkisten/github/publish-module@f6336dd4d0cbcd1c34a01d80d22b604cfa558905
         with:
           module: orb
           name: rod_orb
