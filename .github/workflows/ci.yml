@@ -85,6 +85,12 @@ jobs:
       - name: Workspace typecheck
         if: matrix.target == 'workspace'
         run: pnpm -r --if-present typecheck
+      - name: Native MCP verification
+        if: matrix.target == 'workspace'
+        run: |
+          for file in vps/deploy/*.sh; do bash -n "$file"; done
+          pnpm --filter @orb/core test
+          pnpm --filter @orb/vps test
       - name: Host Agent verification
         if: matrix.target == 'workspace'
         run: |

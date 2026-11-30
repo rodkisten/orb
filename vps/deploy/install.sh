@@ -3,9 +3,9 @@ set -euo pipefail
 
 # Instala a conta e a unidade; a ativação vem depois de configurar o Infisical.
 [[ $EUID -eq 0 ]] || { echo "Run with sudo"; exit 1; }
-source_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+source_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 [[ "$source_dir" =~ ^/opt/orb-mcp/releases/[a-f0-9]{40}$ ]] || { echo "Publish a trusted release under /opt/orb-mcp first"; exit 1; }
-export PATH="/opt/orb-mcp-runtime/bin:/usr/local/bin:/usr/bin:/bin"
+export PATH="/opt/orb-mcp-runtime/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/bin"
 command -v node >/dev/null || { echo "Node missing from system PATH; install a trusted system runtime under /opt/orb-mcp-runtime/bin" >&2; exit 1; }
 command -v git >/dev/null
 node -e 'const [a,b]=process.versions.node.split(".").map(Number); if(a<22 || (a===22 && b<13)) process.exit(1)'
