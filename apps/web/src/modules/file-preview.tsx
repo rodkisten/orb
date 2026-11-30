@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   fileStateKey,
   useFileState,
@@ -45,12 +45,16 @@ function CodePreview({
   source,
   path,
   scrollKey,
+  onEdit,
 }: {
+  onEdit: (text: string) => void;
   source: string;
   path: string;
   scrollKey: string;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const edit = useRef(onEdit);
+  edit.current = onEdit;
   useEffect(() => {
     if (!host.current) return;
     const editor = new EditorView({
@@ -61,8 +65,7 @@ function CodePreview({
           basicSetup,
           oneDark,
           darker,
-          EditorState.readOnly.of(true),
-          EditorView.editable.of(false),
+          EditorView.updateListener.of(update => { if (update.docChanged) edit.current(update.state.doc.toString()); }),
           ...(/\.ya?ml$/i.test(path) ? [yaml()] : []),
         ],
       }),
@@ -82,12 +85,13 @@ function CodePreview({
       if (touched) saveScroll(scrollKey, editor.scrollDOM.scrollTop);
       editor.destroy();
     };
-  }, [source, path, scrollKey]);
+  // The initial document is restored on mount; subsequent edits belong to CodeMirror.
+  }, [path, scrollKey]);
   return (
     <div
       ref={host}
       className="w-full min-w-0 max-w-full overflow-hidden"
-      aria-label="Read-only source preview"
+      aria-label="Source editor"
     />
   );
 }
@@ -142,6 +146,11 @@ export function FilePreview({
       return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     },
   });
+  type Draft = {base:string; text:string; staged:boolean};
+  const [drafts,setDrafts,draftsReady] = useFileState<Record<string,Draft>>(fileStateKey(repo,revision,"drafts"),{});
+  const draft = draftsReady ? drafts[path] : undefined;
+  const dirty = !!draft && draft.base !== draft.text;
+  const [generation,setGeneration] = useState(0);
   function close(tab: string) {
     const next = tabs.filter((t) => t !== tab);
     setTabs(next);
@@ -171,6 +180,7 @@ export function FilePreview({
             >
               <FileCode size={14} />
               {tab.split("/").at(-1)}
+              {draftsReady && drafts[tab] && drafts[tab].base !== drafts[tab].text && <span className="text-amber-400" aria-label="Modified">●</span>}
             </button>
             <button
               className="!min-h-0 !border-0 !bg-transparent !p-1 !shadow-none text-muted-foreground hover:text-foreground"
@@ -228,16 +238,20 @@ export function FilePreview({
           {query.error.message}
         </p>
       ) : (
-        <CodePreview
-          source={query.data}
+        draftsReady ? <CodePreview
+          key={path+":"+generation}
+          source={draft?.text ?? query.data}
+          onEdit={text=>setDrafts(old=>({...old,[path]:{base:old[path]?.base??query.data,text,staged:false}}))}
           path={path}
           scrollKey={fileStateKey(repo, revision, "scroll", path)}
-        />
+        /> : <p className="p-2 text-xs">Restoring local drafts…</p>
       )}
       {path && (
         <div className="flex items-center gap-2 border-t px-2 py-1 text-xs text-muted-foreground">
           <LockKeyhole size={12} />
-          Read-only
+          {dirty ? "Modified" : "Local editor"}
+          {dirty && <button type="button" onClick={()=>setDrafts(old=>({...old,[path]:{...old[path],staged:!old[path].staged}}))}>{draft.staged?"Unstage":"Stage"}</button>}
+          {dirty && <button type="button" onClick={()=>{if(!window.confirm("Discard local changes?"))return;setDrafts(old=>{const next={...old};delete next[path];return next;});setGeneration(n=>n+1);}}>Discard</button>}
           <span className="flex-1" />
           {query.data !== undefined && (
             <span>{query.data.split("\n").length} lines</span>
