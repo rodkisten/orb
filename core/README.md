@@ -22,3 +22,7 @@ Paths outside core are repository-relative. Adapters own runtime bindings and te
 ### Authentication
 
 Canonical implementation: [auth/github-auth.ts](auth/github-auth.ts). Worker adapter: `apps/api/src/github-auth.ts`; VPS adapter: `vps/runtime.ts`. Credentials and telemetry are injected. Token cache is local to each process or isolate, bounded to 32 entries, refreshed on demand within 60 seconds of expiry. Concurrent requests for the same credential identity share an in-flight refresh. No shared secret storage or distributed cache is introduced.
+
+### Telemetry
+
+Canonical tracing and event contract: [telemetry/pulse.ts](telemetry/pulse.ts). All start values use performance.now(), converted to epoch milliseconds for startedAt. Worker adapter retains request-local environment and delegates to mcp/pulse-sink.ts; VPS uses its injected sink. No global mutable environment or shared telemetry backend is required. Sink failures do not alter operation results.
