@@ -12,7 +12,7 @@ import {
   CircleAlert,
 } from "lucide-react";
 import { Button } from "../components/ui/button";
-import { FileRelationshipGraph } from "./file-relationship-graph";
+import { FileInspector } from "./file-inspector";
 import { FileNavigation } from "./file-navigation";
 import { FilePreview } from "./file-preview";
 export type FileQuery = {
@@ -147,24 +147,7 @@ export function FileIntelligenceExplorer({
             </span>
             <span>{data.items?.issues?.length ?? 0} issues</span>
           </div>
-          <h2>Relationship graph</h2>
-          <FileRelationshipGraph
-            path={data.path}
-            files={data.items?.rankedFiles ?? []}
-            onSelect={(path) => onChange({ ...value, path, ref: data.sha })}
-          />
-          <h2>Related files</h2>
-          {data.items?.rankedFiles?.map((file) => (
-            <details key={file.target} className="rounded-md border p-3">
-              <summary className="cursor-pointer break-all">
-                {file.target} · {file.score} ·{" "}
-                {file.confirmed ? "graph evidence" : "inferred"}
-              </summary>
-              <pre className="overflow-auto text-xs">
-                {JSON.stringify(file.evidence, null, 2)}
-              </pre>
-            </details>
-          ))}
+          <FileInspector path={data.path} files={data.items?.rankedFiles ?? []} onOpen={path=>{onChange({...value,path,ref:data.sha});setMobilePanel("code");}}/>
           {data.items?.tests == null && <p>Static test index unavailable.</p>}
           {!!data.warnings?.length && (
             <details>
