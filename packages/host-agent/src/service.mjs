@@ -38,7 +38,7 @@ export async function startHostService(env = process.env) {
         join(stateDirectory, "self-update.status"),
         "utf8",
       );
-      const [state, targetSha, updatedAt] = raw.trim().split(/\s+/);
+      const [state, targetSha, updatedAt, updateId] = raw.trim().split(/\s+/);
       if (
         !["applying", "healthy", "rolled_back", "rollback_failed"].includes(
           state,
@@ -47,7 +47,7 @@ export async function startHostService(env = process.env) {
         !Number.isFinite(Date.parse(updatedAt))
       )
         return null;
-      return { state, targetSha, updatedAt };
+      return { state, targetSha, updatedAt, updateId: /^[a-f0-9-]{36}$/.test(updateId ?? "") ? updateId : null };
     } catch (error) {
       if (error?.code === "ENOENT") return null;
       throw error;

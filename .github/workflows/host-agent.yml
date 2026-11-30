@@ -153,6 +153,7 @@ jobs:
           ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           REQUESTED_AT: ${{ steps.queue.outputs.requested_at }}
+          UPDATE_ID: ${{ steps.queue.outputs.id }}
         run: |
           set -euo pipefail
           # Aguarda o restart e rejeita resultados de atualizações anteriores.
@@ -162,7 +163,7 @@ jobs:
               -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
               -H "Authorization: Bearer $HOST_TOKEN" \
               "$HOST_URL/info"); then
-              if jq -e --arg since "$REQUESTED_AT" '(.selfUpdate.updatedAt // "") >= $since' <<<"$response" >/dev/null; then
+              if jq -e --arg since "$REQUESTED_AT" --arg id "$UPDATE_ID" '(.selfUpdate.updateId == $id) or (.selfUpdate.updateId == null and (.selfUpdate.updatedAt // "") >= $since)' <<<"$response" >/dev/null; then
                 state=$(jq -r '.selfUpdate.state' <<<"$response")
                 case "$state" in
                   healthy)

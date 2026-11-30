@@ -21,7 +21,7 @@ export function createHostWorker({
       active = { id: job.id, controller };
       try {
         const result = await execute(
-          { project: projects.get(job.project), recipe: job.recipe },
+          { project: projects.get(job.project), recipe: job.recipe, jobId: job.id },
           {
             dataDirectory,
             stateDirectory,

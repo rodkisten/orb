@@ -9,11 +9,15 @@ helper_target="$HOME/.local/bin/orb-host-agent-refresh"
 notify_source="$repo/deploy/host-agent/orb-host-notify.zsh"
 notify_target="$HOME/.local/share/orb-host-agent/orb-host-notify.zsh"
 
+# Identifica a solicitação; chamadas manuais recebem UUID próprio.
+update_id="${ORB_HOST_UPDATE_ID:-$(cat /proc/sys/kernel/random/uuid)}"
+[[ "$update_id" =~ ^[a-f0-9-]{36}$ ]] || { echo "Invalid update ID" >&2; exit 1; }
+
 # Executa a atualização em uma unidade independente do agente e do SSH.
 if [[ ${1:-} != --apply ]]; then
   unit="orb-host-update-$(date +%s)-$$"
   systemd-run --user --quiet --unit="$unit" --on-active=3s \
-    --setenv="ORB_HOST_REPOSITORY_DIR=$repo" /usr/bin/bash "$helper_source" --apply
+    --setenv="ORB_HOST_REPOSITORY_DIR=$repo" --setenv="ORB_HOST_UPDATE_ID=$update_id" /usr/bin/bash "$helper_source" --apply
   echo "Host Agent update scheduled: $unit"
   exit 0
 fi
@@ -80,7 +84,7 @@ mkdir -p -m 0700 "$state"
 record() {
   local temp
   temp=$(mktemp "$state/.update-XXXXXXXX")
-  printf '%s %s %s\n' "$1" "$head" "$(date -u +%FT%TZ)" > "$temp"
+  printf '%s %s %s %s\n' "$1" "$head" "$(date -u +%FT%TZ)" "$update_id" > "$temp"
   mv -Tf "$temp" "$state/self-update.status"
 }
 

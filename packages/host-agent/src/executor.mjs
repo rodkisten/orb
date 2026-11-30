@@ -81,7 +81,7 @@ async function writeVerified(dataDirectory, project, value) {
 }
 
 export async function executeHostJob(
-  { project, recipe },
+  { project, recipe, jobId },
   { dataDirectory, stateDirectory, path, env = process.env, signal, onOutput },
 ) {
   const startedAt = Date.now();
@@ -92,6 +92,7 @@ export async function executeHostJob(
   ).catch(() => {});
 
   const baseEnv = { ...env, PATH: path, CI: "1", NO_COLOR: "1" };
+  if (recipe === "self-update" && jobId) baseEnv.ORB_HOST_UPDATE_ID = jobId;
 
   try {
     const runGit = (argv, capture = false) =>

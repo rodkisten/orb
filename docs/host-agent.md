@@ -82,7 +82,7 @@ The Zsh precmd hook displays queued update outcome notifications on the next pro
 
 ## Workflow outcome verification
 
-The self-update dispatch polls authenticated /info after the scheduling job succeeds. It ignores status timestamps older than the request, tolerates temporary connection failures during restart, requires healthy plus matching runtimeSha and targetSha, and fails on rollback or timeout. Timestamp correlation assumes synchronized clocks and no concurrent external self-update requests; a per-request identifier remains future work.
+The self-update dispatch polls authenticated /info after the scheduling job succeeds. It ignores status timestamps older than the request, tolerates temporary connection failures during restart, requires healthy plus matching runtimeSha and targetSha, and fails on rollback or timeout. New runtimes propagate the job ID through ORB_HOST_UPDATE_ID to the transient supervisor and persist updateId. Manual invocations generate a UUID. Legacy status without an ID uses timestamp fallback during migration, which still assumes synchronized clocks and no concurrent external updates.
 
 ## Validation and open work
 
