@@ -6,8 +6,15 @@ import { spawnSync } from "node:child_process";
 const read = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
 
 test("administrative scripts parse as Bash", () => {
-  for (const name of ["supervisor.sh", "supervisor-preflight.sh", "upgrade.sh"]) {
-    const result = spawnSync("bash", ["-n"], { input: read(name), encoding: "utf8" });
+  for (const name of [
+    "supervisor.sh",
+    "supervisor-preflight.sh",
+    "upgrade.sh",
+  ]) {
+    const result = spawnSync("bash", ["-n"], {
+      input: read(name),
+      encoding: "utf8",
+    });
     assert.equal(result.status, 0, result.stderr);
   }
 });
@@ -24,6 +31,8 @@ test("supervisor is fixed-path and rejects arguments", () => {
 test("unit is manual and invokes only the installed supervisor", () => {
   const unit = read("orb-runner-upgrade.service");
   assert.ok(unit.includes("Type=oneshot"));
-  assert.ok(unit.includes("ExecStart=/usr/bin/bash /opt/orb-admin/bin/supervisor.sh"));
+  assert.ok(
+    unit.includes("ExecStart=/usr/bin/bash /opt/orb-admin/bin/supervisor.sh"),
+  );
   assert.ok(!unit.includes("[Install]"));
 });
