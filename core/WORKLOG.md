@@ -205,3 +205,7 @@ Source [2b4be7d098ddf459ad24be5ae439988e599aa310](https://github.com/rodkisten/o
 ## Phase 10c: shared transport and contracts
 
 Source [c899e1501e755f05b1a9f99b7f062cff4a187fc4](https://github.com/rodkisten/orb/commit/c899e1501e755f05b1a9f99b7f062cff4a187fc4); [Worker client](https://github.com/rodkisten/orb/blob/c899e1501e755f05b1a9f99b7f062cff4a187fc4/apps/api/src/mcp/github-client.ts), [Worker contracts](https://github.com/rodkisten/orb/blob/c899e1501e755f05b1a9f99b7f062cff4a187fc4/apps/api/src/mcp/shared.ts). Worker delegates GitHub HTTP primitives, schemas, repository authorization and response serialization to core. Existing Worker pulse observer and public import paths retained. Compilation and contract tests pending. No infrastructure changes.
+
+## Phase 10d: shared GitHub authentication
+
+Source [a24d109e21c3566df071954bca243efebe7d73f8](https://github.com/rodkisten/orb/commit/a24d109e21c3566df071954bca243efebe7d73f8); [Worker auth](https://github.com/rodkisten/orb/blob/a24d109e21c3566df071954bca243efebe7d73f8/apps/api/src/github-auth.ts), [core auth](https://github.com/rodkisten/orb/blob/a24d109e21c3566df071954bca243efebe7d73f8/core/auth/github-auth.ts). Worker delegates JWT signing, key normalization, token caching and concurrent refresh deduplication to core. Preserved public credential type and Worker pulse callbacks. Cache remains process/isolate-local, not distributed. Typecheck and parity tests pending. No infrastructure changes.
