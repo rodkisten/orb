@@ -4,6 +4,8 @@ set -euo pipefail
 [[ $EUID == 0 ]] || { echo "Run with sudo" >&2; exit 1; }
 root=$(cd "$(dirname "$0")/../.." && pwd)
 node=/opt/orb/runtime/bin/node
+expected_sha=$(git -C "$root" rev-parse HEAD)
+[[ "$expected_sha" =~ ^[a-f0-9]{40}$ ]] || { echo "Invalid release SHA" >&2; exit 1; }
 backup=$(mktemp -d /opt/orb/runner-backup.XXXXXX)
 was_active=false
 desired_running=false
@@ -73,8 +75,14 @@ if [[ "$desired_running" == true ]]; then
   for _ in {1..20}; do
     code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8789/jobs || true)
     if [[ "$code" == 401 ]]; then
-      trap - ERR
       info=$(/opt/orb/bin/orb-runner info)
+      installed_sha=$(cat /opt/orb/RELEASE_SHA)
+      if [[ "$installed_sha" != "$expected_sha" ]]; then
+        echo "Runner release mismatch: expected $expected_sha, got $installed_sha" >&2
+        false
+      fi
+      # Keep rollback armed until the authenticated probe and release check pass.
+      trap - ERR
       echo "Runner upgrade healthy"
       echo "Runner info: $info"
       exit 0
