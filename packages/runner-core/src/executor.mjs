@@ -48,6 +48,11 @@ export function containerArguments(plan, image, name) {
     "NO_COLOR=1",
     "--env",
     "PNPM_CONFIG_CACHE_DIR=/opt/pnpm-cache",
+    // Dependencies are installed by the trusted builder, never by isolated jobs.
+    "--env",
+    "npm_config_verify_deps_before_run=false",
+    "--env",
+    "npm_config_offline=true",
     "--entrypoint",
     "/bin/sh",
     image,
