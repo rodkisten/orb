@@ -3,8 +3,7 @@ name: 🗝️ ORB · Infisical Bootstrap
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: infisical-bootstrap
@@ -12,62 +11,56 @@ concurrency:
 
 jobs:
   bootstrap:
-    name: 🌱 Provision Orb credentials
+    name: 🌱 Validate Orb provisioning connection
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-
     environment: infisical-bootstrap
-
     steps:
-      - name: 🔎 Validate configuration
+      - name: 🔐 Authenticate and verify scoped access
+        shell: bash
         env:
-          INFISICAL_CLIENT_ID: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
-          INFISICAL_CLIENT_SECRET: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
-          INFISICAL_URL: ${{ vars.ORB_INFISICAL_URL }}
-        shell: bash
+          CLIENT_ID: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
+          ACCESS_ID: ${{ secrets.ORB_INFISICAL_ACCESS_ID }}
+          ACCESS_SECRET: ${{ secrets.ORB_INFISICAL_ACCESS_SECRET }}
+          BASE_URL: ${{ vars.ORB_INFISICAL_URL }}
+          PROJECT_ID: ${{ vars.ORB_INFISICAL_PROJECT_ID }}
         run: |
           set -euo pipefail
-
-          # Valida a presença das configurações sem imprimir valores.
-          for key in \
-            INFISICAL_CLIENT_ID \
-            INFISICAL_CLIENT_SECRET \
-            INFISICAL_URL
-          do
+          # Valida as configurações sem revelar valores.
+          for key in CLIENT_ID CLIENT_SECRET ACCESS_ID ACCESS_SECRET BASE_URL PROJECT_ID; do
             if [[ -z "${!key:-}" ]]; then
-              echo "::error::$key não configurado"
+              echo "::error::$key ausente"
               exit 1
             fi
           done
-
-      - name: 🔐 Validate Infisical connection
-        uses: Infisical/secrets-action@v1.0.9
-        with:
-          method: universal
-          client-id: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
-          client-secret: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
-          domain: ${{ vars.ORB_INFISICAL_URL }}
-          project-slug: ${{ vars.ORB_INFISICAL_PROJECT_SLUG }}
-          env-slug: prod
-          secret-path: /orb
-          export-type: env
-
-      - name: 🪐 Confirm Orb configuration
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          # Confirma a presença das configurações já migradas.
-          for key in \
-            ORB_CI_REPOSITORIES \
-            ORB_VPS_PORT \
-            ORB_VPS_SECRET_PROVIDER
-          do
-            if [[ -z "${!key:-}" ]]; then
-              echo "::error::$key indisponível"
-              exit 1
-            fi
-
-            echo "✓ $key"
-          done
+          # Impede o envio de credenciais a um destino inesperado.
+          [[ "${BASE_URL%/}" == "https://secrets-kvm.migos.club" ]]
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          # Autentica pela API oficial, sem seguir redirecionamentos.
+          status=$(jq -n '{clientId:env.CLIENT_ID,clientSecret:env.CLIENT_SECRET}' |
+            curl -sS --max-time 20 -o "$tmp/auth" -w '%{http_code}' \
+              -H "CF-Access-Client-Id: $ACCESS_ID" \
+              -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
+              -H 'Content-Type: application/json' --data-binary @- \
+              "${BASE_URL%/}/api/v1/auth/universal-auth/login")
+          echo "Authentication HTTP $status"
+          [[ "$status" == 200 ]]
+          token=$(jq -er '.accessToken' "$tmp/auth")
+          echo "::add-mask::$token"
+          # Consulta somente a pasta autorizada; não imprime valores.
+          status=$(curl -sS --max-time 20 -o "$tmp/list" -w '%{http_code}' --get \
+            -H "CF-Access-Client-Id: $ACCESS_ID" \
+            -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
+            -H "Authorization: Bearer $token" \
+            --data-urlencode "workspaceId=$PROJECT_ID" \
+            --data-urlencode 'environment=prod' \
+            --data-urlencode 'secretPath=/orb' \
+            "${BASE_URL%/}/api/v3/secrets/raw")
+          echo "Scoped read HTTP $status"
+          [[ "$status" == 200 ]]
+          jq -e '.secrets | map(.secretKey) | contains(["ORB_CI_REPOSITORIES","ORB_VPS_PORT","ORB_VPS_SECRET_PROVIDER"])' "$tmp/list" >/dev/null
+          echo "✓ Scoped connection verified"
