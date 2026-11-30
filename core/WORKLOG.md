@@ -201,3 +201,7 @@ Source [3451571fb2a2b091a2e5d4147ab2435428eaa706](https://github.com/rodkisten/o
 ## Phase 10b: Worker file intelligence adapter
 
 Source [2b4be7d098ddf459ad24be5ae439988e599aa310](https://github.com/rodkisten/orb/commit/2b4be7d098ddf459ad24be5ae439988e599aa310), [Worker implementation](https://github.com/rodkisten/orb/blob/2b4be7d098ddf459ad24be5ae439988e599aa310/apps/api/src/mcp/file-intelligence.ts), [shared service](https://github.com/rodkisten/orb/blob/2b4be7d098ddf459ad24be5ae439988e599aa310/core/file-intelligence/service.ts). Worker now delegates history, context, impact and selection to core; existing HTTPS runner request, access headers, timeout and pulse observer retained in adapter. REST callers retain factory export. Typecheck and runtime parity tests pending. No deployment changes.
+
+## Phase 10c: shared transport and contracts
+
+Source [c899e1501e755f05b1a9f99b7f062cff4a187fc4](https://github.com/rodkisten/orb/commit/c899e1501e755f05b1a9f99b7f062cff4a187fc4); [Worker client](https://github.com/rodkisten/orb/blob/c899e1501e755f05b1a9f99b7f062cff4a187fc4/apps/api/src/mcp/github-client.ts), [Worker contracts](https://github.com/rodkisten/orb/blob/c899e1501e755f05b1a9f99b7f062cff4a187fc4/apps/api/src/mcp/shared.ts). Worker delegates GitHub HTTP primitives, schemas, repository authorization and response serialization to core. Existing Worker pulse observer and public import paths retained. Compilation and contract tests pending. No infrastructure changes.
