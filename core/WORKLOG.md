@@ -225,3 +225,7 @@ Source [4414335d1b72fd97cc81e6c35a90f92e26f98bc2](https://github.com/rodkisten/o
 ## Phase 13: operation identity
 
 Source [c7ec130adf4e9ea9334daff839c6323f5c29cd46](https://github.com/rodkisten/orb/commit/c7ec130adf4e9ea9334daff839c6323f5c29cd46); [D1 journal](https://github.com/rodkisten/orb/blob/c7ec130adf4e9ea9334daff839c6323f5c29cd46/apps/api/src/mcp/commit-journal.ts). Byte-identical operation digest replaced by core reexport. D1 state transition behavior unchanged; SQLite parity remains pending. No infrastructure changes.
+
+## Phase 14: comments, pull requests and configuration
+
+Source [2e0e8b887901418c5ddf3c0ae5b892810881cdc6](https://github.com/rodkisten/orb/commit/2e0e8b887901418c5ddf3c0ae5b892810881cdc6). [comments](https://github.com/rodkisten/orb/blob/2e0e8b887901418c5ddf3c0ae5b892810881cdc6/apps/api/src/mcp/comments.ts), [pull-requests](https://github.com/rodkisten/orb/blob/2e0e8b887901418c5ddf3c0ae5b892810881cdc6/apps/api/src/mcp/pull-requests.ts), [configuration](https://github.com/rodkisten/orb/blob/2e0e8b887901418c5ddf3c0ae5b892810881cdc6/apps/api/src/mcp/configuration.ts). Twelve tool definitions extracted into core with injected GitHub dependencies. Worker delegates via shared dependency factory. Existing ownership, expected-head and environment-write protections retained. VPS write registration remains disabled; compilation and parity pending. No infrastructure changes.

@@ -32,3 +32,5 @@ Canonical tracing and event contract: [telemetry/pulse.ts](telemetry/pulse.ts). 
 Canonical helpers: redaction.ts, merge-policy.ts, github/code-search.ts, github/commit-edits.ts, github/failure-evidence.ts, github/commit-revert.ts. Worker compatibility exports preserve existing imports. github/mutations.ts owns generic resource writes, including repository allowlist and GitHub App requirement; runtime supplies transport and credentials. This does not yet migrate full Git, PR or issue tool registration or journal persistence.
 
 Issue and label registration is canonical in github/issues.ts (four write tools). Worker delegates; VPS write registration is not enabled yet.
+
+Comments, pull requests and configuration tool groups now live in github/comments.ts, github/pull-requests.ts and github/configuration.ts. Worker uses mutation-dependencies.ts for runtime injection. Environment writes remain fail-closed; secret listing returns names only. VPS registration is pending authorization review.
