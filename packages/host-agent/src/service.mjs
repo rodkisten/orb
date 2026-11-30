@@ -47,7 +47,12 @@ export async function startHostService(env = process.env) {
         !Number.isFinite(Date.parse(updatedAt))
       )
         return null;
-      return { state, targetSha, updatedAt, updateId: /^[a-f0-9-]{36}$/.test(updateId ?? "") ? updateId : null };
+      return {
+        state,
+        targetSha,
+        updatedAt,
+        updateId: /^[a-f0-9-]{36}$/.test(updateId ?? "") ? updateId : null,
+      };
     } catch (error) {
       if (error?.code === "ENOENT") return null;
       throw error;
