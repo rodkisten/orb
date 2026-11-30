@@ -91,14 +91,14 @@ export function FilePreview({
   path: string;
   onOpen: (path: string) => void;
 }) {
-  const [tabs, setTabs] = useFileState<string[]>(
+  const [tabs, setTabs, hydrated] = useFileState<string[]>(
     fileStateKey(repo, revision, "tabs"),
     [],
   );
   useEffect(() => {
-    if (path && !tabs.includes(path))
+    if (hydrated && path && !tabs.includes(path))
       setTabs((old) => (old.includes(path) ? old : [...old, path].slice(-20)));
-  }, [path, tabs, setTabs]);
+  }, [path, tabs, setTabs, hydrated]);
   const query = useQuery({
     queryKey: ["intelligence-preview", repo, revision, path],
     enabled: !!path,

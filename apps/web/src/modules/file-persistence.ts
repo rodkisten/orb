@@ -25,6 +25,7 @@ export function fileStateKey(
 }
 export function useFileState<T>(key: string, initial: T) {
   const [value, setValue] = useState(initial);
+  const [hydratedKey,setHydratedKey] = useState<string | null>(null);
   const current = useRef(initial);
   const changed = useRef(false);
   useEffect(() => {
@@ -40,7 +41,8 @@ export function useFileState<T>(key: string, initial: T) {
           setValue(current.current);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { if(live) setHydratedKey(key); });
     return () => {
       live = false;
     };
@@ -60,7 +62,7 @@ export function useFileState<T>(key: string, initial: T) {
     },
     [key],
   );
-  return [value, update] as const;
+  return [value, update, hydratedKey === key] as const;
 }
 export async function readScroll(key: string) {
   const row = await db.values.get(key).catch(() => undefined);

@@ -85,8 +85,8 @@ export function FileIntelligenceExplorer({
       ref={data?.sha ?? value.ref}
       selected={value.path}
       related={data?.items?.rankedFiles?.map((file) => file.target) ?? []}
-      onOpen={(path) => (
-        onChange({ ...value, path, ref: data?.sha ?? value.ref }),
+      onOpen={(path, revision) => (
+        onChange({ ...value, path, ref: revision ?? data?.sha ?? value.ref }),
         setMobilePanel("code")
       )}
     />

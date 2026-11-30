@@ -104,7 +104,7 @@ export function FileNavigation({
   repo: string;
   ref: string;
   selected: string;
-  onOpen: (path: string) => void;
+  onOpen: (path: string, revision?: string) => void;
   related: string[];
 }) {
   const [seen, setSeen] = useState<string[]>([]);
@@ -169,7 +169,7 @@ export function FileNavigation({
   }, []);
   const choose = (path: string) => {
     setRecent((old) => [path, ...old.filter((p) => p !== path)].slice(0, 50));
-    onOpen(path);
+    onOpen(path, index.data?.paths.includes(path) ? index.data.sha : undefined);
     setOpen(false);
   };
   return (
