@@ -193,3 +193,7 @@ Source [764ab43ea056c19aeade673486f53c915a3c3bd0](https://github.com/rodkisten/o
 ## Phase 9i: runtime discovery
 
 Source [40cbbbda87ca983df274041820a53f783a617b36](https://github.com/rodkisten/orb/commit/40cbbbda87ca983df274041820a53f783a617b36), [installer](https://github.com/rodkisten/orb/blob/40cbbbda87ca983df274041820a53f783a617b36/vps/deploy/install.sh). Added unprivileged runtime discovery with conventional locations and version manager candidates before VP fallback. Discovery does not install or elevate user-controlled binaries. Runtime verification pending on VPS.
+
+## Phase 10a: shared file tool registration
+
+Source [3451571fb2a2b091a2e5d4147ab2435428eaa706](https://github.com/rodkisten/orb/commit/3451571fb2a2b091a2e5d4147ab2435428eaa706); [VPS registry](https://github.com/rodkisten/orb/blob/3451571fb2a2b091a2e5d4147ab2435428eaa706/vps/file-tools.ts), [Worker registry](https://github.com/rodkisten/orb/blob/3451571fb2a2b091a2e5d4147ab2435428eaa706/apps/api/src/mcp/file-intelligence.ts). Shared seven tool definitions in core; both adapters delegate registration. Worker service extraction remains pending. Added SDK type dependency; lockfile regeneration and typecheck pending. No infrastructure changes.
