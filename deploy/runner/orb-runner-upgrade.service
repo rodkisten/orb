@@ -1,0 +1,11 @@
+[Unit]
+Description=Orb Runner administrative upgrade
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/bin/bash /opt/orb-admin/bin/supervisor.sh
+TimeoutStartSec=30min
