@@ -221,3 +221,7 @@ Source [684479a645812c57d18101905b3fd2a265c86aef](https://github.com/rodkisten/o
 ## Phase 12: issues and labels
 
 Source [4414335d1b72fd97cc81e6c35a90f92e26f98bc2](https://github.com/rodkisten/orb/commit/4414335d1b72fd97cc81e6c35a90f92e26f98bc2); [original registration](https://github.com/rodkisten/orb/blob/4414335d1b72fd97cc81e6c35a90f92e26f98bc2/apps/api/src/mcp/issues.ts). Four issue/label tools moved to core with injected mutation dependencies; Worker delegates. VPS registration deliberately not enabled until write authorization and parity checks are reviewed. Typecheck pending. No infrastructure changes.
+
+## Phase 13: operation identity
+
+Source [c7ec130adf4e9ea9334daff839c6323f5c29cd46](https://github.com/rodkisten/orb/commit/c7ec130adf4e9ea9334daff839c6323f5c29cd46); [D1 journal](https://github.com/rodkisten/orb/blob/c7ec130adf4e9ea9334daff839c6323f5c29cd46/apps/api/src/mcp/commit-journal.ts). Byte-identical operation digest replaced by core reexport. D1 state transition behavior unchanged; SQLite parity remains pending. No infrastructure changes.
