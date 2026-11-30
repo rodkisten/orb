@@ -63,13 +63,28 @@ export function FileIntelligenceExplorer({
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({repository:value.repository,path:value.path,ref:value.ref,depth:Number(value.depth),page:1,limit:3}),
+        body: JSON.stringify({
+          repository: value.repository,
+          path: value.path,
+          ref: value.ref,
+          depth: Number(value.depth),
+          page: 1,
+          limit: 3,
+        }),
         signal,
       });
       if (!response.ok) {
-        const problem = await response.json().catch(()=>null) as {message?:unknown;error?:unknown}|null;
+        const problem = (await response.json().catch(() => null)) as {
+          message?: unknown;
+          error?: unknown;
+        } | null;
         const detail = problem?.message ?? problem?.error;
-        throw new Error("File intelligence unavailable (" + response.status + ")" + (typeof detail === "string" ? ": " + detail.slice(0,300) : ""));
+        throw new Error(
+          "File intelligence unavailable (" +
+            response.status +
+            ")" +
+            (typeof detail === "string" ? ": " + detail.slice(0, 300) : ""),
+        );
       }
       return response.json();
     },
@@ -264,7 +279,11 @@ export function FileIntelligenceExplorer({
         </div>
       ) : compact ? (
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
-          <div className="flex min-w-0 gap-1 overflow-x-auto" role="group" aria-label="Explorer panels">
+          <div
+            className="flex min-w-0 gap-1 overflow-x-auto"
+            role="group"
+            aria-label="Explorer panels"
+          >
             {(["files", "code", "relations"] as const).map((panel) => (
               <Button
                 key={panel}
@@ -286,7 +305,12 @@ export function FileIntelligenceExplorer({
             ))}
           </div>
           <div hidden={mobilePanel !== "files"}>{navigation}</div>
-          <div className="min-w-0 max-w-full overflow-hidden" hidden={mobilePanel !== "code"}>{preview}</div>
+          <div
+            className="min-w-0 max-w-full overflow-hidden"
+            hidden={mobilePanel !== "code"}
+          >
+            {preview}
+          </div>
           <div hidden={mobilePanel !== "relations"}>{relations}</div>
         </div>
       ) : (
