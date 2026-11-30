@@ -141,4 +141,10 @@ cp "$notify_source" "$notify_next"
 chmod 0644 "$notify_next"
 mv -f "$notify_next" "$notify_target"
 
+# Retém as cinco releases mais recentes, além da ativa e da anterior.
+# A limpeza roda sob o lock e ignora links e nomes que não sejam SHAs.
+if ! /opt/orb/runtime/bin/node "$repo/deploy/host-agent/prune-releases.mjs" "$runtime_root" "$release" "$previous"; then
+  echo "Release retention failed; runtime remains healthy" >&2
+fi
+
 echo "Host Agent runtime healthy: $head"
