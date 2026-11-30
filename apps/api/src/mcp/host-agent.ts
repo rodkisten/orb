@@ -83,6 +83,16 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
   );
 
   server.registerTool(
+    "host_self_update_status",
+    {
+      description: "Read the running runtime SHA and persistent self-update outcome across restarts",
+      inputSchema: {},
+      annotations,
+    },
+    async () => call("/self-update/status"),
+  );
+
+  server.registerTool(
     "host_run",
     {
       description:

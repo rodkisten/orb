@@ -42,6 +42,13 @@ export function createHostServer({
             selfUpdate: await readUpdateStatus(),
           });
         }
+        if (req.method === "GET" && url.pathname === "/self-update/status") {
+          req.resume();
+          return reply(200, {
+            runtimeSha: info.runtimeSha ?? null,
+            selfUpdate: await readUpdateStatus(),
+          });
+        }
         if (req.method === "POST" && url.pathname === "/jobs") {
           const chunks = [];
           let size = 0;
