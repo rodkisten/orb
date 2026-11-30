@@ -11,7 +11,14 @@ import { EditorView } from "@codemirror/view";
 import { basicSetup } from "codemirror";
 import { yaml } from "@codemirror/lang-yaml";
 import { oneDark } from "@codemirror/theme-one-dark";
-import { X, FileCode, ChevronRight, LockKeyhole, Copy, LoaderCircle } from "lucide-react";
+import {
+  X,
+  FileCode,
+  ChevronRight,
+  LockKeyhole,
+  Copy,
+  LoaderCircle,
+} from "lucide-react";
 import { toast } from "sonner";
 const darker = EditorView.theme(
   {
@@ -141,38 +148,80 @@ export function FilePreview({
   }
   return (
     <section className="min-w-0 overflow-hidden rounded-md border bg-background">
-      <div className="flex overflow-x-auto border-b bg-muted/30" aria-label="Open files">
+      <div
+        className="flex overflow-x-auto border-b bg-muted/30"
+        aria-label="Open files"
+      >
         {tabs.map((tab) => (
           <div
             key={tab}
             className={
               "flex shrink-0 items-center gap-1 border-r border-t-2 px-2 py-1.5 " +
-              (tab === path ? "border-t-primary bg-background" : "border-t-transparent text-muted-foreground")
+              (tab === path
+                ? "border-t-primary bg-background"
+                : "border-t-transparent text-muted-foreground")
             }
           >
             <button
               title={tab}
-              aria-current={tab===path?"true":undefined}
+              aria-current={tab === path ? "true" : undefined}
               className="flex min-h-7 items-center gap-1.5 text-xs"
               onClick={() => onOpen(tab)}
             >
               <FileCode size={14} />
               {tab.split("/").at(-1)}
             </button>
-            <button className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={"Close " + tab} onClick={() => close(tab)}>
+            <button
+              className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              aria-label={"Close " + tab}
+              onClick={() => close(tab)}
+            >
               <X size={14} />
             </button>
           </div>
         ))}
       </div>
-      {path && <div className="flex min-w-0 items-center gap-2 border-b px-2 py-1.5">
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap text-xs text-muted-foreground" aria-label="File path">{path.split("/").map((part,i,parts)=><span key={i} className="flex shrink-0 items-center gap-1">{i>0&&<ChevronRight size={12}/>}<span className={i===parts.length-1?"text-foreground":""}>{part}</span></span>)}</div>
-        <button className="shrink-0 rounded p-1 hover:bg-muted" aria-label="Copy file path" onClick={()=>void navigator.clipboard.writeText(path).then(()=>toast.success("Path copied")).catch(()=>toast.error("Clipboard unavailable"))}><Copy size={14}/></button>
-      </div>}
+      {path && (
+        <div className="flex min-w-0 items-center gap-2 border-b px-2 py-1.5">
+          <div
+            className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap text-xs text-muted-foreground"
+            aria-label="File path"
+          >
+            {path.split("/").map((part, i, parts) => (
+              <span key={i} className="flex shrink-0 items-center gap-1">
+                {i > 0 && <ChevronRight size={12} />}
+                <span
+                  className={i === parts.length - 1 ? "text-foreground" : ""}
+                >
+                  {part}
+                </span>
+              </span>
+            ))}
+          </div>
+          <button
+            className="shrink-0 rounded p-1 hover:bg-muted"
+            aria-label="Copy file path"
+            onClick={() =>
+              void navigator.clipboard
+                .writeText(path)
+                .then(() => toast.success("Path copied"))
+                .catch(() => toast.error("Clipboard unavailable"))
+            }
+          >
+            <Copy size={14} />
+          </button>
+        </div>
+      )}
       {!path ? (
-        <div className="grid min-h-48 place-content-center gap-2 text-center text-muted-foreground"><FileCode size={32} className="mx-auto"/><p className="text-sm">Open a file from Explorer</p></div>
+        <div className="grid min-h-48 place-content-center gap-2 text-center text-muted-foreground">
+          <FileCode size={32} className="mx-auto" />
+          <p className="text-sm">Open a file from Explorer</p>
+        </div>
       ) : query.isPending ? (
-        <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><LoaderCircle size={16} className="animate-spin"/>Loading source…</div>
+        <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
+          <LoaderCircle size={16} className="animate-spin" />
+          Loading source…
+        </div>
       ) : query.isError ? (
         <p role="alert" className="p-3">
           {query.error.message}
@@ -184,7 +233,17 @@ export function FilePreview({
           scrollKey={fileStateKey(repo, revision, "scroll", path)}
         />
       )}
-      {path && <div className="flex items-center gap-2 border-t px-2 py-1 text-xs text-muted-foreground"><LockKeyhole size={12}/>Read-only<span className="flex-1"/>{query.data!==undefined&&<span>{query.data.split("\\n").length} lines</span>}<span>UTF-8</span></div>}
+      {path && (
+        <div className="flex items-center gap-2 border-t px-2 py-1 text-xs text-muted-foreground">
+          <LockKeyhole size={12} />
+          Read-only
+          <span className="flex-1" />
+          {query.data !== undefined && (
+            <span>{query.data.split("\\n").length} lines</span>
+          )}
+          <span>UTF-8</span>
+        </div>
+      )}
     </section>
   );
 }

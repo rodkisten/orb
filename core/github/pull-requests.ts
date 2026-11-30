@@ -8,14 +8,13 @@ import {
   githubRepositoryUrl,
   githubTimeout,
 } from "./github-client";
-import {
-  repository,
-  runId,
-  annotations,
-  writeAnnotations,
-} from "../schemas";
+import { repository, runId, annotations, writeAnnotations } from "../schemas";
 import { mutateResource } from "./mutations";
-export function registerPullRequests(server: McpServer, env: RepositoryPolicy, dependencies: GithubMutationDependencies & { appId?: string }) {
+export function registerPullRequests(
+  server: McpServer,
+  env: RepositoryPolicy,
+  dependencies: GithubMutationDependencies & { appId?: string },
+) {
   async function pullOperation(
     repo: string,
     pr: number,
@@ -31,10 +30,14 @@ export function registerPullRequests(server: McpServer, env: RepositoryPolicy, d
       const base = githubRepositoryUrl(repo);
       const headers = githubHeaders(token, "2022-11-28", true);
       const signal = githubTimeout(15000);
-      const request = await githubFetch(dependencies.transport, base + "/pulls/" + pr, {
-        headers,
-        signal,
-      });
+      const request = await githubFetch(
+        dependencies.transport,
+        base + "/pulls/" + pr,
+        {
+          headers,
+          signal,
+        },
+      );
       if (!request.ok)
         return reply(
           { error: "Pull request unavailable", status: request.status },
@@ -56,7 +59,8 @@ export function registerPullRequests(server: McpServer, env: RepositoryPolicy, d
             { error: "PR closed or head changed; refresh before syncing" },
             true,
           );
-        const response = await githubFetch(dependencies.transport, 
+        const response = await githubFetch(
+          dependencies.transport,
           base + "/pulls/" + pr + "/update-branch",
           {
             method: "PUT",
@@ -72,14 +76,22 @@ export function registerPullRequests(server: McpServer, env: RepositoryPolicy, d
       }
       const sha = encodeURIComponent(pull.head.sha);
       const [checks, statuses] = await Promise.all([
-        githubFetch(dependencies.transport, base + "/commits/" + sha + "/check-runs?per_page=30", {
-          headers,
-          signal,
-        }),
-        githubFetch(dependencies.transport, base + "/commits/" + sha + "/status?per_page=30", {
-          headers,
-          signal,
-        }),
+        githubFetch(
+          dependencies.transport,
+          base + "/commits/" + sha + "/check-runs?per_page=30",
+          {
+            headers,
+            signal,
+          },
+        ),
+        githubFetch(
+          dependencies.transport,
+          base + "/commits/" + sha + "/status?per_page=30",
+          {
+            headers,
+            signal,
+          },
+        ),
       ]);
       if (!checks.ok || !statuses.ok)
         return reply(
@@ -200,6 +212,13 @@ export function registerPullRequests(server: McpServer, env: RepositoryPolicy, d
       },
     },
     async ({ repository: repo, prNumber, ...body }) =>
-      mutateResource(env, dependencies, repo, "/pulls/" + prNumber, "PATCH", body),
+      mutateResource(
+        env,
+        dependencies,
+        repo,
+        "/pulls/" + prNumber,
+        "PATCH",
+        body,
+      ),
   );
 }

@@ -3,7 +3,11 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { repository, runId, writeAnnotations } from "../schemas";
 import type { RepositoryPolicy } from "../contracts";
 import { mutateResource, type GithubMutationDependencies } from "./mutations";
-export function registerIssues(server: McpServer, env: RepositoryPolicy, dependencies: GithubMutationDependencies) {
+export function registerIssues(
+  server: McpServer,
+  env: RepositoryPolicy,
+  dependencies: GithubMutationDependencies,
+) {
   const title = z.string().min(1).max(256);
   const bodyText = z.string().max(60000);
   const labelName = z.string().min(1).max(50);
@@ -37,7 +41,14 @@ export function registerIssues(server: McpServer, env: RepositoryPolicy, depende
       },
     },
     async ({ repository: repo, issueNumber, ...body }) =>
-      mutateResource(env, dependencies, repo, "/issues/" + issueNumber, "PATCH", body),
+      mutateResource(
+        env,
+        dependencies,
+        repo,
+        "/issues/" + issueNumber,
+        "PATCH",
+        body,
+      ),
   );
   const color = z.string().regex(/^[a-fA-F0-9]{6}$/);
   server.registerTool(
@@ -69,7 +80,9 @@ export function registerIssues(server: McpServer, env: RepositoryPolicy, depende
       },
     },
     async ({ repository: repo, name, newName, ...body }) =>
-      mutateResource(env, dependencies,
+      mutateResource(
+        env,
+        dependencies,
         repo,
         "/labels/" + encodeURIComponent(name),
         "PATCH",

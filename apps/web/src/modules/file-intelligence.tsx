@@ -149,8 +149,19 @@ export function FileIntelligenceExplorer({
             </span>
             <span>{data.items?.issues?.length ?? 0} issues</span>
           </div>
-          <FileInspector path={data.path} files={data.items?.rankedFiles ?? []} onOpen={path=>{onChange({...value,path,ref:data.sha});setMobilePanel("code");}}/>
-          <FileTimeline commits={data.items?.commits} pulls={data.items?.pullRequests} issues={data.items?.issues}/>
+          <FileInspector
+            path={data.path}
+            files={data.items?.rankedFiles ?? []}
+            onOpen={(path) => {
+              onChange({ ...value, path, ref: data.sha });
+              setMobilePanel("code");
+            }}
+          />
+          <FileTimeline
+            commits={data.items?.commits}
+            pulls={data.items?.pullRequests}
+            issues={data.items?.issues}
+          />
           {data.items?.tests == null && <p>Static test index unavailable.</p>}
           {!!data.warnings?.length && (
             <details>
@@ -168,25 +179,89 @@ export function FileIntelligenceExplorer({
     <section className="grid min-w-0 gap-2 p-2">
       <div className="flex min-w-0 items-center gap-2">
         <FolderTree size={18} className="shrink-0 text-muted-foreground" />
-        <select aria-label="Repository" className="min-w-0 flex-1 rounded-md border bg-background px-2 py-1 text-base" value={value.repository} onChange={event=>{onChange({...value,repository:event.target.value,path:"",ref:"main"});setMobilePanel("files");}}>
+        <select
+          aria-label="Repository"
+          className="min-w-0 flex-1 rounded-md border bg-background px-2 py-1 text-base"
+          value={value.repository}
+          onChange={(event) => {
+            onChange({
+              ...value,
+              repository: event.target.value,
+              path: "",
+              ref: "main",
+            });
+            setMobilePanel("files");
+          }}
+        >
           <option value="">Select repository</option>
-          {[...new Set([...repositories,...(value.repository?[value.repository]:[])])].map(repo=><option key={repo} value={repo}>{repo.split("/").at(-1)}</option>)}
+          {[
+            ...new Set([
+              ...repositories,
+              ...(value.repository ? [value.repository] : []),
+            ]),
+          ].map((repo) => (
+            <option key={repo} value={repo}>
+              {repo.split("/").at(-1)}
+            </option>
+          ))}
         </select>
         <details className="relative shrink-0">
-          <summary aria-label="Revision and analysis settings" className="list-none rounded-md border p-2 cursor-pointer"><SlidersHorizontal size={16}/></summary>
+          <summary
+            aria-label="Revision and analysis settings"
+            className="list-none rounded-md border p-2 cursor-pointer"
+          >
+            <SlidersHorizontal size={16} />
+          </summary>
           <div className="absolute right-0 z-30 mt-1 grid w-64 gap-2 rounded-md border bg-background p-3 shadow-lg">
-            <label className="grid gap-1 text-xs">Revision<input className="text-base" value={value.ref} onChange={e=>onChange({...value,ref:e.target.value})}/></label>
-            <label className="grid gap-1 text-xs">Depth<select value={value.depth} onChange={e=>onChange({...value,depth:Number(e.target.value)})}>{[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}</select></label>
+            <label className="grid gap-1 text-xs">
+              Revision
+              <input
+                className="text-base"
+                value={value.ref}
+                onChange={(e) => onChange({ ...value, ref: e.target.value })}
+              />
+            </label>
+            <label className="grid gap-1 text-xs">
+              Depth
+              <select
+                value={value.depth}
+                onChange={(e) =>
+                  onChange({ ...value, depth: Number(e.target.value) })
+                }
+              >
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
           </div>
         </details>
       </div>
       <div className="flex min-w-0 items-center gap-2 border-b pb-2 text-xs text-muted-foreground">
-        <GitBranch size={14}/><span className="truncate">{value.ref}</span>
-        <span className="flex-1 truncate text-right">{value.path || "No file selected"}</span>
-        <Button size="sm" variant="outline" disabled={!value.path || query.isFetching} onClick={()=>{setMobilePanel("relations");void query.refetch();}}><Network size={14}/>{query.isFetching?"Analyzing":"Analyze"}</Button>
+        <GitBranch size={14} />
+        <span className="truncate">{value.ref}</span>
+        <span className="flex-1 truncate text-right">
+          {value.path || "No file selected"}
+        </span>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!value.path || query.isFetching}
+          onClick={() => {
+            setMobilePanel("relations");
+            void query.refetch();
+          }}
+        >
+          <Network size={14} />
+          {query.isFetching ? "Analyzing" : "Analyze"}
+        </Button>
       </div>
-      {!value.repository ? <div className="grid min-h-48 place-content-center gap-2 text-center text-muted-foreground"><FolderTree className="mx-auto" size={32}/><p className="text-sm">Choose a repository to browse its files.</p></div> : (
-      compact ? (
+      {!value.repository ? (
+        <div className="grid min-h-48 place-content-center gap-2 text-center text-muted-foreground">
+          <FolderTree className="mx-auto" size={32} />
+          <p className="text-sm">Choose a repository to browse its files.</p>
+        </div>
+      ) : compact ? (
         <div className="grid gap-2">
           <div className="flex gap-2" role="group" aria-label="Explorer panels">
             {(["files", "code", "relations"] as const).map((panel) => (
@@ -194,11 +269,17 @@ export function FileIntelligenceExplorer({
                 key={panel}
                 type="button"
                 size="sm"
-                variant={mobilePanel===panel?"secondary":"ghost"}
+                variant={mobilePanel === panel ? "secondary" : "ghost"}
                 aria-pressed={mobilePanel === panel}
                 onClick={() => setMobilePanel(panel)}
               >
-                {panel === "files" ? <FolderTree size={14}/> : panel === "code" ? <Code2 size={14}/> : <Network size={14}/>}
+                {panel === "files" ? (
+                  <FolderTree size={14} />
+                ) : panel === "code" ? (
+                  <Code2 size={14} />
+                ) : (
+                  <Network size={14} />
+                )}
                 {panel}
               </Button>
             ))}
@@ -224,7 +305,7 @@ export function FileIntelligenceExplorer({
             <div className="p-2 overflow-auto">{relations}</div>
           </Panel>
         </Group>
-      ))}
+      )}
     </section>
   );
 }

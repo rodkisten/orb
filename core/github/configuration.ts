@@ -17,7 +17,11 @@ import {
   environmentName,
   variableName,
 } from "../schemas";
-export function registerConfiguration(server: McpServer, env: RepositoryPolicy, dependencies: GithubMutationDependencies & { appId?: string }) {
+export function registerConfiguration(
+  server: McpServer,
+  env: RepositoryPolicy,
+  dependencies: GithubMutationDependencies & { appId?: string },
+) {
   async function configuration(
     repo: string,
     environment: string | undefined,
@@ -58,18 +62,23 @@ export function registerConfiguration(server: McpServer, env: RepositoryPolicy, 
             true,
           );
         await current.body?.cancel();
-        const response = await githubFetch(dependencies.transport, current.ok ? target : endpoint, {
-          method: current.ok ? "PATCH" : "POST",
-          headers,
-          signal,
-          body: JSON.stringify({ name, value }),
-        });
+        const response = await githubFetch(
+          dependencies.transport,
+          current.ok ? target : endpoint,
+          {
+            method: current.ok ? "PATCH" : "POST",
+            headers,
+            signal,
+            body: JSON.stringify({ name, value }),
+          },
+        );
         return reply(
           { accepted: response.ok, status: response.status, name, environment },
           !response.ok,
         );
       }
-      const response = await githubFetch(dependencies.transport, 
+      const response = await githubFetch(
+        dependencies.transport,
         endpoint + "?per_page=" + pageSize + "&page=" + pageNumber,
         {
           headers,

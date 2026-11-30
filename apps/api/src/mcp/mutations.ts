@@ -10,12 +10,20 @@ export function mutateResource(
   method: "POST" | "PATCH" | "PUT",
   body: unknown,
 ) {
-  return sharedMutateResource(env, {
-    transport: {
-      fetch: (url, options) => fetch(url as string, options as RequestInit),
-      observe: (started, status) => pulse("github.transport", started, status),
+  return sharedMutateResource(
+    env,
+    {
+      transport: {
+        fetch: (url, options) => fetch(url as string, options as RequestInit),
+        observe: (started, status) =>
+          pulse("github.transport", started, status),
+      },
+      authMode: () => githubAuthMode(env),
+      token: () => githubToken(env),
     },
-    authMode: () => githubAuthMode(env),
-    token: () => githubToken(env),
-  }, repo, path, method, body);
+    repo,
+    path,
+    method,
+    body,
+  );
 }

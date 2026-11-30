@@ -1,6 +1,9 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createPulse, type PulseStage } from "../../../core/telemetry/pulse";
-import { createWorkerPulseSink, type PulseEnvironment } from "../../../mcp/pulse-sink";
+import {
+  createWorkerPulseSink,
+  type PulseEnvironment,
+} from "../../../mcp/pulse-sink";
 
 export type { PulseEnvironment } from "../../../mcp/pulse-sink";
 export type PulseDataset = NonNullable<PulseEnvironment["ORB_PULSE"]>;

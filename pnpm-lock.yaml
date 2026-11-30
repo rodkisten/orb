@@ -339,6 +339,9 @@ importers:
 
   core:
     dependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.2
+        version: 1.32.2(supports-color@10.2.2)(zod@3.25.76)
       jose:
         specifier: 6.2.18
         version: 6.2.18

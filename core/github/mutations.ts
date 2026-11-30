@@ -42,7 +42,8 @@ export async function mutateResource(
         true,
       );
     const raw: unknown = await response.json().catch(() => null);
-    const data = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+    const data =
+      raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
     return reply({
       accepted: true,
       id: data?.id,

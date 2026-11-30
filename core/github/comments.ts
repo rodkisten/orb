@@ -16,7 +16,11 @@ import {
   writeAnnotations,
 } from "../schemas";
 import { mutateResource } from "./mutations";
-export function registerComments(server: McpServer, env: RepositoryPolicy, dependencies: GithubMutationDependencies & { appId?: string }) {
+export function registerComments(
+  server: McpServer,
+  env: RepositoryPolicy,
+  dependencies: GithubMutationDependencies & { appId?: string },
+) {
   server.registerTool(
     "github_pr_comment_upsert",
     {
@@ -42,10 +46,14 @@ export function registerComments(server: McpServer, env: RepositoryPolicy, depen
         const base = githubRepositoryUrl(repo);
         const headers = githubHeaders(token, "2022-11-28", true);
         const signal = AbortSignal.timeout(20000);
-        const pr = await githubFetch(dependencies.transport, base + "/pulls/" + prNumber, {
-          headers,
-          signal,
-        });
+        const pr = await githubFetch(
+          dependencies.transport,
+          base + "/pulls/" + prNumber,
+          {
+            headers,
+            signal,
+          },
+        );
         if (!pr.ok)
           return reply({ error: "PR unavailable", status: pr.status }, true);
         const marker = "<!-- orb:" + key + " -->";
@@ -58,7 +66,8 @@ export function registerComments(server: McpServer, env: RepositoryPolicy, depen
           return reply({ error: "Invalid app identity" }, true);
         let complete = false;
         for (let page = 1; page <= 10; page++) {
-          const response = await githubFetch(dependencies.transport, 
+          const response = await githubFetch(
+            dependencies.transport,
             base +
               "/issues/" +
               prNumber +
@@ -71,14 +80,12 @@ export function registerComments(server: McpServer, env: RepositoryPolicy, depen
               { error: "Comment lookup failed", status: response.status },
               true,
             );
-          const comments = (await response.json()) as 
-            Array<{
-              id: number;
-              body: string;
-              html_url: string;
-              performed_via_github_app?: { id: number };
-            }>
-          ;
+          const comments = (await response.json()) as Array<{
+            id: number;
+            body: string;
+            html_url: string;
+            performed_via_github_app?: { id: number };
+          }>;
           foreignMarker ||= comments.some(
             (c) =>
               c.body?.startsWith(marker + "\n") &&
@@ -111,7 +118,8 @@ export function registerComments(server: McpServer, env: RepositoryPolicy, depen
             id: existing.id,
             url: existing.html_url,
           });
-        const response = await githubFetch(dependencies.transport, 
+        const response = await githubFetch(
+          dependencies.transport,
           base +
             (existing
               ? "/issues/comments/" + existing.id
@@ -128,7 +136,10 @@ export function registerComments(server: McpServer, env: RepositoryPolicy, depen
             { error: "Comment write rejected", status: response.status },
             true,
           );
-        const comment = (await response.json()) as { id: number; html_url: string };
+        const comment = (await response.json()) as {
+          id: number;
+          html_url: string;
+        };
         return reply({
           action: existing ? "updated" : "created",
           id: comment.id,
@@ -154,7 +165,9 @@ export function registerComments(server: McpServer, env: RepositoryPolicy, depen
     async ({ repository: repo, issueNumber, body }) =>
       body.includes("<!-- orb:")
         ? reply({ error: "Reserved comment marker" }, true)
-        : mutateResource(env, dependencies,
+        : mutateResource(
+            env,
+            dependencies,
             repo,
             "/issues/" + issueNumber + "/comments",
             "POST",

@@ -3,7 +3,9 @@ import { pulse } from "../pulse";
 import type { McpEnv } from "./shared";
 import type { GithubMutationDependencies } from "../../../../core/github/mutations";
 
-export function githubMutationDependencies(env: McpEnv): GithubMutationDependencies & { appId?: string } {
+export function githubMutationDependencies(
+  env: McpEnv,
+): GithubMutationDependencies & { appId?: string } {
   return {
     transport: {
       fetch: (url, options) => fetch(url as string, options as RequestInit),

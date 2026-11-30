@@ -25,7 +25,7 @@ export function fileStateKey(
 }
 export function useFileState<T>(key: string, initial: T) {
   const [value, setValue] = useState(initial);
-  const [hydratedKey,setHydratedKey] = useState<string | null>(null);
+  const [hydratedKey, setHydratedKey] = useState<string | null>(null);
   const current = useRef(initial);
   const changed = useRef(false);
   useEffect(() => {
@@ -42,7 +42,9 @@ export function useFileState<T>(key: string, initial: T) {
         }
       })
       .catch(() => {})
-      .finally(() => { if(live) setHydratedKey(key); });
+      .finally(() => {
+        if (live) setHydratedKey(key);
+      });
     return () => {
       live = false;
     };
