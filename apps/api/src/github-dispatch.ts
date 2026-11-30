@@ -24,7 +24,10 @@ export function dispatchFailure(stage: DispatchStage, error: unknown) {
       ? error.status
       : null;
   return {
-    error: "Dispatch not confirmed; check GitHub before retrying",
+    error:
+      stage === "source" || stage === "inspect" || stage === "token"
+        ? "Dispatch not sent; preflight failed"
+        : "Dispatch not confirmed; check GitHub before retrying",
     stage,
     errorType: error instanceof Error ? error.name : "Unknown",
     status,

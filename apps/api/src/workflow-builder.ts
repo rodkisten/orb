@@ -1,3 +1,4 @@
+import { githubFetch } from "./mcp/github-client";
 import { githubToken, type GitHubCredentials } from "./github-auth";
 import { GatewayError } from "./repository-read";
 
@@ -33,14 +34,13 @@ export async function workflowSource(
       path.split("/").map(encodeURIComponent).join("/"),
   );
   if (ref) url.searchParams.set("ref", ref);
-  const response = await fetch(url, {
+  const response = await githubFetch(url, {
     headers: {
       Authorization: "Bearer " + token,
       Accept: "application/vnd.github+json",
       "User-Agent": "orb-api",
       "X-GitHub-Api-Version": "2022-11-28",
     },
-    redirect: "error",
     signal: AbortSignal.timeout(15000),
   });
   if (response.status === 404)
