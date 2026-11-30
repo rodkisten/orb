@@ -251,7 +251,14 @@ export function FileIntelligenceExplorer({
       </div>
       <div className="flex min-w-0 items-center gap-2 border-b pb-2 text-xs text-muted-foreground">
         <GitBranch size={14} />
-        <FileBranches repo={value.repository} revision={value.ref} onSelect={ref=>{onChange({...value,ref,path:""});setMobilePanel("files");}}/>
+        <FileBranches
+          repo={value.repository}
+          revision={value.ref}
+          onSelect={(ref) => {
+            onChange({ ...value, ref, path: "" });
+            setMobilePanel("files");
+          }}
+        />
         <span className="flex-1 truncate text-right">
           {value.path || "No file selected"}
         </span>

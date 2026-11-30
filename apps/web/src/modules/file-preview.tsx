@@ -46,24 +46,48 @@ class ChangedMarker extends GutterMarker {
   elementClass = "orb-changed-line";
 }
 const changedMarker = new ChangedMarker();
-function changedGutter(base:string) {
-  const build = (doc:EditorState["doc"]) => {
-    const before=base.split("\n");
-    const after=doc.toString().split("\n");
-    let start=0;
-    while(start<before.length&&start<after.length&&before[start]===after[start])start++;
-    let end=0;
-    while(end<before.length-start&&end<after.length-start&&before[before.length-1-end]===after[after.length-1-end])end++;
-    const builder=new RangeSetBuilder<GutterMarker>();
-    if(start!==before.length||start!==after.length){
-      const first=Math.min(start+1,doc.lines);
-      const last=Math.max(first,after.length-end);
-      for(let n=first;n<=last;n++)builder.add(doc.line(n).from,doc.line(n).from,changedMarker);
+function changedGutter(base: string) {
+  const build = (doc: EditorState["doc"]) => {
+    const before = base.split("\n");
+    const after = doc.toString().split("\n");
+    let start = 0;
+    while (
+      start < before.length &&
+      start < after.length &&
+      before[start] === after[start]
+    )
+      start++;
+    let end = 0;
+    while (
+      end < before.length - start &&
+      end < after.length - start &&
+      before[before.length - 1 - end] === after[after.length - 1 - end]
+    )
+      end++;
+    const builder = new RangeSetBuilder<GutterMarker>();
+    if (start !== before.length || start !== after.length) {
+      const first = Math.min(start + 1, doc.lines);
+      const last = Math.max(first, after.length - end);
+      for (let n = first; n <= last; n++)
+        builder.add(doc.line(n).from, doc.line(n).from, changedMarker);
     }
     return builder.finish();
   };
-  const field=StateField.define({create:state=>build(state.doc),update:(value,tr)=>tr.docChanged?build(tr.state.doc):value});
-  return [field,gutter({class:"orb-change-gutter",markers:view=>view.state.field(field)}),EditorView.theme({".orb-change-gutter":{width:"4px"},".orb-changed-line":{backgroundColor:"#60a5fa"}})];
+  const field = StateField.define({
+    create: (state) => build(state.doc),
+    update: (value, tr) => (tr.docChanged ? build(tr.state.doc) : value),
+  });
+  return [
+    field,
+    gutter({
+      class: "orb-change-gutter",
+      markers: (view) => view.state.field(field),
+    }),
+    EditorView.theme({
+      ".orb-change-gutter": { width: "4px" },
+      ".orb-changed-line": { backgroundColor: "#60a5fa" },
+    }),
+  ];
 }
 function CodePreview({
   source,
