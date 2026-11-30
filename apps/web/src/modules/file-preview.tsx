@@ -65,7 +65,9 @@ function CodePreview({
           basicSetup,
           oneDark,
           darker,
-          EditorView.updateListener.of(update => { if (update.docChanged) edit.current(update.state.doc.toString()); }),
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) edit.current(update.state.doc.toString());
+          }),
           ...(/\.ya?ml$/i.test(path) ? [yaml()] : []),
         ],
       }),
@@ -85,7 +87,7 @@ function CodePreview({
       if (touched) saveScroll(scrollKey, editor.scrollDOM.scrollTop);
       editor.destroy();
     };
-  // The initial document is restored on mount; subsequent edits belong to CodeMirror.
+    // The initial document is restored on mount; subsequent edits belong to CodeMirror.
   }, [path, scrollKey]);
   return (
     <div
@@ -146,11 +148,14 @@ export function FilePreview({
       return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     },
   });
-  type Draft = {base:string; text:string; staged:boolean};
-  const [drafts,setDrafts,draftsReady] = useFileState<Record<string,Draft>>(fileStateKey(repo,revision,"drafts"),{});
+  type Draft = { base: string; text: string; staged: boolean };
+  const [drafts, setDrafts, draftsReady] = useFileState<Record<string, Draft>>(
+    fileStateKey(repo, revision, "drafts"),
+    {},
+  );
   const draft = draftsReady ? drafts[path] : undefined;
   const dirty = !!draft && draft.base !== draft.text;
-  const [generation,setGeneration] = useState(0);
+  const [generation, setGeneration] = useState(0);
   function close(tab: string) {
     const next = tabs.filter((t) => t !== tab);
     setTabs(next);
@@ -180,7 +185,13 @@ export function FilePreview({
             >
               <FileCode size={14} />
               {tab.split("/").at(-1)}
-              {draftsReady && drafts[tab] && drafts[tab].base !== drafts[tab].text && <span className="text-amber-400" aria-label="Modified">●</span>}
+              {draftsReady &&
+                drafts[tab] &&
+                drafts[tab].base !== drafts[tab].text && (
+                  <span className="text-amber-400" aria-label="Modified">
+                    ●
+                  </span>
+                )}
             </button>
             <button
               className="!min-h-0 !border-0 !bg-transparent !p-1 !shadow-none text-muted-foreground hover:text-foreground"
@@ -237,21 +248,59 @@ export function FilePreview({
         <p role="alert" className="p-3">
           {query.error.message}
         </p>
-      ) : (
-        draftsReady ? <CodePreview
-          key={path+":"+generation}
+      ) : draftsReady ? (
+        <CodePreview
+          key={path + ":" + generation}
           source={draft?.text ?? query.data}
-          onEdit={text=>setDrafts(old=>({...old,[path]:{base:old[path]?.base??query.data,text,staged:false}}))}
+          onEdit={(text) =>
+            setDrafts((old) => ({
+              ...old,
+              [path]: {
+                base: old[path]?.base ?? query.data,
+                text,
+                staged: false,
+              },
+            }))
+          }
           path={path}
           scrollKey={fileStateKey(repo, revision, "scroll", path)}
-        /> : <p className="p-2 text-xs">Restoring local drafts…</p>
+        />
+      ) : (
+        <p className="p-2 text-xs">Restoring local drafts…</p>
       )}
       {path && (
         <div className="flex items-center gap-2 border-t px-2 py-1 text-xs text-muted-foreground">
           <LockKeyhole size={12} />
           {dirty ? "Modified" : "Local editor"}
-          {dirty && <button type="button" onClick={()=>setDrafts(old=>({...old,[path]:{...old[path],staged:!old[path].staged}}))}>{draft.staged?"Unstage":"Stage"}</button>}
-          {dirty && <button type="button" onClick={()=>{if(!window.confirm("Discard local changes?"))return;setDrafts(old=>{const next={...old};delete next[path];return next;});setGeneration(n=>n+1);}}>Discard</button>}
+          {dirty && (
+            <button
+              type="button"
+              onClick={() =>
+                setDrafts((old) => ({
+                  ...old,
+                  [path]: { ...old[path], staged: !old[path].staged },
+                }))
+              }
+            >
+              {draft.staged ? "Unstage" : "Stage"}
+            </button>
+          )}
+          {dirty && (
+            <button
+              type="button"
+              onClick={() => {
+                if (!window.confirm("Discard local changes?")) return;
+                setDrafts((old) => {
+                  const next = { ...old };
+                  delete next[path];
+                  return next;
+                });
+                setGeneration((n) => n + 1);
+              }}
+            >
+              Discard
+            </button>
+          )}
           <span className="flex-1" />
           {query.data !== undefined && (
             <span>{query.data.split("\n").length} lines</span>
