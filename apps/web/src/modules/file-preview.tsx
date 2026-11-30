@@ -7,7 +7,8 @@ import {
 } from "./file-persistence";
 import { useQuery } from "@tanstack/react-query";
 import { EditorState } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
+import { EditorView, gutter, GutterMarker } from "@codemirror/view";
+import { RangeSetBuilder, StateField } from "@codemirror/state";
 import { basicSetup } from "codemirror";
 import { yaml } from "@codemirror/lang-yaml";
 import { oneDark } from "@codemirror/theme-one-dark";
@@ -41,14 +42,39 @@ const darker = EditorView.theme(
   },
   { dark: true },
 );
+class ChangedMarker extends GutterMarker {
+  elementClass = "orb-changed-line";
+}
+const changedMarker = new ChangedMarker();
+function changedGutter(base:string) {
+  const build = (doc:EditorState["doc"]) => {
+    const before=base.split("\n");
+    const after=doc.toString().split("\n");
+    let start=0;
+    while(start<before.length&&start<after.length&&before[start]===after[start])start++;
+    let end=0;
+    while(end<before.length-start&&end<after.length-start&&before[before.length-1-end]===after[after.length-1-end])end++;
+    const builder=new RangeSetBuilder<GutterMarker>();
+    if(start!==before.length||start!==after.length){
+      const first=Math.min(start+1,doc.lines);
+      const last=Math.max(first,after.length-end);
+      for(let n=first;n<=last;n++)builder.add(doc.line(n).from,doc.line(n).from,changedMarker);
+    }
+    return builder.finish();
+  };
+  const field=StateField.define({create:state=>build(state.doc),update:(value,tr)=>tr.docChanged?build(tr.state.doc):value});
+  return [field,gutter({class:"orb-change-gutter",markers:view=>view.state.field(field)}),EditorView.theme({".orb-change-gutter":{width:"4px"},".orb-changed-line":{backgroundColor:"#60a5fa"}})];
+}
 function CodePreview({
   source,
+  base,
   path,
   scrollKey,
   onEdit,
 }: {
   onEdit: (text: string) => void;
   source: string;
+  base: string;
   path: string;
   scrollKey: string;
 }) {
@@ -65,6 +91,7 @@ function CodePreview({
           basicSetup,
           oneDark,
           darker,
+          changedGutter(base),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) edit.current(update.state.doc.toString());
           }),
@@ -319,6 +346,7 @@ export function FilePreview({
         <CodePreview
           key={path + ":" + generation}
           source={draft?.text ?? query.data}
+          base={draft?.base ?? query.data}
           onEdit={(text) =>
             setDrafts((old) => ({
               ...old,

@@ -16,6 +16,7 @@ import { FileInspector } from "./file-inspector";
 import { FileTimeline } from "./file-timeline";
 import { FileNavigation } from "./file-navigation";
 import { FilePreview } from "./file-preview";
+import { FileBranches } from "./file-branches";
 export type FileQuery = {
   repository: string;
   path: string;
@@ -250,7 +251,7 @@ export function FileIntelligenceExplorer({
       </div>
       <div className="flex min-w-0 items-center gap-2 border-b pb-2 text-xs text-muted-foreground">
         <GitBranch size={14} />
-        <span className="max-w-20 shrink-0 truncate">{value.ref}</span>
+        <FileBranches repo={value.repository} revision={value.ref} onSelect={ref=>{onChange({...value,ref,path:""});setMobilePanel("files");}}/>
         <span className="flex-1 truncate text-right">
           {value.path || "No file selected"}
         </span>
