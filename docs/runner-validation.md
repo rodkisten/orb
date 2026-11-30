@@ -1,0 +1,22 @@
+# Runner operational validation
+
+Companion to [Runner architecture](runner.md).
+
+## 2026-11-30 — pnpm offline regression
+
+- Job `75f90159-52d4-4dd3-a6cf-190e2223f50e` reached container execution but attempted registry access. Keep `--network=none` and the read-only root filesystem.
+- Commits `d0123bb` and `d3e4530` add `npm_config_verify_deps_before_run=false` and `npm_config_offline=true` to the executor and regression assertions for container arguments.
+- [CI 46535409070](https://github.com/rodkisten/orb/actions/runs/46535409070) and [maintenance 46535409067](https://github.com/rodkisten/orb/actions/runs/46535409067) passed.
+- Follow-up typecheck `15f1f46e-3ca5-4a39-9156-931cc66915b6` targets `d3e453049f13e62bacd639f68528430816d8c719`. Last observed state: running, preparing image, cursor 1429.
+- [Production run 46512981483](https://github.com/rodkisten/orb/actions/runs/46512981483) failed separately in frontend domain verification with a shell quoting error after asset publication.
+
+## Acceptance checklist
+
+- [x] Remote MCP submission and log retrieval.
+- [x] Offline configuration regression assertions and CI.
+- [ ] Confirm installed executor SHA using authenticated `/info` or `orb-runner info`; submitted repository SHA is not executor identity.
+- [ ] Confirm pnpm 12 respects runtime settings and no registry access occurs.
+- [ ] Verify workspace symlink resolution and successful typecheck/build.
+- [ ] Verify native host agent and isolated runner deployment independently.
+
+Do not mark the runner homologated until the real execution checks pass. Record subsequent job IDs, installed release SHA, outcomes and remediation here.
