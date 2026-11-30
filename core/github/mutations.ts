@@ -41,7 +41,8 @@ export async function mutateResource(
         { error: "GitHub rejected operation", status: response.status },
         true,
       );
-    const data = await response.json().catch(() => null);
+    const raw: unknown = await response.json().catch(() => null);
+    const data = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
     return reply({
       accepted: true,
       id: data?.id,
