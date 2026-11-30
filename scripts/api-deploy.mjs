@@ -236,6 +236,7 @@ async function smoke(ctx) {
 async function smokeRunner(ctx) {
   const base = process.env.ORB_RUNNER_URL;
   const id = "00000000-0000-4000-8000-000000000000";
+  let last = "no response";
   const accessHeaders = {
     "CF-Access-Client-Id": process.env.ORB_RUNNER_ACCESS_ID,
     "CF-Access-Client-Secret": process.env.ORB_RUNNER_ACCESS_SECRET,
@@ -263,13 +264,17 @@ async function smokeRunner(ctx) {
       `tentativa ${attempt + 1}/12 · access-only=${accessOnly?.status ?? "network error"} · full=${authenticated?.status ?? "network error"}`,
     );
 
+    last = `access-only=${accessOnly?.status ?? "network error"}; full=${authenticated?.status ?? "network error"}`;
     if (accessOnly?.status === 401 && authenticated?.status === 404) return;
+    if ([302, 401, 403].includes(authenticated?.status)) {
+      throw Error(`Runner authentication rejected (${last})`);
+    }
     await accessOnly?.body?.cancel().catch(() => {});
     await authenticated?.body?.cancel().catch(() => {});
     await new Promise((resolve) => setTimeout(resolve, 5000));
   }
 
-  throw Error("Protected Orb Runner health check did not pass");
+  throw Error(`Protected Orb Runner health check did not pass (${last})`);
 }
 
 async function smokeHostAgent(ctx) {
