@@ -9,9 +9,27 @@ export type DispatchEnvironment = Parameters<typeof workflowSource>[0] &
 export type DispatchBody = {
   path: string;
   ref: string;
-  sha: string;
+  sha?: string;
   inputs: Record<string, string>;
 };
+
+type DispatchStage = "source" | "inspect" | "token" | "request" | "decode";
+
+export function dispatchFailure(stage: DispatchStage, error: unknown) {
+  const status =
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    typeof error.status === "number"
+      ? error.status
+      : null;
+  return {
+    error: "Dispatch not confirmed; check GitHub before retrying",
+    stage,
+    errorType: error instanceof Error ? error.name : "Unknown",
+    status,
+  };
+}
 
 export async function dispatchWorkflow(
   env: DispatchEnvironment,
@@ -24,6 +42,7 @@ export async function dispatchWorkflow(
       set.status = 503;
       return { error: "GitHub App required for dispatch" };
     }
+    let stage: DispatchStage = "source";
     try {
       const source = await workflowSource(
         env,
@@ -32,10 +51,11 @@ export async function dispatchWorkflow(
         body.path,
         body.ref,
       );
-      if (source.sha !== body.sha) {
+      if (body.sha && source.sha !== body.sha) {
         set.status = 409;
         return { error: "Published workflow changed; reload the form" };
       }
+      stage = "inspect";
       const model = inspectWorkflow(source.yaml);
       if (!model.valid || !model.triggerNames.includes("workflow_dispatch")) {
         set.status = 422;
@@ -79,12 +99,14 @@ export async function dispatchWorkflow(
           return { error: "Invalid input: " + key };
         }
       }
+      stage = "token";
       const token = await githubToken(env);
       const repoUrl =
         "https://api.github.com/repos/" +
         encodeURIComponent(params.owner) +
         "/" +
         encodeURIComponent(params.repo);
+      stage = "request";
       const response = await githubFetch(
         repoUrl +
           "/actions/workflows/" +
@@ -110,6 +132,7 @@ export async function dispatchWorkflow(
           error: "GitHub rejected dispatch (" + response.status + ")",
         };
       }
+      stage = "decode";
       const details = await response
         .json<{ workflow_run_id?: number }>()
         .catch(() => null);
@@ -137,9 +160,7 @@ export async function dispatchWorkflow(
       };
     } catch (error) {
       set.status = error instanceof GatewayError ? error.status : 502;
-      return {
-        error: "Dispatch not confirmed; check GitHub before retrying",
-      };
+      return dispatchFailure(stage, error);
     }
   })();
   return { status: set.status, result };
