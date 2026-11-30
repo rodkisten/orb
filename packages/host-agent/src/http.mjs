@@ -4,7 +4,14 @@ import { assertJobInput, supportedRecipes } from "./config.mjs";
 
 const digest = (value) => createHash("sha256").update(value).digest();
 
-export function createHostServer({ store, worker, projects, token, info, readUpdateStatus = async () => null }) {
+export function createHostServer({
+  store,
+  worker,
+  projects,
+  token,
+  info,
+  readUpdateStatus = async () => null,
+}) {
   if (typeof token !== "string" || token.length < 32)
     throw new Error("Host agent token must contain at least 32 characters");
   const expected = digest("Bearer " + token);

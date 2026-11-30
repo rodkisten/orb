@@ -27,15 +27,26 @@ export async function startHostService(env = process.env) {
     env,
   });
   // Capture the actual loaded release once, never the mutable current link.
-  const runtimeDirectory = dirname(dirname(await realpath(fileURLToPath(import.meta.url))));
+  const runtimeDirectory = dirname(
+    dirname(await realpath(fileURLToPath(import.meta.url))),
+  );
   const runtimeName = basename(runtimeDirectory);
   const runtimeSha = /^[a-f0-9]{40}$/.test(runtimeName) ? runtimeName : null;
   const readUpdateStatus = async () => {
     try {
-      const raw = await readFile(join(stateDirectory, "self-update.status"), "utf8");
+      const raw = await readFile(
+        join(stateDirectory, "self-update.status"),
+        "utf8",
+      );
       const [state, targetSha, updatedAt] = raw.trim().split(/\s+/);
-      if (!["applying", "healthy", "rolled_back", "rollback_failed"].includes(state) ||
-          !/^[a-f0-9]{40}$/.test(targetSha) || !Number.isFinite(Date.parse(updatedAt))) return null;
+      if (
+        !["applying", "healthy", "rolled_back", "rollback_failed"].includes(
+          state,
+        ) ||
+        !/^[a-f0-9]{40}$/.test(targetSha) ||
+        !Number.isFinite(Date.parse(updatedAt))
+      )
+        return null;
       return { state, targetSha, updatedAt };
     } catch (error) {
       if (error?.code === "ENOENT") return null;
