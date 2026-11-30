@@ -109,10 +109,7 @@ export function FileIntelligenceExplorer({
       ref={data?.sha ?? value.ref}
       selected={value.path}
       related={data?.items?.rankedFiles?.map((file) => file.target) ?? []}
-      onOpen={(path) => (
-        onChange({ ...value, path }),
-        setMobilePanel("code")
-      )}
+      onOpen={(path) => (onChange({ ...value, path }), setMobilePanel("code"))}
     />
   );
   const preview = /^[\w.-]+\/[\w.-]+$/.test(value.repository) && (
@@ -121,9 +118,7 @@ export function FileIntelligenceExplorer({
       repo={value.repository}
       revision={value.ref}
       path={value.path}
-      onOpen={(path) =>
-        onChange({ ...value, path })
-      }
+      onOpen={(path) => onChange({ ...value, path })}
     />
   );
   const relations = (
