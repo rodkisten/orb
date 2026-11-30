@@ -32,3 +32,7 @@ The upgrade script now captures the expected checkout SHA, compares it with `/op
 ### Live identity gate
 
 The authenticated `/info` response exposes `releaseSha` from service startup (`service.mjs`). Upgrade now parses and validates that value and requires it to match the trusted checkout SHA, in addition to the on-disk marker. Malformed JSON, missing identity or mismatched identity must fail the upgrade while rollback is armed. Production deployment of the earlier offline fix failed (run 46535527945); installed release is still unverified.
+
+## Remote identity probe
+
+Use the manually dispatched `runner-identity.yml` workflow to read authenticated `/info` using existing production credentials. It reports the installed SHA and warns on mismatch without modifying the VPS. The second typecheck job has reached failed state. Do not grant sudo access to the user-writable project checkout; a remote administrative upgrade requires a separately trusted root-owned release mechanism.
