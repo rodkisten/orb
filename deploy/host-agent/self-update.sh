@@ -10,8 +10,9 @@ notify_source="$repo/deploy/host-agent/orb-host-notify.zsh"
 notify_target="$HOME/.local/share/orb-host-agent/orb-host-notify.zsh"
 
 # Identifica a solicitação; chamadas manuais recebem UUID próprio.
-update_id="${ORB_HOST_UPDATE_ID:-$(cat /proc/sys/kernel/random/uuid)}"
-[[ "$update_id" =~ ^[a-f0-9-]{36}$ ]] || { echo "Invalid update ID" >&2; exit 1; }
+update_id="${ORB_HOST_UPDATE_ID:-}"
+# Sem ID, preserva compatibilidade com helpers antigos; a API usa timestamp.
+[[ -z "$update_id" || "$update_id" =~ ^[a-f0-9-]{36}$ ]] || { echo "Invalid update ID" >&2; exit 1; }
 
 # Executa a atualização em uma unidade independente do agente e do SSH.
 if [[ ${1:-} != --apply ]]; then

@@ -100,6 +100,10 @@ On 2026-11-30 remote dispatch 46430628903 failed with HTTP 530 before the job wa
 
 Run `sudo bash deploy/host-agent/install-tunnel.sh` from a trusted checkout with cloudflared installed. Paste the dedicated tunnel token from Zero Trust into the hidden prompt. The script creates only orb-host-tunnel.service and stores the token in a root-only file. Check `systemctl status orb-host-tunnel` and Cloudflare tunnel health before migrating DNS. Existing cloudflared services are not restarted.
 
+### Restart polling compatibility
+
+Job status and log GET requests tolerate transient restart failures with bounded per-request timeouts. Missing legacy update IDs remain empty so timestamp fallback can work. The first legacy helper may still switch runtime without writing supervisor status; job success alone does not prove supervisor health.
+
 ## Documentation maintenance
 
 Each implementation batch should update the relevant documentation alongside code, recording architecture decisions, operational commands, security boundaries, API/MCP contracts, tests, known limitations and verified outcomes. Do not describe a published change as deployed or validated without evidence.
