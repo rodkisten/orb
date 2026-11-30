@@ -28,3 +28,7 @@ The second typecheck reached `image_ready`, `container_start`, `workspace_copy_d
 ## Upgrade hardening
 
 The upgrade script now captures the expected checkout SHA, compares it with `/opt/orb/RELEASE_SHA` after the authenticated info request, and retains the rollback trap until both checks succeed. The release marker check is not a substitute for comparing the live service identity. Remote deployment and runtime smoke tests remain pending.
+
+### Live identity gate
+
+The authenticated `/info` response exposes `releaseSha` from service startup (`service.mjs`). Upgrade now parses and validates that value and requires it to match the trusted checkout SHA, in addition to the on-disk marker. Malformed JSON, missing identity or mismatched identity must fail the upgrade while rollback is armed. Production deployment of the earlier offline fix failed (run 46535527945); installed release is still unverified.
