@@ -182,4 +182,3 @@ jobs:
           done
           echo "Supervisor outcome not verified before timeout" >&2
           exit 1
-

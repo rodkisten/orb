@@ -52,12 +52,12 @@ After success, helper scripts are refreshed and retention runs under the update 
 
 GET /info includes runtimeSha and selfUpdate. GET /self-update/status exposes the dedicated status contract. The persisted file is self-update.status under ORB_HOST_STATE (default ~/.local/state/orb-host-agent).
 
-| State | Meaning |
-| --- | --- |
-| applying | Supervisor started applying a release |
-| healthy | Runtime passed health and SHA verification |
-| rolled_back | Update failed and previous release was restored |
-| rollback_failed | Manual intervention required |
+| State           | Meaning                                         |
+| --------------- | ----------------------------------------------- |
+| applying        | Supervisor started applying a release           |
+| healthy         | Runtime passed health and SHA verification      |
+| rolled_back     | Update failed and previous release was restored |
+| rollback_failed | Manual intervention required                    |
 
 The status contains state, targetSha and updatedAt. The runtimeSha identifies the running release, not merely the checkout.
 
