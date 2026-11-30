@@ -1,0 +1,25 @@
+# Runner administrative deployment
+
+The Host Agent runs as an unprivileged user service. Its installer removes the legacy sudoers entry. Preserve that boundary.
+
+## Recovery
+
+The production identity probe returned HTTP 404 while job routes worked. The installed release is unknown.
+
+An administrator must prepare a trusted checkout of rodkisten/orb at the intended main SHA, with the pinned compiler dependency required by deploy/runner/install.sh. Do not execute a user-writable checkout as root. From that trusted checkout, run deploy/runner/upgrade.sh as root. Schedule the operation independently of SSH if necessary. The upgrade checks the authenticated live release and disk marker.
+
+After the upgrade, dispatch runner-identity.yml and submit a real isolated typecheck. Keep network isolation enabled.
+
+## Remote deployment contract
+
+A future administrative supervisor must be root-owned, use a fixed repository and trusted release source, serialize updates, reject arbitrary commands and paths, expose only a bounded upgrade operation, and record target SHA, live SHA and rollback outcome. The unprivileged Host Agent may request an approved operation but must not supply executable code or control the privileged checkout.
+
+Do not add unrestricted sudo, Docker socket access or a root shell endpoint. A one-time administrator bootstrap is required unless an existing trusted administrative channel is verified.
+
+## Acceptance
+
+- Confirm root-owned release source and dependency provenance.
+- Confirm no active jobs are interrupted unexpectedly.
+- Confirm authenticated live SHA.
+- Verify offline typecheck and build.
+- Record rollback and smoke-test evidence in runner-validation.md.
