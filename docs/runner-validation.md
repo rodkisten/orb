@@ -24,3 +24,7 @@ Do not mark the runner homologated until the real execution checks pass. Record 
 ## Follow-up execution
 
 The second typecheck reached `image_ready`, `container_start`, `workspace_copy_done` and `command_start`, then attempted registry downloads again (cursor 1466). Executor release remains unverified. Existing `deploy/runner/upgrade.sh` already runs tests, snapshots the installation and supports rollback; its readiness probe currently checks HTTP 401 before requesting authenticated info. Production workflow targets do not include the isolated runner. Do not confuse Host Agent self-update with runner upgrade. Next gate: authenticated runner identity, then upgrade through a trusted administrative path if stale.
+
+## Upgrade hardening
+
+The upgrade script now captures the expected checkout SHA, compares it with `/opt/orb/RELEASE_SHA` after the authenticated info request, and retains the rollback trap until both checks succeed. The release marker check is not a substitute for comparing the live service identity. Remote deployment and runtime smoke tests remain pending.
