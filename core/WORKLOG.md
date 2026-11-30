@@ -197,3 +197,7 @@ Source [40cbbbda87ca983df274041820a53f783a617b36](https://github.com/rodkisten/o
 ## Phase 10a: shared file tool registration
 
 Source [3451571fb2a2b091a2e5d4147ab2435428eaa706](https://github.com/rodkisten/orb/commit/3451571fb2a2b091a2e5d4147ab2435428eaa706); [VPS registry](https://github.com/rodkisten/orb/blob/3451571fb2a2b091a2e5d4147ab2435428eaa706/vps/file-tools.ts), [Worker registry](https://github.com/rodkisten/orb/blob/3451571fb2a2b091a2e5d4147ab2435428eaa706/apps/api/src/mcp/file-intelligence.ts). Shared seven tool definitions in core; both adapters delegate registration. Worker service extraction remains pending. Added SDK type dependency; lockfile regeneration and typecheck pending. No infrastructure changes.
+
+## Phase 10b: Worker file intelligence adapter
+
+Source [2b4be7d098ddf459ad24be5ae439988e599aa310](https://github.com/rodkisten/orb/commit/2b4be7d098ddf459ad24be5ae439988e599aa310), [Worker implementation](https://github.com/rodkisten/orb/blob/2b4be7d098ddf459ad24be5ae439988e599aa310/apps/api/src/mcp/file-intelligence.ts), [shared service](https://github.com/rodkisten/orb/blob/2b4be7d098ddf459ad24be5ae439988e599aa310/core/file-intelligence/service.ts). Worker now delegates history, context, impact and selection to core; existing HTTPS runner request, access headers, timeout and pulse observer retained in adapter. REST callers retain factory export. Typecheck and runtime parity tests pending. No deployment changes.
