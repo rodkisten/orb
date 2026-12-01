@@ -45,6 +45,12 @@ if [[ -f /opt/orb/RELEASE_SHA ]]; then
   cp -a /opt/orb/RELEASE_SHA "$backup/RELEASE_SHA"
 fi
 
+for component in /opt/orb/node_modules/typescript /opt/orb/packages/file-intelligence; do
+  if [[ -e "$component" ]]; then
+    cp -a "$component" "$backup/$(basename "$component")"
+  fi
+done
+
 rollback() {
   local status=$?
   trap - ERR
@@ -65,9 +71,24 @@ rollback() {
   else
     rm -f /opt/orb/RELEASE_SHA
   fi
+  for component in /opt/orb/node_modules/typescript /opt/orb/packages/file-intelligence; do
+    rm -rf -- "$component"
+    if [[ -e "$backup/$(basename "$component")" ]]; then
+      cp -a "$backup/$(basename "$component")" "$component"
+    fi
+  done
   systemctl daemon-reload
   if [[ "$desired_running" == true ]]; then
     systemctl start orb-runner
+    recovered=false
+    for attempt in {1..20}; do
+      if [[ "$(curl -s --max-time 2 -o /dev/null -w '%{http_code}' http://127.0.0.1:8789/jobs || true)" == 401 ]]; then
+        recovered=true
+        break
+      fi
+      sleep 1
+    done
+    [[ "$recovered" == true ]] || { echo "Rollback health check failed" >&2; exit 1; }
   fi
   exit "$status"
 }
