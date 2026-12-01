@@ -13,6 +13,25 @@ function tmuxNotify(message, env) {
   });
 }
 
+async function notifyPush(event, message, env) {
+  if (!env.ORB_NOTIFY_URL || !["succeeded", "failed", "canceled"].includes(event.status)) return false;
+  try {
+    const url = new URL(env.ORB_NOTIFY_URL);
+    if (url.origin !== "https://push.getnotifyapp.com" || !url.pathname.startsWith("/notify-json/")) return false;
+    const response = await fetch(url, {
+      method: "POST",
+      redirect: "error",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "🪐 Orb · " + event.project, text: message }),
+      signal: AbortSignal.timeout(5000),
+    });
+    return response.ok;
+  } catch {
+    // Never expose the notification URL or credentials in logs.
+    return false;
+  }
+}
+
 export async function notifyTerminal(stateDirectory, event, env = process.env) {
   const message =
     "🪐 Orb · " +
@@ -32,5 +51,6 @@ export async function notifyTerminal(stateDirectory, event, env = process.env) {
     JSON.stringify({ ...event, message, createdAt: Date.now() }) + "\n",
     { mode: 0o600 },
   );
-  return { channel: tmuxDelivered ? "tmux+shell" : "shell" };
+  const pushDelivered = await notifyPush(event, message, env);
+  return { channel: [tmuxDelivered && "tmux", "shell", pushDelivered && "push"].filter(Boolean).join("+") };
 }
