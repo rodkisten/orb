@@ -46,9 +46,15 @@ test("installer does not start or enable the upgrade unit", () => {
 test("supervisor drains before upgrade and resumes only after success", () => {
   const source = read("supervisor.sh");
   assert.ok(source.includes("runuser -u orb-runner"));
-  assert.ok(source.indexOf("control drain") < source.indexOf('record applying'));
+  assert.ok(
+    source.indexOf("control drain") < source.indexOf("record applying"),
+  );
   assert.ok(source.includes("s.queued===0 && s.running===0"));
   assert.ok(source.includes("deadline=$((SECONDS + 600))"));
   assert.ok(source.includes("record resume_failed"));
-  assert.ok(read("install-supervisor.sh").includes("/opt/orb/bin/orb-runner-admission.mjs"));
+  assert.ok(
+    read("install-supervisor.sh").includes(
+      "/opt/orb/bin/orb-runner-admission.mjs",
+    ),
+  );
 });

@@ -18,17 +18,25 @@ export function openQueue(filename, allowedRepositories) {
   `);
   return {
     setDraining(value) {
-      db.prepare("UPDATE runner_admission SET draining=? WHERE id=1").run(value ? 1 : 0);
+      db.prepare("UPDATE runner_admission SET draining=? WHERE id=1").run(
+        value ? 1 : 0,
+      );
     },
     admissionStatus() {
-      return db.prepare("SELECT draining, (SELECT count(*) FROM jobs WHERE state='queued') AS queued, (SELECT count(*) FROM jobs WHERE state='running') AS running FROM runner_admission WHERE id=1").get();
+      return db
+        .prepare(
+          "SELECT draining, (SELECT count(*) FROM jobs WHERE state='queued') AS queued, (SELECT count(*) FROM jobs WHERE state='running') AS running FROM runner_admission WHERE id=1",
+        )
+        .get();
     },
     enqueue(input) {
       const plan = createExecutionPlan(input, allowedRepositories);
       const id = randomUUID();
-      const inserted = db.prepare(
-        "INSERT INTO jobs(id,repository,sha,task,state,created_at) SELECT ?,?,?,?,'queued',? WHERE (SELECT draining FROM runner_admission WHERE id=1)=0",
-      ).run(id, plan.repository, plan.sha, plan.task, Date.now());
+      const inserted = db
+        .prepare(
+          "INSERT INTO jobs(id,repository,sha,task,state,created_at) SELECT ?,?,?,?,'queued',? WHERE (SELECT draining FROM runner_admission WHERE id=1)=0",
+        )
+        .run(id, plan.repository, plan.sha, plan.task, Date.now());
       if (inserted.changes !== 1) {
         const error = new Error("Runner is draining");
         error.code = "RUNNER_DRAINING";

@@ -9,7 +9,11 @@ test("drain persists, rejects new jobs and permits existing jobs to finish", () 
   const directory = mkdtempSync(join(tmpdir(), "orb-admission-"));
   const filename = join(directory, "jobs.sqlite");
   const repositories = ["rodkisten/orb"];
-  const input = { repository: repositories[0], sha: "a".repeat(40), task: "typecheck" };
+  const input = {
+    repository: repositories[0],
+    sha: "a".repeat(40),
+    task: "typecheck",
+  };
   let queue;
   try {
     queue = openQueue(filename, repositories);
