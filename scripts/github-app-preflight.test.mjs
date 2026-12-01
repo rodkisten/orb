@@ -47,9 +47,7 @@ test("accepts one coherent GitHub App identity", async () => {
   });
   assert.equal(requests.length, 2);
   assert.ok(
-    requests.every(({ authorization }) =>
-      authorization.startsWith("Bearer "),
-    ),
+    requests.every(({ authorization }) => authorization.startsWith("Bearer ")),
   );
 });
 

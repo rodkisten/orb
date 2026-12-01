@@ -81,8 +81,7 @@ export async function validateGitHubAppCredentials(
 
   return {
     appId,
-    appSlug:
-      typeof app.slug === "string" && app.slug ? app.slug : "unknown",
+    appSlug: typeof app.slug === "string" && app.slug ? app.slug : "unknown",
     installationId,
     account:
       typeof installation.account?.login === "string"

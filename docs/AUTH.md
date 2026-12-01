@@ -54,7 +54,6 @@ signing secret before enabling real deliveries.
 4. Implement per-integration scoped credentials, project-level authorization, rate limits, payload retention/redaction, and replay controls.
 5. Validate Access-protected reads and real signed webhook deliveries before opening public routes.
 
-
 ## GitHub App credential coherence
 
 Production GitHub authentication uses three values that form one indivisible identity:

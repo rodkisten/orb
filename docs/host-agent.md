@@ -118,7 +118,6 @@ Each implementation batch should update the relevant documentation alongside cod
 
 O serviço de usuário e o túnel dedicado estavam ativos durante o provisionamento do MCP nativo. `~/.local/bin/orb-host-agent info` confirmou o projeto `orb`, o SHA do runtime e as receitas listadas neste documento. O endpoint público de Host Agent respondeu HTTP 403 sem autenticação. Para acesso remoto, use o Worker e a política de Access já configurados.
 
-
 ### Verified 2026-12-01 recovery
 
 The running Host Agent confirmed `rod-infisical:8080` is bound to `127.0.0.1:8093` and that `/api/status` returns HTTP 200 locally without Access redirect. The GitHub-side connector failure investigated at the same time was independent: production mixed a Ploocky App identity with the Orbot Installation ID. The Worker was corrected and GitHub MCP reads were verified again.

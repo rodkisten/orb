@@ -54,7 +54,6 @@ O update serializa a troca do link e restaura o release anterior se o teste aute
 
 Depois de um reboot, confirme o Infisical local e o estado da unidade, depois rode o smoke. O cliente limita cada requisição ao Infisical a cinco segundos, com até três tentativas para falhas de conexão, 429 e 5xx. HTTP 401/403 exige verificar credencial, escopo e associação da identidade ao projeto. `GitHub credentials unavailable` no startup identifica variáveis ausentes. Se a ferramenta retornar esse erro após startup, confira o modo de autenticação nos logs, o PEM, os IDs e a instalação GitHub App. `/health` mede disponibilidade HTTP. Use o smoke para testar a cadeia completa.
 
-
 ## Incidente 2026-12-01
 
 A investigação do conector confirmou que o container `rod-infisical` publica `8080/tcp` apenas em `127.0.0.1:8093`, com health local HTTP 200 e sem redirect. O Host Agent passou a expor somente metadados sanitizados dessa topologia em `/info`.

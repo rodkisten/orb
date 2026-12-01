@@ -230,7 +230,6 @@ Source [c7ec130adf4e9ea9334daff839c6323f5c29cd46](https://github.com/rodkisten/o
 
 Source [2e0e8b887901418c5ddf3c0ae5b892810881cdc6](https://github.com/rodkisten/orb/commit/2e0e8b887901418c5ddf3c0ae5b892810881cdc6). [comments](https://github.com/rodkisten/orb/blob/2e0e8b887901418c5ddf3c0ae5b892810881cdc6/apps/api/src/mcp/comments.ts), [pull-requests](https://github.com/rodkisten/orb/blob/2e0e8b887901418c5ddf3c0ae5b892810881cdc6/apps/api/src/mcp/pull-requests.ts), [configuration](https://github.com/rodkisten/orb/blob/2e0e8b887901418c5ddf3c0ae5b892810881cdc6/apps/api/src/mcp/configuration.ts). Twelve tool definitions extracted into core with injected GitHub dependencies. Worker delegates via shared dependency factory. Existing ownership, expected-head and environment-write protections retained. VPS write registration remains disabled; compilation and parity pending. No infrastructure changes.
 
-
 ## 2026-12-01 — Orbot / Infisical connector recovery
 
 Verified production incident and recovery. The public Infisical hostname was protected by Cloudflare Access and returned HTTP 302 before requests reached Infisical, while the same container was already safely bound to `127.0.0.1:8093` and returned HTTP 200 locally. Human CLI profiles are instance-bound; services must use the `orb-vps` Machine Identity with Universal Auth over loopback.
