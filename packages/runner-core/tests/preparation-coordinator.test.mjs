@@ -44,7 +44,7 @@ test("canceling one waiter does not cancel shared preparation", async () => {
   const canceled = coordinator.run(input, controller.signal);
   const survivor = coordinator.run(input);
   controller.abort();
-  await assert.rejects(canceled, /canceled/i);
+  await assert.rejects(canceled, { name: "AbortError" });
   assert.equal(preparationSignal.aborted, false);
   gate.resolve();
   assert.equal(await survivor, "ready");
