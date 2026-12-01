@@ -117,7 +117,11 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
     {
       description:
         "Queue an allowlisted trusted recipe in a real VPS checkout outside Docker",
-      inputSchema: { project, recipe, mode: z.enum(["local", "synced"]).default("synced") },
+      inputSchema: {
+        project,
+        recipe,
+        mode: z.enum(["local", "synced"]).default("synced"),
+      },
       annotations: writeAnnotations,
     },
     async (input) => call("/jobs", input),

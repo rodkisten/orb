@@ -144,8 +144,15 @@ export async function executeHostJob(
         onOutput,
         capture,
       });
-    if (mode === "local" && ["update", "self-update", "runner-upgrade-request"].includes(recipe)) throw new Error("Administrative recipes require synced mode");
-    const checkout = mode === "local" ? await inspectLocalCheckout(project, runGit) : await syncProjectCheckout(project, runGit);
+    if (
+      mode === "local" &&
+      ["update", "self-update", "runner-upgrade-request"].includes(recipe)
+    )
+      throw new Error("Administrative recipes require synced mode");
+    const checkout =
+      mode === "local"
+        ? await inspectLocalCheckout(project, runGit)
+        : await syncProjectCheckout(project, runGit);
     const sha = checkout.sha;
     if (checkout.backupRef) {
       onOutput?.(

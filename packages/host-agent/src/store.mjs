@@ -26,7 +26,12 @@ export function openHostStore(filename, projects) {
     );
     CREATE INDEX IF NOT EXISTS host_logs_job ON logs(job_id, seq);
   `);
-  if (!db.prepare("PRAGMA table_info(jobs)").all().some(column => column.name === "mode"))
+  if (
+    !db
+      .prepare("PRAGMA table_info(jobs)")
+      .all()
+      .some((column) => column.name === "mode")
+  )
     db.exec("ALTER TABLE jobs ADD COLUMN mode TEXT NOT NULL DEFAULT 'synced'");
   return {
     enqueue(input) {
@@ -34,7 +39,13 @@ export function openHostStore(filename, projects) {
       const id = randomUUID();
       db.prepare(
         "INSERT INTO jobs(id,project,recipe,state,created_at,mode) VALUES(?,?,?,'queued',?,?)",
-      ).run(id, input.project, input.recipe, Date.now(), input.mode ?? 'synced');
+      ).run(
+        id,
+        input.project,
+        input.recipe,
+        Date.now(),
+        input.mode ?? "synced",
+      );
       return id;
     },
     claim() {

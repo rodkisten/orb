@@ -142,8 +142,13 @@ export function assertJobInput(input, projects) {
   )
     throw new Error("Runner upgrade requests require the Orb project");
   const mode = input.mode ?? "synced";
-  if (!["local", "synced"].includes(mode)) throw new Error("Invalid checkout mode");
-  if (mode === "local" && ["update", "self-update", "runner-upgrade-request"].includes(recipe)) throw new Error("Administrative recipes require synced mode");
+  if (!["local", "synced"].includes(mode))
+    throw new Error("Invalid checkout mode");
+  if (
+    mode === "local" &&
+    ["update", "self-update", "runner-upgrade-request"].includes(recipe)
+  )
+    throw new Error("Administrative recipes require synced mode");
   return mode === "synced" ? { project, recipe } : { project, recipe, mode };
 }
 
