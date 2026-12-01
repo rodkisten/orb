@@ -250,3 +250,18 @@ Continuation of the Orbot/Infisical recovery:
 - No secret values are transported through workflow outputs, artifacts, repository files or logs.
 
 Validation pending at commit time: full CI, Host Agent self-update, workflow execution and final `host_info` proof.
+
+
+## 2026-12-01 — Recovery hardening validation
+
+Validated the recovery guardrails through the live Orb stack:
+
+- GitHub App deployment preflight passed in production API deployment and now blocks incoherent App ID/private key/Installation ID before Worker publication.
+- Host Agent runtime tests and full CI matrix passed on formatted SHA `a79f90956bdc206c0002fef27ad3ed46655d25d7`.
+- Host Agent self-update `c68316c1-bc90-4587-b958-9e1a5ea4c4ea` activated that runtime and reported `healthy`.
+- `sync-host-infisical.yml` run `46760458819` reached the Infisical origin but Universal Auth returned HTTP 401. Historical run `46477225686` had returned HTTP 200 for the same scoped flow, so the bootstrap Machine Identity credentials are stale/revoked rather than blocked by Cloudflare Access.
+- Added `deploy/host-agent/recover-infisical-identity.sh` to recover the current Machine Identity from the root-owned native MCP environment, validate it against loopback Infisical, atomically provision the Host Agent with rollback, and repair GitHub environment secrets without printing values.
+- Production run `46760334248` exposed a separate literal-redaction corruption in `.github/workflows/deploy.yml`: API and frontend deploys completed, but web verification hit a shell quote error. Seven literal `[REDACTED]` fragments in Access/Bearer header lines were repaired in `deaaabb4fe70868afe1ea4e3d24b6b84abe81f48`.
+- Post-repair blob inspection found zero literal `[REDACTED]` fragments, and Host Agent `bash-check` job `65e9c9e8-a6cc-4f7e-ade9-1f5b09bb0522` succeeded on the synchronized checkout.
+
+Remaining end-to-end gate: rerun CI/production with the repaired workflow, then execute the root-safe Machine Identity recovery once and rerun `sync-host-infisical.yml`.
