@@ -6,6 +6,8 @@ O serviço systemd `orb-mcp` roda como usuário dedicado e atende Streamable HTT
 
 Use o projeto Orb (`29b995b4-85d7-4afc-9913-6480500f9a5a`), ambiente `prod`, pasta `/orb`. O runtime consulta `http://127.0.0.1:8093`. O painel continua em `https://secrets-kvm.migos.club` atrás do Access.
 
+O endpoint público passa pelo Cloudflare Access e pode responder 302 para login antes de alcançar o Infisical. Não use o hostname público para automações hospedadas na mesma VPS. Um profile humano autenticado no hostname público também não deve ser reutilizado contra o loopback: profiles são vinculados à instância/origin onde foram criados. Serviços devem usar Universal Auth da Machine Identity.
+
 - `orb-vps` precisa de leitura de secrets em `prod/orb`. Restrinja a política à pasta exata e verifique que uma consulta à raiz recebe 403. Prefira Universal Auth, com client secret rotacionado separadamente.
 - `orb-bootstrap` precisa ler e criar secrets em `prod/orb` durante a janela de provisionamento. Revogue o acesso temporário após validar o MCP. Se a política do Access for compartilhada, retire a regra dedicada ao token temporário e preserve os demais seletores e o acesso humano. Evite app Access separado para `secrets-kvm.migos.club/api`.
 - O GitHub App precisa de acesso aos repositórios explicitamente permitidos. As ferramentas de histórico usam leitura de conteúdo, metadados, PRs e issues. Mantenha a instalação e a allowlist restritas aos repositórios autorizados.
@@ -51,3 +53,12 @@ sudo bash /opt/orb-mcp/current/vps/deploy/smoke.sh
 O update serializa a troca do link e restaura o release anterior se o teste autenticado falhar. Para rollback manual, use `sudo bash /opt/orb-mcp/current/vps/deploy/switch-release.sh /opt/orb-mcp/releases/<sha> <sha>`. Para atualizar a unidade, rode `install.sh` do release corrente e reinicie `orb-mcp`. Use `ORB_VPS_HEALTH_PORT` no ambiente privilegiado do switch se mudar a porta. O smoke pressupõe que `rodkisten/orb` está na allowlist.
 
 Depois de um reboot, confirme o Infisical local e o estado da unidade, depois rode o smoke. O cliente limita cada requisição ao Infisical a cinco segundos, com até três tentativas para falhas de conexão, 429 e 5xx. HTTP 401/403 exige verificar credencial, escopo e associação da identidade ao projeto. `GitHub credentials unavailable` no startup identifica variáveis ausentes. Se a ferramenta retornar esse erro após startup, confira o modo de autenticação nos logs, o PEM, os IDs e a instalação GitHub App. `/health` mede disponibilidade HTTP. Use o smoke para testar a cadeia completa.
+
+
+## Incidente 2026-12-01
+
+A investigação do conector confirmou que o container `rod-infisical` publica `8080/tcp` apenas em `127.0.0.1:8093`, com health local HTTP 200 e sem redirect. O Host Agent passou a expor somente metadados sanitizados dessa topologia em `/info`.
+
+O mesmo incidente revelou uma mistura entre credenciais do GitHub App `ploocky` e o Installation ID do Orbot. O GitHub do Orb foi recuperado após sincronizar o trio completo do Orbot no environment `production` e redeployar a API.
+
+Detalhes, evidências e comandos de recuperação: [runbook Orbot/Infisical](runbooks/orbot-infisical-recovery-2026-12-01.md).
