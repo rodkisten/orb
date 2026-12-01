@@ -185,9 +185,9 @@ export function createPlan(context, recipe) {
         "docker inspect \"$container\" --format 'image={{.Config.Image}} status={{.State.Status}}'",
         "docker inspect \"$container\" --format 'portBindings={{json .HostConfig.PortBindings}}'",
         "docker inspect \"$container\" --format 'networks={{json .NetworkSettings.Networks}}'",
-        "docker inspect \"$container\" --format 'composeWorkingDir={{index .Config.Labels \"com.docker.compose.project.working_dir\"}}'",
-        "docker inspect \"$container\" --format 'composeFiles={{index .Config.Labels \"com.docker.compose.project.config_files\"}}'",
-        "docker port \"$container\" || true",
+        'docker inspect "$container" --format \'composeWorkingDir={{index .Config.Labels "com.docker.compose.project.working_dir"}}\'',
+        'docker inspect "$container" --format \'composeFiles={{index .Config.Labels "com.docker.compose.project.config_files"}}\'',
+        'docker port "$container" || true',
       ].join("; "),
     ],
   };

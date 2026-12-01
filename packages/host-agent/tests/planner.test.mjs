@@ -118,7 +118,6 @@ test("granular recipes select one operation", () => {
   }
 });
 
-
 test("infisical inspection exposes topology but never container secrets", () => {
   const plan = createPlan(nodeContext, "infisical-inspect");
   assert.equal(plan.producesBuild, false);
