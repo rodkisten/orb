@@ -1,0 +1,239 @@
+name: 🔐 ORB · Sync Host Infisical Identity
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orb-host-infisical-identity
+  cancel-in-progress: false
+
+jobs:
+  copy-to-production:
+    name: 🔑 Copy Machine Identity into production
+    runs-on: ubuntu-latest
+    environment: infisical-bootstrap
+    timeout-minutes: 8
+    steps:
+      - name: Read Orbot credentials and create installation token
+        id: auth
+        shell: bash
+        env:
+          INFISICAL_CLIENT_ID: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
+          INFISICAL_ACCESS_ID: ${{ secrets.ORB_INFISICAL_ACCESS_ID }}
+          INFISICAL_ACCESS_SECRET: ${{ secrets.ORB_INFISICAL_ACCESS_SECRET }}
+          INFISICAL_URL: ${{ vars.ORB_INFISICAL_URL }}
+          INFISICAL_PROJECT_ID: ${{ vars.ORB_INFISICAL_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          for key in             INFISICAL_CLIENT_ID             INFISICAL_CLIENT_SECRET             INFISICAL_ACCESS_ID             INFISICAL_ACCESS_SECRET             INFISICAL_URL             INFISICAL_PROJECT_ID
+          do
+            [[ -n "${!key:-}" ]] || {
+              echo "::error::Missing $key"
+              exit 1
+            }
+          done
+
+          [[ "${INFISICAL_URL%/}" == "https://secrets-kvm.migos.club" ]] || {
+            echo "::error::Unexpected Infisical URL"
+            exit 1
+          }
+
+          tmp=$(mktemp -d)
+          echo "tmp=$tmp" >> "$GITHUB_OUTPUT"
+
+          status=$(jq -n             '{clientId:env.INFISICAL_CLIENT_ID,clientSecret:env.INFISICAL_CLIENT_SECRET}' |
+            curl -sS --max-time 20               -o "$tmp/auth.json"               -w '%{http_code}'               -H "CF-Access-Client-Id: $INFISICAL_ACCESS_ID"               -H "CF-Access-Client-Secret: $INFISICAL_ACCESS_SECRET"               -H 'Content-Type: application/json'               --data-binary @-               "${INFISICAL_URL%/}/api/v1/auth/universal-auth/login")
+
+          [[ "$status" == 200 ]] || {
+            echo "::error::Infisical authentication HTTP $status"
+            exit 1
+          }
+
+          infisical_token=$(jq -er '.accessToken' "$tmp/auth.json")
+          echo "::add-mask::$infisical_token"
+
+          status=$(curl -sS --max-time 20             -o "$tmp/secrets.json"             -w '%{http_code}'             --get             -H "CF-Access-Client-Id: $INFISICAL_ACCESS_ID"             -H "CF-Access-Client-Secret: $INFISICAL_ACCESS_SECRET"             -H "Authorization: Bearer $infisical_token"             --data-urlencode "workspaceId=$INFISICAL_PROJECT_ID"             --data-urlencode 'environment=prod'             --data-urlencode 'include_imports=false'             --data-urlencode 'secretPath=/orb'             "${INFISICAL_URL%/}/api/v3/secrets/raw")
+
+          [[ "$status" == 200 ]] || {
+            echo "::error::Infisical scoped read HTTP $status"
+            exit 1
+          }
+
+          jq -er             '.secrets[] | select(.secretKey=="ORB_GITHUB_APP_ID") | .secretValue'             "$tmp/secrets.json" > "$tmp/app-id"
+          jq -er             '.secrets[] | select(.secretKey=="ORB_GITHUB_APP_INSTALLATION_ID") | .secretValue'             "$tmp/secrets.json" > "$tmp/installation-id"
+          jq -er             '.secrets[] | select(.secretKey=="ORB_GITHUB_APP_PRIVATE_KEY") | .secretValue'             "$tmp/secrets.json" > "$tmp/private.pem"
+
+          app_id=$(tr -d '\r\n' < "$tmp/app-id")
+          installation_id=$(tr -d '\r\n' < "$tmp/installation-id")
+
+          APP_ID="$app_id"           INSTALLATION_ID="$installation_id"           PRIVATE_KEY_FILE="$tmp/private.pem"           node --input-type=module > "$tmp/github-token" <<'NODE'
+          import { createSign } from "node:crypto";
+          import { readFileSync } from "node:fs";
+
+          const appId = process.env.APP_ID;
+          const installationId = process.env.INSTALLATION_ID;
+          const pem = readFileSync(process.env.PRIVATE_KEY_FILE, "utf8");
+          const now = Math.floor(Date.now() / 1000);
+
+          const encode = (value) =>
+            Buffer.from(JSON.stringify(value)).toString("base64url");
+
+          const unsigned = [
+            encode({ alg: "RS256", typ: "JWT" }),
+            encode({ iss: appId, iat: now - 60, exp: now + 540 }),
+          ].join(".");
+
+          const signature = createSign("RSA-SHA256")
+            .update(unsigned)
+            .sign(pem, "base64url");
+
+          const jwt = unsigned + "." + signature;
+          const headers = {
+            Authorization: "Bearer " + jwt,
+            Accept: "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "orb-host-infisical-sync",
+          };
+
+          const appResponse = await fetch("https://api.github.com/app", {
+            headers,
+          });
+          if (!appResponse.ok)
+            throw new Error("GitHub App identity HTTP " + appResponse.status);
+
+          const app = await appResponse.json();
+          if (String(app.id) !== appId)
+            throw new Error("GitHub App ID and private key do not match");
+
+          const installationResponse = await fetch(
+            "https://api.github.com/app/installations/" +
+              installationId +
+              "/access_tokens",
+            {
+              method: "POST",
+              headers: {
+                ...headers,
+                "Content-Type": "application/json",
+              },
+              body: "{}",
+            },
+          );
+          if (!installationResponse.ok)
+            throw new Error(
+              "GitHub installation token HTTP " +
+                installationResponse.status,
+            );
+
+          const installation = await installationResponse.json();
+          if (typeof installation.token !== "string" || !installation.token)
+            throw new Error("Invalid GitHub installation token response");
+
+          process.stdout.write(installation.token);
+          NODE
+
+          github_token=$(cat "$tmp/github-token")
+          echo "::add-mask::$github_token"
+
+          printf '%s' "$INFISICAL_CLIENT_ID" |
+            GH_TOKEN="$github_token" gh secret set               ORB_INFISICAL_CLIENT_ID               --repo rodkisten/orb               --env production
+
+          printf '%s' "$INFISICAL_CLIENT_SECRET" |
+            GH_TOKEN="$github_token" gh secret set               ORB_INFISICAL_CLIENT_SECRET               --repo rodkisten/orb               --env production
+
+          echo "✓ Machine Identity copied to production without exposing values"
+
+      - name: Remove transient files
+        if: always()
+        shell: bash
+        env:
+          TMP: ${{ steps.auth.outputs.tmp }}
+        run: |
+          [[ -z "${TMP:-}" ]] || rm -rf -- "$TMP"
+
+  provision-host:
+    name: 🖥️ Provision Host Agent
+    needs: copy-to-production
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 8
+    steps:
+      - name: Validate production inputs
+        shell: bash
+        env:
+          HOST_URL: ${{ vars.ORB_HOST_AGENT_URL }}
+          HOST_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
+          ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          CLIENT_ID: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          for key in             HOST_URL             HOST_TOKEN             ACCESS_ID             ACCESS_SECRET             CLIENT_ID             CLIENT_SECRET
+          do
+            [[ -n "${!key:-}" ]] || {
+              echo "::error::Missing $key"
+              exit 1
+            }
+          done
+
+      - name: Provision validated Machine Identity
+        shell: bash
+        env:
+          HOST_URL: ${{ vars.ORB_HOST_AGENT_URL }}
+          HOST_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
+          ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          CLIENT_ID: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          umask 077
+          body=$(mktemp)
+          trap 'rm -f "$body"' EXIT
+
+          jq -n             --arg clientId "$CLIENT_ID"             --arg clientSecret "$CLIENT_SECRET"             '{clientId:$clientId,clientSecret:$clientSecret}' > "$body"
+
+          response=$(curl --fail-with-body --silent --show-error             -H "CF-Access-Client-Id: $ACCESS_ID"             -H "CF-Access-Client-Secret: $ACCESS_SECRET"             -H "Authorization: Bearer $HOST_TOKEN"             -H "Content-Type: application/json"             --data-binary @"$body"             "$HOST_URL/admin/infisical-machine-identity")
+
+          jq -e '
+            .configured == true and
+            .localLogin == "succeeded" and
+            .canReadOrbSecrets == true and
+            .apiUrl == "http://127.0.0.1:8093"
+          ' <<< "$response" >/dev/null
+
+          echo "✓ Host Agent accepted the Machine Identity"
+
+      - name: Verify Host Agent runtime state
+        shell: bash
+        env:
+          HOST_URL: ${{ vars.ORB_HOST_AGENT_URL }}
+          HOST_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
+          ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+
+          for attempt in $(seq 1 12); do
+            info=$(curl --fail --silent --show-error               -H "CF-Access-Client-Id: $ACCESS_ID"               -H "CF-Access-Client-Secret: $ACCESS_SECRET"               -H "Authorization: Bearer $HOST_TOKEN"               "$HOST_URL/info")
+
+            if jq -e '
+              .infisical.machineIdentity.configured == true and
+              .infisical.machineIdentity.localLogin == "succeeded" and
+              .infisical.machineIdentity.canReadOrbSecrets == true
+            ' <<< "$info" >/dev/null; then
+              echo "✓ Host Agent Machine Identity is healthy"
+              exit 0
+            fi
+
+            sleep 1
+          done
+
+          echo "::error::Host Agent did not report a healthy Machine Identity"
+          exit 1
