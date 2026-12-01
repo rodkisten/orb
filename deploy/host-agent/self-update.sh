@@ -15,10 +15,15 @@ update_id="${ORB_HOST_UPDATE_ID:-}"
 [[ -z "$update_id" || "$update_id" =~ ^[a-f0-9-]{36}$ ]] || { echo "Invalid update ID" >&2; exit 1; }
 
 # Executa a atualização em uma unidade independente do agente e do SSH.
+# Usamos um serviço transitório imediato, em vez de um timer transitório. O sleep
+# acontece dentro da nova unidade, então ela já pertence a outro cgroup antes de
+# reiniciar orb-host-agent e não é morta junto com o processo que a agendou.
 if [[ ${1:-} != --apply ]]; then
-  unit="orb-host-update-$(date +%s)-$$"
-  systemd-run --user --quiet --unit="$unit" --on-active=3s \
-    --setenv="ORB_HOST_REPOSITORY_DIR=$repo" --setenv="ORB_HOST_UPDATE_ID=$update_id" /usr/bin/bash "$helper_source" --apply
+  unit="orb-host-update-$(date +%s)-$"
+  systemd-run --user --quiet --collect --unit="$unit" \
+    --setenv="ORB_HOST_REPOSITORY_DIR=$repo" \
+    --setenv="ORB_HOST_UPDATE_ID=$update_id" \
+    /usr/bin/bash -c 'sleep 2; exec /usr/bin/bash "$1" --apply' _ "$helper_source"
   echo "Host Agent update scheduled: $unit"
   exit 0
 fi
