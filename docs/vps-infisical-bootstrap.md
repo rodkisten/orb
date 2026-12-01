@@ -73,3 +73,18 @@ gh workflow run sync-host-infisical.yml --repo rodkisten/orb --ref main
 O workflow não transporta os valores por outputs, artifacts ou logs. O job `infisical-bootstrap` lê os secrets em seu próprio escopo, usa o Orbot para gravar as duas credenciais de Machine Identity no environment `production`, e somente então o job `production` envia as credenciais ao Host Agent por Cloudflare Access + Bearer.
 
 O Host Agent valida Universal Auth e leitura real de `prod/orb` antes de persistir. Em caso de falha, o arquivo atual permanece inalterado.
+
+
+### Recovery de credenciais Universal Auth expiradas
+
+Se `sync-host-infisical.yml` falhar com `Infisical authentication HTTP 401` antes do job de provisionamento, as credenciais armazenadas no environment `infisical-bootstrap` não são mais válidas.
+
+A VPS mantém uma segunda cópia operacional para o MCP nativo em `/etc/orb-mcp.env`. Use a ponte root-safe versionada:
+
+```bash
+cd ~/code/orb
+git pull --ff-only origin main
+sudo bash deploy/host-agent/recover-infisical-identity.sh
+```
+
+Ela valida a identidade e a leitura de `prod/orb` antes de alterar o Host Agent, possui rollback e repara os secrets do GitHub quando o `gh` do usuário `rod` está autenticado. O script nunca imprime Client ID, Client Secret ou access token.
