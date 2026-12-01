@@ -1,4 +1,6 @@
+import { execFile } from "node:child_process";
 import { mkdir, readFile, realpath } from "node:fs/promises";
+import { promisify } from "node:util";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadProjects, readServiceConfig } from "./config.mjs";
@@ -7,10 +9,54 @@ import { createHostWorker } from "./worker.mjs";
 import { createHostServer } from "./http.mjs";
 import { resolveToolchainPath } from "./toolchain-path.mjs";
 
+const execFileAsync = promisify(execFile);
+
+async function inspectInfisicalContainer() {
+  const inspect = async (format) => {
+    const { stdout } = await execFileAsync(
+      "docker",
+      ["inspect", "--format", format, "rod-infisical"],
+      { timeout: 3000, maxBuffer: 16 * 1024 },
+    );
+    return stdout.trim();
+  };
+
+  try {
+    const [image, status, portBindings, networks, composeWorkingDir, composeFiles] =
+      await Promise.all([
+        inspect("{{.Config.Image}}"),
+        inspect("{{.State.Status}}"),
+        inspect("{{json .HostConfig.PortBindings}}"),
+        inspect("{{json .NetworkSettings.Networks}}"),
+        inspect('{{index .Config.Labels "com.docker.compose.project.working_dir"}}'),
+        inspect('{{index .Config.Labels "com.docker.compose.project.config_files"}}'),
+      ]);
+    return {
+      container: "rod-infisical",
+      image,
+      status,
+      portBindings: JSON.parse(portBindings || "{}"),
+      networkNames: Object.keys(JSON.parse(networks || "{}")),
+      composeWorkingDir: composeWorkingDir || null,
+      composeFiles: composeFiles || null,
+    };
+  } catch (error) {
+    return {
+      container: "rod-infisical",
+      available: false,
+      reason:
+        error?.code === "ENOENT"
+          ? "docker_unavailable"
+          : "container_inspection_unavailable",
+    };
+  }
+}
+
 export async function startHostService(env = process.env) {
   const config = readServiceConfig(env);
   const projects = await loadProjects(config.projects, config.root);
   const toolchainPath = await resolveToolchainPath(config.path);
+  const infisical = await inspectInfisicalContainer();
   await mkdir(config.data, { recursive: true, mode: 0o700 });
   const stateDirectory =
     env.ORB_HOST_STATE ?? "/home/rod/.local/state/orb-host-agent";
@@ -71,6 +117,7 @@ export async function startHostService(env = process.env) {
       nodeVersion: process.version,
       runtimeSha,
       pathEntries: toolchainPath.split(":"),
+      infisical,
     },
   });
 
