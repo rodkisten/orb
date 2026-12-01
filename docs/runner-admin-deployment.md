@@ -47,3 +47,7 @@ The queue persists a drain flag in SQLite and atomically rejects new inserts whi
 ## Integrated drain orchestration
 
 Supervisor now closes admission as orb-runner, waits up to 600 seconds for queued and running counts to reach zero, and resumes after a successful upgrade. Timeout attempts to reopen admission; unexpected errors and upgrade failures leave it closed for operator recovery. Status distinguishes drain_unavailable, drain_failed, drain_timeout and resume_failed. Legacy installations without the gate require a coordinated initial upgrade; the supervisor refuses to bypass it. The installer copies the controller to a root-owned readable path outside the private administrative checkout. Contract tests are static; real service behavior remains unverified.
+
+## Manual request and approval
+
+The unprivileged request helper records a local advisory marker only. It does not notify root, invoke systemd, or establish a remote protocol. The administrator independently approves a verified prepared release using the fixed approval helper from trusted source; it never reads or executes the request marker. The status helper reads systemd and the administrative status file as root. These helpers are not yet integrated with Host Agent or MCP. Supervisor contract CI run 46542425461 passed before these additions.
