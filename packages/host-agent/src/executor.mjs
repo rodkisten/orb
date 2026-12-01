@@ -5,7 +5,7 @@ import { inspectProject, createPlan } from "./planner.mjs";
 import { infisicalEnvironment, wrapWithInfisical } from "./infisical.mjs";
 import { publishRelease } from "./artifacts.mjs";
 import { notifyTerminal } from "./notifier.mjs";
-import { syncProjectCheckout } from "./git-sync.mjs";
+import { syncProjectCheckout, inspectLocalCheckout } from "./git-sync.mjs";
 
 export function spawnCommand(
   argv,
@@ -81,7 +81,7 @@ async function writeVerified(dataDirectory, project, value) {
 }
 
 export async function executeHostJob(
-  { project, recipe, jobId },
+  { project, recipe, jobId, mode = "synced" },
   { dataDirectory, stateDirectory, path, env = process.env, signal, onOutput },
 ) {
   const startedAt = Date.now();
@@ -144,7 +144,8 @@ export async function executeHostJob(
         onOutput,
         capture,
       });
-    const checkout = await syncProjectCheckout(project, runGit);
+    if (mode === "local" && ["update", "self-update", "runner-upgrade-request"].includes(recipe)) throw new Error("Administrative recipes require synced mode");
+    const checkout = mode === "local" ? await inspectLocalCheckout(project, runGit) : await syncProjectCheckout(project, runGit);
     const sha = checkout.sha;
     if (checkout.backupRef) {
       onOutput?.(
@@ -198,7 +199,7 @@ export async function executeHostJob(
       await runProject(step.argv, { name: step.name });
 
     let release = null;
-    if (plan.producesBuild) {
+    if (plan.producesBuild && mode !== "local") {
       release = await publishRelease({
         project,
         sha,
@@ -222,12 +223,13 @@ export async function executeHostJob(
       release,
       checkout: {
         mode: checkout.mode,
+        dirty: checkout.dirty ?? false,
         backupRef: checkout.backupRef,
         ahead: checkout.ahead,
         behind: checkout.behind,
       },
     };
-    await writeVerified(dataDirectory, project, verified);
+    if (mode !== "local") await writeVerified(dataDirectory, project, verified);
     await notifyTerminal(
       stateDirectory,
       {
