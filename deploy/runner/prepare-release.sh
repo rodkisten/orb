@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Prepare an immutable candidate without changing the running service.
+[[ $EUID == 0 && $# == 0 ]] || exit 1
+root=/opt/orb-admin/source
+bash /opt/orb-admin/bin/supervisor-preflight.sh
+sha=$(git -C "$root" rev-parse HEAD)
+[[ "$sha" =~ ^[a-f0-9]{40}$ ]] || exit 1
+base=/opt/orb/runner-releases
+node=/opt/orb/runtime/bin/node
+install -d -o root -g root -m 0755 "$base"
+[[ ! -L "$base" && "$(stat -c %u "$base")" == 0 ]] || exit 1
+[[ ! -e "$base/$sha" && ! -L "$base/$sha" ]] || { echo "Release already exists; inspect before reuse" >&2; exit 1; }
+stage=$(mktemp -d "$base/.stage.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+install -d "$stage/packages/runner-core" "$stage/node_modules"
+cp -R "$root/packages/runner-core/src" "$stage/packages/runner-core/src"
+cp -R "$root/packages/file-intelligence" "$stage/packages/file-intelligence"
+compiler=$(realpath "$root/apps/api/node_modules/typescript")
+[[ "$compiler" == "$root/"* ]] || exit 1
+"$node" -e 'const p=require(process.argv[1]); if(p.name!=="typescript" || p.version!=="5.9.3") process.exit(1)' "$compiler/package.json"
+cp -RL "$compiler" "$stage/node_modules/typescript"
+test -f "$stage/packages/runner-core/src/main.mjs"
+find "$stage/packages/runner-core/src" -name '*.mjs' -type f -exec "$node" --check {} \;
+"$node" -e 'require(process.argv[1])' "$stage/node_modules/typescript"
+printf '%s\n' "$sha" > "$stage/RELEASE_SHA"
+chown -R root:root "$stage"
+chmod -R a-w "$stage"
+chmod 0555 "$stage"
+mv -T "$stage" "$base/$sha"
+trap - EXIT
+echo "Candidate prepared: $base/$sha"
