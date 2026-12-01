@@ -78,13 +78,42 @@ test("oxformat recipe alias maps to the oxfmt CLI", () => {
 });
 
 test("granular Rust verification does not build", () => {
-  const plan = createPlan({...nodeContext, cargo:true}, "rust-verify");
+  const plan = createPlan({ ...nodeContext, cargo: true }, "rust-verify");
   assert.equal(plan.producesBuild, false);
-  assert.deepEqual(plan.steps.map(s=>s.name), ["rust-format","rust-check","rust-clippy","rust-test"]);
+  assert.deepEqual(
+    plan.steps.map((s) => s.name),
+    ["rust-format", "rust-check", "rust-clippy", "rust-test"],
+  );
 });
 test("granular recipes select one operation", () => {
-  for (const recipe of ["rust-test","rust-check","rust-clippy","rust-format","rust-build","go-test","go-check","go-format","go-build","node-test","node-build","python-test","python-check","python-format","bash-check","zsh-check","css-check"]) {
-    const plan = createPlan({...nodeContext,cargo:true,go:true,packages:{...nodeContext.packages,stylelint:"1"}},recipe);
-    assert.equal(plan.steps.length,1,recipe);
+  for (const recipe of [
+    "rust-test",
+    "rust-check",
+    "rust-clippy",
+    "rust-format",
+    "rust-build",
+    "go-test",
+    "go-check",
+    "go-format",
+    "go-build",
+    "node-test",
+    "node-build",
+    "python-test",
+    "python-check",
+    "python-format",
+    "bash-check",
+    "zsh-check",
+    "css-check",
+  ]) {
+    const plan = createPlan(
+      {
+        ...nodeContext,
+        cargo: true,
+        go: true,
+        packages: { ...nodeContext.packages, stylelint: "1" },
+      },
+      recipe,
+    );
+    assert.equal(plan.steps.length, 1, recipe);
   }
 });
