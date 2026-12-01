@@ -21,7 +21,9 @@ compiler=$(realpath "$root/apps/api/node_modules/typescript")
 "$node" -e 'const p=require(process.argv[1]); if(p.name!=="typescript" || p.version!=="5.9.3") process.exit(1)' "$compiler/package.json"
 cp -RL "$compiler" "$stage/node_modules/typescript"
 test -f "$stage/packages/runner-core/src/main.mjs"
-find "$stage/packages/runner-core/src" -name '*.mjs' -type f -exec "$node" --check {} \;
+while IFS= read -r -d '' file; do
+  "$node" --check "$file"
+done < <(find "$stage/packages/runner-core/src" -name '*.mjs' -type f -print0)
 "$node" -e 'require(process.argv[1])' "$stage/node_modules/typescript"
 printf '%s\n' "$sha" > "$stage/RELEASE_SHA"
 chown -R root:root "$stage"
