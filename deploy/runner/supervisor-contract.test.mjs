@@ -12,6 +12,7 @@ test("administrative scripts parse as Bash", () => {
     "upgrade.sh",
     "install.sh",
     "prepare-release.sh",
+    "activate-release.sh",
   ]) {
     const result = spawnSync("bash", ["-n"], {
       input: read(name),
@@ -108,4 +109,13 @@ test("release preparation does not activate or stop the runner", () => {
   assert.ok(source.includes("node_modules/typescript"));
   assert.ok(source.includes('mv -T "$stage" "$base/$sha"'));
   assert.ok(!/systemctl\\s+(start|stop|restart)\\b/.test(source));
+});
+
+test("atomic activation preserves previous unit and checks live identity", () => {
+  const source = read("activate-release.sh");
+  assert.ok(source.includes('mv -Tf "$temp/current" "$current"'));
+  assert.ok(source.includes('healthy "$sha"'));
+  assert.ok(source.includes('swap "$previous"'));
+  assert.ok(read("supervisor.sh").includes("deploy/runner/activate-release.sh"));
+  assert.ok(read("orb-runner-atomic.service").includes("/opt/orb/runner-current/packages/runner-core/src/main.mjs"));
 });
