@@ -251,7 +251,6 @@ Continuation of the Orbot/Infisical recovery:
 
 Validation pending at commit time: full CI, Host Agent self-update, workflow execution and final `host_info` proof.
 
-
 ## 2026-12-01 — Recovery hardening validation
 
 Validated the recovery guardrails through the live Orb stack:

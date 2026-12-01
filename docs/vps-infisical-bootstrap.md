@@ -74,7 +74,6 @@ O workflow não transporta os valores por outputs, artifacts ou logs. O job `inf
 
 O Host Agent valida Universal Auth e leitura real de `prod/orb` antes de persistir. Em caso de falha, o arquivo atual permanece inalterado.
 
-
 ### Recovery de credenciais Universal Auth expiradas
 
 Se `sync-host-infisical.yml` falhar com `Infisical authentication HTTP 401` antes do job de provisionamento, as credenciais armazenadas no environment `infisical-bootstrap` não são mais válidas.

@@ -183,7 +183,6 @@ bash scripts/sync-orbot-production.sh /caminho/para/orbot.pem
 - Machine Identity é o método de autenticação para serviços. Profiles humanos são apenas para uso interativo.
 - Nenhum diagnóstico deve imprimir JWT, token, private key ou client secret.
 
-
 ## Continuação: Machine Identity do Host Agent
 
 O workflow `sync-host-infisical.yml` foi executado no run `46760458819`. O job `copy-to-production` alcançou o Infisical pelo Cloudflare Access, porém o Universal Auth respondeu HTTP 401. Como o run histórico `46477225686` havia autenticado exatamente o mesmo fluxo com HTTP 200 e leitura de escopo HTTP 200, o diagnóstico é credencial `ORB_INFISICAL_CLIENT_ID/SECRET` do environment `infisical-bootstrap` expirada, rotacionada ou revogada, não falha de rede ou de Access.
