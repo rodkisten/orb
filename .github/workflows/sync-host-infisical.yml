@@ -247,7 +247,7 @@ jobs:
           fi
 
           # O Host Agent valida o credential mode no loopback antes de persistir.
-          response=$(curl --fail-with-body --silent --show-error             -H "CF-Access-Client-Id: $ACCESS_ID"             -H "CF-Access-Client-Secret: $ACCESS_SECRET"             -H "Authorization: Bearer $HOST_TOKEN"             -H "Content-Type: application/json"             --data-binary @"$body"             "$HOST_URL/admin/infisical-machine-identity")
+          response=$(curl --fail-with-body --silent --show-error             -H "CF-Access-Client-Id: $ACCESS_ID"             -H "CF-Access-Client-Secret: $ACCESS_SECRET"             -H "Authorization: Bearer $HOST_TOKEN"             -H "Content-Type: application/json"             --data-binary @"$body"             "$HOST_URL/admin/infisical-credentials")
 
           jq -e             --arg mode "$mode"             '
               .configured == true and
