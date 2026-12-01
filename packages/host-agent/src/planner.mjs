@@ -137,6 +137,46 @@ export function createPlan(context, recipe) {
   if (recipe === "oxformat") recipe = "oxfmt";
   const steps = [];
   let producesBuild = false;
+  const fixed = {
+    "rust-test": ["cargo", "test", "--locked", "--workspace", "--all-features"],
+    "rust-check": ["cargo", "check", "--locked", "--workspace", "--all-targets", "--all-features"],
+    "rust-clippy": ["cargo", "clippy", "--locked", "--workspace", "--all-targets", "--all-features", "--", "-D", "warnings"],
+    "rust-format": ["cargo", "fmt", "--all", "--", "--check"],
+    "rust-build": ["cargo", "build", "--locked", "--workspace", "--release"],
+    "go-test": ["go", "test", "./..."],
+    "go-check": ["go", "vet", "./..."],
+    "go-format": ["sh", "-c", 'files=$(gofmt -l .) || exit 1; printf "%s" "$files"; test -z "$files"'],
+    "go-build": ["go", "build", "./..."],
+    "python-test": ["python3", "-m", "pytest"],
+    "python-check": ["python3", "-m", "ruff", "check", "."],
+    "python-format": ["python3", "-m", "ruff", "format", "--check", "."],
+    "bash-check": ["git", "ls-files", "-z", "*.sh", "*.bash"],
+    "zsh-check": ["git", "ls-files", "-z", "*.zsh"],
+  };
+  if (recipe === "rust-verify") {
+    if (!context.cargo) throw new Error("Cargo project not detected");
+    return { steps: ["rust-format", "rust-check", "rust-clippy", "rust-test"].map(name => ({ name, argv: fixed[name] })), producesBuild: false };
+  }
+  if (recipe === "bash-check" || recipe === "zsh-check") {
+    const shell = recipe === "bash-check" ? "bash" : "zsh";
+    const patterns = shell === "bash" ? "'*.sh' '*.bash'" : "'*.zsh'";
+    return { steps: [{ name: recipe, argv: ["bash", "-o", "pipefail", "-c", "git ls-files -z -- " + patterns + " | xargs -0 -r -n1 " + shell + " -n --"] }], producesBuild: false };
+  }
+  if (Object.hasOwn(fixed, recipe)) {
+    if (recipe.startsWith("rust-") && !context.cargo) throw new Error("Cargo project not detected");
+    if (recipe.startsWith("go-") && !context.go) throw new Error("Go project not detected");
+    return { steps: [{ name: recipe, argv: fixed[recipe] }], producesBuild: recipe === "rust-build" || recipe === "go-build" };
+  }
+  if (recipe === "node-typecheck") return createPlan(context, "typecheck");
+  if (recipe === "css-check") {
+    if (!context.manager || !context.packages.stylelint) throw new Error("Stylelint not configured");
+    return { steps: [{ name: recipe, argv: nodeExec(context.manager, "stylelint", ["**/*.css"]) }], producesBuild: false };
+  }
+  if (recipe === "node-test" || recipe === "node-build") {
+    const name = recipe.slice(5);
+    if (!context.manager || !context.scripts[name]) throw new Error("Node script not configured");
+    return { steps: [{ name: recipe, argv: script(context.manager, name) }], producesBuild: name === "build" };
+  }
   if (recipe === "update") return { steps, producesBuild };
 
   if (recipe === "typecheck") {
