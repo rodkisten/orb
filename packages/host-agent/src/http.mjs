@@ -169,7 +169,10 @@ export function createHostServer({
         }
         if (
           req.method === "POST" &&
-          url.pathname === "/admin/infisical-machine-identity"
+          [
+            "/admin/infisical-credentials",
+            "/admin/infisical-machine-identity",
+          ].includes(url.pathname)
         ) {
           if (typeof provisionInfisical !== "function")
             return reply(503, { error: "Provisioning unavailable" });
