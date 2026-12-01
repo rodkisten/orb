@@ -15,5 +15,8 @@ install -d -o root -g root -m 0700 /opt/orb-admin/bin /opt/orb-admin/state
 install -o root -g root -m 0700 "$root/deploy/runner/supervisor.sh" /opt/orb-admin/bin/supervisor.sh
 install -o root -g root -m 0700 "$root/deploy/runner/supervisor-preflight.sh" /opt/orb-admin/bin/supervisor-preflight.sh
 install -o root -g root -m 0644 "$root/deploy/runner/orb-runner-upgrade.service" /etc/systemd/system/orb-runner-upgrade.service
+# O helper precisa ser legível pelo usuário de serviço, fora da árvore privada.
+install -d -o root -g root -m 0755 /opt/orb/bin
+install -o root -g root -m 0644 "$root/deploy/runner/admission-control.mjs" /opt/orb/bin/orb-runner-admission.mjs
 systemctl daemon-reload
 echo "Supervisor installed; no runner restart performed"
