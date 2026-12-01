@@ -182,3 +182,36 @@ bash scripts/sync-orbot-production.sh /caminho/para/orbot.pem
 - UI do Infisical continua protegida por Access; serviços locais usam loopback.
 - Machine Identity é o método de autenticação para serviços. Profiles humanos são apenas para uso interativo.
 - Nenhum diagnóstico deve imprimir JWT, token, private key ou client secret.
+
+
+## Continuação: Machine Identity do Host Agent
+
+O workflow `sync-host-infisical.yml` foi executado no run `46760458819`. O job `copy-to-production` alcançou o Infisical pelo Cloudflare Access, porém o Universal Auth respondeu HTTP 401. Como o run histórico `46477225686` havia autenticado exatamente o mesmo fluxo com HTTP 200 e leitura de escopo HTTP 200, o diagnóstico é credencial `ORB_INFISICAL_CLIENT_ID/SECRET` do environment `infisical-bootstrap` expirada, rotacionada ou revogada, não falha de rede ou de Access.
+
+O Host Agent não foi alterado pelo workflow que falhou: o segundo job ficou skipped.
+
+Para recuperar sem copiar credenciais pela conversa, foi adicionado `deploy/host-agent/recover-infisical-identity.sh`. O script roda como root porque reutiliza a Machine Identity já armazenada em `/etc/orb-mcp.env`, que pertence ao MCP nativo da VPS. Ele:
+
+- lê apenas `INFISICAL_CLIENT_ID` e `INFISICAL_CLIENT_SECRET`, sem executar o arquivo com `source`;
+- valida Universal Auth diretamente em `http://127.0.0.1:8093`;
+- exige leitura real de `prod/orb` antes de persistir;
+- atualiza atomicamente `~/.config/orb-host-agent/env`, modo 0600;
+- reinicia o systemd --user de `rod` e exige `machineIdentity.configured=true`, `localLogin=succeeded` e `canReadOrbSecrets=true`;
+- restaura o env anterior em caso de falha;
+- se o GitHub CLI de `rod` estiver autenticado, repara os dois environments `infisical-bootstrap` e `production` por stdin, sem imprimir os valores.
+
+Comando de recuperação:
+
+```bash
+cd ~/code/orb
+git pull --ff-only origin main
+sudo bash deploy/host-agent/recover-infisical-identity.sh
+```
+
+Depois da recuperação, execute novamente `sync-host-infisical.yml` para provar que a automação voltou a funcionar sem o fallback root.
+
+## Continuação: corrupção do workflow de produção
+
+A inspeção do blob de `.github/workflows/deploy.yml` encontrou sete ocorrências literais de `[REDACTED]` versionadas em headers de Access/Bearer. Elas não eram apenas mascaramento visual do conector. O run de produção `46760334248` comprovou o impacto: a API foi publicada com sucesso, o frontend também foi publicado, mas o passo `Verify domain` terminou com `unexpected EOF while looking for matching '"'`.
+
+As sete linhas foram restauradas em `deaaabb4fe70868afe1ea4e3d24b6b84abe81f48` usando reconstrução a partir do blob base64 e validação de contagem, sem regravar conteúdo mascarado. Após a escrita, a verificação do blob confirmou zero ocorrências de `[REDACTED]`. O recipe `bash-check` do Host Agent passou no checkout sincronizado desse SHA.
