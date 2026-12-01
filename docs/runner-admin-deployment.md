@@ -51,3 +51,7 @@ Supervisor now closes admission as orb-runner, waits up to 600 seconds for queue
 ## Manual request and approval
 
 The unprivileged request helper records a local advisory marker only. It does not notify root, invoke systemd, or establish a remote protocol. The administrator independently approves a verified prepared release using the fixed approval helper from trusted source; it never reads or executes the request marker. The status helper reads systemd and the administrative status file as root. These helpers are not yet integrated with Host Agent or MCP. Supervisor contract CI run 46542425461 passed before these additions.
+
+## Host Agent request recipe
+
+The `runner-upgrade-request` recipe is restricted to the rodkisten/orb project. It records a per-job advisory JSON marker under the Host Agent state directory, without syncing the checkout, running privileged commands, or marking a build verified. The normal terminal notification reports request creation, not upgrade completion. Job success means awaiting administrator approval. No root process consumes these markers automatically. MCP schema and administrative correlation remain pending.
