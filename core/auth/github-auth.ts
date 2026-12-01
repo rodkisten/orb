@@ -252,3 +252,112 @@ async function requestGitHubToken(
   );
   throw Error("GitHub credentials unavailable");
 }
+
+
+export type GitHubAppDiagnostics = {
+  mode: "app" | "token" | "unconfigured";
+  configuredAppId?: string;
+  configuredInstallationId?: number | null;
+  authenticatedApp?: { id: number; slug: string; name: string };
+  installations?: Array<{
+    id: number;
+    account: string;
+    repositorySelection: string | null;
+    suspended: boolean;
+  }>;
+  configuredInstallationMatches?: boolean;
+  appLookupStatus?: number;
+  installationsLookupStatus?: number;
+};
+
+export async function githubAppDiagnostics(
+  env: GitHubCredentials,
+  dependencies: GithubAuthDependencies,
+): Promise<GitHubAppDiagnostics> {
+  const mode = githubAuthMode(env);
+  if (mode !== "app") return { mode };
+
+  const installationId = Number(env.ORB_GITHUB_APP_INSTALLATION_ID);
+  const result: GitHubAppDiagnostics = {
+    mode,
+    configuredAppId: env.ORB_GITHUB_APP_ID?.trim(),
+    configuredInstallationId:
+      Number.isSafeInteger(installationId) && installationId > 0
+        ? installationId
+        : null,
+  };
+
+  const pem = env.ORB_GITHUB_APP_PRIVATE_KEY!.replace(/\\n/g, "\n").trim();
+  const key = await importPKCS8(normalizePrivateKey(pem), "RS256");
+  const now = Math.floor(Date.now() / 1000);
+  const jwt = await new SignJWT({})
+    .setProtectedHeader({ alg: "RS256" })
+    .setIssuer(env.ORB_GITHUB_APP_ID!.trim())
+    .setIssuedAt(now - 60)
+    .setExpirationTime(now + 540)
+    .sign(key);
+
+  const headers = {
+    Authorization: `Bearer ${jwt}`,
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": "orb-api",
+  };
+
+  const appResponse = await githubFetch(
+    dependencies.transport,
+    "https://api.github.com/app",
+    { headers, redirect: "manual", signal: AbortSignal.timeout(15000) },
+  );
+  result.appLookupStatus = appResponse.status;
+  if (appResponse.ok) {
+    const app = (await appResponse.json()) as {
+      id?: unknown;
+      slug?: unknown;
+      name?: unknown;
+    };
+    if (
+      typeof app.id === "number" &&
+      typeof app.slug === "string" &&
+      typeof app.name === "string"
+    )
+      result.authenticatedApp = { id: app.id, slug: app.slug, name: app.name };
+  }
+
+  const installationsResponse = await githubFetch(
+    dependencies.transport,
+    "https://api.github.com/app/installations?per_page=100",
+    { headers, redirect: "manual", signal: AbortSignal.timeout(15000) },
+  );
+  result.installationsLookupStatus = installationsResponse.status;
+  if (installationsResponse.ok) {
+    const installations = (await installationsResponse.json()) as Array<{
+      id?: unknown;
+      account?: { login?: unknown };
+      repository_selection?: unknown;
+      suspended_at?: unknown;
+    }>;
+    result.installations = installations
+      .filter(
+        (item) =>
+          typeof item.id === "number" &&
+          typeof item.account?.login === "string",
+      )
+      .map((item) => ({
+        id: item.id as number,
+        account: item.account!.login as string,
+        repositorySelection:
+          typeof item.repository_selection === "string"
+            ? item.repository_selection
+            : null,
+        suspended: typeof item.suspended_at === "string",
+      }));
+    result.configuredInstallationMatches =
+      result.configuredInstallationId !== null &&
+      result.installations.some(
+        (item) => item.id === result.configuredInstallationId,
+      );
+  }
+
+  return result;
+}
