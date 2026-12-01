@@ -22,15 +22,25 @@ async function inspectInfisicalContainer() {
   };
 
   try {
-    const [image, status, portBindings, networks, composeWorkingDir, composeFiles] =
-      await Promise.all([
-        inspect("{{.Config.Image}}"),
-        inspect("{{.State.Status}}"),
-        inspect("{{json .HostConfig.PortBindings}}"),
-        inspect("{{json .NetworkSettings.Networks}}"),
-        inspect('{{index .Config.Labels "com.docker.compose.project.working_dir"}}'),
-        inspect('{{index .Config.Labels "com.docker.compose.project.config_files"}}'),
-      ]);
+    const [
+      image,
+      status,
+      portBindings,
+      networks,
+      composeWorkingDir,
+      composeFiles,
+    ] = await Promise.all([
+      inspect("{{.Config.Image}}"),
+      inspect("{{.State.Status}}"),
+      inspect("{{json .HostConfig.PortBindings}}"),
+      inspect("{{json .NetworkSettings.Networks}}"),
+      inspect(
+        '{{index .Config.Labels "com.docker.compose.project.working_dir"}}',
+      ),
+      inspect(
+        '{{index .Config.Labels "com.docker.compose.project.config_files"}}',
+      ),
+    ]);
     return {
       container: "rod-infisical",
       image,
