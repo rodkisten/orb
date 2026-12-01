@@ -31,6 +31,10 @@ export function createRunnerServer({
       }
       try {
         const url = new URL(req.url, "http://localhost");
+        if (req.method === "GET" && url.pathname === "/admission") {
+          req.resume();
+          return reply(200, queue.admissionStatus());
+        }
         if (req.method === "GET" && url.pathname === "/info") {
           req.resume();
           return reply(200, info);
@@ -100,7 +104,9 @@ export function createRunnerServer({
           return reply(accepted ? 202 : 409, { accepted });
         }
         return reply(405, { error: "Method not allowed" });
-      } catch {
+      } catch (error) {
+        if (error?.code === "RUNNER_DRAINING")
+          return reply(503, { error: "Runner is draining" });
         return reply(400, { error: "Invalid or unavailable operation" });
       }
     },
