@@ -278,3 +278,10 @@ A failed root recovery proved that `/etc/orb-mcp.env` does not necessarily carry
 The Host Agent and recovery path now support both `universal-auth` and `token` modes. Credential persistence is mutually exclusive and atomic, runtime diagnostics expose `authMode`, the generic endpoint is `/admin/infisical-credentials` with the old Machine Identity path retained as an alias, and the GitHub sync workflow falls back to `ORB_INFISICAL_TOKEN` when Universal Auth is unavailable.
 
 Pre-deploy validation on the real VPS checkout succeeded: `bash-check` job `84042956-d3bd-4f05-a526-4eb1c660bd25` and `node-test` job `2a762db3-c0de-4808-a4c9-27ddaeb2dc3c`.
+
+
+## 2026-12-01 — Removed CLI from Infisical credential verification
+
+The root recovery successfully validated the existing `INFISICAL_TOKEN` against loopback Infisical and read `prod/orb`, but the Host Agent then rolled back because its own probe repeated validation through the Infisical CLI. This created a false negative after a successful direct API proof.
+
+Runtime `7887ab2eb86341220e1ab4405571723066e3b408` now validates both token and Universal Auth directly against the local Infisical HTTP API. Sanitized failure diagnostics were added to the recovery script. Real VPS `bash-check` and `node-test` passed before self-update, and Host Agent self-update `ffba2b57-7beb-44de-aaf2-549c3e21b86d` activated the corrected runtime with healthy status.
