@@ -13,6 +13,7 @@ export function createHostServer({
   execToken,
   info,
   readUpdateStatus = async () => null,
+  provisionInfisical = null,
 }) {
   if (typeof token !== "string" || token.length < 32)
     throw new Error("Host agent token must contain at least 32 characters");
@@ -165,6 +166,27 @@ export function createHostServer({
             runtimeSha: info.runtimeSha ?? null,
             selfUpdate: await readUpdateStatus(),
           });
+        }
+        if (
+          req.method === "POST" &&
+          url.pathname === "/admin/infisical-machine-identity"
+        ) {
+          if (typeof provisionInfisical !== "function")
+            return reply(503, { error: "Provisioning unavailable" });
+          const chunks = [];
+          let size = 0;
+          for await (const chunk of req) {
+            size += chunk.length;
+            if (size > 8192)
+              return reply(413, { error: "Payload too large" });
+            chunks.push(chunk);
+          }
+          const input = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          const result = await provisionInfisical({
+            clientId: input?.clientId,
+            clientSecret: input?.clientSecret,
+          });
+          return reply(200, result);
         }
         if (req.method === "POST" && url.pathname === "/jobs") {
           const chunks = [];
