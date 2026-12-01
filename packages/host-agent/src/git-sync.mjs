@@ -71,3 +71,11 @@ export async function syncProjectCheckout(project, run, now = Date.now()) {
     behind,
   };
 }
+
+export async function inspectLocalCheckout(project, run) {
+  const remote = await run(["git", "remote", "get-url", "origin"], true);
+  if (normalizeRepositoryUrl(remote) !== project.repository.toLowerCase()) throw new Error("Repository origin mismatch");
+  const sha = await run(["git", "rev-parse", "HEAD"], true);
+  const dirty = Boolean(await run(["git", "status", "--porcelain"], true));
+  return { sha, mode: "local", dirty, backupRef: null, ahead: null, behind: null };
+}
