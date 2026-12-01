@@ -85,15 +85,24 @@ export function createRunnerServer({
         const job = queue.get(id);
         if (!job) return reply(404, { error: "Not found" });
         if (req.method === "GET" && ["artifact", "manifest"].includes(action)) {
-          if (!artifactRoot || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id))
+          if (
+            !artifactRoot ||
+            !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)
+          )
             return reply(404, { error: "Not found" });
           const directory = join(artifactRoot, id);
           let manifest, file, metadata;
           try {
-            manifest = JSON.parse(await readFile(join(directory, "manifest.json"), "utf8"));
+            manifest = JSON.parse(
+              await readFile(join(directory, "manifest.json"), "utf8"),
+            );
             file = join(directory, "artifact.tar");
             metadata = await stat(file);
-            if (!metadata.isFile() || metadata.size !== manifest.bytes || manifest.jobId !== id)
+            if (
+              !metadata.isFile() ||
+              metadata.size !== manifest.bytes ||
+              manifest.jobId !== id
+            )
               throw new Error("Invalid artifact");
           } catch {
             return reply(404, { error: "Artifact unavailable" });
@@ -106,7 +115,11 @@ export function createRunnerServer({
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
           });
-          try { await pipeline(createReadStream(file), res); } catch { res.destroy(); }
+          try {
+            await pipeline(createReadStream(file), res);
+          } catch {
+            res.destroy();
+          }
           return;
         }
         if (req.method === "GET" && !action) {
