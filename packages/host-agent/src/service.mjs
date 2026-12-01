@@ -41,11 +41,36 @@ async function inspectInfisicalContainer() {
         '{{index .Config.Labels "com.docker.compose.project.config_files"}}',
       ),
     ]);
+    const bindings = JSON.parse(portBindings || "{}");
+    const loopback = bindings["8080/tcp"]?.find(
+      (binding) => binding?.HostIp === "127.0.0.1" && binding?.HostPort,
+    );
+    const localApiUrl = loopback
+      ? "http://127.0.0.1:" + loopback.HostPort
+      : null;
+    let localHealth = null;
+    if (localApiUrl) {
+      try {
+        const response = await fetch(localApiUrl + "/api/status", {
+          redirect: "manual",
+          signal: AbortSignal.timeout(2000),
+        });
+        localHealth = {
+          reachable: true,
+          status: response.status,
+          redirected: response.status >= 300 && response.status < 400,
+        };
+      } catch {
+        localHealth = { reachable: false, status: null, redirected: false };
+      }
+    }
     return {
       container: "rod-infisical",
       image,
       status,
-      portBindings: JSON.parse(portBindings || "{}"),
+      portBindings: bindings,
+      localApiUrl,
+      localHealth,
       networkNames: Object.keys(JSON.parse(networks || "{}")),
       composeWorkingDir: composeWorkingDir || null,
       composeFiles: composeFiles || null,
