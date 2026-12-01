@@ -31,3 +31,7 @@ Do not add unrestricted sudo, Docker socket access or a root shell endpoint. A o
 ## Local supervisor implementation
 
 The manual oneshot unit and fixed-path supervisor serialize administrative upgrades and invoke the preflight before the existing upgrade script. Install the helpers and unit only from an independently verified release, as root. The supervisor does not fetch or install dependencies, does not grant the Host Agent sudo, and is not remotely exposed. An administrator must drain the queue and verify the prepared checkout and dependencies before starting the unit. Contract tests check shell syntax and fixed-path configuration; they do not simulate a real privileged upgrade. Remote authorization and automatic queue draining remain pending.
+
+## Installer and status
+
+The first supervisor contract CI passed (run 46538265367). From the independently verified administrative checkout, an administrator can run `bash deploy/runner/install-supervisor.sh` as root. It installs the fixed helpers and unit without starting or enabling it. After manually draining jobs and preparing the release, start `orb-runner-upgrade.service` as root. Read `/opt/orb-admin/state/upgrade.status` for applying/completed/failed and inspect the systemd journal for details. A failed status does not certify rollback success. Automatic draining and remote authorization are not implemented.
