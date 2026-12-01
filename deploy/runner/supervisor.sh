@@ -16,5 +16,20 @@ flock -n 9 || { echo "Another runner upgrade is active" >&2; exit 1; }
 
 # Não faz fetch nem instala dependências como root: a release é preparada previamente.
 # Exige confirmação operacional de que a fila foi drenada antes da execução.
-echo "Upgrading administrator-prepared release"
-exec /usr/bin/bash "$root/deploy/runner/upgrade.sh"
+# Registra o resultado atomicamente em diretório administrativo.
+state=/opt/orb-admin/state
+[[ -d "$state" && ! -L "$state" && "$(stat -c %u "$state")" == 0 ]] || exit 1
+sha=$(git -C "$root" rev-parse HEAD)
+record() {
+  local temp
+  temp=$(mktemp "$state/.upgrade-XXXXXXXX")
+  printf '%s %s %s\n' "$1" "$sha" "$(date -u +%FT%TZ)" > "$temp"
+  mv -Tf "$temp" "$state/upgrade.status"
+}
+record applying
+if /usr/bin/bash "$root/deploy/runner/upgrade.sh"; then
+  record completed
+else
+  record failed
+  exit 1
+fi
