@@ -35,3 +35,7 @@ The manual oneshot unit and fixed-path supervisor serialize administrative upgra
 ## Installer and status
 
 The first supervisor contract CI passed (run 46538265367). From the independently verified administrative checkout, an administrator can run `bash deploy/runner/install-supervisor.sh` as root. It installs the fixed helpers and unit without starting or enabling it. After manually draining jobs and preparing the release, start `orb-runner-upgrade.service` as root. Read `/opt/orb-admin/state/upgrade.status` for applying/completed/failed and inspect the systemd journal for details. A failed status does not certify rollback success. Automatic draining and remote authorization are not implemented.
+
+## Admission gate
+
+The queue persists a drain flag in SQLite and atomically rejects new inserts while draining. Existing queued jobs remain claimable. Authenticated GET `/admission` reports queued/running counts and the flag; submissions during drain receive HTTP 503. No remote mutation endpoint is exposed. The administrative control path, bounded wait, resume and integration tests remain pending. Existing installations require upgrade before this feature is available.
