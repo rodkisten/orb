@@ -37,6 +37,7 @@ const recipes = new Set([
   "pnpm",
   "self-update",
   "runner-upgrade-request",
+  "infisical-inspect",
 ]);
 
 function within(root, directory) {
@@ -137,10 +138,10 @@ export function assertJobInput(input, projects) {
   if (!projects.has(project)) throw new Error("Project not allowed");
   if (!recipes.has(recipe)) throw new Error("Recipe not allowed");
   if (
-    recipe === "runner-upgrade-request" &&
+    ["runner-upgrade-request", "infisical-inspect"].includes(recipe) &&
     projects.get(project)?.repository !== "rodkisten/orb"
   )
-    throw new Error("Runner upgrade requests require the Orb project");
+    throw new Error(recipe + " requires the Orb project");
   const mode = input.mode ?? "synced";
   if (!["local", "synced"].includes(mode))
     throw new Error("Invalid checkout mode");
