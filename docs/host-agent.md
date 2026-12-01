@@ -24,6 +24,10 @@ The generic `build` recipe verifies first and builds only after checks/tests pas
 
 A project may set `env.provider` to `infisical` with `projectId`, `environment`, `path`, and optional self-hosted `domain`. Commands are launched through `infisical run`; no generated `.env` is written.
 
+For the production VPS, use `http://127.0.0.1:8093`. The public `secrets-kvm.migos.club` origin is reserved for the human UI behind Cloudflare Access. The Host Agent reports the detected Infisical container, loopback binding, health, Compose location and Machine Identity readiness in `/info` without exposing container environment variables or secret values.
+
+Service authentication must use `INFISICAL_CLIENT_ID` + `INFISICAL_CLIENT_SECRET` (Universal Auth) or the compatibility token. Do not use a human CLI profile for the service.
+
 ## Verified outputs
 
 Successful runs write `~/.local/share/orb-host-agent/verified/<project>.json`.
@@ -113,3 +117,10 @@ Each implementation batch should update the relevant documentation alongside cod
 ## Verificação local na VPS
 
 O serviço de usuário e o túnel dedicado estavam ativos durante o provisionamento do MCP nativo. `~/.local/bin/orb-host-agent info` confirmou o projeto `orb`, o SHA do runtime e as receitas listadas neste documento. O endpoint público de Host Agent respondeu HTTP 403 sem autenticação. Para acesso remoto, use o Worker e a política de Access já configurados.
+
+
+### Verified 2026-12-01 recovery
+
+The running Host Agent confirmed `rod-infisical:8080` is bound to `127.0.0.1:8093` and that `/api/status` returns HTTP 200 locally without Access redirect. The GitHub-side connector failure investigated at the same time was independent: production mixed a Ploocky App identity with the Orbot Installation ID. The Worker was corrected and GitHub MCP reads were verified again.
+
+The remaining Infisical item at this checkpoint is Machine Identity provisioning for the Host Agent itself. `/info` reported `machineIdentity.configured=false`; this does not block GitHub tools. See [the recovery runbook](runbooks/orbot-infisical-recovery-2026-12-01.md).
