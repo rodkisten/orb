@@ -58,3 +58,13 @@ test("supervisor drains before upgrade and resumes only after success", () => {
     ),
   );
 });
+
+test("request, approval and status are separate operations", () => {
+  for (const name of ["request-upgrade.sh", "approve-upgrade.sh", "upgrade-status.sh"]) {
+    const result = spawnSync("bash", ["-n"], { input: read(name), encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+  }
+  assert.ok(!read("request-upgrade.sh").includes("systemctl"));
+  assert.ok(read("approve-upgrade.sh").includes("systemctl start --no-block orb-runner-upgrade.service"));
+  assert.ok(!read("upgrade-status.sh").includes("systemctl start"));
+});
