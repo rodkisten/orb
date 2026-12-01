@@ -26,6 +26,7 @@ on:
         options:
           - self-update
           - runner-upgrade-request
+          - infisical-inspect
           - update
           - verify
           - build
