@@ -4,6 +4,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 release_sha=$(git -C "$root" rev-parse HEAD)
 [[ "$release_sha" =~ ^[a-f0-9]{40}$ ]] || { echo "Invalid release SHA" >&2; exit 1; }
+test -f "$root/packages/runner-core/src/main.mjs"
 test -x /opt/orb/runtime/bin/node
 /opt/orb/runtime/bin/node --input-type=module -e 'import { DatabaseSync } from "node:sqlite"; new DatabaseSync(":memory:").close()'
 command -v docker >/dev/null
@@ -32,8 +33,20 @@ printf '%s\n' "$release_sha" > /opt/orb/RELEASE_SHA
 chmod 0644 /opt/orb/RELEASE_SHA
 chown root:root /opt/orb/RELEASE_SHA
 install -d -m 0700 -o orb-runner -g orb-runner /var/lib/orb-runner
-rm -rf /opt/orb/packages/runner-core/src
-cp -R "$root/packages/runner-core/src" /opt/orb/packages/runner-core/
+stage=$(mktemp -d /opt/orb/packages/runner-core/.stage.XXXXXX)
+trap 'rm -rf -- "$stage"' EXIT
+cp -R "$root/packages/runner-core/src" "$stage/src"
+test -f "$stage/src/main.mjs"
+/opt/orb/runtime/bin/node --check "$stage/src/main.mjs"
+if [[ -d /opt/orb/packages/runner-core/src ]]; then
+  mv /opt/orb/packages/runner-core/src "$stage/previous"
+fi
+if ! mv "$stage/src" /opt/orb/packages/runner-core/src; then
+  if [[ -d "$stage/previous" ]]; then
+    mv "$stage/previous" /opt/orb/packages/runner-core/src || { trap - EXIT; echo "Recovery files: $stage" >&2; exit 1; }
+  fi
+  exit 1
+fi
 install -m 0755 "$root/deploy/runner/control.sh" /opt/orb/bin/orb-runner
 chown -R root:root /opt/orb/packages/runner-core /opt/orb/bin
 chmod -R go-w /opt/orb/packages/runner-core /opt/orb/bin
