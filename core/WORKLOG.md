@@ -271,3 +271,12 @@ Remaining end-to-end gate: rerun CI/production with the repaired workflow, then 
 Formatted SHA `21b44d62054cc5ea251b37aad0e29b64c3259f5e` passed the complete CI matrix. Production run `46761948965` completed successfully with API, web, domain verification and federated-module verification all green. Host Agent self-update `a17860b2-5342-4c89-a9da-596a1340b21a` activated the same SHA and reported healthy.
 
 The only remaining privileged operation is Machine Identity recovery from root-owned `/etc/orb-mcp.env`; this is intentionally outside the unprivileged Host Agent boundary.
+
+
+## 2026-12-01 — Infisical credential-mode recovery
+
+A failed root recovery proved that `/etc/orb-mcp.env` does not necessarily carry Universal Auth fields. The VPS secret provider already supports `INFISICAL_TOKEN` compatibility mode, while the first Host Agent recovery script incorrectly required `INFISICAL_CLIENT_ID` and `INFISICAL_CLIENT_SECRET`.
+
+The Host Agent and recovery path now support both `universal-auth` and `token` modes. Credential persistence is mutually exclusive and atomic, runtime diagnostics expose `authMode`, the generic endpoint is `/admin/infisical-credentials` with the old Machine Identity path retained as an alias, and the GitHub sync workflow falls back to `ORB_INFISICAL_TOKEN` when Universal Auth is unavailable.
+
+Pre-deploy validation on the real VPS checkout succeeded: `bash-check` job `84042956-d3bd-4f05-a526-4eb1c660bd25` and `node-test` job `2a762db3-c0de-4808-a4c9-27ddaeb2dc3c`.
