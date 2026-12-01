@@ -28,7 +28,11 @@ done < <(find "$stage/packages/runner-core/src" -name '*.mjs' -type f -print0)
 printf '%s\n' "$sha" > "$stage/RELEASE_SHA"
 chown -R root:root "$stage"
 chmod -R a-w "$stage"
+chmod -R a+rX "$stage"
 chmod 0555 "$stage"
+# Verify the actual service identity can traverse and load the candidate.
+runuser -u orb-runner -- "$node" --check "$stage/packages/runner-core/src/main.mjs"
+runuser -u orb-runner -- "$node" --input-type=module -e 'await import(process.argv[1])' "$stage/packages/runner-core/src/service.mjs"
 mv -T "$stage" "$base/$sha"
 trap - EXIT
 echo "Candidate prepared: $base/$sha"
