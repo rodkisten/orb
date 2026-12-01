@@ -23,20 +23,13 @@ function validate(name, value, min, max) {
 
 export async function persistInfisicalCredentials(
   envFile,
-  {
-    clientId,
-    clientSecret,
-    token,
-    apiUrl = "http://127.0.0.1:8093",
-  },
+  { clientId, clientSecret, token, apiUrl = "http://127.0.0.1:8093" },
 ) {
   const universalAuth = Boolean(clientId || clientSecret);
   const tokenAuth = Boolean(token);
 
   if (universalAuth === tokenAuth)
-    throw new Error(
-      "Configure exactly one Infisical authentication mode",
-    );
+    throw new Error("Configure exactly one Infisical authentication mode");
 
   if (universalAuth) {
     validate("Infisical client ID", clientId, 8, 256);
@@ -89,9 +82,6 @@ export async function persistInfisicalCredentials(
   };
 }
 
-export async function persistInfisicalMachineIdentity(
-  envFile,
-  options,
-) {
+export async function persistInfisicalMachineIdentity(envFile, options) {
   return persistInfisicalCredentials(envFile, options);
 }

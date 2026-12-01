@@ -23,11 +23,7 @@ async function withServer(provisionInfisical, callback) {
   const { port } = server.address();
 
   try {
-    await callback(
-      "http://127.0.0.1:" +
-        port +
-        "/admin/infisical-credentials",
-    );
+    await callback("http://127.0.0.1:" + port + "/admin/infisical-credentials");
   } finally {
     server.close();
     await once(server, "close");
@@ -36,101 +32,110 @@ async function withServer(provisionInfisical, callback) {
 
 test("provisions universal auth only through authenticated host API", async () => {
   let received;
-  await withServer(async (input) => {
-    received = input;
-    return {
-      configured: true,
-      authMode: "universal-auth",
-      localLogin: "succeeded",
-      canReadOrbSecrets: true,
-      apiUrl: "http://127.0.0.1:8093",
-    };
-  }, async (url) => {
-    const unauthorized = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
+  await withServer(
+    async (input) => {
+      received = input;
+      return {
+        configured: true,
+        authMode: "universal-auth",
+        localLogin: "succeeded",
+        canReadOrbSecrets: true,
+        apiUrl: "http://127.0.0.1:8093",
+      };
+    },
+    async (url) => {
+      const unauthorized = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          clientId: "client-id-12345678",
+          clientSecret: "client-secret-1234567890",
+        }),
+      });
+      assert.equal(unauthorized.status, 401);
+
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + hostToken,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          clientId: "client-id-12345678",
+          clientSecret: "client-secret-1234567890",
+        }),
+      });
+
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).authMode, "universal-auth");
+      assert.deepEqual(received, {
         clientId: "client-id-12345678",
         clientSecret: "client-secret-1234567890",
-      }),
-    });
-    assert.equal(unauthorized.status, 401);
-
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        authorization: "Bearer " + hostToken,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        clientId: "client-id-12345678",
-        clientSecret: "client-secret-1234567890",
-      }),
-    });
-
-    assert.equal(response.status, 200);
-    assert.equal((await response.json()).authMode, "universal-auth");
-    assert.deepEqual(received, {
-      clientId: "client-id-12345678",
-      clientSecret: "client-secret-1234567890",
-      token: undefined,
-    });
-  });
+        token: undefined,
+      });
+    },
+  );
 });
 
 test("accepts token authentication without exposing the token", async () => {
   const runtimeToken = "st.compatibility-token-1234567890";
   let received;
 
-  await withServer(async (input) => {
-    received = input;
-    return {
-      configured: true,
-      authMode: "token",
-      localLogin: "succeeded",
-      canReadOrbSecrets: true,
-      apiUrl: "http://127.0.0.1:8093",
-    };
-  }, async (url) => {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        authorization: "Bearer " + hostToken,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ token: runtimeToken }),
-    });
+  await withServer(
+    async (input) => {
+      received = input;
+      return {
+        configured: true,
+        authMode: "token",
+        localLogin: "succeeded",
+        canReadOrbSecrets: true,
+        apiUrl: "http://127.0.0.1:8093",
+      };
+    },
+    async (url) => {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + hostToken,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ token: runtimeToken }),
+      });
 
-    assert.equal(response.status, 200);
-    const body = await response.text();
-    assert.doesNotMatch(body, new RegExp(runtimeToken));
-    assert.equal(JSON.parse(body).authMode, "token");
-    assert.deepEqual(received, {
-      clientId: undefined,
-      clientSecret: undefined,
-      token: runtimeToken,
-    });
-  });
+      assert.equal(response.status, 200);
+      const body = await response.text();
+      assert.doesNotMatch(body, new RegExp(runtimeToken));
+      assert.equal(JSON.parse(body).authMode, "token");
+      assert.deepEqual(received, {
+        clientId: undefined,
+        clientSecret: undefined,
+        token: runtimeToken,
+      });
+    },
+  );
 });
 
 test("does not expose secret values when provisioning fails", async () => {
   const runtimeToken = "st.compatibility-token-0987654321";
 
-  await withServer(async () => {
-    throw new Error("Infisical credential validation failed");
-  }, async (url) => {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: {
-        authorization: "Bearer " + hostToken,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ token: runtimeToken }),
-    });
+  await withServer(
+    async () => {
+      throw new Error("Infisical credential validation failed");
+    },
+    async (url) => {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer " + hostToken,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ token: runtimeToken }),
+      });
 
-    assert.equal(response.status, 400);
-    const body = await response.text();
-    assert.doesNotMatch(body, new RegExp(runtimeToken));
-    assert.match(body, /validation failed/);
-  });
+      assert.equal(response.status, 400);
+      const body = await response.text();
+      assert.doesNotMatch(body, new RegExp(runtimeToken));
+      assert.match(body, /validation failed/);
+    },
+  );
 });

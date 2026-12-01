@@ -265,13 +265,11 @@ Validated the recovery guardrails through the live Orb stack:
 
 Remaining end-to-end gate: rerun CI/production with the repaired workflow, then execute the root-safe Machine Identity recovery once and rerun `sync-host-infisical.yml`.
 
-
 ## 2026-12-01 — Final production proof
 
 Formatted SHA `21b44d62054cc5ea251b37aad0e29b64c3259f5e` passed the complete CI matrix. Production run `46761948965` completed successfully with API, web, domain verification and federated-module verification all green. Host Agent self-update `a17860b2-5342-4c89-a9da-596a1340b21a` activated the same SHA and reported healthy.
 
 The only remaining privileged operation is Machine Identity recovery from root-owned `/etc/orb-mcp.env`; this is intentionally outside the unprivileged Host Agent boundary.
-
 
 ## 2026-12-01 — Infisical credential-mode recovery
 

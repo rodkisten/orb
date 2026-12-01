@@ -215,7 +215,6 @@ A inspeção do blob de `.github/workflows/deploy.yml` encontrou sete ocorrênci
 
 As sete linhas foram restauradas em `deaaabb4fe70868afe1ea4e3d24b6b84abe81f48` usando reconstrução a partir do blob base64 e validação de contagem, sem regravar conteúdo mascarado. Após a escrita, a verificação do blob confirmou zero ocorrências de `[REDACTED]`. O recipe `bash-check` do Host Agent passou no checkout sincronizado desse SHA.
 
-
 ## Verificação final do bloco de hardening
 
 O commit formatado `21b44d62054cc5ea251b37aad0e29b64c3259f5e` passou o CI completo. O production run automático `46761948965` terminou com `success`.
@@ -233,7 +232,6 @@ Isso confirma que a restauração dos sete headers corrompidos em `deploy.yml` c
 O Host Agent foi atualizado pelo job `a17860b2-5342-4c89-a9da-596a1340b21a` e reportou runtime `21b44d62054cc5ea251b37aad0e29b64c3259f5e` com self-update `healthy`.
 
 A única etapa ainda dependente de acesso root local é a recuperação da Machine Identity a partir de `/etc/orb-mcp.env`. Nenhuma ferramenta remota do Host Agent pode ler esse arquivo por desenho de privilégio; o serviço usa `NoNewPrivileges=true`.
-
 
 ## Correção do recovery após ausência de INFISICAL_CLIENT_ID
 

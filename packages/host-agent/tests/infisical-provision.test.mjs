@@ -50,7 +50,10 @@ test("switches from universal auth to token without keeping stale credentials", 
 
   assert.equal(result.authMode, "token");
   const content = await readFile(envFile, "utf8");
-  assert.match(content, /^INFISICAL_TOKEN=st\.compatibility-token-1234567890$/m);
+  assert.match(
+    content,
+    /^INFISICAL_TOKEN=st\.compatibility-token-1234567890$/m,
+  );
   assert.doesNotMatch(content, /^INFISICAL_CLIENT_ID=/m);
   assert.doesNotMatch(content, /^INFISICAL_CLIENT_SECRET=/m);
 });

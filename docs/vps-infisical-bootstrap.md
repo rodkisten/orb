@@ -88,7 +88,6 @@ sudo bash deploy/host-agent/recover-infisical-identity.sh
 
 Ela valida a identidade e a leitura de `prod/orb` antes de alterar o Host Agent, possui rollback e repara os secrets do GitHub quando o `gh` do usuário `rod` está autenticado. O script nunca imprime Client ID, Client Secret ou access token.
 
-
 ### O EnvironmentFile pode usar token em vez de Universal Auth
 
 `/etc/orb-mcp.env` não precisa conter `INFISICAL_CLIENT_ID` e `INFISICAL_CLIENT_SECRET` quando o MCP nativo está usando o modo compatível `INFISICAL_TOKEN`.
