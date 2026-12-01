@@ -254,3 +254,24 @@ Validação antes do deploy:
 
 - Host Agent `bash-check`: success, job `84042956-d3bd-4f05-a526-4eb1c660bd25`;
 - Host Agent `node-test`: success, job `2a762db3-c0de-4808-a4c9-27ddaeb2dc3c`.
+
+
+## Causa do rollback após token validado
+
+Uma nova execução do recovery chegou a:
+
+`Autenticação Infisical validada em modo token.`
+
+e depois fez rollback porque o Host Agent reportou falha de validação.
+
+A causa foi identificada no código do próprio Host Agent: o recovery validava `INFISICAL_TOKEN` diretamente pela API local e conseguia ler `prod/orb`, mas o Host Agent fazia uma segunda validação chamando `infisical secrets get`. Essa segunda prova reintroduzia dependências desnecessárias de CLI, PATH e estado/profile do Infisical e podia falhar mesmo com a credencial já comprovadamente válida.
+
+A correção em `7887ab2eb86341220e1ab4405571723066e3b408` removeu o CLI do probe do Host Agent. Tanto token quanto Universal Auth passam agora por chamadas HTTP diretas contra `http://127.0.0.1:8093` e leitura de `/api/v3/secrets/raw`.
+
+Também foi adicionado diagnóstico sanitizado ao recovery. Em uma falha futura ele mostra apenas `runtimeSha`, health local, `authMode`, `authStatus`, `secretsStatus` e booleans de leitura antes do rollback, sem imprimir qualquer credencial.
+
+Validação pré-publicação:
+- `bash-check` job `2a48cd99-1d4e-4058-bc8c-268a67320cef`: success;
+- `node-test` job `a0dd9edd-c2f1-4f02-96e4-fc65489f260f`: success;
+- self-update `ffba2b57-7beb-44de-aaf2-549c3e21b86d`: success;
+- runtime ativo: `7887ab2eb86341220e1ab4405571723066e3b408`, self-update healthy.
