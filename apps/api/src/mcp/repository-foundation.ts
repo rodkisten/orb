@@ -66,15 +66,22 @@ function reason(error: unknown) {
   if (error instanceof Error && /^GitHub HTTP \d+$/.test(error.message))
     return error.message;
   if (error instanceof Error) {
-    if (error.message === "GitHub credentials unavailable") return "github_credentials_unavailable";
-    if (error.message === "Invalid GitHub installation ID") return "github_installation_id_invalid";
+    if (error.message === "GitHub credentials unavailable")
+      return "github_credentials_unavailable";
+    if (error.message === "Invalid GitHub installation ID")
+      return "github_installation_id_invalid";
     if (error.message === "GitHub installation token request failed") {
       const status = (error as Error & { status?: number }).status;
-      return "github_installation_token_failed" + (Number.isInteger(status) ? "_" + status : "");
+      return (
+        "github_installation_token_failed" +
+        (Number.isInteger(status) ? "_" + status : "")
+      );
     }
-    if (error.name === "TimeoutError" || error.name === "AbortError") return "github_request_timeout";
+    if (error.name === "TimeoutError" || error.name === "AbortError")
+      return "github_request_timeout";
     if (error instanceof SyntaxError) return "github_response_decode_failure";
-    if (error instanceof TypeError && /illegal invocation/i.test(error.message)) return "github_transport_illegal_invocation";
+    if (error instanceof TypeError && /illegal invocation/i.test(error.message))
+      return "github_transport_illegal_invocation";
     if (error instanceof TypeError) return "github_transport_type_error";
   }
   return "transport_or_decode_failure";
