@@ -26,7 +26,7 @@ async function withServer(provisionInfisical, callback) {
     await callback(
       "http://127.0.0.1:" +
         port +
-        "/admin/infisical-machine-identity",
+        "/admin/infisical-credentials",
     );
   } finally {
     server.close();
