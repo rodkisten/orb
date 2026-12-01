@@ -1,7 +1,11 @@
 import { searchLines } from "./code-search";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { githubAuthMode, githubToken } from "../github-auth";
+import {
+  githubAppDiagnostics,
+  githubAuthMode,
+  githubToken,
+} from "../github-auth";
 import {
   githubFetch,
   githubHeaders,
@@ -674,7 +678,12 @@ export function registerRepositoryFoundation(server: McpServer, env: McpEnv) {
           ].filter(Boolean),
         });
       } catch (error) {
-        return reply({ error: reason(error) }, true);
+        const errorReason = reason(error);
+        if (errorReason === "github_installation_token_failed_404") {
+          const diagnostics = await githubAppDiagnostics(env).catch(() => null);
+          return reply({ error: errorReason, diagnostics });
+        }
+        return reply({ error: errorReason }, true);
       }
     },
   );
