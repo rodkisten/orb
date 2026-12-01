@@ -173,6 +173,23 @@ export function createPlan(context, recipe) {
     "python-format": ["python3", "-m", "ruff", "format", "--check", "."],
     "bash-check": ["git", "ls-files", "-z", "*.sh", "*.bash"],
     "zsh-check": ["git", "ls-files", "-z", "*.zsh"],
+    "infisical-inspect": [
+      "bash",
+      "-o",
+      "pipefail",
+      "-c",
+      [
+        "set -eu",
+        "container=rod-infisical",
+        "command -v docker >/dev/null",
+        "docker inspect \"$container\" --format 'image={{.Config.Image}} status={{.State.Status}}'",
+        "docker inspect \"$container\" --format 'portBindings={{json .HostConfig.PortBindings}}'",
+        "docker inspect \"$container\" --format 'networks={{json .NetworkSettings.Networks}}'",
+        "docker inspect \"$container\" --format 'composeWorkingDir={{index .Config.Labels \"com.docker.compose.project.working_dir\"}}'",
+        "docker inspect \"$container\" --format 'composeFiles={{index .Config.Labels \"com.docker.compose.project.config_files\"}}'",
+        "docker port \"$container\" || true",
+      ].join("; "),
+    ],
   };
   if (recipe === "rust-verify") {
     if (!context.cargo) throw new Error("Cargo project not detected");
