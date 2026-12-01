@@ -11,6 +11,7 @@ test("administrative scripts parse as Bash", () => {
     "supervisor-preflight.sh",
     "upgrade.sh",
     "install.sh",
+    "prepare-release.sh",
   ]) {
     const result = spawnSync("bash", ["-n"], {
       input: read(name),
@@ -99,4 +100,12 @@ test("installer validates staged entrypoint before replacing source", () => {
       source.indexOf("mv /opt/orb/packages/runner-core/src"),
   );
   assert.ok(source.includes('node --check "$stage/src/main.mjs"'));
+});
+
+test("release preparation does not activate or stop the runner", () => {
+  const source = read("prepare-release.sh");
+  assert.ok(source.includes("/opt/orb/runner-releases"));
+  assert.ok(source.includes("node_modules/typescript"));
+  assert.ok(source.includes('mv -T "$stage" "$base/$sha"'));
+  assert.ok(!/systemctl\\s+(start|stop|restart)\\b/.test(source));
 });
