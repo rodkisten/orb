@@ -172,12 +172,27 @@ export async function executeHostJob(
     if (recipe === "exec") {
       if (!exec || mode !== "local") throw new Error("Invalid exec job");
       const timeout = AbortSignal.timeout(exec.timeoutMs);
-      const commandSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
-      const commandEnv = Object.fromEntries(["HOME","USER","LANG","LC_ALL","TERM","PATH"].filter(key => baseEnv[key] !== undefined).map(key => [key,baseEnv[key]]));
-      await spawnCommand(exec.argv, {cwd:project.directory,env:commandEnv,signal:commandSignal,onOutput});
+      const commandSignal = signal
+        ? AbortSignal.any([signal, timeout])
+        : timeout;
+      const commandEnv = Object.fromEntries(
+        ["HOME", "USER", "LANG", "LC_ALL", "TERM", "PATH"]
+          .filter((key) => baseEnv[key] !== undefined)
+          .map((key) => [key, baseEnv[key]]),
+      );
+      await spawnCommand(exec.argv, {
+        cwd: project.directory,
+        env: commandEnv,
+        signal: commandSignal,
+        onOutput,
+      });
       const durationMs = Date.now() - startedAt;
-      await notifyTerminal(stateDirectory,{project:project.name,recipe,status:"succeeded",durationMs},env).catch(()=>{});
-      return {status:"succeeded",durationMs,sha,checkout};
+      await notifyTerminal(
+        stateDirectory,
+        { project: project.name, recipe, status: "succeeded", durationMs },
+        env,
+      ).catch(() => {});
+      return { status: "succeeded", durationMs, sha, checkout };
     }
     const context = await inspectProject(project.directory);
     const plan =

@@ -17,7 +17,12 @@ export function createHostServer({
   if (typeof token !== "string" || token.length < 32)
     throw new Error("Host agent token must contain at least 32 characters");
   const expected = digest("Bearer " + token);
-  const execExpected = typeof execToken === "string" && execToken.length >= 32 && execToken !== token ? digest("Bearer " + execToken) : null;
+  const execExpected =
+    typeof execToken === "string" &&
+    execToken.length >= 32 &&
+    execToken !== token
+      ? digest("Bearer " + execToken)
+      : null;
 
   return createServer(
     { requestTimeout: 10000, headersTimeout: 5000 },
@@ -31,49 +36,118 @@ export function createHostServer({
       };
       const execRoute = (req.url ?? "").startsWith("/v1/");
       const auth = execRoute ? execExpected : expected;
-      if (!auth || !timingSafeEqual(digest(req.headers.authorization ?? ""), auth)) {
+      if (
+        !auth ||
+        !timingSafeEqual(digest(req.headers.authorization ?? ""), auth)
+      ) {
         req.resume();
         return reply(401, { error: "Unauthorized" });
       }
       try {
         const url = new URL(req.url, "http://localhost");
         if (execRoute) {
-          if (req.method === "GET" && url.pathname === "/v1/health") return reply(200,{enabled:true,runtime:"host"});
-          if (req.method === "GET" && url.pathname === "/v1/jobs") return reply(200,{jobs:store.listExec()});
+          if (req.method === "GET" && url.pathname === "/v1/health")
+            return reply(200, { enabled: true, runtime: "host" });
+          if (req.method === "GET" && url.pathname === "/v1/jobs")
+            return reply(200, { jobs: store.listExec() });
           if (req.method === "POST" && url.pathname === "/v1/exec") {
-            const chunks = []; let size = 0;
+            const chunks = [];
+            let size = 0;
             for await (const chunk of req) {
               size += chunk.length;
-              if (size > 8192) return reply(413,{error:"Payload too large"});
+              if (size > 8192)
+                return reply(413, { error: "Payload too large" });
               chunks.push(chunk);
             }
             const input = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-            const {project,argv,runtime,timeoutMs=60000} = input;
-            if (!projects.has(project) || runtime !== "host" || !Array.isArray(argv) || argv.length < 1 || argv.length > 64 || argv.some(a=>typeof a !== "string" || a.includes("\\0")) || !["node","python3","bash","zsh","cargo","rustc","go","npm","pnpm"].includes(argv[0]) || !Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 600000) return reply(400,{error:"Invalid execution request"});
-            return reply(202,{id:store.enqueue({project,recipe:"exec",mode:"local",exec:{argv,timeoutMs}})});
+            const { project, argv, runtime, timeoutMs = 60000 } = input;
+            if (
+              !projects.has(project) ||
+              runtime !== "host" ||
+              !Array.isArray(argv) ||
+              argv.length < 1 ||
+              argv.length > 64 ||
+              argv.some((a) => typeof a !== "string" || a.includes("\\0")) ||
+              ![
+                "node",
+                "python3",
+                "bash",
+                "zsh",
+                "cargo",
+                "rustc",
+                "go",
+                "npm",
+                "pnpm",
+              ].includes(argv[0]) ||
+              !Number.isInteger(timeoutMs) ||
+              timeoutMs < 100 ||
+              timeoutMs > 600000
+            )
+              return reply(400, { error: "Invalid execution request" });
+            return reply(202, {
+              id: store.enqueue({
+                project,
+                recipe: "exec",
+                mode: "local",
+                exec: { argv, timeoutMs },
+              }),
+            });
           }
-          const match = /^\/v1\/jobs\/([a-f0-9-]{36})(?:\/(logs|cancel|stream))?$/.exec(url.pathname);
-          if (!match || store.get(match[1])?.recipe !== "exec") return reply(404,{error:"Not found"});
-          const [,id,action] = match;
+          const match =
+            /^\/v1\/jobs\/([a-f0-9-]{36})(?:\/(logs|cancel|stream))?$/.exec(
+              url.pathname,
+            );
+          if (!match || store.get(match[1])?.recipe !== "exec")
+            return reply(404, { error: "Not found" });
+          const [, id, action] = match;
           if (req.method === "GET" && action === "stream") {
             let cursor = 0;
-            res.writeHead(200,{"Content-Type":"text/event-stream","Cache-Control":"no-store"});
+            res.writeHead(200, {
+              "Content-Type": "text/event-stream",
+              "Cache-Control": "no-store",
+            });
             while (!res.destroyed) {
-              const page = store.readLogs(id,cursor,64);
-              for (const event of page.events) res.write("data: "+JSON.stringify(event)+"\n\n");
+              const page = store.readLogs(id, cursor, 64);
+              for (const event of page.events)
+                res.write("data: " + JSON.stringify(event) + "\n\n");
               cursor = page.nextCursor;
               const job = store.get(id);
-              if (!page.hasMore && ["succeeded","failed","canceled"].includes(job.state)) {
-                res.end("event: done\ndata: "+JSON.stringify({state:job.state})+"\n\n"); return;
+              if (
+                !page.hasMore &&
+                ["succeeded", "failed", "canceled"].includes(job.state)
+              ) {
+                res.end(
+                  "event: done\ndata: " +
+                    JSON.stringify({ state: job.state }) +
+                    "\n\n",
+                );
+                return;
               }
               await delay(500);
             }
             return;
           }
-          if (req.method === "GET" && action === "logs") return reply(200,store.readLogs(id,Number(url.searchParams.get("after") ?? 0),64));
-          if (req.method === "POST" && action === "cancel") {const accepted=worker.cancel(id);return reply(accepted?202:409,{accepted});}
-          if (req.method === "GET" && !action) {const {exec_payload,result,...job}=store.get(id);return reply(200,{...job,result:result?JSON.parse(result):null});}
-          return reply(405,{error:"Method not allowed"});
+          if (req.method === "GET" && action === "logs")
+            return reply(
+              200,
+              store.readLogs(
+                id,
+                Number(url.searchParams.get("after") ?? 0),
+                64,
+              ),
+            );
+          if (req.method === "POST" && action === "cancel") {
+            const accepted = worker.cancel(id);
+            return reply(accepted ? 202 : 409, { accepted });
+          }
+          if (req.method === "GET" && !action) {
+            const { exec_payload, result, ...job } = store.get(id);
+            return reply(200, {
+              ...job,
+              result: result ? JSON.parse(result) : null,
+            });
+          }
+          return reply(405, { error: "Method not allowed" });
         }
         if (req.method === "GET" && url.pathname === "/info") {
           req.resume();
@@ -112,7 +186,8 @@ export function createHostServer({
         if (!match) return reply(404, { error: "Not found" });
         const [, id, action] = match;
         const job = store.get(id);
-        if (!job || job.recipe === "exec") return reply(404, { error: "Not found" });
+        if (!job || job.recipe === "exec")
+          return reply(404, { error: "Not found" });
         if (req.method === "GET" && !action) {
           const { result, ...metadata } = job;
           return reply(200, {
@@ -137,7 +212,10 @@ export function createHostServer({
         }
         return reply(405, { error: "Method not allowed" });
       } catch (error) {
-        if (res.headersSent) { res.end(); return; }
+        if (res.headersSent) {
+          res.end();
+          return;
+        }
         return reply(400, {
           error: "Invalid or unavailable operation",
           message: String(error?.message ?? error).slice(0, 200),
