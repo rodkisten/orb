@@ -43,3 +43,7 @@ The queue persists a drain flag in SQLite and atomically rejects new inserts whi
 ## Local admission controller
 
 `deploy/runner/admission-control.mjs` provides fixed-path drain/resume/status operations for the default SQLite database. Execute as the orb-runner service account, not root, to avoid privileged access to user-controlled database files. It requires the admission schema to already exist; legacy installations need a separately coordinated first upgrade. The controller is not yet wired into the supervisor. Custom data paths are not supported by this initial controller.
+
+## Integrated drain orchestration
+
+Supervisor now closes admission as orb-runner, waits up to 600 seconds for queued and running counts to reach zero, and resumes after a successful upgrade. Timeout attempts to reopen admission; unexpected errors and upgrade failures leave it closed for operator recovery. Status distinguishes drain_unavailable, drain_failed, drain_timeout and resume_failed. Legacy installations without the gate require a coordinated initial upgrade; the supervisor refuses to bypass it. The installer copies the controller to a root-owned readable path outside the private administrative checkout. Contract tests are static; real service behavior remains unverified.
