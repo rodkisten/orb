@@ -33,19 +33,23 @@ export function openHostStore(filename, projects) {
       .some((column) => column.name === "mode")
   )
     db.exec("ALTER TABLE jobs ADD COLUMN mode TEXT NOT NULL DEFAULT 'synced'");
+  if (!db.prepare("PRAGMA table_info(jobs)").all().some(column => column.name === "exec_payload"))
+    db.exec("ALTER TABLE jobs ADD COLUMN exec_payload TEXT");
   return {
+    listExec() {
+      return db.prepare("SELECT id,project,state,created_at,started_at,finished_at FROM jobs WHERE recipe='exec' ORDER BY created_at DESC LIMIT 100").all();
+    },
     enqueue(input) {
       if (!projects.has(input.project)) throw new Error("Project not allowed");
       const id = randomUUID();
       db.prepare(
-        "INSERT INTO jobs(id,project,recipe,state,created_at,mode) VALUES(?,?,?,'queued',?,?)",
+        "INSERT INTO jobs(id,project,recipe,state,created_at,mode,exec_payload) VALUES(?,?,?,'queued',?,?,?)",
       ).run(
         id,
         input.project,
         input.recipe,
         Date.now(),
-        input.mode ?? "synced",
-      );
+        input.mode ?? 'synced', input.exec ? JSON.stringify(input.exec) : null);
       return id;
     },
     claim() {
