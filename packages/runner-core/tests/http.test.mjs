@@ -21,8 +21,9 @@ test("authenticated job submission, status, logs and cancellation", async () => 
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = "http://127.0.0.1:" + server.address().port;
-  const headers = { Authorization: [REDACTED] + token };
   try {
+    const headers = new Headers();
+    headers.set("Authorization", ["Bearer", token].join(" "));
     assert.equal((await fetch(base + "/jobs")).status, 401);
     assert.equal((await fetch(base + "/info")).status, 401);
     const info = await (await fetch(base + "/info", { headers })).json();
@@ -58,7 +59,9 @@ test("authenticated job submission, status, logs and cancellation", async () => 
       202,
     );
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    const closed = new Promise((resolve) => server.close(resolve));
+    server.closeAllConnections();
+    await closed;
     queue.close();
     logs.close();
   }
