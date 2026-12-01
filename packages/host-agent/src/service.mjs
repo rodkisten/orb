@@ -8,6 +8,7 @@ import { openHostStore } from "./store.mjs";
 import { createHostWorker } from "./worker.mjs";
 import { createHostServer } from "./http.mjs";
 import { resolveToolchainPath } from "./toolchain-path.mjs";
+import { persistInfisicalMachineIdentity } from "./infisical-provision.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -210,6 +211,54 @@ export async function startHostService(env = process.env) {
       throw error;
     }
   };
+  const info = {
+    user: process.env.USER ?? "unknown",
+    root: config.root,
+    nodeVersion: process.version,
+    runtimeSha,
+    pathEntries: toolchainPath.split(":"),
+    infisical,
+  };
+  const envFile =
+    env.ORB_HOST_ENV ?? "/home/rod/.config/orb-host-agent/env";
+  const provisionInfisical = async ({ clientId, clientSecret }) => {
+    const localApiUrl = info.infisical.localApiUrl;
+    if (!localApiUrl || localApiUrl !== "http://127.0.0.1:8093")
+      throw new Error("Infisical loopback is unavailable");
+
+    const candidate = {
+      ...env,
+      INFISICAL_API_URL: localApiUrl,
+      INFISICAL_DOMAIN: localApiUrl,
+      INFISICAL_CLIENT_ID: clientId,
+      INFISICAL_CLIENT_SECRET: clientSecret,
+    };
+    delete candidate.INFISICAL_TOKEN;
+    const probe = await probeInfisicalMachineIdentity(candidate, localApiUrl);
+    if (
+      probe.localLogin !== "succeeded" ||
+      probe.canReadOrbSecrets !== true
+    )
+      throw new Error("Infisical machine identity validation failed");
+
+    await persistInfisicalMachineIdentity(envFile, {
+      clientId,
+      clientSecret,
+      apiUrl: localApiUrl,
+    });
+    env.INFISICAL_API_URL = localApiUrl;
+    env.INFISICAL_DOMAIN = localApiUrl;
+    env.INFISICAL_CLIENT_ID = clientId;
+    env.INFISICAL_CLIENT_SECRET = clientSecret;
+    delete env.INFISICAL_TOKEN;
+    info.infisical.machineIdentity = probe;
+    return {
+      configured: true,
+      localLogin: probe.localLogin,
+      canReadOrbSecrets: probe.canReadOrbSecrets,
+      apiUrl: localApiUrl,
+    };
+  };
   const server = createHostServer({
     readUpdateStatus,
     store,
@@ -217,14 +266,8 @@ export async function startHostService(env = process.env) {
     projects,
     token: config.token,
     execToken: env.ORB_EXEC_TOKEN,
-    info: {
-      user: process.env.USER ?? "unknown",
-      root: config.root,
-      nodeVersion: process.version,
-      runtimeSha,
-      pathEntries: toolchainPath.split(":"),
-      infisical,
-    },
+    info,
+    provisionInfisical,
   });
 
   let timer;
