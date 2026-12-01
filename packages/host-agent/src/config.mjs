@@ -117,7 +117,10 @@ export function assertJobInput(input, projects) {
   const recipe = String(input.recipe ?? "");
   if (!projects.has(project)) throw new Error("Project not allowed");
   if (!recipes.has(recipe)) throw new Error("Recipe not allowed");
-  if (recipe === "runner-upgrade-request" && projects.get(project)?.repository !== "rodkisten/orb")
+  if (
+    recipe === "runner-upgrade-request" &&
+    projects.get(project)?.repository !== "rodkisten/orb"
+  )
     throw new Error("Runner upgrade requests require the Orb project");
   return { project, recipe };
 }
