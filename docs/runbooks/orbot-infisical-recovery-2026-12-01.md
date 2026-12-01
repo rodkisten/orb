@@ -1,0 +1,182 @@
+# 2026-12-01 · Orbot, Infisical e recuperação do conector Orb
+
+## Resumo
+
+O conector Orb apresentava falhas em duas camadas diferentes:
+
+1. o CLI do Infisical na VPS não conseguia ler `prod/orb` de forma confiável;
+2. as ferramentas GitHub do Worker `orb-api` falhavam com `github_installation_token_failed_404`.
+
+Os dois sintomas pareciam relacionados, mas tinham causas independentes.
+
+## Sintomas observados
+
+### Infisical
+
+A UI em `https://secrets-kvm.migos.club` mostrava os secrets de `Production → /orb`, mas o CLI retornava:
+
+- `Injecting 0 Infisical secrets`;
+- valores vazios em `infisical secrets get`;
+- depois, ao forçar o loopback, `profile belongs to a different instance`.
+
+### GitHub App
+
+As ferramentas GitHub do Orb falhavam antes de qualquer leitura de repositório com:
+
+`github_installation_token_failed_404`
+
+O Host Agent continuava saudável e respondendo, demonstrando que o problema não era uma indisponibilidade geral do conector.
+
+## Diagnóstico do Infisical
+
+O endpoint público:
+
+`https://secrets-kvm.migos.club/api/status`
+
+respondia HTTP 302 para Cloudflare Access. O navegador funcionava porque carregava uma sessão humana do Access; o CLI não possuía essa sessão.
+
+O container já estava publicado de forma segura somente em loopback:
+
+`127.0.0.1:8093 → rod-infisical:8080`
+
+O Host Agent confirmou:
+
+- container `rod-infisical` em execução;
+- `http://127.0.0.1:8093/api/status` respondendo HTTP 200;
+- sem redirect pelo Access;
+- Compose em `/srv/rodverse/services/infisical/compose.yaml`.
+
+Conclusão: automações na própria VPS devem usar o endpoint local. O hostname público permanece para a UI humana atrás do Cloudflare Access.
+
+O profile humano criado contra `https://secrets-kvm.migos.club` não pode ser reutilizado contra `http://127.0.0.1:8093`. Para serviços da VPS, a autenticação correta é Universal Auth de Machine Identity.
+
+## Diagnóstico do GitHub App
+
+Foi adicionada instrumentação sanitizada ao caminho de autenticação do Orb. Em caso de 404 na emissão do installation token, ela consulta apenas metadados do App e instalações, nunca JWT, token ou private key.
+
+O diagnóstico revelou a combinação inconsistente:
+
+- App autenticado: `ploocky`;
+- App ID autenticado: `5784353`;
+- Installation ID configurado: `187843132`;
+- `187843132` não pertencia ao App `ploocky`.
+
+As instalações visíveis para `ploocky` eram:
+
+- `182571855` para `rodkisten`;
+- `186106358` para `rodverse`.
+
+O objetivo, porém, era usar o App dedicado Orbot, não voltar ao Ploocky.
+
+## Correção aplicada
+
+Foi criado `scripts/sync-orbot-production.sh`.
+
+O helper:
+
+1. recebe a PEM local do Orbot;
+2. valida a chave sem imprimi-la;
+3. autentica o App no GitHub;
+4. exige App ID `6007721`;
+5. exige Installation ID `187843132`;
+6. confirma que a instalação pertence a `rodkisten`;
+7. atualiza `ORB_GITHUB_APP_ID`, `ORB_GITHUB_APP_INSTALLATION_ID` e `ORB_GITHUB_APP_PRIVATE_KEY` no environment `production`;
+8. dispara apenas o deploy da API.
+
+O deploy manual de produção `46758259070` concluiu com sucesso.
+
+O Worker publicado em seguida foi o deployment:
+
+`483606f0-a85c-4748-9437-f9ca231dd6fb`
+
+Depois do deploy, as seguintes operações do próprio Orb voltaram a funcionar:
+
+- `github_repository_snapshot`;
+- `github_workflow_runs_list`;
+- `github_tree_list`.
+
+O erro `github_installation_token_failed_404` deixou de ocorrer.
+
+## Armadilhas encontradas durante a recuperação
+
+### Cloudflare Access não era o Infisical
+
+Receber HTTP 302 em `/api/status` público significava que a chamada parava no Access antes do Infisical. Isso explicava a diferença entre navegador e CLI.
+
+### Profile humano é vinculado à instância
+
+Trocar apenas `INFISICAL_DOMAIN` não torna um profile já autenticado reutilizável contra outro origin. O CLI rejeitou corretamente a sessão pública no loopback.
+
+### `[deploy]` pode ser reformatado pela manutenção
+
+O primeiro CI do diagnóstico foi cancelado porque o workflow de manutenção criou um novo commit formatado com `[deploy]`. O CI do commit formatado passou e então disparou o deploy correto.
+
+### O environment importa
+
+Os secrets `ORB_INFISICAL_*` estão no environment `infisical-bootstrap`, enquanto os secrets de runtime/deploy ficam em `production`. Um workflow temporário executado em `production` não enxergou os secrets de bootstrap e foi removido.
+
+## Estado atual
+
+### Resolvido
+
+- GitHub App do Orb coerente em produção;
+- Worker consegue emitir installation token;
+- ferramentas GitHub do Orb operacionais;
+- Host Agent saudável;
+- loopback do Infisical identificado e validado;
+- diagnóstico sanitizado de GitHub App disponível em falhas 404;
+- helper de sincronização do Orbot versionado.
+
+### Pendente
+
+O Host Agent ainda informa:
+
+`machineIdentity.configured: false`
+
+Isto não bloqueia mais o GitHub do Orb. O próximo passo é fornecer ao serviço do Host Agent as credenciais Universal Auth da Machine Identity `orb-vps` em `~/.config/orb-host-agent/env`, usando:
+
+- `INFISICAL_API_URL=http://127.0.0.1:8093`;
+- `INFISICAL_DOMAIN=http://127.0.0.1:8093`;
+- `INFISICAL_CLIENT_ID`;
+- `INFISICAL_CLIENT_SECRET`.
+
+Não usar profile humano para o serviço.
+
+## Verificações operacionais
+
+GitHub via Orb:
+
+```
+github_repository_snapshot
+github_workflow_runs_list
+github_tree_list
+```
+
+Host Agent:
+
+```bash
+systemctl --user status orb-host-agent --no-pager
+journalctl --user -u orb-host-agent -n 100 --no-pager
+~/.local/bin/orb-host-agent info
+```
+
+Infisical local:
+
+```bash
+curl -fsS http://127.0.0.1:8093/api/status
+```
+
+Sincronização futura do Orbot:
+
+```bash
+bash scripts/sync-orbot-production.sh /caminho/para/orbot.pem
+```
+
+## Regras preventivas
+
+- App ID, private key e Installation ID sempre devem pertencer ao mesmo GitHub App.
+- Não corrigir um mismatch apontando para uma instalação de outro App apenas porque o número funciona.
+- Validar o App e a instalação antes de qualquer deploy.
+- UI do Infisical continua protegida por Access; serviços locais usam loopback.
+- Machine Identity é o método de autenticação para serviços. Profiles humanos são apenas para uso interativo.
+- Nenhum diagnóstico deve imprimir JWT, token, private key ou client secret.
