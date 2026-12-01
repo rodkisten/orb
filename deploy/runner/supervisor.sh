@@ -30,6 +30,10 @@ control() {
   runuser -u orb-runner -- /opt/orb/runtime/bin/node /opt/orb/bin/orb-runner-admission.mjs "$1"
 }
 # Falha fechada em instalações legadas ou quando o banco não está acessível.
+if ! /opt/orb/bin/orb-runner info >/dev/null; then
+  record unhealthy_before_upgrade
+  exit 1
+fi
 record draining
 if ! control drain; then
   record drain_unavailable
@@ -52,7 +56,7 @@ while true; do
   sleep 2
 done
 record applying
-if /usr/bin/bash "$root/deploy/runner/upgrade.sh"; then
+if /usr/bin/bash "$root/deploy/runner/activate-release.sh"; then
   if control resume; then
     record completed
   else
