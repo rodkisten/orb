@@ -127,13 +127,15 @@ Os secrets `ORB_INFISICAL_*` estão no environment `infisical-bootstrap`, enquan
 - diagnóstico sanitizado de GitHub App disponível em falhas 404;
 - helper de sincronização do Orbot versionado.
 
-### Pendente
+### Pendente na captura inicial
 
-O Host Agent ainda informa:
+Na captura que motivou este runbook, o Host Agent ainda informava:
 
 `machineIdentity.configured: false`
 
-Isto não bloqueia mais o GitHub do Orb. O próximo passo é fornecer ao serviço do Host Agent as credenciais Universal Auth da Machine Identity `orb-vps` em `~/.config/orb-host-agent/env`, usando:
+Isto não bloqueava o GitHub do Orb. A continuação da correção adicionou `POST /admin/infisical-machine-identity` e o workflow `sync-host-infisical.yml`, que validam e sincronizam a Machine Identity sem expor o secret. O estado final deve ser confirmado pelo workflow e por `host_info`.
+
+A configuração persistida usa:
 
 - `INFISICAL_API_URL=http://127.0.0.1:8093`;
 - `INFISICAL_DOMAIN=http://127.0.0.1:8093`;
