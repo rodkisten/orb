@@ -24,7 +24,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
     "github_commit_batch",
     {
       description:
-        "Publish text file changes in one commit to an existing branch using the GitHub App. Default branch writes require explicit allowDefaultBranch=true. Requires the expected branch head. Respects GitHub branch protection. Never force push.",
+        "Publish text file changes in one commit to an existing branch using the GitHub App. Default branch writes require explicit allowDefaultBranch=true. Requires the expected branch head. Respects GitHub branch protection. Never force push. Do not include Co-authored-by trailers; Orb adds configured attribution automatically.",
       inputSchema: {
         repository,
         branch: z
@@ -140,9 +140,18 @@ export function registerGit(server: McpServer, env: McpEnv) {
           { error: "Exactly one operation per file required" },
           true,
         );
+      if (/^Co-authored-by:/im.test(message))
+        return reply(
+          {
+            error: "Commit attribution is managed by Orb",
+            code: "COMMIT_ATTRIBUTION_MANAGED",
+            hint: "Remove Co-authored-by trailers from message; Orb adds the configured bot automatically.",
+          },
+          true,
+        );
+      if (new Set(allPaths).size !== allPaths.length)
+        return reply({ error: "Duplicate file paths", code: "COMMIT_DUPLICATE_PATH" }, true);
       if (
-        /^Co-authored-by:/im.test(message) ||
-        new Set(allPaths).size !== allPaths.length ||
         allPaths.some(
           (path) =>
             path
@@ -151,11 +160,13 @@ export function registerGit(server: McpServer, env: McpEnv) {
                 (p) =>
                   !p || p === "." || p === ".." || p.toLowerCase() === ".git",
               ) || /[\\\x00-\x1f]/.test(path),
-        ) ||
-        new TextEncoder().encode(JSON.stringify(files)).length > 1048576
+        )
       )
+        return reply({ error: "Invalid repository-relative file path", code: "COMMIT_INVALID_PATH" }, true);
+      const payloadBytes = new TextEncoder().encode(JSON.stringify(files)).length;
+      if (payloadBytes > 1048576)
         return reply(
-          { error: "Invalid paths, attribution or payload size" },
+          { error: "Commit payload too large", code: "COMMIT_PAYLOAD_TOO_LARGE", payloadBytes, maxBytes: 1048576 },
           true,
         );
       try {
