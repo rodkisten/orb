@@ -81,7 +81,7 @@ async function writeVerified(dataDirectory, project, value) {
 }
 
 export async function executeHostJob(
-  { project, recipe, jobId, mode = "synced" },
+  { project, recipe, jobId, mode = "synced", exec },
   { dataDirectory, stateDirectory, path, env = process.env, signal, onOutput },
 ) {
   const startedAt = Date.now();
@@ -168,6 +168,16 @@ export async function executeHostJob(
             "\n",
         ),
       );
+    }
+    if (recipe === "exec") {
+      if (!exec || mode !== "local") throw new Error("Invalid exec job");
+      const timeout = AbortSignal.timeout(exec.timeoutMs);
+      const commandSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      const commandEnv = Object.fromEntries(["HOME","USER","LANG","LC_ALL","TERM","PATH"].filter(key => baseEnv[key] !== undefined).map(key => [key,baseEnv[key]]));
+      await spawnCommand(exec.argv, {cwd:project.directory,env:commandEnv,signal:commandSignal,onOutput});
+      const durationMs = Date.now() - startedAt;
+      await notifyTerminal(stateDirectory,{project:project.name,recipe,status:"succeeded",durationMs},env).catch(()=>{});
+      return {status:"succeeded",durationMs,sha,checkout};
     }
     const context = await inspectProject(project.directory);
     const plan =
