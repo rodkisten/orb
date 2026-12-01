@@ -154,6 +154,7 @@ export async function startService(env = process.env) {
         })
       : undefined;
     server = createRunnerServer({
+      artifactRoot: join(config.data, "artifacts"),
       fileIndex,
       queue,
       worker: pool,
