@@ -1,4 +1,4 @@
-import { appendFile, mkdir } from "node:fs/promises";
+import { appendFile, mkdir, stat, rename } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 
@@ -52,6 +52,23 @@ function queuePush(event, message, env) {
   }, 5000);
 }
 
+let journalQueue = Promise.resolve();
+
+function appendNotification(file, line) {
+  const operation = journalQueue.then(async () => {
+    const size = await stat(file).then(s => s.size, error => {
+      if (error.code === "ENOENT") return 0;
+      throw error;
+    });
+    if (size + Buffer.byteLength(line) > 10 * 1024 * 1024) {
+      await rename(file, file + ".previous");
+    }
+    await appendFile(file, line, { mode: 0o600 });
+  });
+  journalQueue = operation.catch(() => {});
+  return operation;
+}
+
 export async function notifyTerminal(stateDirectory, event, env = process.env) {
   const message =
     "🪐 Orb · " +
@@ -65,11 +82,7 @@ export async function notifyTerminal(stateDirectory, event, env = process.env) {
       : "");
   await mkdir(stateDirectory, { recursive: true, mode: 0o700 });
   const file = join(stateDirectory, "notifications.ndjson");
-  await appendFile(
-    file,
-    JSON.stringify({ ...event, message, createdAt: Date.now() }) + "\n",
-    { mode: 0o600 },
-  );
+  await appendNotification(file, JSON.stringify({ ...event, message, createdAt: Date.now() }) + "\n");
   // The journal is the primary delivery channel. Optional transports must not delay jobs.
   void tmuxNotify(message, env).catch(() => {});
   queuePush(event, message, env);
