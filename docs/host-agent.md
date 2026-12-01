@@ -123,3 +123,20 @@ O serviço de usuário e o túnel dedicado estavam ativos durante o provisioname
 The running Host Agent confirmed `rod-infisical:8080` is bound to `127.0.0.1:8093` and that `/api/status` returns HTTP 200 locally without Access redirect. The GitHub-side connector failure investigated at the same time was independent: production mixed a Ploocky App identity with the Orbot Installation ID. The Worker was corrected and GitHub MCP reads were verified again.
 
 The remaining Infisical item at this checkpoint is Machine Identity provisioning for the Host Agent itself. `/info` reported `machineIdentity.configured=false`; this does not block GitHub tools. See [the recovery runbook](runbooks/orbot-infisical-recovery-2026-12-01.md).
+
+
+### Machine Identity provisioning endpoint
+
+The authenticated Host Agent API exposes `POST /admin/infisical-machine-identity` for the narrow purpose of installing the Infisical Universal Auth identity. The route uses the regular Host Agent Bearer token and remains behind the Cloudflare Access service-token policy.
+
+The request accepts only `clientId` and `clientSecret`. The service:
+
+1. requires the detected Infisical endpoint to be exactly `http://127.0.0.1:8093`;
+2. validates the candidate credentials before writing anything;
+3. requires a successful Universal Auth login and a real read from `prod/orb`;
+4. writes only `INFISICAL_API_URL`, `INFISICAL_DOMAIN`, `INFISICAL_CLIENT_ID` and `INFISICAL_CLIENT_SECRET` to the private Host Agent environment file;
+5. writes atomically with mode 0600;
+6. updates the live process environment only after validation succeeds;
+7. never returns or logs the submitted secret.
+
+The workflow `.github/workflows/sync-host-infisical.yml` performs the cross-environment handoff. Its first job runs inside `infisical-bootstrap`, uses the scoped bootstrap identity to read the Orbot credentials, mints a short-lived Orbot installation token and copies only the Machine Identity credentials into the `production` environment. The second job uses production Access/Host Agent credentials to call the provisioning endpoint and verifies `machineIdentity.configured=true`, `localLogin=succeeded` and `canReadOrbSecrets=true`.
