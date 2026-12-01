@@ -13,6 +13,11 @@ on:
         required: true
         default: orb
         type: string
+      mode:
+        description: Checkout mode
+        type: choice
+        default: synced
+        options: [synced, local]
       recipe:
         description: Trusted Host Agent recipe
         required: true
@@ -98,11 +103,12 @@ jobs:
           ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           PROJECT: ${{ steps.resolve.outputs.project }}
           RECIPE: ${{ steps.resolve.outputs.recipe }}
+          MODE: ${{ inputs.mode || 'synced' }}
         run: |
           set -euo pipefail
           # Registra o início da solicitação para rejeitar status antigos.
           echo "requested_at=$(date -u +%FT%TZ)" >> "$GITHUB_OUTPUT"
-          body=$(jq -n --arg project "$PROJECT" --arg recipe "$RECIPE" '{project:$project,recipe:$recipe}')
+          body=$(jq -n --arg project "$PROJECT" --arg recipe "$RECIPE" --arg mode "$MODE" '{project:$project,recipe:$recipe,mode:$mode}')
           response=$(curl --fail --silent --show-error \
             -H "CF-Access-Client-Id: $ACCESS_ID" \
             -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
