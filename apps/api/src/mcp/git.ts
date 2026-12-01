@@ -150,7 +150,10 @@ export function registerGit(server: McpServer, env: McpEnv) {
           true,
         );
       if (new Set(allPaths).size !== allPaths.length)
-        return reply({ error: "Duplicate file paths", code: "COMMIT_DUPLICATE_PATH" }, true);
+        return reply(
+          { error: "Duplicate file paths", code: "COMMIT_DUPLICATE_PATH" },
+          true,
+        );
       if (
         allPaths.some(
           (path) =>
@@ -162,11 +165,24 @@ export function registerGit(server: McpServer, env: McpEnv) {
               ) || /[\\\x00-\x1f]/.test(path),
         )
       )
-        return reply({ error: "Invalid repository-relative file path", code: "COMMIT_INVALID_PATH" }, true);
-      const payloadBytes = new TextEncoder().encode(JSON.stringify(files)).length;
+        return reply(
+          {
+            error: "Invalid repository-relative file path",
+            code: "COMMIT_INVALID_PATH",
+          },
+          true,
+        );
+      const payloadBytes = new TextEncoder().encode(
+        JSON.stringify(files),
+      ).length;
       if (payloadBytes > 1048576)
         return reply(
-          { error: "Commit payload too large", code: "COMMIT_PAYLOAD_TOO_LARGE", payloadBytes, maxBytes: 1048576 },
+          {
+            error: "Commit payload too large",
+            code: "COMMIT_PAYLOAD_TOO_LARGE",
+            payloadBytes,
+            maxBytes: 1048576,
+          },
           true,
         );
       try {
