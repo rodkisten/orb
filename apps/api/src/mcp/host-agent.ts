@@ -89,6 +89,7 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
     "npm",
     "pnpm",
     "self-update",
+    "infisical-inspect",
   ]);
 
   server.registerTool(
