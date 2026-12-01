@@ -55,3 +55,7 @@ The unprivileged request helper records a local advisory marker only. It does no
 ## Host Agent request recipe
 
 The `runner-upgrade-request` recipe is restricted to the rodkisten/orb project. It records a per-job advisory JSON marker under the Host Agent state directory, without syncing the checkout, running privileged commands, or marking a build verified. The normal terminal notification reports request creation, not upgrade completion. Job success means awaiting administrator approval. No root process consumes these markers automatically. MCP schema and administrative correlation remain pending.
+
+## Workflow entry point
+
+The Host Agent workflow accepts `runner-upgrade-request` as a manual recipe. Do not dispatch until the Host Agent runtime has been updated. A successful workflow indicates request creation only. Unit tests cover project restriction and request persistence without a checkout. MCP exposure and actual administrative approval remain separate.
