@@ -1,3 +1,7 @@
+import { createReadStream } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { streamJobLogs } from "./sse.mjs";
 import { createServer } from "node:http";
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -11,6 +15,7 @@ export function createRunnerServer({
   token,
   info,
   fileIndex,
+  artifactRoot,
 }) {
   if (typeof token !== "string" || token.length < 32)
     throw new Error("Runner token must contain at least 32 characters");
@@ -72,13 +77,38 @@ export function createRunnerServer({
           return reply(202, { id: queue.enqueue(input) });
         }
         const match =
-          /^\/jobs\/([a-f0-9-]{36})(?:\/(logs|cancel|events))?$/.exec(
+          /^\/jobs\/([a-f0-9-]{36})(?:\/(logs|cancel|events|artifact|manifest))?$/.exec(
             url.pathname,
           );
         if (!match) return reply(404, { error: "Not found" });
         const [, id, action] = match;
         const job = queue.get(id);
         if (!job) return reply(404, { error: "Not found" });
+        if (req.method === "GET" && ["artifact", "manifest"].includes(action)) {
+          if (!artifactRoot || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id))
+            return reply(404, { error: "Not found" });
+          const directory = join(artifactRoot, id);
+          let manifest, file, metadata;
+          try {
+            manifest = JSON.parse(await readFile(join(directory, "manifest.json"), "utf8"));
+            file = join(directory, "artifact.tar");
+            metadata = await stat(file);
+            if (!metadata.isFile() || metadata.size !== manifest.bytes || manifest.jobId !== id)
+              throw new Error("Invalid artifact");
+          } catch {
+            return reply(404, { error: "Artifact unavailable" });
+          }
+          if (action === "manifest") return reply(200, manifest);
+          res.writeHead(200, {
+            "Content-Type": "application/octet-stream",
+            "Content-Disposition": 'attachment; filename="artifact.tar"',
+            "Content-Length": metadata.size,
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+          });
+          try { await pipeline(createReadStream(file), res); } catch { res.destroy(); }
+          return;
+        }
         if (req.method === "GET" && !action) {
           const { result, ...metadata } = job;
           const parsed = result ? JSON.parse(result) : null;
