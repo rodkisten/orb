@@ -14,15 +14,26 @@ function tmuxNotify(message, env) {
 }
 
 async function notifyPush(event, message, env) {
-  if (!env.ORB_NOTIFY_URL || !["succeeded", "failed", "canceled"].includes(event.status)) return false;
+  if (
+    !env.ORB_NOTIFY_URL ||
+    !["succeeded", "failed", "canceled"].includes(event.status)
+  )
+    return false;
   try {
     const url = new URL(env.ORB_NOTIFY_URL);
-    if (url.origin !== "https://push.getnotifyapp.com" || !url.pathname.startsWith("/notify-json/")) return false;
+    if (
+      url.origin !== "https://push.getnotifyapp.com" ||
+      !url.pathname.startsWith("/notify-json/")
+    )
+      return false;
     const response = await fetch(url, {
       method: "POST",
       redirect: "error",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: "🪐 Orb · " + event.project, text: message }),
+      body: JSON.stringify({
+        title: "🪐 Orb · " + event.project,
+        text: message,
+      }),
       signal: AbortSignal.timeout(5000),
     });
     return response.ok;
@@ -35,7 +46,11 @@ async function notifyPush(event, message, env) {
 const pushGroups = new Map();
 
 function queuePush(event, message, env) {
-  if (!env.ORB_NOTIFY_URL || !["succeeded", "failed", "canceled"].includes(event.status)) return;
+  if (
+    !env.ORB_NOTIFY_URL ||
+    !["succeeded", "failed", "canceled"].includes(event.status)
+  )
+    return;
   const key = event.project;
   const existing = pushGroups.get(key);
   if (existing) {
@@ -47,7 +62,9 @@ function queuePush(event, message, env) {
   pushGroups.set(key, group);
   setTimeout(() => {
     pushGroups.delete(key);
-    const summary = group.messages.join("\n") + (group.omitted ? "\n+" + group.omitted + " events" : "");
+    const summary =
+      group.messages.join("\n") +
+      (group.omitted ? "\n+" + group.omitted + " events" : "");
     void notifyPush(event, summary, env).catch(() => {});
   }, 5000);
 }
@@ -56,10 +73,13 @@ let journalQueue = Promise.resolve();
 
 function appendNotification(file, line) {
   const operation = journalQueue.then(async () => {
-    const size = await stat(file).then(s => s.size, error => {
-      if (error.code === "ENOENT") return 0;
-      throw error;
-    });
+    const size = await stat(file).then(
+      (s) => s.size,
+      (error) => {
+        if (error.code === "ENOENT") return 0;
+        throw error;
+      },
+    );
     if (size + Buffer.byteLength(line) > 10 * 1024 * 1024) {
       await rename(file, file + ".previous");
     }
@@ -73,8 +93,11 @@ const recentEvents = new Map();
 
 export async function notifyTerminal(stateDirectory, event, env = process.env) {
   const now = Date.now();
-  for (const [key, time] of recentEvents) if (now - time > 60000) recentEvents.delete(key);
-  const key = event.jobId ? JSON.stringify([stateDirectory, event.jobId, event.status]) : null;
+  for (const [key, time] of recentEvents)
+    if (now - time > 60000) recentEvents.delete(key);
+  const key = event.jobId
+    ? JSON.stringify([stateDirectory, event.jobId, event.status])
+    : null;
   if (key && recentEvents.has(key)) return { channel: "deduplicated" };
   if (key) recentEvents.set(key, now);
   const message =
@@ -90,7 +113,10 @@ export async function notifyTerminal(stateDirectory, event, env = process.env) {
   await mkdir(stateDirectory, { recursive: true, mode: 0o700 });
   const file = join(stateDirectory, "notifications.ndjson");
   try {
-    await appendNotification(file, JSON.stringify({ ...event, message, createdAt: Date.now() }) + "\n");
+    await appendNotification(
+      file,
+      JSON.stringify({ ...event, message, createdAt: Date.now() }) + "\n",
+    );
   } catch (error) {
     if (key) recentEvents.delete(key);
     throw error;

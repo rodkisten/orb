@@ -8,11 +8,28 @@ import { notifyTerminal } from "../src/notifier.mjs";
 test("persists events and deduplicates repeated job states", async () => {
   const dir = await mkdtemp(join(tmpdir(), "orb-notify-"));
   try {
-    const event = { jobId: "test-job", project: "orb", recipe: "test", status: "started" };
+    const event = {
+      jobId: "test-job",
+      project: "orb",
+      recipe: "test",
+      status: "started",
+    };
     await notifyTerminal(dir, event, { PATH: "/nonexistent" });
     await notifyTerminal(dir, event, { PATH: "/nonexistent" });
-    await notifyTerminal(dir, { ...event, status: "succeeded" }, { PATH: "/nonexistent" });
-    const rows = (await readFile(join(dir, "notifications.ndjson"), "utf8")).trim().split("\n").map(JSON.parse);
-    assert.deepEqual(rows.map(row => row.status), ["started", "succeeded"]);
-  } finally { await rm(dir, { recursive: true, force: true }); }
+    await notifyTerminal(
+      dir,
+      { ...event, status: "succeeded" },
+      { PATH: "/nonexistent" },
+    );
+    const rows = (await readFile(join(dir, "notifications.ndjson"), "utf8"))
+      .trim()
+      .split("\n")
+      .map(JSON.parse);
+    assert.deepEqual(
+      rows.map((row) => row.status),
+      ["started", "succeeded"],
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
