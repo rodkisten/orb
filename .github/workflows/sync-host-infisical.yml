@@ -1,4 +1,4 @@
-name: 🔐 ORB · Sync Host Infisical Identity
+name: 🔐 ORB · Sync Host Infisical Credentials
 
 on:
   workflow_dispatch:
@@ -7,31 +7,36 @@ permissions:
   contents: read
 
 concurrency:
-  group: orb-host-infisical-identity
+  group: orb-host-infisical-credentials
   cancel-in-progress: false
 
 jobs:
   copy-to-production:
-    name: 🔑 Copy Machine Identity into production
+    name: 🔑 Validate and copy Infisical credentials
     runs-on: ubuntu-latest
     environment: infisical-bootstrap
     timeout-minutes: 8
     steps:
-      - name: Read Orbot credentials and create installation token
+      - name: Validate Infisical access and prepare Orbot token
         id: auth
         shell: bash
         env:
           INFISICAL_CLIENT_ID: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
           INFISICAL_CLIENT_SECRET: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
+          INFISICAL_TOKEN: ${{ secrets.ORB_INFISICAL_TOKEN }}
           INFISICAL_ACCESS_ID: ${{ secrets.ORB_INFISICAL_ACCESS_ID }}
           INFISICAL_ACCESS_SECRET: ${{ secrets.ORB_INFISICAL_ACCESS_SECRET }}
           INFISICAL_URL: ${{ vars.ORB_INFISICAL_URL }}
           INFISICAL_PROJECT_ID: ${{ vars.ORB_INFISICAL_PROJECT_ID }}
         run: |
+          # Falha imediatamente em erro, variável ausente ou pipeline quebrado.
           set -euo pipefail
+
+          # Arquivos temporários podem conter tokens, portanto começam privados.
           umask 077
 
-          for key in             INFISICAL_CLIENT_ID             INFISICAL_CLIENT_SECRET             INFISICAL_ACCESS_ID             INFISICAL_ACCESS_SECRET             INFISICAL_URL             INFISICAL_PROJECT_ID
+          # Access, URL e projeto são obrigatórios em qualquer modo de auth.
+          for key in             INFISICAL_ACCESS_ID             INFISICAL_ACCESS_SECRET             INFISICAL_URL             INFISICAL_PROJECT_ID
           do
             [[ -n "${!key:-}" ]] || {
               echo "::error::Missing $key"
@@ -39,25 +44,52 @@ jobs:
             }
           done
 
+          # O bootstrap remoto deve passar pelo hostname protegido por Access.
           [[ "${INFISICAL_URL%/}" == "https://secrets-kvm.migos.club" ]] || {
             echo "::error::Unexpected Infisical URL"
             exit 1
           }
 
+          # Guarda todas as respostas sensíveis em diretório efêmero.
           tmp=$(mktemp -d)
           echo "tmp=$tmp" >> "$GITHUB_OUTPUT"
 
-          status=$(jq -n             '{clientId:env.INFISICAL_CLIENT_ID,clientSecret:env.INFISICAL_CLIENT_SECRET}' |
-            curl -sS --max-time 20               -o "$tmp/auth.json"               -w '%{http_code}'               -H "CF-Access-Client-Id: $INFISICAL_ACCESS_ID"               -H "CF-Access-Client-Secret: $INFISICAL_ACCESS_SECRET"               -H 'Content-Type: application/json'               --data-binary @-               "${INFISICAL_URL%/}/api/v1/auth/universal-auth/login")
+          infisical_token=""
+          auth_mode=""
 
-          [[ "$status" == 200 ]] || {
-            echo "::error::Infisical authentication HTTP $status"
+          # Tenta Universal Auth quando o par completo existe.
+          if [[ -n "${INFISICAL_CLIENT_ID:-}" && -n "${INFISICAL_CLIENT_SECRET:-}" ]]; then
+            status=$(jq -n               '{clientId:env.INFISICAL_CLIENT_ID,clientSecret:env.INFISICAL_CLIENT_SECRET}' |
+              curl -sS --max-time 20                 -o "$tmp/auth.json"                 -w '%{http_code}'                 -H "CF-Access-Client-Id: $INFISICAL_ACCESS_ID"                 -H "CF-Access-Client-Secret: $INFISICAL_ACCESS_SECRET"                 -H 'Content-Type: application/json'                 --data-binary @-                 "${INFISICAL_URL%/}/api/v1/auth/universal-auth/login")
+
+            if [[ "$status" == 200 ]]; then
+              infisical_token=$(jq -er '.accessToken' "$tmp/auth.json")
+              auth_mode="universal-auth"
+            elif [[ -n "${INFISICAL_TOKEN:-}" ]]; then
+              # Credenciais antigas podem expirar. O token compatível é o fallback.
+              echo "Universal Auth HTTP $status; using token fallback"
+            else
+              echo "::error::Infisical authentication HTTP $status"
+              exit 1
+            fi
+          fi
+
+          # Usa o token persistido quando Universal Auth não foi selecionado.
+          if [[ -z "$infisical_token" && -n "${INFISICAL_TOKEN:-}" ]]; then
+            infisical_token="$INFISICAL_TOKEN"
+            auth_mode="token"
+          fi
+
+          [[ -n "$infisical_token" && -n "$auth_mode" ]] || {
+            echo "::error::No usable Infisical authentication configured"
             exit 1
           }
 
-          infisical_token=$(jq -er '.accessToken' "$tmp/auth.json")
+          # Evita que GitHub Actions revele o token em qualquer comando subsequente.
           echo "::add-mask::$infisical_token"
+          echo "auth_mode=$auth_mode" >> "$GITHUB_OUTPUT"
 
+          # Prova que a credencial escolhida realmente lê prod/orb.
           status=$(curl -sS --max-time 20             -o "$tmp/secrets.json"             -w '%{http_code}'             --get             -H "CF-Access-Client-Id: $INFISICAL_ACCESS_ID"             -H "CF-Access-Client-Secret: $INFISICAL_ACCESS_SECRET"             -H "Authorization: Bearer $infisical_token"             --data-urlencode "workspaceId=$INFISICAL_PROJECT_ID"             --data-urlencode 'environment=prod'             --data-urlencode 'include_imports=false'             --data-urlencode 'secretPath=/orb'             "${INFISICAL_URL%/}/api/v3/secrets/raw")
 
           [[ "$status" == 200 ]] || {
@@ -65,6 +97,7 @@ jobs:
             exit 1
           }
 
+          # Extrai apenas o trio do Orbot necessário para gravar secrets no GitHub.
           jq -er             '.secrets[] | select(.secretKey=="ORB_GITHUB_APP_ID") | .secretValue'             "$tmp/secrets.json" > "$tmp/app-id"
           jq -er             '.secrets[] | select(.secretKey=="ORB_GITHUB_APP_INSTALLATION_ID") | .secretValue'             "$tmp/secrets.json" > "$tmp/installation-id"
           jq -er             '.secrets[] | select(.secretKey=="ORB_GITHUB_APP_PRIVATE_KEY") | .secretValue'             "$tmp/secrets.json" > "$tmp/private.pem"
@@ -72,6 +105,8 @@ jobs:
           app_id=$(tr -d '\r\n' < "$tmp/app-id")
           installation_id=$(tr -d '\r\n' < "$tmp/installation-id")
 
+          # Gera um installation token curto do mesmo App/installation antes de
+          # qualquer mutação em Actions secrets.
           APP_ID="$app_id"           INSTALLATION_ID="$installation_id"           PRIVATE_KEY_FILE="$tmp/private.pem"           node --input-type=module > "$tmp/github-token" <<'NODE'
           import { createSign } from "node:crypto";
           import { readFileSync } from "node:fs";
@@ -140,13 +175,22 @@ jobs:
           github_token=$(cat "$tmp/github-token")
           echo "::add-mask::$github_token"
 
-          printf '%s' "$INFISICAL_CLIENT_ID" |
-            GH_TOKEN="$github_token" gh secret set               ORB_INFISICAL_CLIENT_ID               --repo rodkisten/orb               --env production
+          # Copia somente o modo que acabou de ser validado.
+          if [[ "$auth_mode" == "token" ]]; then
+            printf '%s' "$INFISICAL_TOKEN" |
+              GH_TOKEN="$github_token" gh secret set                 ORB_INFISICAL_TOKEN                 --repo rodkisten/orb                 --env production
+          else
+            printf '%s' "$INFISICAL_CLIENT_ID" |
+              GH_TOKEN="$github_token" gh secret set                 ORB_INFISICAL_CLIENT_ID                 --repo rodkisten/orb                 --env production
 
-          printf '%s' "$INFISICAL_CLIENT_SECRET" |
-            GH_TOKEN="$github_token" gh secret set               ORB_INFISICAL_CLIENT_SECRET               --repo rodkisten/orb               --env production
+            printf '%s' "$INFISICAL_CLIENT_SECRET" |
+              GH_TOKEN="$github_token" gh secret set                 ORB_INFISICAL_CLIENT_SECRET                 --repo rodkisten/orb                 --env production
 
-          echo "✓ Machine Identity copied to production without exposing values"
+            # Universal Auth volta a ser preferido removendo token compatível antigo.
+            GH_TOKEN="$github_token" gh secret delete               ORB_INFISICAL_TOKEN               --repo rodkisten/orb               --env production 2>/dev/null || true
+          fi
+
+          echo "✓ Infisical $auth_mode copied to production without exposing values"
 
       - name: Remove transient files
         if: always()
@@ -154,6 +198,7 @@ jobs:
         env:
           TMP: ${{ steps.auth.outputs.tmp }}
         run: |
+          # Remove respostas, PEM e tokens efêmeros mesmo após falha.
           [[ -z "${TMP:-}" ]] || rm -rf -- "$TMP"
 
   provision-host:
@@ -163,7 +208,7 @@ jobs:
     environment: production
     timeout-minutes: 8
     steps:
-      - name: Validate production inputs
+      - name: Provision validated Infisical credentials
         shell: bash
         env:
           HOST_URL: ${{ vars.ORB_HOST_AGENT_URL }}
@@ -172,43 +217,47 @@ jobs:
           ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           CLIENT_ID: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
+          INFISICAL_TOKEN: ${{ secrets.ORB_INFISICAL_TOKEN }}
         run: |
+          # O job falha se qualquer comando usado para provisionar falhar.
           set -euo pipefail
-          for key in             HOST_URL             HOST_TOKEN             ACCESS_ID             ACCESS_SECRET             CLIENT_ID             CLIENT_SECRET
-          do
+          umask 077
+
+          # O canal Host Agent + Access é obrigatório em qualquer modo.
+          for key in HOST_URL HOST_TOKEN ACCESS_ID ACCESS_SECRET; do
             [[ -n "${!key:-}" ]] || {
               echo "::error::Missing $key"
               exit 1
             }
           done
 
-      - name: Provision validated Machine Identity
-        shell: bash
-        env:
-          HOST_URL: ${{ vars.ORB_HOST_AGENT_URL }}
-          HOST_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
-          ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-          ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-          CLIENT_ID: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
-          CLIENT_SECRET: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
-        run: |
-          set -euo pipefail
-          umask 077
           body=$(mktemp)
           trap 'rm -f "$body"' EXIT
 
-          jq -n             --arg clientId "$CLIENT_ID"             --arg clientSecret "$CLIENT_SECRET"             '{clientId:$clientId,clientSecret:$clientSecret}' > "$body"
+          # Token tem precedência quando existe, pois é o fallback recuperado da VPS.
+          if [[ -n "${INFISICAL_TOKEN:-}" ]]; then
+            mode="token"
+            jq -n               --arg token "$INFISICAL_TOKEN"               '{token:$token}' > "$body"
+          elif [[ -n "${CLIENT_ID:-}" && -n "${CLIENT_SECRET:-}" ]]; then
+            mode="universal-auth"
+            jq -n               --arg clientId "$CLIENT_ID"               --arg clientSecret "$CLIENT_SECRET"               '{clientId:$clientId,clientSecret:$clientSecret}' > "$body"
+          else
+            echo "::error::No Infisical credentials available in production"
+            exit 1
+          fi
 
+          # O Host Agent valida o credential mode no loopback antes de persistir.
           response=$(curl --fail-with-body --silent --show-error             -H "CF-Access-Client-Id: $ACCESS_ID"             -H "CF-Access-Client-Secret: $ACCESS_SECRET"             -H "Authorization: Bearer $HOST_TOKEN"             -H "Content-Type: application/json"             --data-binary @"$body"             "$HOST_URL/admin/infisical-machine-identity")
 
-          jq -e '
-            .configured == true and
-            .localLogin == "succeeded" and
-            .canReadOrbSecrets == true and
-            .apiUrl == "http://127.0.0.1:8093"
-          ' <<< "$response" >/dev/null
+          jq -e             --arg mode "$mode"             '
+              .configured == true and
+              .authMode == $mode and
+              .localLogin == "succeeded" and
+              .canReadOrbSecrets == true and
+              .apiUrl == "http://127.0.0.1:8093"
+            ' <<< "$response" >/dev/null
 
-          echo "✓ Host Agent accepted the Machine Identity"
+          echo "✓ Host Agent accepted Infisical $mode"
 
       - name: Verify Host Agent runtime state
         shell: bash
@@ -218,6 +267,7 @@ jobs:
           ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
+          # Confirma o estado já publicado pelo runtime, sem ler valores secretos.
           set -euo pipefail
 
           for attempt in $(seq 1 12); do
@@ -225,15 +275,17 @@ jobs:
 
             if jq -e '
               .infisical.machineIdentity.configured == true and
+              (.infisical.machineIdentity.authMode == "token" or
+               .infisical.machineIdentity.authMode == "universal-auth") and
               .infisical.machineIdentity.localLogin == "succeeded" and
               .infisical.machineIdentity.canReadOrbSecrets == true
             ' <<< "$info" >/dev/null; then
-              echo "✓ Host Agent Machine Identity is healthy"
+              echo "✓ Host Agent Infisical credentials are healthy"
               exit 0
             fi
 
             sleep 1
           done
 
-          echo "::error::Host Agent did not report a healthy Machine Identity"
+          echo "::error::Host Agent did not report healthy Infisical credentials"
           exit 1
