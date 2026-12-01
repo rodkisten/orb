@@ -117,3 +117,15 @@ test("granular recipes select one operation", () => {
     assert.equal(plan.steps.length, 1, recipe);
   }
 });
+
+
+test("infisical inspection exposes topology but never container secrets", () => {
+  const plan = createPlan(nodeContext, "infisical-inspect");
+  assert.equal(plan.producesBuild, false);
+  assert.equal(plan.steps.length, 1);
+  const command = plan.steps[0].argv.join(" ");
+  assert.match(command, /rod-infisical/);
+  assert.match(command, /PortBindings/);
+  assert.match(command, /compose\.project\.config_files/);
+  assert.doesNotMatch(command, /Config\.Env|printenv|docker exec/);
+});
