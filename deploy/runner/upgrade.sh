@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 [[ $EUID == 0 ]] || { echo "Run with sudo" >&2; exit 1; }
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -11,7 +11,12 @@ was_active=false
 desired_running=false
 
 cleanup() {
-  rm -rf "$backup"
+  local status=$?
+  if (( status == 0 )); then
+    rm -rf "$backup"
+  else
+    echo "Recovery backup retained: $backup" >&2
+  fi
 }
 trap cleanup EXIT
 
@@ -25,6 +30,7 @@ fi
 echo "━━━ RUNNER TESTS ━━━"
 "$node" --test "$root"/packages/runner-core/tests/*.test.mjs
 
+test -f "$root/packages/runner-core/src/main.mjs"
 echo "━━━ SNAPSHOT ━━━"
 if [[ -d /opt/orb/packages/runner-core/src ]]; then
   cp -a /opt/orb/packages/runner-core/src "$backup/src"
@@ -40,6 +46,8 @@ if [[ -f /opt/orb/RELEASE_SHA ]]; then
 fi
 
 rollback() {
+  local status=$?
+  trap - ERR
   echo "Upgrade failed; rolling back" >&2
   systemctl stop orb-runner 2>/dev/null || true
   if [[ -d "$backup/src" ]]; then
@@ -59,8 +67,9 @@ rollback() {
   fi
   systemctl daemon-reload
   if [[ "$desired_running" == true ]]; then
-    systemctl start orb-runner || true
+    systemctl start orb-runner
   fi
+  exit "$status"
 }
 trap rollback ERR
 
