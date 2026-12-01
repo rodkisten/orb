@@ -233,3 +233,26 @@ Isso confirma que a restauração dos sete headers corrompidos em `deploy.yml` c
 O Host Agent foi atualizado pelo job `a17860b2-5342-4c89-a9da-596a1340b21a` e reportou runtime `21b44d62054cc5ea251b37aad0e29b64c3259f5e` com self-update `healthy`.
 
 A única etapa ainda dependente de acesso root local é a recuperação da Machine Identity a partir de `/etc/orb-mcp.env`. Nenhuma ferramenta remota do Host Agent pode ler esse arquivo por desenho de privilégio; o serviço usa `NoNewPrivileges=true`.
+
+
+## Correção do recovery após ausência de INFISICAL_CLIENT_ID
+
+A execução do recovery revelou que `/etc/orb-mcp.env` não contém necessariamente `INFISICAL_CLIENT_ID` e `INFISICAL_CLIENT_SECRET`. O runtime VPS já aceitava `INFISICAL_TOKEN` como modo de compatibilidade, mas o primeiro recovery assumia incorretamente que Universal Auth sempre estaria presente.
+
+A correção tornou os dois modos explícitos:
+
+- `universal-auth`: usa `INFISICAL_CLIENT_ID` + `INFISICAL_CLIENT_SECRET`;
+- `token`: usa `INFISICAL_TOKEN`.
+
+O recovery tenta Universal Auth quando o par completo existe. Se ele falhar e um token estiver disponível, cai automaticamente para `INFISICAL_TOKEN`. Em qualquer modo, exige leitura real de `prod/orb` antes de alterar o Host Agent.
+
+O Host Agent agora publica `machineIdentity.authMode` com `universal-auth`, `token` ou `none`. A nomenclatura histórica `machineIdentity` foi preservada por compatibilidade, embora o objeto passe a representar credenciais Infisical em geral.
+
+O endpoint genérico é `POST /admin/infisical-credentials`. O endpoint antigo `/admin/infisical-machine-identity` continua aceito como alias de compatibilidade.
+
+O workflow `sync-host-infisical.yml` também suporta `ORB_INFISICAL_TOKEN`. Quando Universal Auth estiver vencido e o token existir, ele valida o token, copia o mesmo modo para `production` e provisiona o Host Agent sem expor valores.
+
+Validação antes do deploy:
+
+- Host Agent `bash-check`: success, job `84042956-d3bd-4f05-a526-4eb1c660bd25`;
+- Host Agent `node-test`: success, job `2a762db3-c0de-4808-a4c9-27ddaeb2dc3c`.
