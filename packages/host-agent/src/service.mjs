@@ -9,94 +9,9 @@ import { createHostWorker } from "./worker.mjs";
 import { createHostServer } from "./http.mjs";
 import { resolveToolchainPath } from "./toolchain-path.mjs";
 import { persistInfisicalCredentials } from "./infisical-provision.mjs";
+import { probeInfisicalCredentials } from "./infisical-probe.mjs";
 
 const execFileAsync = promisify(execFile);
-
-async function probeInfisicalMachineIdentity(env, localApiUrl) {
-  const universalAuth = Boolean(
-    env.INFISICAL_CLIENT_ID && env.INFISICAL_CLIENT_SECRET,
-  );
-  const tokenAuth = Boolean(env.INFISICAL_TOKEN);
-  const configured = universalAuth || tokenAuth;
-  const authMode = tokenAuth
-    ? "token"
-    : universalAuth
-      ? "universal-auth"
-      : "none";
-
-  if (!configured || !localApiUrl)
-    return {
-      configured,
-      authMode,
-      localLogin: configured ? "local_api_unavailable" : "missing_credentials",
-      canReadOrbSecrets: false,
-    };
-
-  const localEnv = {
-    ...env,
-    INFISICAL_DOMAIN: localApiUrl,
-    INFISICAL_API_URL: localApiUrl,
-  };
-
-  try {
-    let token = env.INFISICAL_TOKEN;
-
-    if (!token) {
-      const { stdout } = await execFileAsync(
-        "infisical",
-        [
-          "login",
-          "--method=universal-auth",
-          "--client-id",
-          env.INFISICAL_CLIENT_ID,
-          "--client-secret",
-          env.INFISICAL_CLIENT_SECRET,
-          "--silent",
-          "--plain",
-        ],
-        { env: localEnv, timeout: 5000, maxBuffer: 16 * 1024 },
-      );
-      token = stdout.trim();
-    }
-
-    if (!token)
-      return {
-        configured: true,
-        authMode,
-        localLogin: "empty_token",
-        canReadOrbSecrets: false,
-      };
-
-    const secretEnv = { ...localEnv, INFISICAL_TOKEN: token };
-    const result = await execFileAsync(
-      "infisical",
-      [
-        "secrets",
-        "get",
-        "--projectId=29b995b4-85d7-4afc-9913-6480500f9a5a",
-        "--env=prod",
-        "--path=/orb",
-        "ORB_GITHUB_APP_ID",
-        "--plain",
-      ],
-      { env: secretEnv, timeout: 5000, maxBuffer: 16 * 1024 },
-    );
-
-    return {
-      configured: true,
-      authMode,
-      localLogin: "succeeded",
-      canReadOrbSecrets: Boolean(result.stdout.trim()),
-    };
-  } catch {
-    return {
-      configured: true,
-      authMode,
-      localLogin: "failed",
-      canReadOrbSecrets: false,
-    };
-  }
-}
 
 async function inspectInfisicalContainer() {
   const inspect = async (format) => {
@@ -179,7 +94,7 @@ export async function startHostService(env = process.env) {
   const projects = await loadProjects(config.projects, config.root);
   const toolchainPath = await resolveToolchainPath(config.path);
   const infisical = await inspectInfisicalContainer();
-  infisical.machineIdentity = await probeInfisicalMachineIdentity(
+  infisical.machineIdentity = await probeInfisicalCredentials(
     env,
     infisical.localApiUrl,
   );
@@ -266,7 +181,7 @@ export async function startHostService(env = process.env) {
       candidate.INFISICAL_CLIENT_SECRET = clientSecret;
     }
 
-    const probe = await probeInfisicalMachineIdentity(candidate, localApiUrl);
+    const probe = await probeInfisicalCredentials(candidate, localApiUrl);
     if (probe.localLogin !== "succeeded" || probe.canReadOrbSecrets !== true)
       throw new Error("Infisical credential validation failed");
 
