@@ -49,7 +49,7 @@ export async function startService(env = process.env) {
   const config = readConfig(env);
   const releaseSha = (
     env.ORB_RUNNER_RELEASE_SHA ??
-    (await readFile("/opt/orb/RELEASE_SHA", "utf8"))
+    (await readFile(new URL("../../../RELEASE_SHA", import.meta.url), "utf8"))
   ).trim();
   if (!/^[a-f0-9]{40}$/.test(releaseSha))
     throw new Error("Invalid runner release identity");
