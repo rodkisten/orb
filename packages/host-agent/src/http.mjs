@@ -184,6 +184,7 @@ export function createHostServer({
           const result = await provisionInfisical({
             clientId: input?.clientId,
             clientSecret: input?.clientSecret,
+            token: input?.token,
           });
           return reply(200, result);
         }
