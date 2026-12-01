@@ -36,3 +36,9 @@ test("unit is manual and invokes only the installed supervisor", () => {
   );
   assert.ok(!unit.includes("[Install]"));
 });
+
+test("installer does not start or enable the upgrade unit", () => {
+  const source = read("install-supervisor.sh");
+  assert.ok(source.includes("systemctl daemon-reload"));
+  assert.ok(!/systemctl\s+(start|enable|restart)\b/.test(source));
+});
