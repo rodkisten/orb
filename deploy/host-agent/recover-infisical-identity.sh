@@ -269,7 +269,26 @@ for _ in $(seq 1 20); do
 done
 
 if [[ $healthy -ne 1 ]]; then
-  printf 'Host Agent não validou a autenticação Infisical; fazendo rollback.\n' >&2
+  printf 'Host Agent não validou a autenticação Infisical. Diagnóstico sanitizado:\n' >&2
+
+  # Exibe somente metadados de autenticação. Nunca imprime token ou secret.
+  if [[ -n "$last_info" ]]; then
+    jq '{
+      runtimeSha,
+      infisical: {
+        localApiUrl: .infisical.localApiUrl,
+        localHealth: .infisical.localHealth,
+        machineIdentity: .infisical.machineIdentity
+      }
+    }' <<< "$last_info" >&2 || true
+  else
+    printf 'Nenhuma resposta /info foi obtida após o restart.\n' >&2
+  fi
+
+  # Mostra apenas o estado da unidade para distinguir crash de auth inválida.
+  user_systemctl status orb-host-agent --no-pager --lines=12 >&2 || true
+
+  printf 'Fazendo rollback da configuração anterior.\n' >&2
   rollback_host_env
   exit 1
 fi
