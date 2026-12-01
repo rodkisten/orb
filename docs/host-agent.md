@@ -124,7 +124,6 @@ The running Host Agent confirmed `rod-infisical:8080` is bound to `127.0.0.1:809
 
 The remaining Infisical item at this checkpoint is Machine Identity provisioning for the Host Agent itself. `/info` reported `machineIdentity.configured=false`; this does not block GitHub tools. See [the recovery runbook](runbooks/orbot-infisical-recovery-2026-12-01.md).
 
-
 ### Machine Identity provisioning endpoint
 
 The authenticated Host Agent API exposes `POST /admin/infisical-machine-identity` for the narrow purpose of installing the Infisical Universal Auth identity. The route uses the regular Host Agent Bearer token and remains behind the Cloudflare Access service-token policy.

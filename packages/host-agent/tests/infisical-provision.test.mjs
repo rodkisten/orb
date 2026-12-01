@@ -20,14 +20,8 @@ test("persists Infisical machine identity atomically without duplicating keys", 
   });
 
   const content = await readFile(envFile, "utf8");
-  assert.equal(
-    content.match(/^INFISICAL_CLIENT_ID=/gm)?.length,
-    1,
-  );
-  assert.equal(
-    content.match(/^INFISICAL_CLIENT_SECRET=/gm)?.length,
-    1,
-  );
+  assert.equal(content.match(/^INFISICAL_CLIENT_ID=/gm)?.length, 1);
+  assert.equal(content.match(/^INFISICAL_CLIENT_SECRET=/gm)?.length, 1);
   assert.match(content, /INFISICAL_API_URL=http:\/\/127\.0\.0\.1:8093/);
   assert.match(content, /INFISICAL_DOMAIN=http:\/\/127\.0\.0\.1:8093/);
   assert.match(content, /INFISICAL_CLIENT_ID=client-id-87654321/);

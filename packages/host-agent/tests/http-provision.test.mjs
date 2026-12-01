@@ -30,10 +30,7 @@ test("provisions machine identity only through authenticated host API", async ()
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const { port } = server.address();
-  const url =
-    "http://127.0.0.1:" +
-    port +
-    "/admin/infisical-machine-identity";
+  const url = "http://127.0.0.1:" + port + "/admin/infisical-machine-identity";
 
   try {
     const unauthorized = await fetch(url, {
@@ -85,9 +82,7 @@ test("does not expose secret values when provisioning fails", async () => {
 
   try {
     const response = await fetch(
-      "http://127.0.0.1:" +
-        port +
-        "/admin/infisical-machine-identity",
+      "http://127.0.0.1:" + port + "/admin/infisical-machine-identity",
       {
         method: "POST",
         headers: {

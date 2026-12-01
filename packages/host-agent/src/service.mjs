@@ -219,8 +219,7 @@ export async function startHostService(env = process.env) {
     pathEntries: toolchainPath.split(":"),
     infisical,
   };
-  const envFile =
-    env.ORB_HOST_ENV ?? "/home/rod/.config/orb-host-agent/env";
+  const envFile = env.ORB_HOST_ENV ?? "/home/rod/.config/orb-host-agent/env";
   const provisionInfisical = async ({ clientId, clientSecret }) => {
     const localApiUrl = info.infisical.localApiUrl;
     if (!localApiUrl || localApiUrl !== "http://127.0.0.1:8093")
@@ -235,10 +234,7 @@ export async function startHostService(env = process.env) {
     };
     delete candidate.INFISICAL_TOKEN;
     const probe = await probeInfisicalMachineIdentity(candidate, localApiUrl);
-    if (
-      probe.localLogin !== "succeeded" ||
-      probe.canReadOrbSecrets !== true
-    )
+    if (probe.localLogin !== "succeeded" || probe.canReadOrbSecrets !== true)
       throw new Error("Infisical machine identity validation failed");
 
     await persistInfisicalMachineIdentity(envFile, {

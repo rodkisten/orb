@@ -37,13 +37,11 @@ export async function persistInfisicalMachineIdentity(
     ["INFISICAL_CLIENT_SECRET", clientSecret],
   ]);
 
-  const kept = existing
-    .split(/\r?\n/)
-    .filter((line) => {
-      const index = line.indexOf("=");
-      if (index <= 0) return line.length > 0;
-      return !updates.has(line.slice(0, index));
-    });
+  const kept = existing.split(/\r?\n/).filter((line) => {
+    const index = line.indexOf("=");
+    if (index <= 0) return line.length > 0;
+    return !updates.has(line.slice(0, index));
+  });
 
   for (const [key, value] of updates) kept.push(key + "=" + value);
 

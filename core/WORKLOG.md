@@ -238,7 +238,6 @@ GitHub MCP failures were independent. Sanitized diagnostics showed the Worker au
 
 A failed temporary workflow confirmed that `ORB_INFISICAL_*` credentials are scoped to the `infisical-bootstrap` environment rather than `production`; the temporary workflow and trigger were removed. Remaining work: provision the Host Agent Machine Identity in its private user environment. Full incident notes: [Orbot / Infisical recovery runbook](../docs/runbooks/orbot-infisical-recovery-2026-12-01.md).
 
-
 ## 2026-12-01 — Machine Identity delivery and deploy guardrails
 
 Continuation of the Orbot/Infisical recovery:

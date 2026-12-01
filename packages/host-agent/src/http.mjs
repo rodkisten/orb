@@ -177,8 +177,7 @@ export function createHostServer({
           let size = 0;
           for await (const chunk of req) {
             size += chunk.length;
-            if (size > 8192)
-              return reply(413, { error: "Payload too large" });
+            if (size > 8192) return reply(413, { error: "Payload too large" });
             chunks.push(chunk);
           }
           const input = JSON.parse(Buffer.concat(chunks).toString("utf8"));

@@ -62,7 +62,6 @@ O mesmo incidente revelou uma mistura entre credenciais do GitHub App `ploocky` 
 
 Detalhes, evidências e comandos de recuperação: [runbook Orbot/Infisical](runbooks/orbot-infisical-recovery-2026-12-01.md).
 
-
 ## Sincronização automática com o Host Agent
 
 Depois que o Host Agent com o endpoint de provisionamento estiver publicado, execute:
