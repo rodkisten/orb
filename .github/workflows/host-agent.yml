@@ -20,6 +20,7 @@ on:
         type: choice
         options:
           - self-update
+          - runner-upgrade-request
           - update
           - verify
           - build
