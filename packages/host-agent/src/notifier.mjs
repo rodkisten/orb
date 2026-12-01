@@ -32,6 +32,26 @@ async function notifyPush(event, message, env) {
   }
 }
 
+const pushGroups = new Map();
+
+function queuePush(event, message, env) {
+  if (!env.ORB_NOTIFY_URL || !["succeeded", "failed", "canceled"].includes(event.status)) return;
+  const key = event.project;
+  const existing = pushGroups.get(key);
+  if (existing) {
+    if (existing.messages.length < 20) existing.messages.push(message);
+    else existing.omitted++;
+    return;
+  }
+  const group = { messages: [message], omitted: 0 };
+  pushGroups.set(key, group);
+  setTimeout(() => {
+    pushGroups.delete(key);
+    const summary = group.messages.join("\n") + (group.omitted ? "\n+" + group.omitted + " events" : "");
+    void notifyPush(event, summary, env).catch(() => {});
+  }, 5000);
+}
+
 export async function notifyTerminal(stateDirectory, event, env = process.env) {
   const message =
     "🪐 Orb · " +
@@ -52,6 +72,6 @@ export async function notifyTerminal(stateDirectory, event, env = process.env) {
   );
   // The journal is the primary delivery channel. Optional transports must not delay jobs.
   void tmuxNotify(message, env).catch(() => {});
-  void notifyPush(event, message, env).catch(() => {});
+  queuePush(event, message, env);
   return { channel: "shell" };
 }
