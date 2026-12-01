@@ -61,3 +61,16 @@ A investigação do conector confirmou que o container `rod-infisical` publica `
 O mesmo incidente revelou uma mistura entre credenciais do GitHub App `ploocky` e o Installation ID do Orbot. O GitHub do Orb foi recuperado após sincronizar o trio completo do Orbot no environment `production` e redeployar a API.
 
 Detalhes, evidências e comandos de recuperação: [runbook Orbot/Infisical](runbooks/orbot-infisical-recovery-2026-12-01.md).
+
+
+## Sincronização automática com o Host Agent
+
+Depois que o Host Agent com o endpoint de provisionamento estiver publicado, execute:
+
+```bash
+gh workflow run sync-host-infisical.yml --repo rodkisten/orb --ref main
+```
+
+O workflow não transporta os valores por outputs, artifacts ou logs. O job `infisical-bootstrap` lê os secrets em seu próprio escopo, usa o Orbot para gravar as duas credenciais de Machine Identity no environment `production`, e somente então o job `production` envia as credenciais ao Host Agent por Cloudflare Access + Bearer.
+
+O Host Agent valida Universal Auth e leitura real de `prod/orb` antes de persistir. Em caso de falha, o arquivo atual permanece inalterado.
