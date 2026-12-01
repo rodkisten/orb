@@ -6,7 +6,7 @@
   "scripts": {
     "generate": "openapi-ts",
     "typecheck": "tsc --noEmit",
-    "build": "pnpm run generate && pnpm run typecheck"
+    "build": "pnpm run typecheck"
   },
   "dependencies": {
     "@hey-api/client-fetch": "^0.13.0",
