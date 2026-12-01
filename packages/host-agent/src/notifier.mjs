@@ -69,7 +69,14 @@ function appendNotification(file, line) {
   return operation;
 }
 
+const recentEvents = new Map();
+
 export async function notifyTerminal(stateDirectory, event, env = process.env) {
+  const now = Date.now();
+  for (const [key, time] of recentEvents) if (now - time > 60000) recentEvents.delete(key);
+  const key = event.jobId ? JSON.stringify([stateDirectory, event.jobId, event.status]) : null;
+  if (key && recentEvents.has(key)) return { channel: "deduplicated" };
+  if (key) recentEvents.set(key, now);
   const message =
     "🪐 Orb · " +
     event.project +
@@ -82,7 +89,12 @@ export async function notifyTerminal(stateDirectory, event, env = process.env) {
       : "");
   await mkdir(stateDirectory, { recursive: true, mode: 0o700 });
   const file = join(stateDirectory, "notifications.ndjson");
-  await appendNotification(file, JSON.stringify({ ...event, message, createdAt: Date.now() }) + "\n");
+  try {
+    await appendNotification(file, JSON.stringify({ ...event, message, createdAt: Date.now() }) + "\n");
+  } catch (error) {
+    if (key) recentEvents.delete(key);
+    throw error;
+  }
   // The journal is the primary delivery channel. Optional transports must not delay jobs.
   void tmuxNotify(message, env).catch(() => {});
   queuePush(event, message, env);
