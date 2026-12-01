@@ -86,6 +86,7 @@ jobs:
           if [[ "$EVENT_NAME" == push ]]; then
             case "$MESSAGE" in
               *"[host:self-update]"*) recipe=self-update ;;
+              *"[host:infisical-inspect]"*) recipe=infisical-inspect ;;
               *"[host:update]"*) recipe=update ;;
               *"[host:verify]"*) recipe=verify ;;
               *"[host:typecheck]"*) recipe=typecheck ;;
