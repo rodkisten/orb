@@ -12,10 +12,10 @@ exec 9>/run/lock/orb-runner-supervisor.lock
 flock -n 9 || { echo "Another runner upgrade is active" >&2; exit 1; }
 
 # O administrador provisiona este helper em um caminho protegido por root.
- /usr/bin/bash /opt/orb-admin/bin/supervisor-preflight.sh
+/usr/bin/bash /opt/orb-admin/bin/supervisor-preflight.sh
 
 # Não faz fetch nem instala dependências como root: a release é preparada previamente.
-# Exige confirmação operacional de que a fila foi drenada antes da execução.
+# A admissão é controlada com a identidade do serviço, nunca como root.
 # Registra o resultado atomicamente em diretório administrativo.
 state=/opt/orb-admin/state
 [[ -d "$state" && ! -L "$state" && "$(stat -c %u "$state")" == 0 ]] || exit 1
@@ -26,10 +26,41 @@ record() {
   printf '%s %s %s\n' "$1" "$sha" "$(date -u +%FT%TZ)" > "$temp"
   mv -Tf "$temp" "$state/upgrade.status"
 }
+control() {
+  runuser -u orb-runner -- /opt/orb/runtime/bin/node /opt/orb/bin/orb-runner-admission.mjs "$1"
+}
+# Falha fechada em instalações legadas ou quando o banco não está acessível.
+record draining
+if ! control drain; then
+  record drain_unavailable
+  exit 1
+fi
+# Mantém o bloqueio em falhas inesperadas; o operador pode retomar explicitamente.
+deadline=$((SECONDS + 600))
+while true; do
+  if ! status=$(control status); then
+    record drain_failed
+    exit 1
+  fi
+  if printf '%s' "$status" | /opt/orb/runtime/bin/node -e 'const s=JSON.parse(require("node:fs").readFileSync(0,"utf8")); process.exit(s.draining===1 && s.queued===0 && s.running===0 ? 0 : 1)'; then
+    break
+  fi
+  if (( SECONDS >= deadline )); then
+    if control resume; then record drain_timeout; else record resume_failed; fi
+    exit 1
+  fi
+  sleep 2
+done
 record applying
 if /usr/bin/bash "$root/deploy/runner/upgrade.sh"; then
-  record completed
+  if control resume; then
+    record completed
+  else
+    record resume_failed
+    exit 1
+  fi
 else
+  # Não reabre a fila sem confirmação de recuperação do serviço.
   record failed
   exit 1
 fi
