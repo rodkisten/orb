@@ -83,13 +83,20 @@ test("request, approval and status are separate operations", () => {
 
 test("upgrade preserves compiler and intelligence and checks recovery", () => {
   const source = read("upgrade.sh");
-  assert.ok(source.includes("/opt/orb/node_modules/typescript /opt/orb/packages/file-intelligence"));
+  assert.ok(
+    source.includes(
+      "/opt/orb/node_modules/typescript /opt/orb/packages/file-intelligence",
+    ),
+  );
   assert.ok(source.includes("Recovery backup retained"));
   assert.ok(source.includes("Rollback health check failed"));
 });
 
 test("installer validates staged entrypoint before replacing source", () => {
   const source = read("install.sh");
-  assert.ok(source.indexOf('test -f "$stage/src/main.mjs"') < source.indexOf('mv /opt/orb/packages/runner-core/src'));
+  assert.ok(
+    source.indexOf('test -f "$stage/src/main.mjs"') <
+      source.indexOf("mv /opt/orb/packages/runner-core/src"),
+  );
   assert.ok(source.includes('node --check "$stage/src/main.mjs"'));
 });
