@@ -64,6 +64,7 @@ export async function startHostService(env = process.env) {
     worker,
     projects,
     token: config.token,
+    execToken: env.ORB_EXEC_TOKEN,
     info: {
       user: process.env.USER ?? "unknown",
       root: config.root,
