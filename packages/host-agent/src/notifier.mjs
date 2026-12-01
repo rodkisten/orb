@@ -24,7 +24,7 @@ export async function notifyTerminal(stateDirectory, event, env = process.env) {
     (event.durationMs
       ? " · " + (event.durationMs / 1000).toFixed(1) + "s"
       : "");
-  if (await tmuxNotify(message, env)) return { channel: "tmux" };
+  const tmuxDelivered = await tmuxNotify(message, env);
   await mkdir(stateDirectory, { recursive: true, mode: 0o700 });
   const file = join(stateDirectory, "notifications.ndjson");
   await appendFile(
@@ -32,5 +32,5 @@ export async function notifyTerminal(stateDirectory, event, env = process.env) {
     JSON.stringify({ ...event, message, createdAt: Date.now() }) + "\n",
     { mode: 0o600 },
   );
-  return { channel: "shell" };
+  return { channel: tmuxDelivered ? "tmux+shell" : "shell" };
 }
