@@ -39,3 +39,7 @@ The first supervisor contract CI passed (run 46538265367). From the independentl
 ## Admission gate
 
 The queue persists a drain flag in SQLite and atomically rejects new inserts while draining. Existing queued jobs remain claimable. Authenticated GET `/admission` reports queued/running counts and the flag; submissions during drain receive HTTP 503. No remote mutation endpoint is exposed. The administrative control path, bounded wait, resume and integration tests remain pending. Existing installations require upgrade before this feature is available.
+
+## Local admission controller
+
+`deploy/runner/admission-control.mjs` provides fixed-path drain/resume/status operations for the default SQLite database. Execute as the orb-runner service account, not root, to avoid privileged access to user-controlled database files. It requires the admission schema to already exist; legacy installations need a separately coordinated first upgrade. The controller is not yet wired into the supervisor. Custom data paths are not supported by this initial controller.
