@@ -1,0 +1,177 @@
+name: 🤖 ORB · Sync Orbot credentials
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/orbot-sync-trigger
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orb-orbot-credential-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: 🔐 Read and validate Orbot credentials from Infisical
+        id: credentials
+        shell: bash
+        env:
+          INFISICAL_CLIENT_ID: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
+          INFISICAL_ACCESS_ID: ${{ secrets.ORB_INFISICAL_ACCESS_ID }}
+          INFISICAL_ACCESS_SECRET: ${{ secrets.ORB_INFISICAL_ACCESS_SECRET }}
+          INFISICAL_URL: ${{ vars.ORB_INFISICAL_URL }}
+          INFISICAL_PROJECT_ID: ${{ vars.ORB_INFISICAL_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp=$(mktemp -d)
+          echo "tmp=$tmp" >> "$GITHUB_OUTPUT"
+
+          for key in INFISICAL_CLIENT_ID INFISICAL_CLIENT_SECRET INFISICAL_ACCESS_ID INFISICAL_ACCESS_SECRET INFISICAL_URL INFISICAL_PROJECT_ID; do
+            [[ -n "${!key:-}" ]] || { echo "::error::Missing $key"; exit 1; }
+          done
+          [[ "${INFISICAL_URL%/}" == "https://secrets-kvm.migos.club" ]]
+
+          status=$(jq -n '{clientId:env.INFISICAL_CLIENT_ID,clientSecret:env.INFISICAL_CLIENT_SECRET}' |
+            curl -sS --max-time 20 -o "$tmp/auth.json" -w '%{http_code}' \
+              -H "CF-Access-Client-Id: $INFISICAL_ACCESS_ID" \
+              -H "CF-Access-Client-Secret: $INFISICAL_ACCESS_SECRET" \
+              -H 'Content-Type: application/json' --data-binary @- \
+              "${INFISICAL_URL%/}/api/v1/auth/universal-auth/login")
+          [[ "$status" == 200 ]] || { echo "::error::Infisical auth HTTP $status"; exit 1; }
+
+          token=$(jq -er '.accessToken' "$tmp/auth.json")
+          status=$(curl -sS --max-time 20 -o "$tmp/secrets.json" -w '%{http_code}' --get \
+            -H "CF-Access-Client-Id: $INFISICAL_ACCESS_ID" \
+            -H "CF-Access-Client-Secret: $INFISICAL_ACCESS_SECRET" \
+            -H "Authorization: Bearer $token" \
+            --data-urlencode "workspaceId=$INFISICAL_PROJECT_ID" \
+            --data-urlencode 'environment=prod' \
+            --data-urlencode 'include_imports=false' \
+            --data-urlencode 'secretPath=/orb' \
+            "${INFISICAL_URL%/}/api/v3/secrets/raw")
+          [[ "$status" == 200 ]] || { echo "::error::Infisical read HTTP $status"; exit 1; }
+
+          jq -er '.secrets[] | select(.secretKey=="ORB_GITHUB_APP_ID") | .secretValue' "$tmp/secrets.json" > "$tmp/app-id"
+          jq -er '.secrets[] | select(.secretKey=="ORB_GITHUB_APP_INSTALLATION_ID") | .secretValue' "$tmp/secrets.json" > "$tmp/installation-id"
+          jq -er '.secrets[] | select(.secretKey=="ORB_GITHUB_APP_PRIVATE_KEY") | .secretValue' "$tmp/secrets.json" > "$tmp/private.pem"
+
+          app_id=$(tr -d '\r\n' < "$tmp/app-id")
+          installation_id=$(tr -d '\r\n' < "$tmp/installation-id")
+          [[ "$app_id" == "6007721" ]] || { echo "::error::Infisical does not contain the expected Orbot App ID"; exit 1; }
+          [[ "$installation_id" == "187843132" ]] || { echo "::error::Infisical does not contain the expected Orbot installation"; exit 1; }
+          openssl pkey -in "$tmp/private.pem" -noout >/dev/null 2>&1
+
+          APP_ID="$app_id" INSTALLATION_ID="$installation_id" PRIVATE_KEY_FILE="$tmp/private.pem" node --input-type=module <<'NODE'
+          import { createSign } from "node:crypto";
+          import { readFileSync } from "node:fs";
+
+          const appId = process.env.APP_ID;
+          const installationId = process.env.INSTALLATION_ID;
+          const pem = readFileSync(process.env.PRIVATE_KEY_FILE, "utf8");
+          const now = Math.floor(Date.now() / 1000);
+          const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+          const body = [
+            encode({ alg: "RS256", typ: "JWT" }),
+            encode({ iss: appId, iat: now - 60, exp: now + 540 }),
+          ].join(".");
+          const signature = createSign("RSA-SHA256").update(body).sign(pem, "base64url");
+          const jwt = body + "." + signature;
+          const headers = {
+            Authorization: "Bearer " + jwt,
+            Accept: "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "orb-orbot-sync",
+          };
+          const appResponse = await fetch("https://api.github.com/app", { headers });
+          if (!appResponse.ok) throw new Error("Orbot App validation HTTP " + appResponse.status);
+          const app = await appResponse.json();
+          if (String(app.id) !== appId) throw new Error("Orbot App ID does not match private key");
+
+          const installationResponse = await fetch(
+            "https://api.github.com/app/installations/" + installationId,
+            { headers },
+          );
+          if (!installationResponse.ok)
+            throw new Error("Orbot installation validation HTTP " + installationResponse.status);
+          const installation = await installationResponse.json();
+          if (installation.account?.login !== "rodkisten")
+            throw new Error("Orbot installation belongs to an unexpected account");
+          console.log("✓ Orbot identity verified for rodkisten");
+          NODE
+
+      - name: 🧭 Sync GitHub production environment
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.ORB_BOOTSTRAP_GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TMP: ${{ steps.credentials.outputs.tmp }}
+        run: |
+          set -euo pipefail
+          [[ -n "$GH_TOKEN" ]] || { echo "::error::ORB_BOOTSTRAP_GITHUB_TOKEN missing"; exit 1; }
+          app_id=$(tr -d '\r\n' < "$TMP/app-id")
+          installation_id=$(tr -d '\r\n' < "$TMP/installation-id")
+          gh variable set ORB_GITHUB_APP_ID --env production --body "$app_id"
+          gh variable set ORB_GITHUB_APP_INSTALLATION_ID --env production --body "$installation_id"
+          gh secret set ORB_GITHUB_APP_PRIVATE_KEY --env production < "$TMP/private.pem"
+          echo "✓ GitHub production now points to Orbot"
+
+      - name: 🚀 Deploy orb-api with the verified Orbot identity
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCESS_APP_ID: ${{ vars.CF_ACCESS_APP_ID }}
+          CF_ACCESS_AUD: ${{ vars.CF_ACCESS_AUD }}
+          CF_ACCESS_TEAM_DOMAIN: ${{ vars.CF_ACCESS_TEAM_DOMAIN }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          ORB_INGEST_TOKEN: ${{ secrets.ORB_INGEST_TOKEN }}
+          ORB_WEBHOOK_SECRET: ${{ secrets.ORB_WEBHOOK_SECRET }}
+          ORB_CI_READ_TOKEN: ${{ secrets.ORB_CI_READ_TOKEN }}
+          ORB_CI_REPOSITORIES: ${{ vars.ORB_CI_REPOSITORIES }}
+          ORB_COMMIT_AUTHOR_NAME: ${{ vars.ORB_COMMIT_AUTHOR_NAME }}
+          ORB_COMMIT_AUTHOR_EMAIL: ${{ vars.ORB_COMMIT_AUTHOR_EMAIL }}
+          ORB_COMMIT_COAUTHOR_EMAIL: ${{ vars.ORB_COMMIT_COAUTHOR_EMAIL }}
+          ORB_RUNNER_URL: ${{ vars.ORB_RUNNER_URL }}
+          ORB_RUNNER_TOKEN: ${{ secrets.ORB_RUNNER_TOKEN }}
+          ORB_RUNNER_ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ORB_RUNNER_ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          ORB_HOST_AGENT_URL: ${{ vars.ORB_HOST_AGENT_URL }}
+          ORB_HOST_AGENT_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
+          ORB_HOST_AGENT_ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ORB_HOST_AGENT_ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          ORB_DISPATCH_TOKEN: ${{ secrets.ORB_DISPATCH_TOKEN }}
+          ORB_BOOTSTRAP: "1"
+          GH_TOKEN: ${{ secrets.ORB_BOOTSTRAP_GITHUB_TOKEN }}
+          TMP: ${{ steps.credentials.outputs.tmp }}
+        run: |
+          set -euo pipefail
+          export ORB_GITHUB_APP_ID="$(tr -d '\r\n' < "$TMP/app-id")"
+          export ORB_GITHUB_APP_INSTALLATION_ID="$(tr -d '\r\n' < "$TMP/installation-id")"
+          export ORB_GITHUB_APP_PRIVATE_KEY="$(cat "$TMP/private.pem")"
+          node scripts/api-deploy.mjs
+
+      - name: 🧹 Remove transient credential files
+        if: always()
+        shell: bash
+        env:
+          TMP: ${{ steps.credentials.outputs.tmp }}
+        run: |
+          [[ -z "${TMP:-}" ]] || rm -rf -- "$TMP"
