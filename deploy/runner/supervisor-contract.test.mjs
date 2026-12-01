@@ -130,5 +130,5 @@ test("candidate is readable by the runner service before activation", () => {
   const source = read("prepare-release.sh");
   assert.ok(source.includes('chmod -R a+rX "$stage"'));
   assert.ok(source.includes('runuser -u orb-runner -- "$node" --check'));
-  assert.ok(source.includes('await import(process.argv[1])'));
+  assert.ok(source.includes("await import(process.argv[1])"));
 });
