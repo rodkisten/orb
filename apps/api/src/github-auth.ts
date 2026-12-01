@@ -19,7 +19,6 @@ export function githubToken(env: GitHubCredentials): Promise<string> {
   });
 }
 
-
 export function githubAppDiagnostics(env: GitHubCredentials) {
   return sharedGithubAppDiagnostics(env, {
     transport: {

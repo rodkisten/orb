@@ -253,7 +253,6 @@ async function requestGitHubToken(
   throw Error("GitHub credentials unavailable");
 }
 
-
 export type GitHubAppDiagnostics = {
   mode: "app" | "token" | "unconfigured";
   configuredAppId?: string;
