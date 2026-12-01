@@ -43,7 +43,6 @@ export async function notifyTerminal(stateDirectory, event, env = process.env) {
     (event.durationMs
       ? " · " + (event.durationMs / 1000).toFixed(1) + "s"
       : "");
-  const tmuxDelivered = await tmuxNotify(message, env);
   await mkdir(stateDirectory, { recursive: true, mode: 0o700 });
   const file = join(stateDirectory, "notifications.ndjson");
   await appendFile(
@@ -51,6 +50,8 @@ export async function notifyTerminal(stateDirectory, event, env = process.env) {
     JSON.stringify({ ...event, message, createdAt: Date.now() }) + "\n",
     { mode: 0o600 },
   );
-  const pushDelivered = await notifyPush(event, message, env);
-  return { channel: [tmuxDelivered && "tmux", "shell", pushDelivered && "push"].filter(Boolean).join("+") };
+  // The journal is the primary delivery channel. Optional transports must not delay jobs.
+  void tmuxNotify(message, env).catch(() => {});
+  void notifyPush(event, message, env).catch(() => {});
+  return { channel: "shell" };
 }
