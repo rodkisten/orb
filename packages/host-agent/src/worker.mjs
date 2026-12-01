@@ -24,6 +24,7 @@ export function createHostWorker({
           {
             project: projects.get(job.project),
             recipe: job.recipe,
+            mode: job.mode ?? "synced",
             jobId: job.id,
           },
           {
