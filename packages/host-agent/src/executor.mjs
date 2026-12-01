@@ -95,6 +95,22 @@ export async function executeHostJob(
   if (recipe === "self-update" && jobId) baseEnv.ORB_HOST_UPDATE_ID = jobId;
 
   try {
+    if (recipe === "runner-upgrade-request") {
+      if (project.repository !== "rodkisten/orb") throw new Error("Orb project required");
+      if (signal?.aborted) throw new Error("Command canceled");
+      const directory = join(stateDirectory, "runner-requests");
+      await mkdir(directory, { recursive: true, mode: 0o700 });
+      const id = String(jobId ?? "");
+      if (!/^[a-f0-9-]{36}$/.test(id)) throw new Error("Invalid request id");
+      const target = join(directory, id + ".json");
+      const temporary = target + ".tmp";
+      const request = { requestId: id, state: "awaiting_approval", requestedAt: new Date().toISOString() };
+      await writeFile(temporary, JSON.stringify(request) + "\n", { mode: 0o600 });
+      await rename(temporary, target);
+      onOutput?.("stdout", Buffer.from("Runner upgrade requested; administrator approval required\n"));
+      await notifyTerminal(stateDirectory, { project: project.name, recipe, status: "succeeded", durationMs: Date.now() - startedAt }, env).catch(() => {});
+      return { status: "succeeded", ...request, durationMs: Date.now() - startedAt };
+    }
     const runGit = (argv, capture = false) =>
       spawnCommand(argv, {
         cwd: project.directory,
