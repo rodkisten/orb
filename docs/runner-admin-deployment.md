@@ -59,3 +59,10 @@ The `runner-upgrade-request` recipe is restricted to the rodkisten/orb project. 
 ## Workflow entry point
 
 The Host Agent workflow accepts `runner-upgrade-request` as a manual recipe. Do not dispatch until the Host Agent runtime has been updated. A successful workflow indicates request creation only. Unit tests cover project restriction and request persistence without a checkout. MCP exposure and actual administrative approval remain separate.
+
+## Live Host Agent validation
+
+- Self-update workflow 46543749435 completed successfully.
+- Runner upgrade request workflow 46544168201 completed successfully on the VPS.
+- Terminal notification delivery has not been independently confirmed.
+- The isolated runner is not upgraded by this recipe. Administrative bootstrap and a live admission/identity check remain required. A legacy runner without admission support requires a coordinated initial maintenance window; do not bypass the drain gate automatically.
