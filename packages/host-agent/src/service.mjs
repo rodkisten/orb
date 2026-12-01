@@ -11,6 +11,73 @@ import { resolveToolchainPath } from "./toolchain-path.mjs";
 
 const execFileAsync = promisify(execFile);
 
+async function probeInfisicalMachineIdentity(env, localApiUrl) {
+  const configured = Boolean(
+    env.INFISICAL_CLIENT_ID && env.INFISICAL_CLIENT_SECRET,
+  );
+  if (!configured || !localApiUrl)
+    return {
+      configured,
+      localLogin: configured ? "local_api_unavailable" : "missing_credentials",
+      canReadOrbSecrets: false,
+    };
+
+  const localEnv = {
+    ...env,
+    INFISICAL_DOMAIN: localApiUrl,
+    INFISICAL_API_URL: localApiUrl,
+  };
+  try {
+    const { stdout } = await execFileAsync(
+      "infisical",
+      [
+        "login",
+        "--method=universal-auth",
+        "--client-id",
+        env.INFISICAL_CLIENT_ID,
+        "--client-secret",
+        env.INFISICAL_CLIENT_SECRET,
+        "--silent",
+        "--plain",
+      ],
+      { env: localEnv, timeout: 5000, maxBuffer: 16 * 1024 },
+    );
+    const token = stdout.trim();
+    if (!token)
+      return {
+        configured: true,
+        localLogin: "empty_token",
+        canReadOrbSecrets: false,
+      };
+
+    const secretEnv = { ...localEnv, INFISICAL_TOKEN: token };
+    const result = await execFileAsync(
+      "infisical",
+      [
+        "secrets",
+        "get",
+        "--projectId=29b995b4-85d7-4afc-9913-6480500f9a5a",
+        "--env=prod",
+        "--path=/orb",
+        "ORB_GITHUB_APP_ID",
+        "--plain",
+      ],
+      { env: secretEnv, timeout: 5000, maxBuffer: 16 * 1024 },
+    );
+    return {
+      configured: true,
+      localLogin: "succeeded",
+      canReadOrbSecrets: Boolean(result.stdout.trim()),
+    };
+  } catch {
+    return {
+      configured: true,
+      localLogin: "failed",
+      canReadOrbSecrets: false,
+    };
+  }
+}
+
 async function inspectInfisicalContainer() {
   const inspect = async (format) => {
     const { stdout } = await execFileAsync(
@@ -92,6 +159,10 @@ export async function startHostService(env = process.env) {
   const projects = await loadProjects(config.projects, config.root);
   const toolchainPath = await resolveToolchainPath(config.path);
   const infisical = await inspectInfisicalContainer();
+  infisical.machineIdentity = await probeInfisicalMachineIdentity(
+    env,
+    infisical.localApiUrl,
+  );
   await mkdir(config.data, { recursive: true, mode: 0o700 });
   const stateDirectory =
     env.ORB_HOST_STATE ?? "/home/rod/.local/state/orb-host-agent";
