@@ -14,7 +14,9 @@ The Host Agent is the trusted complement to the isolated Orb Runner. Runner rema
 
 ## Recipes
 
-`update`, `verify`, `build`, `typecheck`, `prettier`, `oxlint`, `oxfmt` (`oxformat` alias), `cargo`, `go`, `npm`, `pnpm`, `self-update`.
+`update`, `verify`, `build`, `typecheck`, `prettier`, `oxlint`, `oxfmt` (`oxformat` alias), `cargo`, `go`, `npm`, `pnpm`, `self-update`, `infisical-inspect`.
+
+`infisical-inspect` is restricted to the Orb project and reports only the `rod-infisical` image, state, port bindings, networks and Docker Compose location. It intentionally never reads container environment variables or executes a command inside the container.
 
 The generic `build` recipe verifies first and builds only after checks/tests pass.
 
@@ -42,7 +44,7 @@ The migration moves configuration into `~/.config/orb-host-agent`; legacy system
 
 The agent runs as a lingering systemd user service for rod, with NoNewPrivileges=true. Self-update does not invoke sudo. The initial root migration enables linger, migrates configuration and removes the old privileged helper.
 
-The user-owned helper schedules an independent transient systemd user unit. The supervisor acquires a lock, requires a clean main checkout, fetches origin/main and merges only with --ff-only. Divergent local history is not discarded by this supervisor (the generic project update recipe has a separate backup/reset policy).
+The user-owned helper schedules an independent transient systemd user service. The delay runs inside that service instead of using a transient timer, so the updater is already in a separate cgroup before restarting the Host Agent. The supervisor acquires a lock, requires a clean main checkout, fetches origin/main and merges only with --ff-only. Divergent local history is not discarded by this supervisor (the generic project update recipe has a separate backup/reset policy).
 
 Runtime releases live at ~/.local/share/orb-host-agent/runtime/<sha>. The supervisor publishes the runtime and atomically switches current, restarts the service and checks the authenticated info response for the expected runtimeSha. If verification fails it restores the previous symlink and restarts again. Legacy rollback targets may omit runtimeSha.
 
