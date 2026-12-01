@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLogger } from "./logger.mjs";
+import { validateGitHubAppCredentials } from "./github-app-preflight.mjs";
 
 const log = createLogger("ORB API DEPLOY");
 
@@ -536,6 +537,22 @@ async function deploy() {
       );
     }
   });
+
+  if (githubKeys.every((key) => process.env[key])) {
+    await log.step("Validate GitHub App identity", async (ctx) => {
+      const identity = await validateGitHubAppCredentials(process.env);
+      ctx.update(
+        "app=" +
+          identity.appSlug +
+          " · appId=" +
+          identity.appId +
+          " · installation=" +
+          identity.installationId +
+          " · account=" +
+          identity.account,
+      );
+    });
+  }
 
   await log.step("Validate commit identities", () => {
     const configured = identityKeys.filter((key) => process.env[key]);
