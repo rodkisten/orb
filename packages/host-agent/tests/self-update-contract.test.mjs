@@ -28,6 +28,8 @@ test("Host Agent self-update stays inside the rod user boundary", async () => {
   assert.match(executor, /argv: \["orb-host-agent-refresh"\]/);
   assert.doesNotMatch(updater, /\bsudo\b/);
   assert.match(updater, /systemd-run[\s\\]+--user/);
+  assert.match(updater, /--collect/);
+  assert.doesNotMatch(updater, /--on-active/);
   assert.match(unit, /EnvironmentFile=%h\/\.config\/orb-host-agent\/env/);
   assert.match(unit, /runtime\/current\/src\/main\.mjs/);
   assert.match(unit, /NoNewPrivileges=true/);
