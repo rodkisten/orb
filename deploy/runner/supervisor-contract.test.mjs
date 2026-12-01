@@ -116,6 +116,12 @@ test("atomic activation preserves previous unit and checks live identity", () =>
   assert.ok(source.includes('mv -Tf "$temp/current" "$current"'));
   assert.ok(source.includes('healthy "$sha"'));
   assert.ok(source.includes('swap "$previous"'));
-  assert.ok(read("supervisor.sh").includes("deploy/runner/activate-release.sh"));
-  assert.ok(read("orb-runner-atomic.service").includes("/opt/orb/runner-current/packages/runner-core/src/main.mjs"));
+  assert.ok(
+    read("supervisor.sh").includes("deploy/runner/activate-release.sh"),
+  );
+  assert.ok(
+    read("orb-runner-atomic.service").includes(
+      "/opt/orb/runner-current/packages/runner-core/src/main.mjs",
+    ),
+  );
 });
