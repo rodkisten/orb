@@ -31,7 +31,8 @@ export function containerArguments(plan, image, name) {
     "--tmpfs",
     "/tmp:rw,nosuid,nodev,size=128m",
     "--tmpfs",
-    "/scratch:rw,nosuid,nodev,size=512m,uid=10001,gid=10001",
+    // Task-local shims and compiled binaries must execute on this bounded tmpfs.
+    "/scratch:rw,exec,nosuid,nodev,size=512m,uid=10001,gid=10001",
     "--workdir",
     "/scratch",
     "--env",
