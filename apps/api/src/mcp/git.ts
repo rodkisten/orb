@@ -104,12 +104,12 @@ export function registerGit(server: McpServer, env: McpEnv) {
         name: identity.ORB_COMMIT_AUTHOR_NAME,
         email: identity.ORB_COMMIT_AUTHOR_EMAIL,
       };
-      const botEmail = identity.ORB_COMMIT_COAUTHOR_EMAIL;
+      const coauthorEmail = identity.ORB_COMMIT_COAUTHOR_EMAIL;
       if (
         !author.name ||
         !author.email ||
-        !botEmail ||
-        [author.name, author.email, botEmail].some((v) => /[\r\n<>]/.test(v))
+        !coauthorEmail ||
+        [author.name, author.email, coauthorEmail].some((v) => /[\r\n<>]/.test(v))
       )
         return reply(
           {
@@ -145,7 +145,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
           {
             error: "Commit attribution is managed by Orb",
             code: "COMMIT_ATTRIBUTION_MANAGED",
-            hint: "Remove Co-authored-by trailers from message; Orb adds the configured bot automatically.",
+            hint: "Remove Co-authored-by trailers from message; Orb adds the configured coauthor automatically.",
           },
           true,
         );
@@ -569,8 +569,8 @@ export function registerGit(server: McpServer, env: McpEnv) {
         const commit = await api<{ sha: string }>("/git/commits", "POST", {
           message:
             message.trimEnd() +
-            "\n\nCo-authored-by: ploocky[bot] <" +
-            botEmail +
+            "\n\nCo-authored-by: Rodolfo da Costa Clemente <" +
+            coauthorEmail +
             ">",
           tree: tree.sha,
           parents: [effectiveHeadSha],
@@ -828,12 +828,12 @@ export function registerGit(server: McpServer, env: McpEnv) {
         };
         const name = identity.ORB_COMMIT_AUTHOR_NAME,
           email = identity.ORB_COMMIT_AUTHOR_EMAIL,
-          bot = identity.ORB_COMMIT_COAUTHOR_EMAIL;
+          coauthorEmail = identity.ORB_COMMIT_COAUTHOR_EMAIL;
         if (
           !name ||
           !email ||
-          !bot ||
-          [name, email, bot].some((v) => /[\r\n<>]/.test(v))
+          !coauthorEmail ||
+          [name, email, coauthorEmail].some((v) => /[\r\n<>]/.test(v))
         )
           return reply(
             {
@@ -857,8 +857,8 @@ export function registerGit(server: McpServer, env: McpEnv) {
           message:
             "revert: " +
             targetSha +
-            "\n\nCo-authored-by: ploocky[bot] <" +
-            bot +
+            "\n\nCo-authored-by: Rodolfo da Costa Clemente <" +
+            coauthorEmail +
             ">",
         });
         const latest = await api<{ object: { sha: string } }>(ref);
