@@ -14,11 +14,12 @@ export function createHostServer({
   info,
   readUpdateStatus = async () => null,
   provisionInfisical = null,
+  provisionExecToken = null,
 }) {
   if (typeof token !== "string" || token.length < 32)
     throw new Error("Host agent token must contain at least 32 characters");
   const expected = digest("Bearer " + token);
-  const execExpected =
+  let execExpected =
     typeof execToken === "string" &&
     execToken.length >= 32 &&
     execToken !== token
@@ -167,6 +168,33 @@ export function createHostServer({
             selfUpdate: await readUpdateStatus(),
           });
         }
+        if (req.method === "POST" && url.pathname === "/admin/exec-token") {
+          if (typeof provisionExecToken !== "function")
+            return reply(503, { error: "Provisioning unavailable" });
+
+          const chunks = [];
+          let size = 0;
+          for await (const chunk of req) {
+            size += chunk.length;
+            if (size > 1024) return reply(413, { error: "Payload too large" });
+            chunks.push(chunk);
+          }
+
+          const input = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          const tokenValue = input?.token;
+
+          if (
+            typeof tokenValue !== "string" ||
+            !/^[a-f0-9]{64}$/.test(tokenValue) ||
+            tokenValue === token
+          )
+            return reply(400, { error: "Invalid exec token" });
+
+          const result = await provisionExecToken(tokenValue);
+          execExpected = digest("Bearer " + tokenValue);
+          return reply(200, result);
+        }
+
         if (
           req.method === "POST" &&
           [
