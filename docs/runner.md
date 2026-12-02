@@ -119,3 +119,16 @@ Execution remains `--network=none` and no GitHub token is present in `.git/confi
 The Node, Rust and Python base images all install `git` and `ca-certificates` explicitly. Administrative activation refreshes all three digest-pinned base images, verifies `git --version` inside each published digest and updates `ORB_RUNNER_BASE_IMAGE`, `ORB_RUNNER_NPM_IMAGE`, `ORB_RUNNER_RUST_IMAGE` and `ORB_RUNNER_PYTHON_IMAGE` atomically. Activation rollback restores the previous image bindings together with the previous runtime release.
 
 Validation before live activation completed on the VPS checkout at `f75cb52d47b0588fa357d152d0ac4e303d0c380c`: Node tests, typecheck and Bash checks all passed.
+
+
+### Activation retry after first all-profile image refresh failure
+
+The first live activation attempt for all-profile Git parity did not replace the running Runner. `orb-runner-upgrade.service` exited with failure and the live release remained `855a3aed4f92b94c45b267ae3bcb60f0ece10309`.
+
+Reviewing the new image refresh path found that it runs `resolve-images.sh` as the rootless `orb-runner` user while that script invokes `node` by command name. The trusted Node runtime lives at `/opt/orb/runtime/bin/node` and was not guaranteed to be present in the restricted refresh `PATH`.
+
+The refresh environment now explicitly uses:
+
+`/opt/orb/runtime/bin:/usr/sbin:/usr/bin:/sbin:/bin`
+
+This keeps image resolution on the trusted runtime and avoids depending on a system-wide Node installation. VPS validation after the fix passed `node-test`, `typecheck` and `bash-check` at `d5ad8d98efc573d5539edeb6c04cc870521d476f`.
