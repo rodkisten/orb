@@ -11,7 +11,8 @@ export class BrowserController {
   #busy = false;
 
   async create() {
-    if (this.#busy || this.#sessions.size) throw new Error("Session capacity reached");
+    if (this.#busy || this.#sessions.size)
+      throw new Error("Session capacity reached");
     this.#busy = true;
     let profile;
     let context;
@@ -26,71 +27,111 @@ export class BrowserController {
         viewport: { width: 1280, height: 720 },
         acceptDownloads: false,
       });
-      await context.route("**/*", route => route.abort());
+      await context.route("**/*", (route) => route.abort());
       const page = await context.newPage();
       page.setDefaultTimeout(5000);
       const id = randomUUID();
       const logs = [];
-      page.on("console", message => {
-        logs.push({ type: message.type(), text: message.text().slice(0, 2048) });
+      page.on("console", (message) => {
+        logs.push({
+          type: message.type(),
+          text: message.text().slice(0, 2048),
+        });
         if (logs.length > 100) logs.shift();
       });
-      const session = { context, page, profile, logs, tail: Promise.resolve(), closing: false };
+      const session = {
+        context,
+        page,
+        profile,
+        logs,
+        tail: Promise.resolve(),
+        closing: false,
+      };
       this.#sessions.set(id, session);
       return id;
     } catch (error) {
-      try { await context?.close(); } finally {
+      try {
+        await context?.close();
+      } finally {
         if (profile) await rm(profile, { recursive: true, force: true });
       }
       throw error;
-    } finally { this.#busy = false; }
+    } finally {
+      this.#busy = false;
+    }
   }
 
   #run(id, operation) {
     const session = this.#sessions.get(id);
-    if (!session || session.closing) throw new Error("Unknown or closing session");
+    if (!session || session.closing)
+      throw new Error("Unknown or closing session");
     const result = session.tail.then(() => operation(session));
     session.tail = result.catch(() => {});
     return result;
   }
 
   fixture(id, html) {
-    if (typeof html !== "string" || html.length > 65536) throw new Error("Invalid fixture");
-    return this.#run(id, ({ page }) => page.setContent(html, { timeout: 5000 }));
+    if (typeof html !== "string" || html.length > 65536)
+      throw new Error("Invalid fixture");
+    return this.#run(id, ({ page }) =>
+      page.setContent(html, { timeout: 5000 }),
+    );
   }
 
   snapshot(id) {
-    return this.#run(id, async ({ page }) => (await page.locator("body").ariaSnapshot({ timeout: 5000 })).slice(0, 32768));
+    return this.#run(id, async ({ page }) =>
+      (await page.locator("body").ariaSnapshot({ timeout: 5000 })).slice(
+        0,
+        32768,
+      ),
+    );
   }
 
   click(id, selector) {
-    if (typeof selector !== "string" || selector.length > 512) throw new Error("Invalid selector");
-    return this.#run(id, ({ page }) => page.locator(selector).click({ timeout: 5000 }));
+    if (typeof selector !== "string" || selector.length > 512)
+      throw new Error("Invalid selector");
+    return this.#run(id, ({ page }) =>
+      page.locator(selector).click({ timeout: 5000 }),
+    );
   }
 
   fill(id, selector, value) {
-    if (typeof selector !== "string" || selector.length > 512 || typeof value !== "string" || value.length > 8192) throw new Error("Invalid input");
-    return this.#run(id, ({ page }) => page.locator(selector).fill(value, { timeout: 5000 }));
+    if (
+      typeof selector !== "string" ||
+      selector.length > 512 ||
+      typeof value !== "string" ||
+      value.length > 8192
+    )
+      throw new Error("Invalid input");
+    return this.#run(id, ({ page }) =>
+      page.locator(selector).fill(value, { timeout: 5000 }),
+    );
   }
 
   screenshot(id) {
-    return this.#run(id, ({ page }) => page.screenshot({ timeout: 5000, type: "png" }));
+    return this.#run(id, ({ page }) =>
+      page.screenshot({ timeout: 5000, type: "png" }),
+    );
   }
 
   console(id) {
-    return this.#run(id, ({ logs }) => logs.map(entry => ({ ...entry })));
+    return this.#run(id, ({ logs }) => logs.map((entry) => ({ ...entry })));
   }
 
   async close(id) {
     const session = this.#sessions.get(id);
-    if (!session || session.closing) throw new Error("Unknown or closing session");
+    if (!session || session.closing)
+      throw new Error("Unknown or closing session");
     session.closing = true;
     try {
       await session.tail;
       await session.context.close();
     } finally {
-      try { await rm(session.profile, { recursive: true, force: true }); }
-      finally { this.#sessions.delete(id); }
+      try {
+        await rm(session.profile, { recursive: true, force: true });
+      } finally {
+        this.#sessions.delete(id);
+      }
     }
   }
 }
