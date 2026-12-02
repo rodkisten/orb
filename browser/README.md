@@ -23,7 +23,7 @@ Persistent Google Chrome Stable in an isolated Docker container. Desktop: Xvfb +
 
 ## Diagnóstico de inicialização
 
-O Supervisor utiliza `/home/browser/orbrowser.conf` pertencente ao UID 10001. O Dockerfile verifica que o arquivo pode ser lido antes de publicar a imagem. Após subir o container, `browser-health` precisa indicar `running` e `healthy`, não apenas o sucesso do comando Compose. Em caso de `restarting`, consulte `browser-logs` e não exponha o serviço pela internet.
+O Supervisor utiliza `/home/browser/orbrowser.conf` pertencente ao UID 10001, e gerencia comandos diretos sem interpolar `sh -c` no arquivo INI. O Dockerfile verifica que o arquivo pode ser lido antes de publicar a imagem. Após subir o container, `browser-health` precisa indicar `running` e `healthy`, não apenas o sucesso do comando Compose. Em caso de `restarting`, consulte `browser-logs` e não exponha o serviço pela internet.
 
 ## Browser automation follow-up
 
