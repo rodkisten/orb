@@ -27,7 +27,8 @@ COPY --from=orbrowser-client /opt/orbrowser/web/desktop/ /usr/share/novnc/deskto
 COPY --chown=browser:browser --chmod=0644 supervisord.conf /home/browser/orbrowser.conf
 COPY scripts/entrypoint.sh /usr/local/bin/orbrowser-entrypoint
 COPY scripts/launch.sh /usr/local/bin/orbrowser-launch
-RUN chmod 755 /usr/local/bin/orbrowser-entrypoint /usr/local/bin/orbrowser-launch
+COPY scripts/healthcheck.sh /usr/local/bin/orbrowser-healthcheck
+RUN chmod 755 /usr/local/bin/orbrowser-entrypoint /usr/local/bin/orbrowser-launch /usr/local/bin/orbrowser-healthcheck
 
 ENV DISPLAY=:99 HOME=/home/browser
 USER browser
