@@ -115,6 +115,7 @@ trap cleanup EXIT
 # Docker socket de produção/root por acidente.
 runner_env=(
   "HOME=$runner_home"
+  "PATH=/opt/orb/runtime/bin:/usr/sbin:/usr/bin:/sbin:/bin"
   "DOCKER_HOST=$docker_host"
   "DOCKER_CONFIG=$docker_config"
   "ORB_RUNNER_BUILDER=$builder"
