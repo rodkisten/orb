@@ -6,23 +6,29 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
   const config = env as McpEnv & {
     ORB_HOST_AGENT_URL?: string;
     ORB_HOST_AGENT_TOKEN?: string;
+    ORB_HOST_AGENT_EXEC_TOKEN?: string;
     ORB_HOST_AGENT_ACCESS_ID?: string;
     ORB_HOST_AGENT_ACCESS_SECRET?: string;
   };
 
-  async function call(path: string, body?: unknown) {
+  async function callWithToken(
+    path: string,
+    body: unknown | undefined,
+    bearerToken: string | undefined,
+    missingError: string,
+  ) {
     try {
       const base = new URL(config.ORB_HOST_AGENT_URL ?? "");
       if (
         base.protocol !== "https:" ||
         base.username ||
         base.password ||
-        !config.ORB_HOST_AGENT_TOKEN
+        !bearerToken
       )
-        return reply({ error: "Host Agent not configured" }, true);
+        return reply({ error: missingError }, true);
 
       const headers = new Headers({
-        Authorization: "Bearer " + config.ORB_HOST_AGENT_TOKEN,
+        Authorization: "Bearer " + bearerToken,
         "Content-Type": "application/json",
       });
       if (
@@ -54,8 +60,48 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
     }
   }
 
+  const call = (path: string, body?: unknown) =>
+    callWithToken(
+      path,
+      body,
+      config.ORB_HOST_AGENT_TOKEN,
+      "Host Agent not configured",
+    );
+
+  const callExec = (path: string, body?: unknown) =>
+    callWithToken(
+      path,
+      body,
+      config.ORB_HOST_AGENT_EXEC_TOKEN,
+      "Host exec not configured",
+    );
+
   const id = z.string().uuid();
   const project = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/);
+  const execArg = z
+    .string()
+    .min(1)
+    .max(2048)
+    .refine((value) => !value.includes("\0"), "NUL bytes are not allowed");
+  const execArgv = z
+    .array(execArg)
+    .min(1)
+    .max(64)
+    .refine(
+      (argv) =>
+        [
+          "node",
+          "python3",
+          "bash",
+          "zsh",
+          "cargo",
+          "rustc",
+          "go",
+          "npm",
+          "pnpm",
+        ].includes(argv[0] ?? ""),
+      "Executable is not allowlisted",
+    );
   const recipe = z.enum([
     "update",
     "verify",
@@ -156,5 +202,67 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
       annotations: writeAnnotations,
     },
     async ({ id }) => call("/jobs/" + id + "/cancel", {}),
+  );
+
+  server.registerTool(
+    "host_exec",
+    {
+      description:
+        "Execute an allowlisted command directly in a trusted project checkout on the VPS without syncing Git",
+      inputSchema: {
+        project,
+        argv: execArgv,
+        timeoutMs: z.number().int().min(100).max(600000).default(60000),
+      },
+      annotations: writeAnnotations,
+    },
+    async ({ project, argv, timeoutMs }) =>
+      callExec("/v1/exec", {
+        project,
+        argv,
+        runtime: "host",
+        timeoutMs,
+      }),
+  );
+
+  server.registerTool(
+    "host_exec_list",
+    {
+      description: "List recent direct Host Agent exec jobs",
+      inputSchema: {},
+      annotations,
+    },
+    async () => callExec("/v1/jobs"),
+  );
+
+  server.registerTool(
+    "host_exec_status",
+    {
+      description: "Read direct Host Agent exec job status",
+      inputSchema: { id },
+      annotations,
+    },
+    async ({ id }) => callExec("/v1/jobs/" + id),
+  );
+
+  server.registerTool(
+    "host_exec_logs",
+    {
+      description: "Read cursor-paginated direct Host Agent exec logs",
+      inputSchema: { id, after: z.number().int().min(0).default(0) },
+      annotations,
+    },
+    async ({ id, after }) =>
+      callExec("/v1/jobs/" + id + "/logs?after=" + after),
+  );
+
+  server.registerTool(
+    "host_exec_cancel",
+    {
+      description: "Cancel a queued or running direct Host Agent exec job",
+      inputSchema: { id },
+      annotations: writeAnnotations,
+    },
+    async ({ id }) => callExec("/v1/jobs/" + id + "/cancel", {}),
   );
 }
