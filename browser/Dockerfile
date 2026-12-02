@@ -15,10 +15,11 @@ RUN useradd --create-home --uid 10001 browser \
     && mkdir -p /data/profiles /data/artifacts /tmp/orbrowser \
     && chown -R browser:browser /data /tmp/orbrowser
 
-COPY supervisord.conf /etc/supervisor/conf.d/orbrowser.conf
+COPY --chown=browser:browser --chmod=0644 supervisord.conf /home/browser/orbrowser.conf
 COPY scripts/entrypoint.sh /usr/local/bin/orbrowser-entrypoint
 RUN chmod 755 /usr/local/bin/orbrowser-entrypoint
 
 ENV DISPLAY=:99 HOME=/home/browser
 USER browser
+RUN test -r /home/browser/orbrowser.conf
 ENTRYPOINT ["/usr/local/bin/orbrowser-entrypoint"]
