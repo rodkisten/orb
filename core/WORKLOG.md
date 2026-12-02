@@ -309,3 +309,24 @@ Added MCP tools `host_exec`, `host_exec_list`, `host_exec_status`, `host_exec_lo
 Workflow `rotate-host-exec-token.yml` generated and synchronized a new token, provisioned the live Host Agent and successfully executed `node --version` through `/v1/exec` in run `46776484223`. API production run `46776517290` completed successfully with the new secret and MCP discovery smoke requiring the exec tools.
 
 Host Agent runtime at validation: `cf2233080de1c245fca7f293200ecde0f57ed848`. Existing connector sessions may need one catalog refresh before the newly deployed MCP tools appear.
+
+
+## 2026-12-02 — Node Runner Git-aware workspaces
+
+Investigated the report that the Node.js Runner could neither pull nor run Git commands.
+
+Root cause: the isolated Runner deliberately fetched the requested immutable SHA in a trusted preparation phase, exported tracked files with `git archive`, discarded `.git`, and then executed jobs with `--network=none`. Therefore local Git introspection had no repository metadata and remote `git pull` was intentionally impossible.
+
+Implemented a split fix that preserves the trust boundary:
+
+- Node base image explicitly installs `git` and CA certificates.
+- Node/npm/pnpm checkouts now materialize a shallow, credential-free `.git` database from the already authenticated bare fetch.
+- The workspace is detached at the exact requested SHA, keeps a public GitHub `origin`, removes transient `FETCH_HEAD`, and verifies a clean status before preparation continues.
+- Execution copies `.git` into `/scratch` and requires `git rev-parse --verify HEAD` before the task, emitting `git_workspace_ready`.
+- Runtime remains offline and receives no GitHub token.
+- New MCP tool `runner_submit_ref` resolves an allowlisted branch through the Orbot GitHub App and queues the exact resolved SHA, providing the safe equivalent of “pull branch and run task”.
+- Production MCP smoke now requires `runner_submit_ref`.
+
+Validation on the real VPS checkout passed Node tests, typecheck and Bash checks. The integration test proves clean `git status`, exact HEAD, public origin and no credential material in Git config.
+
+Live isolated Runner activation remains protected by the root-owned administrative supervisor and must be upgraded separately from the Host Agent.
