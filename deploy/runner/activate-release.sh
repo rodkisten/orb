@@ -19,6 +19,7 @@ bash "$root/deploy/runner/prepare-release.sh"
 unit=/etc/systemd/system/orb-runner.service
 backup=$(mktemp -d /opt/orb-admin/activation.XXXXXXXX)
 cp -a "$unit" "$backup/unit"
+cp -a /etc/orb-runner.env "$backup/orb-runner.env"
 previous=
 if [[ -L "$current" ]]; then
   previous=$(readlink "$current")
@@ -52,6 +53,9 @@ rollback() {
   systemctl stop orb-runner
   if [[ -n "$previous" ]]; then swap "$previous"; else rm -f "$current"; fi
   cp -a "$backup/unit" "$unit"
+  cp -a "$backup/orb-runner.env" /etc/orb-runner.env
+  chown root:root /etc/orb-runner.env
+  chmod 0600 /etc/orb-runner.env
   systemctl daemon-reload
   systemctl start orb-runner
   local old
@@ -59,6 +63,13 @@ rollback() {
   healthy "$old" || echo "Rollback health verification failed" >&2
   exit "$rc"
 }
+# Atualiza as três bases antes de trocar o runtime. O helper só altera o env
+# depois de publicar e provar Git em todos os digests.
+if ! bash "$root/deploy/runner/refresh-base-images.sh"; then
+  echo "Runner base image refresh failed; runtime remains unchanged" >&2
+  exit 1
+fi
+
 trap rollback ERR
 systemctl stop orb-runner
 swap "$candidate"
