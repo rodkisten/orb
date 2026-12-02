@@ -120,7 +120,6 @@ The Node, Rust and Python base images all install `git` and `ca-certificates` ex
 
 Validation before live activation completed on the VPS checkout at `f75cb52d47b0588fa357d152d0ac4e303d0c380c`: Node tests, typecheck and Bash checks all passed.
 
-
 ### Activation retry after first all-profile image refresh failure
 
 The first live activation attempt for all-profile Git parity did not replace the running Runner. `orb-runner-upgrade.service` exited with failure and the live release remained `855a3aed4f92b94c45b267ae3bcb60f0ece10309`.

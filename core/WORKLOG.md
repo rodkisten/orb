@@ -343,7 +343,6 @@ Added `deploy/runner/refresh-base-images.sh`: the root-owned administrative acti
 
 Real VPS validation at `f75cb52d47b0588fa357d152d0ac4e303d0c380c`: node-test, typecheck and bash-check succeeded. Live activation remains protected by the administrative supervisor.
 
-
 ## 2026-12-02 — All-profile image refresh activation retry
 
 The first root-owned activation for all-profile Git parity failed before replacing the live Runner; `runner_info` remained on `855a3aed4f92b94c45b267ae3bcb60f0ece10309`.
