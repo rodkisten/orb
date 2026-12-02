@@ -10,6 +10,7 @@ test("permits audited inspection and existing toolchains", () => {
     ["pwd"],
     ["tree", "-a"],
     ["rg", "--files"],
+    ["jq", ".", "data.json"],
     ["node", "--version"],
     ["cargo", "--version"],
   ]) {
