@@ -84,3 +84,15 @@ Runtime network isolation remains unchanged. Job containers still use `--network
 Use `runner_submit_ref` when the desired behavior is “update this branch and run the task”. The MCP tool resolves an allowlisted GitHub branch through the Orbot GitHub App, obtains its current 40-character SHA, then submits that immutable SHA to the Runner.
 
 This keeps remote synchronization in the trusted control plane while repository scripts remain offline and credential-free.
+
+
+### Direct Git tasks for Node profiles
+
+The Runner task allowlist now includes four local-only Git diagnostics for Node/npm/pnpm repositories:
+
+- `git-status` → `git status --short --branch`;
+- `git-head` → `git rev-parse HEAD`;
+- `git-log` → `git log -1 --oneline --decorate=short`;
+- `git-diff` → `git diff --stat`.
+
+These tasks remain offline and credential-free. Submission against Rust or Python profiles is rejected during preparation.
