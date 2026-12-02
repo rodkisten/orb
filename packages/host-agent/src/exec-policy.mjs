@@ -122,6 +122,7 @@ const runtimePolicies = Object.freeze({
       "--no-warnings",
       "--enable-source-maps",
       "--watch",
+      "--version",
     ]),
     maxArgs: 16,
     requireScriptFirst: true,
@@ -727,7 +728,10 @@ function isSafeScalarToken(value) {
 // Valida padrões de busca / filtros (rg, grep, jq, find -name) sem permitir metacharacteres de shell
 function isSafePattern(value) {
   if (value.length === 0 || value.length > 512) return false;
-  // Bloqueia backticks e substituição de comando caso algum wrapper invoque shell por engano
+  // Um padrão ainda pode ocupar a posição de um path em ferramentas como rg.
+  // Bloqueia segmentos de traversal sem proibir regexes legítimas como "a..b".
+  if (value.split("/").some((part) => part === "..")) return false;
+  // Bloqueia backticks e substituição de comando caso algum wrapper invoque shell por engano.
   if (value.includes("`") || value.includes("$(")) return false;
   return true;
 }
@@ -735,6 +739,11 @@ function isSafePattern(value) {
 function validateRuntime(executable, args) {
   const policy = runtimePolicies[executable];
   if (!policy || args.length > policy.maxArgs) return false;
+
+  // Consultar a versão não abre REPL nem executa código do checkout.
+  if (args.length === 1 && args[0] === "--version" && policy.flags.has("--version")) {
+    return true;
+  }
 
   let foundScript = false;
 
@@ -772,6 +781,9 @@ function validateSubcommand(executable, args) {
   const policy = subcommandPolicies[executable];
   if (!policy || args.length === 0 || args.length > policy.maxArgs)
     return false;
+
+  // Package managers e toolchains podem expor sua versão sem escolher subcomando.
+  if (args.length === 1 && args[0] === "--version") return true;
 
   const [subcmd, ...rest] = args;
   if (!policy.allowedSubcommands.has(subcmd)) return false;
