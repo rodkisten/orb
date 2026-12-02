@@ -25,6 +25,8 @@ Persistent Google Chrome Stable in an isolated Docker container. Desktop: Xvfb +
 
 O Supervisor utiliza `/home/browser/orbrowser.conf` pertencente ao UID 10001, e gerencia comandos diretos sem interpolar `sh -c` no arquivo INI. O Dockerfile verifica que o arquivo pode ser lido antes de publicar a imagem. Após subir o container, `browser-health` precisa indicar `running` e `healthy`, não apenas o sucesso do comando Compose. Em caso de `restarting`, consulte `browser-logs` e não exponha o serviço pela internet.
 
+O workflow `🧪 ORBrowser · Container smoke` constrói e inicializa a imagem em um runner descartável, gera uma senha VNC temporária e exige estado `running` + `healthy`. Os recursos, volumes e credenciais são eliminados ao final do teste. Não executa na VPS pessoal.
+
 ## Browser automation follow-up
 
 No CDP network endpoint is exposed. Playwright control requires a local authenticated broker in the same isolation boundary or a socket-based control channel, bounded commands, explicit manual takeover and redacted output. Do not attach Playwright directly to the public noVNC endpoint.
