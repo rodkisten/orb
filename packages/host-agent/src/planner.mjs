@@ -158,7 +158,8 @@ export function createPlan(context, recipe) {
       "-D",
       "warnings",
     ],
-    "rust-format": ["cargo", "fmt", "--all", "--", "--check"],
+    "rust-format": ["cargo", "fmt", "--all"],
+    "rust-format-check": ["cargo", "fmt", "--all", "--", "--check"],
     "rust-build": ["cargo", "build", "--locked", "--workspace", "--release"],
     "go-test": ["go", "test", "./..."],
     "go-check": ["go", "vet", "./..."],
@@ -194,9 +195,13 @@ export function createPlan(context, recipe) {
   if (recipe === "rust-verify") {
     if (!context.cargo) throw new Error("Cargo project not detected");
     return {
-      steps: ["rust-format", "rust-check", "rust-clippy", "rust-test"].map(
-        (name) => ({ name, argv: fixed[name] }),
-      ),
+      steps: [
+        { name: "rust-format", argv: fixed["rust-format-check"] },
+        ...["rust-check", "rust-clippy", "rust-test"].map((name) => ({
+          name,
+          argv: fixed[name],
+        })),
+      ],
       producesBuild: false,
     };
   }
