@@ -279,13 +279,11 @@ The Host Agent and recovery path now support both `universal-auth` and `token` m
 
 Pre-deploy validation on the real VPS checkout succeeded: `bash-check` job `84042956-d3bd-4f05-a526-4eb1c660bd25` and `node-test` job `2a762db3-c0de-4808-a4c9-27ddaeb2dc3c`.
 
-
 ## 2026-12-01 — Removed CLI from Infisical credential verification
 
 The root recovery successfully validated the existing `INFISICAL_TOKEN` against loopback Infisical and read `prod/orb`, but the Host Agent then rolled back because its own probe repeated validation through the Infisical CLI. This created a false negative after a successful direct API proof.
 
 Runtime `7887ab2eb86341220e1ab4405571723066e3b408` now validates both token and Universal Auth directly against the local Infisical HTTP API. Sanitized failure diagnostics were added to the recovery script. Real VPS `bash-check` and `node-test` passed before self-update, and Host Agent self-update `ffba2b57-7beb-44de-aaf2-549c3e21b86d` activated the corrected runtime with healthy status.
-
 
 ## 2026-12-02 — Orbot / Infisical recovery closed
 
@@ -294,7 +292,6 @@ The recovery is complete. Local recovery validated the existing `INFISICAL_TOKEN
 A final automation issue was found and removed: the sync workflow was unnecessarily round-tripping the token through the public Infisical hostname, where it received HTTP 401 despite working locally. Workflow `sync-host-infisical.yml` now provisions from the production GitHub secret directly into the authenticated Host Agent, which validates against loopback Infisical.
 
 End-to-end proof: workflow run `46775352656` completed successfully. The durable architecture is now GitHub production secret → Host Agent → `127.0.0.1:8093`; the public Infisical hostname remains for the human UI behind Cloudflare Access.
-
 
 ## 2026-12-02 — Direct VPS exec channel completed
 
@@ -309,7 +306,6 @@ Added MCP tools `host_exec`, `host_exec_list`, `host_exec_status`, `host_exec_lo
 Workflow `rotate-host-exec-token.yml` generated and synchronized a new token, provisioned the live Host Agent and successfully executed `node --version` through `/v1/exec` in run `46776484223`. API production run `46776517290` completed successfully with the new secret and MCP discovery smoke requiring the exec tools.
 
 Host Agent runtime at validation: `cf2233080de1c245fca7f293200ecde0f57ed848`. Existing connector sessions may need one catalog refresh before the newly deployed MCP tools appear.
-
 
 ## 2026-12-02 — Node Runner Git-aware workspaces
 

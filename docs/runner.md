@@ -61,7 +61,6 @@ The authenticated `/info` endpoint reports the exact installed Git release SHA, 
 
 The Orb MCP server exposes fixed tools for runner identity, submit, status, logs and cancellation. Production deploy smoke tests verify both Access protection and MCP-to-Runner routing.
 
-
 ## Git-aware Node workspaces
 
 Node/npm/pnpm Runner jobs keep the immutable-SHA execution model but now retain shallow Git metadata inside the prepared workspace.

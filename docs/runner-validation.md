@@ -41,7 +41,6 @@ Use the manually dispatched `runner-identity.yml` workflow to read authenticated
 
 [Run 46536257801](https://github.com/rodkisten/orb/actions/runs/46536257801) failed with HTTP 404 from authenticated GET `https://runner.orb.migos.club/info`. Job submission and status routes previously worked. This is consistent with an older installed service or route mismatch, not definitive proof of its release. Verify locally and upgrade from a trusted administrative checkout. Do not retry the same probe until the deployment or routing changes.
 
-
 ## 2026-12-02 — Node Git workspace fix
 
 The reported failure had two independent causes by design:

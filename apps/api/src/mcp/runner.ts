@@ -89,8 +89,7 @@ export function registerRunner(server: McpServer, env: McpEnv) {
   async function resolveBranchSha(repo: string, ref: string) {
     const token = await githubToken(env);
     const path =
-      "/git/ref/heads/" +
-      ref.split("/").map(encodeURIComponent).join("/");
+      "/git/ref/heads/" + ref.split("/").map(encodeURIComponent).join("/");
     const response = await githubFetch(githubRepositoryUrl(repo) + path, {
       headers: githubHeaders(token),
       signal: githubTimeout(15000),

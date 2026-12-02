@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import {
-  mkdtemp,
-  mkdir,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -84,7 +78,10 @@ test("materializes a clean credential-free shallow Git workspace", async () => {
       env,
     });
 
-    assert.equal((await git(context, ["rev-parse", "HEAD"])).stdout.trim(), sha);
+    assert.equal(
+      (await git(context, ["rev-parse", "HEAD"])).stdout.trim(),
+      sha,
+    );
     assert.equal((await git(context, ["status", "--porcelain"])).stdout, "");
     assert.equal(
       (await git(context, ["remote", "get-url", "origin"])).stdout.trim(),

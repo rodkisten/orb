@@ -22,8 +22,7 @@ export async function persistHostExecToken(envFile, token) {
 
   await mkdir(dirname(envFile), { recursive: true, mode: 0o700 });
 
-  const temporary =
-    envFile + ".tmp-" + process.pid + "-" + randomUUID();
+  const temporary = envFile + ".tmp-" + process.pid + "-" + randomUUID();
 
   await writeFile(temporary, lines.join("\n") + "\n", {
     mode: 0o600,

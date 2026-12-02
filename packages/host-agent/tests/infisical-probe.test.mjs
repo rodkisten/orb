@@ -16,7 +16,10 @@ test("validates compatibility token directly against the local API", async () =>
     "http://127.0.0.1:8093",
     {
       fetcher: async (url, init) => {
-        calls.push({ url: String(url), authorization: init.headers?.Authorization });
+        calls.push({
+          url: String(url),
+          authorization: init.headers?.Authorization,
+        });
         assert.match(String(url), /\/api\/v3\/secrets\/raw/);
         assert.equal(
           init.headers.Authorization,
@@ -62,10 +65,7 @@ test("validates universal auth and then reads the scoped secrets", async () => {
         }
 
         assert.match(String(url), /\/api\/v3\/secrets\/raw/);
-        assert.equal(
-          init.headers.Authorization,
-          "Bearer runtime-access-token",
-        );
+        assert.equal(init.headers.Authorization, "Bearer runtime-access-token");
         return response({
           secrets: [
             {
@@ -110,16 +110,12 @@ test("reports scoped secret rejection without exposing credentials", async () =>
 
 test("reports missing credentials without attempting a request", async () => {
   let called = false;
-  const result = await probeInfisicalCredentials(
-    {},
-    "http://127.0.0.1:8093",
-    {
-      fetcher: async () => {
-        called = true;
-        throw new Error("must not fetch");
-      },
+  const result = await probeInfisicalCredentials({}, "http://127.0.0.1:8093", {
+    fetcher: async () => {
+      called = true;
+      throw new Error("must not fetch");
     },
-  );
+  });
 
   assert.equal(called, false);
   assert.deepEqual(result, {

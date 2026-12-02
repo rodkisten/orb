@@ -140,7 +140,6 @@ The request accepts only `clientId` and `clientSecret`. The service:
 
 The workflow `.github/workflows/sync-host-infisical.yml` performs the cross-environment handoff. Its first job runs inside `infisical-bootstrap`, uses the scoped bootstrap identity to read the Orbot credentials, mints a short-lived Orbot installation token and copies only the Machine Identity credentials into the `production` environment. The second job uses production Access/Host Agent credentials to call the provisioning endpoint and verifies `machineIdentity.configured=true`, `localLogin=succeeded` and `canReadOrbSecrets=true`.
 
-
 ## Direct exec channel
 
 The Host Agent exposes a second, intentionally isolated authentication domain for direct command execution.
