@@ -22,6 +22,12 @@ Persistent Google Chrome Stable in an isolated Docker container. Desktop: Xvfb +
 6. Connect with an SSH local port forward for 6080, open `http://localhost:6080/vnc.html` and authenticate.
 7. Only after Cloudflare Access is provisioned and verified, set up a private Tunnel ingress.
 
+## Proteção do perfil durante upgrades
+
+O container utiliza hostname fixo `orbrowser`, mesmo após novos deploys. O Supervisor aguarda até 35 segundos para o Chrome encerrar e o Docker concede 45 segundos antes de forçar o término. O script de saúde não remove arquivos `Singleton*` do perfil, nem altera cookies, extensões ou configurações. Ele confere o processo principal e sinaliza uma trava que aponta para outro hostname. A primeira recriação com o novo hostname poderá exigir um desbloqueio manual adicional do perfil associado ao hostname antigo; depois disso, o hostname constante evita repetir o problema nas próximas recriações.
+
+Nunca limpe locks automaticamente durante o boot: uma instância viva deve ser diferenciada de uma trava órfã antes de qualquer intervenção. Não use `down --volumes` no host.
+
 ## Diagnóstico de inicialização
 
 O Supervisor utiliza `/home/browser/orbrowser.conf` pertencente ao UID 10001, e gerencia comandos diretos sem interpolar `sh -c` no arquivo INI. O Dockerfile verifica que o arquivo pode ser lido antes de publicar a imagem. Após subir o container, `browser-health` precisa indicar `running` e `healthy`, não apenas o sucesso do comando Compose. Em caso de `restarting`, consulte `browser-logs` e não exponha o serviço pela internet.

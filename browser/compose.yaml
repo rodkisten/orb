@@ -2,6 +2,10 @@ services:
   orbrowser:
     build: .
     container_name: orbrowser
+    # Mantém o identificador do host constante entre recriações de containers.
+    hostname: orbrowser
+    # Permite que o Chrome salve corretamente o perfil antes do SIGKILL.
+    stop_grace_period: 45s
     init: true
     restart: unless-stopped
     cpus: 2
@@ -33,9 +37,7 @@ services:
       test:
         [
           "CMD",
-          "sh",
-          "-c",
-          "pgrep -f '[g]oogle-chrome' >/dev/null && curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null",
+          "/usr/local/bin/orbrowser-healthcheck",
         ]
       interval: 30s
       timeout: 5s
