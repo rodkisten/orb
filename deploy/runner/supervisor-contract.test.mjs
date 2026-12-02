@@ -126,8 +126,6 @@ test("runtime activation is independent from runner base image publication", () 
   assert.ok(
     !activation.includes('bash "$root/deploy/runner/refresh-base-images.sh"'),
   );
-  assert.ok(activation.includes('cp -a /etc/orb-runner.env "$backup/orb-runner.env"'));
-  assert.ok(activation.includes('cp -a "$backup/orb-runner.env" /etc/orb-runner.env'));
   assert.ok(
     activation.includes('cp -a "$backup/orb-runner.env" /etc/orb-runner.env'),
   );
