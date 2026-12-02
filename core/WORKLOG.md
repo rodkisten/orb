@@ -369,7 +369,6 @@ The VPS `refresh-base-images.sh` now performs only authenticated registry resolu
 
 Real VPS validation at `85ef28bae92ab59d634b33307bbfd358f29888a7`: node-test, typecheck and bash-check succeeded.
 
-
 ## 2026-12-02 — Runner base packages moved to repo-owned GHCR namespace
 
 The first CI-owned base-image publication built all three profiles successfully but GHCR rejected the pushes to the historical `runner-base-*` packages with `permission_denied: read_package`. Those packages predate the repository-scoped Actions ownership model.
