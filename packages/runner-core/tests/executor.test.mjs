@@ -34,6 +34,8 @@ test("requires pinned image, isolation flags, and a writable pnpm task-state roo
   assert.match(shell, /--exclude='\.\/node_modules'/);
   assert.match(shell, /mkdir -p \/scratch\/node_modules/);
   assert.match(shell, /\.pnpm-task-run-state-v1/);
+  assert.match(shell, /git rev-parse --verify HEAD/);
+  assert.match(shell, /git_workspace_ready/);
   assert.match(shell, /ln -s "\$source" "\/scratch\/node_modules\/\$name"/);
   assert.doesNotMatch(
     shell,
