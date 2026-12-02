@@ -23,6 +23,11 @@ const requiredTools = [
   "host_status",
   "host_logs",
   "host_cancel",
+  "host_exec",
+  "host_exec_list",
+  "host_exec_status",
+  "host_exec_logs",
+  "host_exec_cancel",
 ];
 
 const client = new Client(
