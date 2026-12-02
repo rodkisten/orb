@@ -21,7 +21,12 @@ services:
     volumes:
       - profiles:/data/profiles
       - artifacts:/data/artifacts
-      - ./secrets/vnc.pass:/run/secrets/vnc.pass:ro
+      - type: bind
+        source: ./secrets/vnc.pass
+        target: /run/secrets/vnc.pass
+        read_only: true
+        bind:
+          create_host_path: false
     environment:
       DISPLAY: ":99"
     healthcheck:
