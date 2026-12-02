@@ -24,7 +24,7 @@ Persistent Google Chrome Stable in an isolated Docker container. Desktop: Xvfb +
 
 ## Proteção do perfil durante upgrades
 
-O container utiliza hostname fixo `orbrowser`, mesmo após novos deploys. O Supervisor aguarda até 35 segundos para o Chrome encerrar e o Docker concede 45 segundos antes de forçar o término. O script de saúde não remove arquivos `Singleton*` do perfil, nem altera cookies, extensões ou configurações. Ele confere o processo principal e sinaliza uma trava que aponta para outro hostname. Se o usuário desbloqueou uma sessão anteriormente, o novo hostname constante evita que o problema se repita nas próximas recriações.
+O container utiliza hostname fixo `orbrowser`, mesmo após novos deploys. O Supervisor aguarda até 35 segundos para o Chrome encerrar e o Docker concede 45 segundos antes de forçar o término. O script de saúde não remove arquivos `Singleton*` do perfil, nem altera cookies, extensões ou configurações. Ele confere o processo principal e sinaliza uma trava que aponta para outro hostname. A primeira recriação com o novo hostname poderá exigir um desbloqueio manual adicional do perfil associado ao hostname antigo; depois disso, o hostname constante evita repetir o problema nas próximas recriações.
 
 Nunca limpe locks automaticamente durante o boot: uma instância viva deve ser diferenciada de uma trava órfã antes de qualquer intervenção. Não use `down --volumes` no host.
 

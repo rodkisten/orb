@@ -13,7 +13,7 @@ for arquivo in /proc/[0-9]*/cmdline; do
   [ -r "$arquivo" ] || continue
   comando="$(tr '\000' ' ' < "$arquivo" 2>/dev/null)" || continue
   case "$comando" in
-    *google-chrome-stable*--user-data-dir=/data/profiles/default*)
+    *chrome*--user-data-dir=/data/profiles/default*)
       # Processos subordinados usam --type= e não representam a janela principal.
       case "$comando" in
         *--type=*) ;;
@@ -33,7 +33,7 @@ fi
 if [ -L /data/profiles/default/SingletonLock ]; then
   destino="$(readlink /data/profiles/default/SingletonLock)" || exit 1
   case "$destino" in
-    *-orbrowser-*) ;;
+    orbrowser-[0-9]*) ;;
     *)
       printf '%s\n' "ORBrowser: perfil bloqueado por outra instância." >&2
       exit 1
