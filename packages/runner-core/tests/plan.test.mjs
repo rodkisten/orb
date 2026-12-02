@@ -53,3 +53,23 @@ test("typescript tasks are workspace-aware and non-interactive", () => {
     ["pnpm", "--config.verify-deps-before-run=false", "test"],
   );
 });
+
+
+test("exposes only bounded local Git tasks", () => {
+  const sha = "a".repeat(40);
+  const expected = new Map([
+    ["git-status", ["git", "status", "--short", "--branch"]],
+    ["git-head", ["git", "rev-parse", "HEAD"]],
+    ["git-log", ["git", "log", "-1", "--oneline", "--decorate=short"]],
+    ["git-diff", ["git", "diff", "--stat"]],
+  ]);
+
+  for (const [task, argv] of expected) {
+    const plan = createExecutionPlan(
+      { repository: "rodkisten/orb", sha, task },
+      allowed,
+    );
+    assert.deepEqual(plan.argv, argv);
+    assert.equal(plan.isolation.network, "none");
+  }
+});
