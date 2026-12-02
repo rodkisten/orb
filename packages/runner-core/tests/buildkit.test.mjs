@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildArguments, createBuildkitAdapter } from "../src/buildkit.mjs";
+import {
+  buildArguments,
+  createBuildkitAdapter,
+  preparedImageRepository,
+} from "../src/buildkit.mjs";
 
 test("BuildKit uses explicit builder, generated Dockerfile and digest metadata", () => {
   const args = buildArguments({
@@ -35,5 +39,20 @@ test("invalid builder configuration and mutable targets are rejected", async () 
       context: "/tmp/context",
     }),
     /Invalid build target/,
+  );
+});
+
+test("prepared image repository does not duplicate the GitHub owner", () => {
+  assert.equal(
+    preparedImageRepository("ghcr.io", "rodkisten/orb"),
+    "ghcr.io/rodkisten/orb",
+  );
+  assert.equal(
+    preparedImageRepository("ghcr.io/rodkisten", "rodkisten/orb"),
+    "ghcr.io/rodkisten/orb",
+  );
+  assert.equal(
+    preparedImageRepository("registry.example/cache", "rodkisten/orb"),
+    "registry.example/cache/rodkisten/orb",
   );
 });
