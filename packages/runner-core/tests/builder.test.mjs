@@ -59,41 +59,61 @@ test("builder registers verified digest and cleans up checkout", async () => {
   }
 });
 
-test("Git tasks are rejected for non-Node repository profiles", async () => {
-  const registry = openPreparedImages(":memory:");
-  let cleaned = 0;
-  const gitInput = {
-    repository: "rodkisten/orb",
-    sha: "a".repeat(40),
-    task: "git-status",
-  };
+test("Git tasks are accepted for every supported repository profile", async () => {
+  for (const profile of ["typescript", "npm", "rust", "python"]) {
+    const registry = openPreparedImages(":memory:");
+    const gitInput = {
+      repository: "rodkisten/orb",
+      sha: profile === "typescript" ? "a".repeat(40)
+        : profile === "npm" ? "b".repeat(40)
+          : profile === "rust" ? "c".repeat(40)
+            : "d".repeat(40),
+      task: "git-status",
+    };
+    let built = false;
+    let cleaned = false;
 
-  try {
-    await assert.rejects(
-      prepareCommit(gitInput, {
+    try {
+      const result = await prepareCommit(gitInput, {
         registry,
         allowedRepositories: [gitInput.repository],
         baseImages: {
-          rust: "rust@sha256:" + "b".repeat(64),
+          typescript: "node@sha256:" + "1".repeat(64),
+          npm: "node@sha256:" + "2".repeat(64),
+          rust: "rust@sha256:" + "3".repeat(64),
+          python: "python@sha256:" + "4".repeat(64),
         },
         checkout: async () => ({
           repository: gitInput.repository,
           sha: gitInput.sha,
-          context: "/isolated/rust-context",
-          profile: "rust",
-          lockfile: Buffer.from("lock"),
+          context: "/isolated/" + profile + "-context",
+          profile,
+          packageManagerVersion:
+            profile === "typescript" ? "12.22.0" : undefined,
+          lockfile: Buffer.from("lock-" + profile),
           cleanup: async () => {
-            cleaned++;
+            cleaned = true;
           },
         }),
-        build: async () => {
-          throw new Error("must not build");
+        build: async ({ plan }) => {
+          built = true;
+          assert.equal(plan.profile, profile);
+          return {
+            ...plan,
+            image: "orb@sha256:" + "e".repeat(64),
+          };
         },
-      }),
-      /Git tasks require a Node repository profile/,
-    );
-    assert.equal(cleaned, 1);
-  } finally {
-    registry.close();
+      });
+
+      assert.equal(built, true);
+      assert.equal(cleaned, true);
+      assert.equal(result.profile, profile);
+      assert.equal(
+        registry.resolve(gitInput.repository, gitInput.sha),
+        result.image,
+      );
+    } finally {
+      registry.close();
+    }
   }
 });
