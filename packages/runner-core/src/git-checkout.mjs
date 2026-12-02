@@ -35,15 +35,18 @@ export function createGitCheckout({
       GIT_CONFIG_GLOBAL: "/dev/null",
       GIT_TERMINAL_PROMPT: "0",
     };
-    const git = (args, extra = {}) =>
+    const runGit = (cwd, args, extra = {}) =>
       exec("/usr/bin/git", args, {
-        cwd: gitDir,
+        cwd,
         env,
         signal,
         timeout: 120000,
         maxBuffer: 1024 * 1024,
         ...extra,
       });
+    const git = (args, extra = {}) => runGit(gitDir, args, extra);
+    const workspaceGit = (args, extra = {}) =>
+      runGit(context, args, extra);
     try {
       await mkdir(gitDir);
       await mkdir(context);
@@ -120,18 +123,57 @@ export function createGitCheckout({
           throw new Error("Exact pnpm packageManager version required");
         packageManagerVersion = match[1];
       }
+      const profile = lock.endsWith("package-lock.json")
+        ? "npm"
+        : lock.endsWith("Cargo.lock")
+          ? "rust"
+          : lock.endsWith("requirements.lock")
+            ? "python"
+            : "typescript";
+
+      // Node jobs may need Git metadata for versioning, changelog generation,
+      // workspace discovery, or repository-aware tooling. Recreate a shallow,
+      // credential-free repository from the already authenticated bare fetch.
+      // Runtime networking remains disabled, so this does not grant remote Git
+      // access to untrusted package scripts.
+      if (profile === "typescript" || profile === "npm") {
+        await workspaceGit(["init", "--quiet"]);
+        await workspaceGit([
+          "-c",
+          "protocol.file.allow=always",
+          "fetch",
+          "--depth=1",
+          "--no-tags",
+          gitDir,
+          sha,
+        ]);
+        await workspaceGit(["update-ref", "--no-deref", "HEAD", sha]);
+        await workspaceGit(["read-tree", sha]);
+        await workspaceGit([
+          "remote",
+          "add",
+          "origin",
+          "https://github.com/" + repository + ".git",
+        ]);
+        await workspaceGit([
+          "config",
+          "remote.origin.fetch",
+          "+refs/heads/*:refs/remotes/origin/*",
+        ]);
+        await rm(join(context, ".git", "FETCH_HEAD"), { force: true });
+
+        const head = await workspaceGit(["rev-parse", "HEAD"]);
+        const status = await workspaceGit(["status", "--porcelain"]);
+        if (head.stdout.trim() !== sha || status.stdout.trim())
+          throw new Error("Git workspace metadata mismatch");
+      }
+
       return {
         repository,
         sha,
         context,
         packageManagerVersion,
-        profile: lock.endsWith("package-lock.json")
-          ? "npm"
-          : lock.endsWith("Cargo.lock")
-            ? "rust"
-            : lock.endsWith("requirements.lock")
-              ? "python"
-              : "typescript",
+        profile,
         lockfile: await readFile(lock),
         cleanup,
       };
