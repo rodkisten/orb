@@ -7,6 +7,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /opt/automation
 COPY package.json ./
 RUN npm install --no-audit --no-fund
-COPY smoke.mjs controller.mjs protocol.mjs protocol.test.mjs ./
+COPY *.mjs ./
 USER node
 CMD ["npm", "run", "smoke"]
