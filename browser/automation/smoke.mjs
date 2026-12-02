@@ -32,5 +32,5 @@ try {
 assert.throws(() => controller.snapshot(id), /Unknown/);
 const expiring = new BrowserController({ ttlMs: 100 });
 const expiredId = await expiring.create();
-await new Promise(resolve => setTimeout(resolve, 300));
+await new Promise((resolve) => setTimeout(resolve, 300));
 assert.throws(() => expiring.snapshot(expiredId), /Unknown or closing/);

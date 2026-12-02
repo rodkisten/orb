@@ -12,7 +12,8 @@ export class BrowserController {
   #ttl;
 
   constructor({ ttlMs = 300000 } = {}) {
-    if (!Number.isSafeInteger(ttlMs) || ttlMs < 100 || ttlMs > 900000) throw new Error("Invalid session TTL");
+    if (!Number.isSafeInteger(ttlMs) || ttlMs < 100 || ttlMs > 900000)
+      throw new Error("Invalid session TTL");
     this.#ttl = ttlMs;
   }
 
@@ -56,8 +57,10 @@ export class BrowserController {
         timer: null,
       };
       this.#sessions.set(id, session);
-      session.timer = setTimeout(() => { void this.close(id).catch(() => {}); }, this.#ttl);
-      session.timer.unref(); 
+      session.timer = setTimeout(() => {
+        void this.close(id).catch(() => {});
+      }, this.#ttl);
+      session.timer.unref();
       return id;
     } catch (error) {
       try {
@@ -77,7 +80,11 @@ export class BrowserController {
       throw new Error("Unknown or closing session");
     if (session.pending >= 8) throw new Error("Session queue full");
     session.pending++;
-    const result = session.tail.then(() => operation(session)).finally(() => { session.pending--; });
+    const result = session.tail
+      .then(() => operation(session))
+      .finally(() => {
+        session.pending--;
+      });
     session.tail = result.catch(() => {});
     return result;
   }
