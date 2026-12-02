@@ -66,6 +66,8 @@ for tentativa in $(seq 1 30); do
   if [[ "$ESTADO" == "running" && "$SAUDE" == "healthy" ]]; then
     # Confirma que o noVNC atende na interface privada do host.
     curl -fsS -o /dev/null http://127.0.0.1:6080/vnc.html
+    # Valida a mesma regra de saúde utilizada pela receita administrativa do Host Agent.
+    node "$BROWSER_DIR/scripts/health.mjs"
     printf '%s\n' "ORBrowser smoke aprovado."
     exit 0
   fi

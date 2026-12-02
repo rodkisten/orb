@@ -12,10 +12,19 @@ const compose = [
 const commands = Object.freeze({
   "browser-config": [...compose, "config", "--quiet"],
   "browser-build": [...compose, "build", "orbrowser"],
-  "browser-start": [...compose, "up", "-d", "--no-build", "orbrowser"],
+  "browser-start": [
+    ...compose,
+    "up",
+    "-d",
+    "--no-build",
+    "--wait",
+    "--wait-timeout",
+    "120",
+    "orbrowser",
+  ],
   "browser-stop": [...compose, "stop", "orbrowser"],
   "browser-restart": [...compose, "restart", "orbrowser"],
-  "browser-health": [...compose, "ps", "--format", "json", "orbrowser"],
+  "browser-health": ["node", "browser/scripts/health.mjs"],
   "browser-logs": [
     ...compose,
     "logs",
