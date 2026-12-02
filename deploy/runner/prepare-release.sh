@@ -10,7 +10,16 @@ base=/opt/orb/runner-releases
 node=/opt/orb/runtime/bin/node
 install -d -o root -g root -m 0755 "$base"
 [[ ! -L "$base" && "$(stat -c %u "$base")" == 0 ]] || exit 1
-[[ ! -e "$base/$sha" && ! -L "$base/$sha" ]] || { echo "Release already exists; inspect before reuse" >&2; exit 1; }
+# Preserva candidates anteriores para diagnóstico, sem reutilizar conteúdo não validado.
+candidate="$base/$sha"
+if [[ -e "$candidate" || -L "$candidate" ]]; then
+  [[ -d "$candidate" && ! -L "$candidate" && "$(stat -c %u "$candidate")" == 0 ]] || { echo "Unsafe candidate" >&2; exit 1; }
+  active=$(realpath -e /opt/orb/runner-current) || exit 1
+  [[ "$active" != "$candidate" ]] || { echo "Candidate is already active; refusing replacement" >&2; exit 1; }
+  quarantine=$(mktemp -d "$base/.quarantine.$sha.XXXXXXXX")
+  mv -T -- "$candidate" "$quarantine/release"
+  echo "Inactive candidate preserved: $quarantine/release"
+fi
 stage=$(mktemp -d "$base/.stage.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 install -d "$stage/packages/runner-core" "$stage/node_modules"
