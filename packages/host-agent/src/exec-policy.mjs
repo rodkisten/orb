@@ -840,6 +840,10 @@ function validateInspection(executable, args) {
   const policy = inspectionPolicies[executable];
   if (!policy || args.length > policy.maxArgs) return false;
 
+  // Processadores estruturados não podem cair em stdin implícito no Host Agent.
+  // Exige ao menos filtro/formato + um arquivo local explícito.
+  if ((executable === "jq" || executable === "yq") && args.length < 2) return false;
+
   return args.every((arg) => {
     if (arg.startsWith("-")) {
       const flagBase = arg.includes("=") ? arg.split("=")[0] : arg;
