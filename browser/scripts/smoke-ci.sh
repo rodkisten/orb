@@ -32,6 +32,9 @@ trap cleanup EXIT
 docker compose --project-directory "$BROWSER_DIR" \
   -f "$BROWSER_DIR/compose.yaml" build orbrowser
 
+# Confirma que o executável instalado é o Google Chrome Stable, não Chromium.
+docker run --rm --entrypoint google-chrome-stable browser-orbrowser:latest --version
+
 # Cria uma senha descartável no volume local do runner, sem registrar seu conteúdo.
 mkdir -p "$BROWSER_DIR/secrets"
 VNC_PASSWORD="$(openssl rand -hex 24)"
@@ -45,6 +48,13 @@ unset VNC_PASSWORD
 # Inicializa a configuração completa com porta vinculada apenas ao localhost.
 docker compose --project-directory "$BROWSER_DIR" \
   -f "$BROWSER_DIR/compose.yaml" up -d --no-build orbrowser
+
+# Bloqueia qualquer regressão que publique o desktop em uma interface pública.
+PORTA_PUBLICADA="$(docker port orbrowser 6080/tcp)"
+if [[ "$PORTA_PUBLICADA" != "127.0.0.1:6080" ]]; then
+  printf 'ORBrowser smoke: publicação insegura: %s\n' "$PORTA_PUBLICADA" >&2
+  exit 66
+fi
 
 # Acompanha o estado efetivo até obter processos prontos e healthcheck aprovado.
 # Um código de saída zero do docker compose up não garante navegador saudável.
