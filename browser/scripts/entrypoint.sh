@@ -4,7 +4,7 @@
 set -eu
 
 # Exige a senha VNC provisionada fora do repositório.
-if [ ! -r /run/secrets/vnc.pass ]; then
+if [ ! -f /run/secrets/vnc.pass ] || [ ! -r /run/secrets/vnc.pass ]; then
   echo "ORBrowser: crie secrets/vnc.pass e autorize leitura para UID 10001." >&2
   exit 1
 fi

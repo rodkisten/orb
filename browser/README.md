@@ -28,6 +28,12 @@ O Supervisor utiliza `/home/browser/orbrowser.conf` pertencente ao UID 10001, e 
 
 A receita `browser-start` exige a conclusão do healthcheck, e `browser-health` retorna erro para containers `restarting`, `starting` ou `unhealthy`. O workflow `🧪 ORBrowser · Container smoke` constrói e inicializa a imagem em um runner descartável, gera uma senha VNC temporária e exige estado `running` + `healthy`. Os recursos, volumes e credenciais são eliminados ao final do teste. Não executa na VPS pessoal.
 
+## ORBrowser desktop UI
+
+The React mobile-first client is built during the multi-stage Docker image build and served at `/desktop/` by the same local websockify listener as legacy `/vnc.html`, on port 6080. The VNC WebSocket remains `/websockify`, same-origin behind the existing Cloudflare Access application. There is no second listener, no public CDP port, and no VNC password persistence.
+
+The legacy `/vnc.html` route remains as a safe fallback. Deploy only after the smoke test validates both HTTP paths and confirms WebSocket authentication, while preserving named Docker volumes. Cloudflare Tunnel configuration is not modified.
+
 ## Browser automation follow-up
 
 No CDP network endpoint is exposed. Playwright control requires a local authenticated broker in the same isolation boundary or a socket-based control channel, bounded commands, explicit manual takeover and redacted output. Do not attach Playwright directly to the public noVNC endpoint.
