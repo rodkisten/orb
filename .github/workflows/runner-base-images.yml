@@ -125,6 +125,8 @@ jobs:
             --file "deploy/runner/images/$PROFILE.Dockerfile" \
             "${args[@]}" \
             --tag "$image:$RELEASE_SHA" \
+            --tag "$image:prepared" \
+            --label "org.opencontainers.image.revision=$RELEASE_SHA" \
             --metadata-file "$metadata" \
             --push \
             .
