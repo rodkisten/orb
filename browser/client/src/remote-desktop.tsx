@@ -146,11 +146,15 @@ export function Monitor() {
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) {
-      void document.exitFullscreen?.().catch(() => setHint("Não foi possível sair da tela cheia."));
+      void document
+        .exitFullscreen?.()
+        .catch(() => setHint("Não foi possível sair da tela cheia."));
       return;
     }
     if (!document.documentElement.requestFullscreen) {
-      setHint("Este Safari não permite tela cheia nesta página. Use a opção Adicionar à Tela de Início.");
+      setHint(
+        "Este Safari não permite tela cheia nesta página. Use a opção Adicionar à Tela de Início.",
+      );
       return;
     }
     void document.documentElement.requestFullscreen().catch(() => {
@@ -197,7 +201,9 @@ export function Monitor() {
           />
           {state === "connected" && (
             <span className="orb-view-label">
-              {viewMode === "pan" ? "Detalhe 1:1 · arraste para explorar" : "Desktop ajustado à largura"}
+              {viewMode === "pan"
+                ? "Detalhe 1:1 · arraste para explorar"
+                : "Desktop ajustado à largura"}
             </span>
           )}
           {state !== "connected" && (
@@ -344,18 +350,31 @@ export function Monitor() {
             autoCapitalize="off"
             spellCheck={false}
             onChange={onMobileInput}
-            onCompositionStart={() => { composing.current = true; }}
+            onCompositionStart={() => {
+              composing.current = true;
+            }}
             onCompositionEnd={(event) => {
               composing.current = false;
               sendText(event.currentTarget.value);
               event.currentTarget.value = "";
             }}
             onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === "Tab" || event.key === "Escape") {
+              if (
+                event.key === "Enter" ||
+                event.key === "Tab" ||
+                event.key === "Escape"
+              ) {
                 event.preventDefault();
-                const symbols: Record<string, number> = { Enter: 0xff0d, Tab: 0xff09, Escape: 0xff1b };
+                const symbols: Record<string, number> = {
+                  Enter: 0xff0d,
+                  Tab: 0xff09,
+                  Escape: 0xff1b,
+                };
                 sendCombo(symbols[event.key]);
-              } else if (event.key === "Backspace" && !event.currentTarget.value) {
+              } else if (
+                event.key === "Backspace" &&
+                !event.currentTarget.value
+              ) {
                 event.preventDefault();
                 sendCombo(0xff08);
               }
@@ -369,7 +388,9 @@ export function Monitor() {
       {hint && (
         <div className="orb-notice" role="status">
           <span>{hint}</span>
-          <button onClick={() => setHint("")} aria-label="Fechar aviso">×</button>
+          <button onClick={() => setHint("")} aria-label="Fechar aviso">
+            ×
+          </button>
         </div>
       )}
       {showHelp && (
@@ -390,9 +411,13 @@ export function Monitor() {
           </label>
           <p>
             <strong>Ajustar:</strong> desktop completo em escala reduzida.{" "}
-            <strong>Explorar:</strong> pixels em tamanho real. Arraste para mover a área visível; volte a Ajustar para clicar normalmente.
+            <strong>Explorar:</strong> pixels em tamanho real. Arraste para
+            mover a área visível; volte a Ajustar para clicar normalmente.
           </p>
-          <p>O servidor permanece em 1920 × 1080; esta opção não redimensiona o Chrome. A senha VNC não é salva e o perfil continua persistente.</p>
+          <p>
+            O servidor permanece em 1920 × 1080; esta opção não redimensiona o
+            Chrome. A senha VNC não é salva e o perfil continua persistente.
+          </p>
           <button onClick={disconnect}>Desconectar</button>
         </aside>
       )}
