@@ -358,3 +358,14 @@ The second all-profile Runner activation still left the live release unchanged. 
 The base-image refresh no longer asks `orb-runner` to execute scripts from the private administrative checkout. Root now copies only `resolve-images.sh`, `publish-images.sh` and the three language Dockerfiles into an ephemeral staging directory under `/var/lib/orb-runner`, changes ownership of the staging root to `orb-runner`, and keeps the complete administrative source tree inaccessible.
 
 Contract tests now require the rootless staging boundary explicitly. Real VPS validation at `19d053b403370ddcb5255d92b691591c70f2e823`: node-test, typecheck and bash-check succeeded.
+
+
+## 2026-12-02 — Runner base builds moved out of privileged activation
+
+After repeated activation failures at the root/rootless boundary, base-image compilation was removed from the VPS upgrade path entirely.
+
+New workflow `runner-base-images.yml` builds and publishes Node/Rust/Python bases in GitHub Actions, pins upstream images by digest, publishes release-SHA and `prepared` tags, and proves Git inside each published digest.
+
+The VPS `refresh-base-images.sh` now performs only authenticated registry resolution, immutable digest selection, pull, offline Git smoke and atomic environment binding updates. Contract tests explicitly reject reintroducing `docker buildx build`, `publish-images.sh` or rootless staging into activation.
+
+Real VPS validation at `85ef28bae92ab59d634b33307bbfd358f29888a7`: node-test, typecheck and bash-check succeeded.
