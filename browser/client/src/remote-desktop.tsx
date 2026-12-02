@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import RFB from "@novnc/novnc/core/rfb.js";
+import RFB from "@novnc/novnc";
 import {
   ArrowDownToLine, CircleHelp, Expand, Keyboard, LockKeyhole,
   Maximize2, MonitorPlay, RefreshCcw, Send, Settings2,
