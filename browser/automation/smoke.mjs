@@ -1,44 +1,40 @@
-import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { BrowserController } from "./controller.mjs";
+import { dispatch } from "./protocol.mjs";
 
-// Disposable offline session; never open the interactive Chrome profile.
-const profile = await mkdtemp(join(tmpdir(), "orb-browser-"));
-let context;
+const controller = new BrowserController();
+const id = await controller.create();
 try {
-  context = await chromium.launchPersistentContext(profile, {
-    executablePath: "/usr/bin/google-chrome-stable",
-    chromiumSandbox: true,
-    headless: true,
-    timeout: 30000,
-    serviceWorkers: "block",
-  });
-  await context.route("**/*", (route) => route.abort());
-  const page = await context.newPage();
-  const messages = [];
-  page.on("console", (message) => messages.push(message.text()));
-  await page.setContent(
-    "<h1>ORBrowser</h1><button>Test</button><script>console.log('ready')</script>",
+  await assert.rejects(controller.create(), /capacity/);
+  await controller.fixture(
+    id,
+    '<h1>ORBrowser</h1><input aria-label="Name"><button onclick="console.log(document.querySelector(\'input\').value)">Test</button>',
   );
-  await page.getByRole("button").click();
-  assert.equal(await page.locator("h1").textContent(), "ORBrowser");
-  assert.ok(messages.includes("ready"));
-  const screenshot = await page.screenshot({ timeout: 10000 });
-  assert.ok(screenshot.length > 0);
+  await dispatch(controller, {
+    operation: "fill",
+    params: { id, selector: "input", value: "ready" },
+  });
+  await controller.click(id, "button");
+  assert.match(await controller.snapshot(id), /ORBrowser/);
+  assert.ok(
+    (await controller.console(id)).some((entry) => entry.text === "ready"),
+  );
+  assert.ok((await controller.screenshot(id)).length > 0);
+  assert.throws(() => controller.snapshot("invalid"), /Unknown/);
   console.log(
     JSON.stringify({
       healthy: true,
       dom: true,
       console: true,
-      screenshotBytes: screenshot.length,
+      screenshot: true,
+      isolation: true,
     }),
   );
 } finally {
-  try {
-    await context?.close();
-  } finally {
-    await rm(profile, { recursive: true, force: true });
-  }
+  await controller.close(id);
 }
+assert.throws(() => controller.snapshot(id), /Unknown/);
+const expiring = new BrowserController({ ttlMs: 100 });
+const expiredId = await expiring.create();
+await new Promise((resolve) => setTimeout(resolve, 300));
+assert.throws(() => expiring.snapshot(expiredId), /Unknown or closing/);
