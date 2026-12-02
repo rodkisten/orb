@@ -84,10 +84,14 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
     .min(1)
     .max(2048)
     .refine((value) => !value.includes("\0"), "NUL bytes are not allowed");
-  const execArgv = z.array(execArg).min(1).max(64).refine(
-    validateHostExecArgv,
-    "Executable or arguments are not allowlisted",
-  );
+  const execArgv = z
+    .array(execArg)
+    .min(1)
+    .max(64)
+    .refine(
+      validateHostExecArgv,
+      "Executable or arguments are not allowlisted",
+    );
   const recipe = z.enum([
     "update",
     "verify",
