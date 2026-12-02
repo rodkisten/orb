@@ -63,12 +63,10 @@ rollback() {
   healthy "$old" || echo "Rollback health verification failed" >&2
   exit "$rc"
 }
-# Atualiza as três bases antes de trocar o runtime. O helper só altera o env
-# depois de publicar e provar Git em todos os digests.
-if ! bash "$root/deploy/runner/refresh-base-images.sh"; then
-  echo "Runner base image refresh failed; runtime remains unchanged" >&2
-  exit 1
-fi
+# Mantém os digests imutáveis já homologados no ambiente administrativo.
+# A atualização das imagens ocorre em operação independente do runtime.
+# Uma atualização de código não depende de build, registry ou GHCR.
+# O snapshot do ambiente é preservado para o rollback de ativação.
 
 trap rollback ERR
 systemctl stop orb-runner

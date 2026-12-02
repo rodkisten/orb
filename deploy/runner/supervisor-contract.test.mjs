@@ -112,7 +112,7 @@ test("release preparation does not activate or stop the runner", () => {
   assert.ok(!/systemctl\\s+(start|stop|restart)\\b/.test(source));
 });
 
-test("atomic activation consumes CI-published runner images", () => {
+test("runtime activation is independent from runner base image publication", () => {
   const activation = read("activate-release.sh");
   const refresh = read("refresh-base-images.sh");
   const workflow = readFileSync(
@@ -124,8 +124,10 @@ test("atomic activation consumes CI-published runner images", () => {
     activation.includes('cp -a /etc/orb-runner.env "$backup/orb-runner.env"'),
   );
   assert.ok(
-    activation.includes('bash "$root/deploy/runner/refresh-base-images.sh"'),
+    !activation.includes('bash "$root/deploy/runner/refresh-base-images.sh"'),
   );
+  assert.ok(activation.includes('cp -a /etc/orb-runner.env "$backup/orb-runner.env"'));
+  assert.ok(activation.includes('cp -a "$backup/orb-runner.env" /etc/orb-runner.env'));
   assert.ok(
     activation.includes('cp -a "$backup/orb-runner.env" /etc/orb-runner.env'),
   );
