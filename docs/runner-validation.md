@@ -63,3 +63,17 @@ Validation on the real Orb checkout:
 The new integration test creates a local temporary Git repository, materializes the Runner workspace metadata and proves clean `git status`, exact `rev-parse HEAD`, public `origin`, absence of credential configuration and removal of transient `FETCH_HEAD`.
 
 Live Runner deployment remains a separate root-owned administrative operation.
+
+
+## 2026-12-02 — Live upgrade handoff
+
+Final formatted release candidate: `855a3aed4f92b94c45b267ae3bcb60f0ece10309`.
+
+- CI run `46781253501`: success.
+- Production API job in run `46781366307`: success.
+- The same production run failed only in the unrelated web job at `Verify federated module`; API publication completed successfully.
+- Live isolated Runner still reports release `11ac7ab7e5ae5536df89b5715a8a4f8679e57c0a`, so Git-aware workspace behavior is not active there yet.
+- Host Agent upgrade request job `eee229f8-0066-40d8-b760-f8dd0b7618d0` completed with state `awaiting_approval`.
+- GitHub Actions request run `46781879001`: success.
+
+The remaining gate is intentionally privileged: synchronize the root-owned administrative source at `/opt/orb-admin/source` to the exact release SHA and invoke the installed fixed upgrade supervisor. After activation, verify `runner_info.releaseSha` and run `git-head` / `git-status` through the isolated Runner.
