@@ -6,6 +6,54 @@ import { tmpdir } from "node:os";
 
 const exec = promisify(execFile);
 
+export async function materializeGitWorkspace({
+  repository,
+  sha,
+  gitDir,
+  context,
+  env,
+  signal,
+}) {
+  const runGit = (cwd, args) =>
+    exec("/usr/bin/git", args, {
+      cwd,
+      env,
+      signal,
+      timeout: 120000,
+      maxBuffer: 1024 * 1024,
+    });
+
+  await runGit(context, ["init", "--quiet"]);
+  await runGit(context, [
+    "-c",
+    "protocol.file.allow=always",
+    "fetch",
+    "--depth=1",
+    "--no-tags",
+    gitDir,
+    sha,
+  ]);
+  await runGit(context, ["update-ref", "--no-deref", "HEAD", sha]);
+  await runGit(context, ["read-tree", sha]);
+  await runGit(context, [
+    "remote",
+    "add",
+    "origin",
+    "https://github.com/" + repository + ".git",
+  ]);
+  await runGit(context, [
+    "config",
+    "remote.origin.fetch",
+    "+refs/heads/*:refs/remotes/origin/*",
+  ]);
+  await rm(join(context, ".git", "FETCH_HEAD"), { force: true });
+
+  const head = await runGit(context, ["rev-parse", "HEAD"]);
+  const status = await runGit(context, ["status", "--porcelain"]);
+  if (head.stdout.trim() !== sha || status.stdout.trim())
+    throw new Error("Git workspace metadata mismatch");
+}
+
 // Fetch only an authorized immutable commit. Export tracked files without .git.
 export function createGitCheckout({
   allowedRepositories,
@@ -45,8 +93,6 @@ export function createGitCheckout({
         ...extra,
       });
     const git = (args, extra = {}) => runGit(gitDir, args, extra);
-    const workspaceGit = (args, extra = {}) =>
-      runGit(context, args, extra);
     try {
       await mkdir(gitDir);
       await mkdir(context);
@@ -137,35 +183,14 @@ export function createGitCheckout({
       // Runtime networking remains disabled, so this does not grant remote Git
       // access to untrusted package scripts.
       if (profile === "typescript" || profile === "npm") {
-        await workspaceGit(["init", "--quiet"]);
-        await workspaceGit([
-          "-c",
-          "protocol.file.allow=always",
-          "fetch",
-          "--depth=1",
-          "--no-tags",
-          gitDir,
+        await materializeGitWorkspace({
+          repository,
           sha,
-        ]);
-        await workspaceGit(["update-ref", "--no-deref", "HEAD", sha]);
-        await workspaceGit(["read-tree", sha]);
-        await workspaceGit([
-          "remote",
-          "add",
-          "origin",
-          "https://github.com/" + repository + ".git",
-        ]);
-        await workspaceGit([
-          "config",
-          "remote.origin.fetch",
-          "+refs/heads/*:refs/remotes/origin/*",
-        ]);
-        await rm(join(context, ".git", "FETCH_HEAD"), { force: true });
-
-        const head = await workspaceGit(["rev-parse", "HEAD"]);
-        const status = await workspaceGit(["status", "--porcelain"]);
-        if (head.stdout.trim() !== sha || status.stdout.trim())
-          throw new Error("Git workspace metadata mismatch");
+          gitDir,
+          context,
+          env,
+          signal,
+        });
       }
 
       return {
