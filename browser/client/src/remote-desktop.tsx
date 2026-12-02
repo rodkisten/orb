@@ -48,10 +48,11 @@ export function Monitor() {
       setPassword("");
       setState("connected");
     });
-    rfb.addEventListener("disconnect", (event: CustomEvent<{ clean: boolean }>) => {
+    rfb.addEventListener("disconnect", (event) => {
       if (active.current?.rfb === rfb) active.current = null;
-      setState(event.detail.clean ? "disconnected" : "error");
-      if (!event.detail.clean) setError("A sessão VNC foi encerrada inesperadamente.");
+      const clean = (event as CustomEvent<{ clean: boolean }>).detail?.clean === true;
+      setState(clean ? "disconnected" : "error");
+      if (!clean) setError("A sessão VNC foi encerrada inesperadamente.");
     });
     rfb.addEventListener("securityfailure", () => setError("Autenticação VNC recusada."));
     rfb.addEventListener("credentialsrequired", () => setError("A sessão exige senha VNC."));
@@ -102,7 +103,7 @@ export function Monitor() {
           <button onClick={()=>setShowKeyboard(!showKeyboard)} className={"orb-tool "+(showKeyboard?"active":"")} aria-pressed={showKeyboard} title="Teclado"><Keyboard size={19}/><span>Teclado</span></button>
           <button onClick={()=>sendCombo(0xff09)} className="orb-tool" disabled={state !== "connected"} title="Tab"><Send size={17}/><span>Tab</span></button>
           <button onClick={()=>sendCombo(0xff1b)} className="orb-tool" disabled={state !== "connected"} title="Esc"><ArrowDownToLine size={18}/><span>Esc</span></button>
-          <button onClick={()=>sendCombo(0xff74,true)} className="orb-tool" disabled={state !== "connected"} title="Atualizar"><RefreshCcw size={18}/><span>Ctrl+F5</span></button>
+          <button onClick={()=>sendCombo(0xffc2,true)} className="orb-tool" disabled={state !== "connected"} title="Atualizar"><RefreshCcw size={18}/><span>Ctrl+F5</span></button>
         </div>
         <div className="orb-tool-group">
           <button className={"orb-tool "+(scaling?"active":"")} onClick={()=>setScaling(v=>!v)} title="Ajustar à tela"><Maximize2 size={18}/><span>Ajustar</span></button>

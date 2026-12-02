@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@novnc/novnc": "^1.6.0",
+    "@novnc/novnc": "1.7.0",
     "@vitejs/plugin-react": "^4.4.0",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
