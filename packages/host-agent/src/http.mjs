@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer } from "node:http";
 import { assertJobInput, supportedRecipes } from "./config.mjs";
+import { validateHostExecArgv } from "./exec-policy.mjs";
 
 const digest = (value) => createHash("sha256").update(value).digest();
 
@@ -66,21 +67,7 @@ export function createHostServer({
             if (
               !projects.has(project) ||
               runtime !== "host" ||
-              !Array.isArray(argv) ||
-              argv.length < 1 ||
-              argv.length > 64 ||
-              argv.some((a) => typeof a !== "string" || a.includes("\\0")) ||
-              ![
-                "node",
-                "python3",
-                "bash",
-                "zsh",
-                "cargo",
-                "rustc",
-                "go",
-                "npm",
-                "pnpm",
-              ].includes(argv[0]) ||
+              !validateHostExecArgv(argv) ||
               !Number.isInteger(timeoutMs) ||
               timeoutMs < 100 ||
               timeoutMs > 600000
