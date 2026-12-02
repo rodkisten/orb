@@ -286,6 +286,7 @@ const subcommandPolicies = Object.freeze({
       "--no-run",
       "--lib",
       "--bins",
+      "--manifest-path",
     ]),
     maxArgs: 16,
   },
