@@ -93,7 +93,23 @@ pnpm_version=$(
 
 # Os temporários contêm somente referências de imagem, mas continuam privados.
 tmp=$(mktemp -d /opt/orb-admin/.runner-images.XXXXXXXX)
-trap 'rm -rf -- "$tmp"' EXIT
+cp -a "$env_file" "$tmp/orb-runner.env.backup"
+env_updated=false
+
+cleanup() {
+  local rc=$?
+
+  # Se uma etapa falhar depois da troca atômica, restaura o env anterior.
+  if (( rc != 0 )) && [[ "$env_updated" == true ]]; then
+    cp -a "$tmp/orb-runner.env.backup" "$env_file" || true
+    chown root:root "$env_file" 2>/dev/null || true
+    chmod 0600 "$env_file" 2>/dev/null || true
+  fi
+
+  rm -rf -- "$tmp"
+  exit "$rc"
+}
+trap cleanup EXIT
 
 # Executa Docker como o usuário dono do daemon rootless. Isso evita usar o
 # Docker socket de produção/root por acidente.
@@ -205,6 +221,7 @@ fs.renameSync(temp, file);
 fs.chmodSync(file, 0o600);
 NODE
 
+env_updated=true
 chown root:root "$env_file"
 chmod 0600 "$env_file"
 
