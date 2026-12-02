@@ -9,6 +9,12 @@ import { join } from "node:path";
 export class BrowserController {
   #sessions = new Map();
   #busy = false;
+  #ttl;
+
+  constructor({ ttlMs = 300000 } = {}) {
+    if (!Number.isSafeInteger(ttlMs) || ttlMs < 100 || ttlMs > 900000) throw new Error("Invalid session TTL");
+    this.#ttl = ttlMs;
+  }
 
   async create() {
     if (this.#busy || this.#sessions.size)
@@ -46,8 +52,12 @@ export class BrowserController {
         logs,
         tail: Promise.resolve(),
         closing: false,
+        pending: 0,
+        timer: null,
       };
       this.#sessions.set(id, session);
+      session.timer = setTimeout(() => { void this.close(id).catch(() => {}); }, this.#ttl);
+      session.timer.unref(); 
       return id;
     } catch (error) {
       try {
@@ -65,7 +75,9 @@ export class BrowserController {
     const session = this.#sessions.get(id);
     if (!session || session.closing)
       throw new Error("Unknown or closing session");
-    const result = session.tail.then(() => operation(session));
+    if (session.pending >= 8) throw new Error("Session queue full");
+    session.pending++;
+    const result = session.tail.then(() => operation(session)).finally(() => { session.pending--; });
     session.tail = result.catch(() => {});
     return result;
   }
@@ -123,6 +135,7 @@ export class BrowserController {
     if (!session || session.closing)
       throw new Error("Unknown or closing session");
     session.closing = true;
+    clearTimeout(session.timer);
     try {
       await session.tail;
       await session.context.close();
