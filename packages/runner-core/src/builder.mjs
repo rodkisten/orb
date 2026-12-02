@@ -36,11 +36,6 @@ export async function prepareCommit(input, options) {
       source.repository.toLowerCase() !== input.repository.toLowerCase()
     )
       throw new Error("Checkout provenance mismatch");
-    if (
-      input.task?.startsWith("git-") &&
-      !["typescript", "npm"].includes(source.profile)
-    )
-      throw new Error("Git tasks require a Node repository profile");
     const plan = createPreparationPlan(
       {
         ...input,
