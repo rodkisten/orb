@@ -60,3 +60,28 @@ The local HTTP service listens on loopback and is exposed through the dedicated 
 The authenticated `/info` endpoint reports the exact installed Git release SHA, configured concurrency and Node.js runtime version. The local control CLI exposes the same data through `orb-runner info`.
 
 The Orb MCP server exposes fixed tools for runner identity, submit, status, logs and cancellation. Production deploy smoke tests verify both Access protection and MCP-to-Runner routing.
+
+
+## Git-aware Node workspaces
+
+Node/npm/pnpm Runner jobs keep the immutable-SHA execution model but now retain shallow Git metadata inside the prepared workspace.
+
+Preparation still performs the authenticated fetch outside the untrusted job container. After the exact SHA is verified, the Node workspace receives a new local `.git` database created from that already-fetched object graph. It is detached at the requested SHA, has a normal public `origin` URL and contains no GitHub credential or authorization header.
+
+This enables local repository-aware commands during execution, including:
+
+- `git status`;
+- `git rev-parse HEAD`;
+- `git log`;
+- `git diff`;
+- version/changelog tools that inspect Git metadata.
+
+The Node base image explicitly installs `git` and CA certificates. During execution the workspace copy includes `.git`; before the requested task starts, the executor requires `git rev-parse --verify HEAD` to succeed and emits `git_workspace_ready`.
+
+Runtime network isolation remains unchanged. Job containers still use `--network=none`, receive no GitHub token and cannot perform an authenticated remote `git pull`.
+
+### Safe equivalent of pull
+
+Use `runner_submit_ref` when the desired behavior is “update this branch and run the task”. The MCP tool resolves an allowlisted GitHub branch through the Orbot GitHub App, obtains its current 40-character SHA, then submits that immutable SHA to the Runner.
+
+This keeps remote synchronization in the trusted control plane while repository scripts remain offline and credential-free.
