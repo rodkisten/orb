@@ -332,3 +332,14 @@ Live isolated Runner activation remains protected by the root-owned administrati
 Completed the Node Runner Git contract by adding allowlisted `git-status`, `git-head`, `git-log` and `git-diff` tasks. Builder preparation rejects those tasks for non-Node profiles. Final VPS validation passed Node tests (`eb5a6a16-0c0d-4932-ab31-34602c55f53f`) and typecheck (`ad1d294f-52de-4a2c-8cc4-7d1568775190`).
 
 Together with `runner_submit_ref`, the Runner now separates local repository introspection from remote synchronization: local Git tasks execute inside the network-isolated container, while branch refresh resolves through the GitHub control plane to an immutable SHA before queueing.
+
+
+## 2026-12-02 — Git checkout parity for every isolated runner
+
+Generalized the Node Git workspace model to every supported language profile. Rust and Python no longer reject local `git-*` tasks, and checkout now materializes the same shallow credential-free `.git` metadata for TypeScript, npm, Rust and Python repositories.
+
+Rust and Python base Dockerfiles now install Git explicitly. Added base-image contract tests and replaced the previous non-Node rejection test with profile-wide Git task coverage.
+
+Added `deploy/runner/refresh-base-images.sh`: the root-owned administrative activation resolves upstream Node/Rust/Python images to immutable digests, publishes all three Orb runner bases through the runner-owned rootless Docker builder, pulls each published digest, proves `git --version` with networking disabled, and atomically updates all four runtime image bindings including npm. The helper has its own environment rollback, and atomic release activation additionally snapshots/restores `/etc/orb-runner.env` if later runtime activation fails.
+
+Real VPS validation at `f75cb52d47b0588fa357d152d0ac4e303d0c380c`: node-test, typecheck and bash-check succeeded. Live activation remains protected by the administrative supervisor.
