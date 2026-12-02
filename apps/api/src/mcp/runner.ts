@@ -69,6 +69,10 @@ export function registerRunner(server: McpServer, env: McpEnv) {
     .max(200)
     .regex(/^[A-Za-z0-9_./-]+$/);
   const runnerTask = z.enum([
+    "git-status",
+    "git-head",
+    "git-log",
+    "git-diff",
     "test",
     "build",
     "typecheck",
