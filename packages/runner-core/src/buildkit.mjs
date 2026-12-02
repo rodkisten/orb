@@ -7,6 +7,19 @@ import { tmpdir } from "node:os";
 
 const exec = promisify(execFile);
 
+export function preparedImageRepository(registryPrefix, repository) {
+  const prefix = registryPrefix.replace(/\/+$/, "").toLowerCase();
+  const normalizedRepository = repository.toLowerCase();
+  const [owner, name] = normalizedRepository.split("/");
+
+  if (!owner || !name) throw new Error("Invalid repository");
+
+  const lastPrefixSegment = prefix.split("/").at(-1);
+  return lastPrefixSegment === owner
+    ? prefix + "/" + name
+    : prefix + "/" + normalizedRepository;
+}
+
 export function buildArguments({
   builder,
   image,
@@ -58,7 +71,10 @@ export function createBuildkitAdapter({
     try {
       const file = join(dir, "Dockerfile");
       const metadata = join(dir, "metadata.json");
-      const repository = registryPrefix + "/" + plan.repository.toLowerCase();
+      const repository = preparedImageRepository(
+        registryPrefix,
+        plan.repository,
+      );
       await writeFile(file, dockerfile, { mode: 0o600 });
       await exec(
         "/usr/bin/docker",
