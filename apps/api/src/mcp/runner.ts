@@ -1,5 +1,12 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { githubToken } from "../github-auth";
+import {
+  githubFetch,
+  githubHeaders,
+  githubRepositoryUrl,
+  githubTimeout,
+} from "./github-client";
 import {
   annotations,
   writeAnnotations,
@@ -56,6 +63,48 @@ export function registerRunner(server: McpServer, env: McpEnv) {
   }
 
   const id = z.string().uuid();
+  const branchRef = z
+    .string()
+    .min(1)
+    .max(200)
+    .regex(/^[A-Za-z0-9_./-]+$/);
+  const runnerTask = z.enum([
+    "test",
+    "build",
+    "typecheck",
+    "format",
+    "rust-check",
+    "rust-test",
+    "rust-build",
+    "rust-format",
+    "python-test",
+    "python-check",
+    "python-format",
+    "npm-test",
+    "npm-build",
+    "npm-typecheck",
+    "npm-format",
+  ]);
+
+  async function resolveBranchSha(repo: string, ref: string) {
+    const token = await githubToken(env);
+    const path =
+      "/git/ref/heads/" +
+      ref.split("/").map(encodeURIComponent).join("/");
+    const response = await githubFetch(githubRepositoryUrl(repo) + path, {
+      headers: githubHeaders(token),
+      signal: githubTimeout(15000),
+    });
+    if (!response.ok)
+      throw new Error("GitHub ref lookup failed (" + response.status + ")");
+    const value = (await response.json()) as {
+      object?: { sha?: string };
+    };
+    const sha = value.object?.sha;
+    if (!sha || !/^[a-f0-9]{40}$/.test(sha))
+      throw new Error("GitHub ref returned invalid SHA");
+    return sha;
+  }
 
   server.registerTool(
     "runner_info",
@@ -74,23 +123,7 @@ export function registerRunner(server: McpServer, env: McpEnv) {
       inputSchema: {
         repository,
         sha: z.string().regex(/^[a-f0-9]{40}$/),
-        task: z.enum([
-          "test",
-          "build",
-          "typecheck",
-          "format",
-          "rust-check",
-          "rust-test",
-          "rust-build",
-          "rust-format",
-          "python-test",
-          "python-check",
-          "python-format",
-          "npm-test",
-          "npm-build",
-          "npm-typecheck",
-          "npm-format",
-        ]),
+        task: runnerTask,
       },
       annotations: writeAnnotations,
     },
@@ -98,6 +131,38 @@ export function registerRunner(server: McpServer, env: McpEnv) {
       repositoryAllowed(env, input.repository)
         ? call("/jobs", input)
         : reply({ error: "Repository not allowed" }, true),
+  );
+
+  server.registerTool(
+    "runner_submit_ref",
+    {
+      description:
+        "Resolve an allowlisted GitHub branch to its current immutable SHA and queue an isolated Runner task at that exact commit",
+      inputSchema: {
+        repository,
+        ref: branchRef.default("main"),
+        task: runnerTask,
+      },
+      annotations: writeAnnotations,
+    },
+    async ({ repository: repo, ref, task }) => {
+      if (!repositoryAllowed(env, repo))
+        return reply({ error: "Repository not allowed" }, true);
+      try {
+        const sha = await resolveBranchSha(repo, ref);
+        return call("/jobs", { repository: repo, sha, task });
+      } catch (error) {
+        return reply(
+          {
+            error:
+              error instanceof Error
+                ? error.message
+                : "Unable to resolve runner ref",
+          },
+          true,
+        );
+      }
+    },
   );
 
   server.registerTool(
