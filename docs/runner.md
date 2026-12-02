@@ -131,3 +131,14 @@ The refresh environment now explicitly uses:
 `/opt/orb/runtime/bin:/usr/sbin:/usr/bin:/sbin:/bin`
 
 This keeps image resolution on the trusted runtime and avoids depending on a system-wide Node installation. VPS validation after the fix passed `node-test`, `typecheck` and `bash-check` at `d5ad8d98efc573d5539edeb6c04cc870521d476f`.
+
+
+## CI-owned base image publication
+
+Base image compilation no longer happens during the privileged VPS activation.
+
+The workflow `.github/workflows/runner-base-images.yml` publishes Node, Rust and Python bases to GHCR from GitHub Actions with `packages: write`. Each profile resolves its upstream image to an immutable digest, builds the Orb base, publishes both the release SHA tag and the `prepared` alias, records the source revision label, pulls the resulting digest and proves `git --version` with networking disabled.
+
+The root-owned `refresh-base-images.sh` now only resolves already-published GHCR tags through the existing rootless `orb-runner` Docker credentials, converts them to immutable digest references, pulls/smoke-tests each digest and atomically updates the four protected Runner image bindings. It contains no `docker buildx build` path and never needs the rootless user to traverse the private `/opt/orb-admin` tree.
+
+This reduces the administrative activation boundary to digest consumption, smoke verification and atomic runtime/env switching.
