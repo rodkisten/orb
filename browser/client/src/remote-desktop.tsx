@@ -353,7 +353,7 @@ export function Monitor() {
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === "Tab" || event.key === "Escape") {
                 event.preventDefault();
-                const symbols = { Enter: 0xff0d, Tab: 0xff09, Escape: 0xff1b };
+                const symbols: Record<string, number> = { Enter: 0xff0d, Tab: 0xff09, Escape: 0xff1b };
                 sendCombo(symbols[event.key]);
               } else if (event.key === "Backspace" && !event.currentTarget.value) {
                 event.preventDefault();
