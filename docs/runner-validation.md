@@ -64,7 +64,6 @@ The new integration test creates a local temporary Git repository, materializes 
 
 Live Runner deployment remains a separate root-owned administrative operation.
 
-
 ## 2026-12-02 — Live upgrade handoff
 
 Final formatted release candidate: `855a3aed4f92b94c45b267ae3bcb60f0ece10309`.

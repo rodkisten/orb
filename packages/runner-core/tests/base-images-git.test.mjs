@@ -12,7 +12,10 @@ for (const profile of ["node", "rust", "python"]) {
       "utf8",
     );
 
-    assert.match(dockerfile, /apt-get install -y --no-install-recommends git ca-certificates/);
+    assert.match(
+      dockerfile,
+      /apt-get install -y --no-install-recommends git ca-certificates/,
+    );
     assert.match(dockerfile, /USER 10001:10001/);
   });
 }

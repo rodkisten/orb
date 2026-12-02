@@ -117,19 +117,13 @@ test("atomic activation refreshes and rolls back runner image bindings", () => {
   const refresh = read("refresh-base-images.sh");
 
   assert.ok(
-    activation.includes(
-      'cp -a /etc/orb-runner.env "$backup/orb-runner.env"',
-    ),
+    activation.includes('cp -a /etc/orb-runner.env "$backup/orb-runner.env"'),
   );
   assert.ok(
-    activation.includes(
-      'bash "$root/deploy/runner/refresh-base-images.sh"',
-    ),
+    activation.includes('bash "$root/deploy/runner/refresh-base-images.sh"'),
   );
   assert.ok(
-    activation.includes(
-      'cp -a "$backup/orb-runner.env" /etc/orb-runner.env',
-    ),
+    activation.includes('cp -a "$backup/orb-runner.env" /etc/orb-runner.env'),
   );
 
   for (const key of [

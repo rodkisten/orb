@@ -64,10 +64,14 @@ test("Git tasks are accepted for every supported repository profile", async () =
     const registry = openPreparedImages(":memory:");
     const gitInput = {
       repository: "rodkisten/orb",
-      sha: profile === "typescript" ? "a".repeat(40)
-        : profile === "npm" ? "b".repeat(40)
-          : profile === "rust" ? "c".repeat(40)
-            : "d".repeat(40),
+      sha:
+        profile === "typescript"
+          ? "a".repeat(40)
+          : profile === "npm"
+            ? "b".repeat(40)
+            : profile === "rust"
+              ? "c".repeat(40)
+              : "d".repeat(40),
       task: "git-status",
     };
     let built = false;

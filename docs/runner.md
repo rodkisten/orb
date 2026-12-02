@@ -96,7 +96,6 @@ The Runner task allowlist now includes four local-only Git diagnostics for Node/
 
 These tasks remain offline and credential-free. Submission against Rust or Python profiles is rejected during preparation.
 
-
 ## Git checkout parity across all language profiles
 
 Every supported Runner profile now receives the same local Git contract:

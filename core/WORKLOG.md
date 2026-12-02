@@ -333,7 +333,6 @@ Completed the Node Runner Git contract by adding allowlisted `git-status`, `git-
 
 Together with `runner_submit_ref`, the Runner now separates local repository introspection from remote synchronization: local Git tasks execute inside the network-isolated container, while branch refresh resolves through the GitHub control plane to an immutable SHA before queueing.
 
-
 ## 2026-12-02 — Git checkout parity for every isolated runner
 
 Generalized the Node Git workspace model to every supported language profile. Rust and Python no longer reject local `git-*` tasks, and checkout now materializes the same shallow credential-free `.git` metadata for TypeScript, npm, Rust and Python repositories.
