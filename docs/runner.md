@@ -95,3 +95,28 @@ The Runner task allowlist now includes four local-only Git diagnostics for Node/
 - `git-diff` → `git diff --stat`.
 
 These tasks remain offline and credential-free. Submission against Rust or Python profiles is rejected during preparation.
+
+
+## Git checkout parity across all language profiles
+
+Every supported Runner profile now receives the same local Git contract:
+
+- TypeScript / pnpm;
+- npm;
+- Rust / Cargo;
+- Python.
+
+The trusted checkout phase authenticates to GitHub outside the execution container, fetches the exact immutable commit, exports tracked files, and reconstructs a shallow credential-free `.git` directory at that exact SHA. The prepared image copies both source and repository metadata into `/workspace`; execution copies them into writable `/scratch`.
+
+Inside every supported runner, local repository commands can therefore use:
+
+- `git rev-parse HEAD`;
+- `git status`;
+- `git log`;
+- `git diff`.
+
+Execution remains `--network=none` and no GitHub token is present in `.git/config`, the prepared image or the execution environment. Remote synchronization remains a control-plane operation: `runner_submit_ref` resolves a branch through the Orbot GitHub App and queues the resulting immutable SHA.
+
+The Node, Rust and Python base images all install `git` and `ca-certificates` explicitly. Administrative activation refreshes all three digest-pinned base images, verifies `git --version` inside each published digest and updates `ORB_RUNNER_BASE_IMAGE`, `ORB_RUNNER_NPM_IMAGE`, `ORB_RUNNER_RUST_IMAGE` and `ORB_RUNNER_PYTHON_IMAGE` atomically. Activation rollback restores the previous image bindings together with the previous runtime release.
+
+Validation before live activation completed on the VPS checkout at `f75cb52d47b0588fa357d152d0ac4e303d0c380c`: Node tests, typecheck and Bash checks all passed.
