@@ -10,7 +10,10 @@ try {
     id,
     '<h1>ORBrowser</h1><input aria-label="Name"><button onclick="console.log(document.querySelector(\'input\').value)">Test</button>',
   );
-  await dispatch(controller, { operation: "fill", params: { id, selector: "input", value: "ready" } });
+  await dispatch(controller, {
+    operation: "fill",
+    params: { id, selector: "input", value: "ready" },
+  });
   await controller.click(id, "button");
   assert.match(await controller.snapshot(id), /ORBrowser/);
   assert.ok(
