@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { createExecutionPlan } from "./index.mjs";
 
 export function containerArguments(plan, image, name) {
-  if (!/^[a-z0-9][a-z0-9./:_-]*@sha256:[a-f0-9]{64}$/.test(image))
+  if (!/^(?:[a-z0-9][a-z0-9./:_-]*@)?sha256:[a-f0-9]{64}$/.test(image))
     throw new Error("Digest-pinned image required");
   if (!/^orb-run-[a-f0-9-]+$/.test(name))
     throw new Error("Invalid container name");
