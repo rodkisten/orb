@@ -4,7 +4,8 @@ Persistent Google Chrome Stable in an isolated Docker container. Desktop: Xvfb +
 
 ## Safety
 
-- Chrome runs under UID 10001 without the `--no-sandbox` flag. Verify Chrome sandbox on the host kernel before making the service available.
+- Chrome runs under UID 10001 without the `--no-sandbox` flag. A restrictive seccomp profile based on [Playwright's Docker profile](https://github.com/microsoft/playwright/blob/main/utils/docker/seccomp_profile.json) (Apache-2.0) permits Chrome's namespace creation syscalls without granting `SYS_ADMIN` or disabling Docker's default-deny syscall policy. Docker removes all capabilities except `SYS_CHROOT` for the Chrome namespace sandbox; the seccomp rule for `chroot` remains capability-scoped. Verify `chrome://sandbox` on the host before release.
+- Ubuntu 23.10+ AppArmor or kernel settings can still prohibit unprivileged user namespaces. Do not disable those restrictions globally. Require a host-specific, reviewed userns allowance or keep the browser disabled. CI's container smoke test intentionally fails closed when Chrome cannot start sandboxed.
 - Only `127.0.0.1:6080` is published on the VPS. Protect any Cloudflare Tunnel ingress with **Cloudflare Access** before adding a hostname.
 - The VNC password must be generated locally, never stored in Git, and readable by container UID 10001. Avoid world-readable password files.
 - Persistent profiles may contain passwords/cookies. Backups and logs must not export raw profiles, and no automation should interfere with manual authentication.
@@ -20,6 +21,12 @@ Persistent Google Chrome Stable in an isolated Docker container. Desktop: Xvfb +
 5. Run `docker compose up -d`; inspect `docker compose ps`, `docker compose logs` and validate Chrome sandbox / processes.
 6. Connect with an SSH local port forward for 6080, open `http://localhost:6080/vnc.html` and authenticate.
 7. Only after Cloudflare Access is provisioned and verified, set up a private Tunnel ingress.
+
+## Diagnóstico de inicialização
+
+O Supervisor utiliza `/home/browser/orbrowser.conf` pertencente ao UID 10001, e gerencia comandos diretos sem interpolar `sh -c` no arquivo INI. O Dockerfile verifica que o arquivo pode ser lido antes de publicar a imagem. Após subir o container, `browser-health` precisa indicar `running` e `healthy`, não apenas o sucesso do comando Compose. Em caso de `restarting`, consulte `browser-logs` e não exponha o serviço pela internet.
+
+A receita `browser-start` exige a conclusão do healthcheck, e `browser-health` retorna erro para containers `restarting`, `starting` ou `unhealthy`. O workflow `🧪 ORBrowser · Container smoke` constrói e inicializa a imagem em um runner descartável, gera uma senha VNC temporária e exige estado `running` + `healthy`. Os recursos, volumes e credenciais são eliminados ao final do teste. Não executa na VPS pessoal.
 
 ## Browser automation follow-up
 

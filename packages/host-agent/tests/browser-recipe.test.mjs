@@ -7,7 +7,14 @@ test("browser recipes are bounded and never run arbitrary shell", () => {
   for (const recipe of browserRecipes) {
     const plan = getBrowserPlan(recipe, "rodkisten/orb", "synced");
     assert.equal(plan.steps.length, 1);
-    assert.equal(plan.steps[0].argv[0], "docker");
+    if (recipe === "browser-health") {
+      assert.deepEqual(plan.steps[0].argv, [
+        "node",
+        "browser/scripts/health.mjs",
+      ]);
+    } else {
+      assert.equal(plan.steps[0].argv[0], "docker");
+    }
     assert.ok(
       !plan.steps[0].argv.some((arg) =>
         /sh$|--privileged|--no-sandbox/.test(arg),

@@ -15,5 +15,12 @@ if [ ! -s /run/secrets/vnc.pass ]; then
   exit 1
 fi
 
+# Verifica o arquivo no HOME do usuário não privilegiado antes de iniciar os processos.
+# Isso torna erros de permissões explícitos em vez de provocar reinícios silenciosos.
+if [ ! -r /home/browser/orbrowser.conf ]; then
+  echo "ORBrowser: supervisord.conf não pode ser lido pelo UID 10001." >&2
+  exit 1
+fi
+
 # Preserva o sandbox do Google Chrome. Nunca utiliza --no-sandbox.
-exec /usr/bin/supervisord -n -c /etc/supervisor/conf.d/orbrowser.conf
+exec /usr/bin/supervisord -n -c /home/browser/orbrowser.conf

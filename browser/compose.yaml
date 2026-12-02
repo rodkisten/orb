@@ -9,8 +9,13 @@ services:
     shm_size: 1g
     security_opt:
       - no-new-privileges:true
+      - seccomp:./seccomp_profile.json
     cap_drop:
       - ALL
+    # O namespace sandbox do Chrome precisa executar chroot após criar seu userns.
+    # Não conceder SYS_ADMIN nem desabilitar o sandbox ou no-new-privileges.
+    cap_add:
+      - SYS_CHROOT
     ports:
       - "127.0.0.1:6080:6080"
     volumes:

@@ -1,0 +1,32 @@
+name: "🧪 ORBrowser · Container smoke"
+
+on:
+  pull_request:
+    paths:
+      - "browser/**"
+      - ".github/workflows/orbrowser-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orbrowser-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: "🧪 Chrome + Xvfb + VNC"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: "📥 Checkout"
+        uses: actions/checkout@v4
+
+      - name: "🐳 Validar Compose"
+        run: docker compose -f browser/compose.yaml config --quiet
+
+      - name: "🧪 Construir e iniciar ORBrowser"
+        env:
+          CI: "true"
+        run: bash browser/scripts/smoke-ci.sh
