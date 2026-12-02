@@ -65,6 +65,7 @@ const workerKeys = [
   "ORB_RUNNER_ACCESS_SECRET",
   "ORB_HOST_AGENT_URL",
   "ORB_HOST_AGENT_TOKEN",
+  "ORB_HOST_AGENT_EXEC_TOKEN",
   "ORB_HOST_AGENT_ACCESS_ID",
   "ORB_HOST_AGENT_ACCESS_SECRET",
 ];
@@ -78,6 +79,7 @@ const optionalKeys = new Set([
   ...identityKeys,
   "ORB_CI_READ_TOKEN",
   "ORB_HOST_AGENT_TOKEN",
+  "ORB_HOST_AGENT_EXEC_TOKEN",
 ]);
 const required = [
   "CLOUDFLARE_ACCOUNT_ID",
