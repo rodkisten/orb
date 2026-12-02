@@ -6,25 +6,41 @@ export async function serve(controller, input, output) {
   let chunks = [];
   let size = 0;
   let sessionId;
-  const write = async value => {
-    if (!output.write(JSON.stringify(value) + "\n")) await once(output, "drain");
+  const write = async (value) => {
+    if (!output.write(JSON.stringify(value) + "\n"))
+      await once(output, "drain");
   };
-  const handle = async line => {
+  const handle = async (line) => {
     let requestId = null;
     try {
       const envelope = JSON.parse(line);
-      if (!envelope || typeof envelope !== "object" || Array.isArray(envelope) ||
-          Object.keys(envelope).length !== 2 || typeof envelope.requestId !== "string" ||
-          envelope.requestId.length > 128 || !Object.hasOwn(envelope, "request")) throw new Error("Invalid envelope");
+      if (
+        !envelope ||
+        typeof envelope !== "object" ||
+        Array.isArray(envelope) ||
+        Object.keys(envelope).length !== 2 ||
+        typeof envelope.requestId !== "string" ||
+        envelope.requestId.length > 128 ||
+        !Object.hasOwn(envelope, "request")
+      )
+        throw new Error("Invalid envelope");
       requestId = envelope.requestId;
       const request = envelope.request;
-      if (request?.operation !== "create" && (!sessionId || request?.params?.id !== sessionId)) throw new Error("Unknown session");
+      if (
+        request?.operation !== "create" &&
+        (!sessionId || request?.params?.id !== sessionId)
+      )
+        throw new Error("Unknown session");
       const result = await dispatch(controller, request);
       if (request.operation === "create") sessionId = result.result;
       if (request.operation === "close") sessionId = undefined;
       await write({ requestId, ok: true, ...result });
     } catch {
-      await write({ requestId, ok: false, error: "Operation rejected or failed" });
+      await write({
+        requestId,
+        ok: false,
+        error: "Operation rejected or failed",
+      });
     }
   };
   try {
