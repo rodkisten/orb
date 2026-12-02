@@ -177,21 +177,19 @@ export function createGitCheckout({
             ? "python"
             : "typescript";
 
-      // Node jobs may need Git metadata for versioning, changelog generation,
-      // workspace discovery, or repository-aware tooling. Recreate a shallow,
-      // credential-free repository from the already authenticated bare fetch.
-      // Runtime networking remains disabled, so this does not grant remote Git
-      // access to untrusted package scripts.
-      if (profile === "typescript" || profile === "npm") {
-        await materializeGitWorkspace({
-          repository,
-          sha,
-          gitDir,
-          context,
-          env,
-          signal,
-        });
-      }
+      // Every supported runner profile receives the same shallow,
+      // credential-free Git checkout. Tooling in Node, Rust and Python may all
+      // depend on repository metadata for versioning, changelogs, workspace
+      // discovery, diffs or build provenance. Runtime networking remains
+      // disabled, so the checkout never grants remote Git credentials.
+      await materializeGitWorkspace({
+        repository,
+        sha,
+        gitDir,
+        context,
+        env,
+        signal,
+      });
 
       return {
         repository,
