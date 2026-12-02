@@ -1,13 +1,26 @@
-# ORBrowser
+# 🪐 ORBrowser
 
-Experimental foundation for a private browser laboratory. Chrome Stable runs as an unprivileged user with its sandbox enabled. No CDP port is exposed or enabled yet.
+Persistent Google Chrome Stable in an isolated Docker container. Desktop: Xvfb + Openbox; remote UI: x11vnc + noVNC. No Chrome remote debugging port or Docker socket is published.
 
-## Provisioning (manual, after review)
+## Safety
 
-On an amd64 Docker host, from this directory, create an x11vnc password file interactively using x11vnc -storepasswd secrets/vnc.pass. Restrict directory access and ensure UID 10001 can read the file. Never commit the password. Run docker compose config, then docker compose up --build -d. Verify Chrome actually starts using docker compose logs and inspect the desktop. The HTTP health check alone does not prove Chrome is running.
+- Chrome runs under UID 10001 without the `--no-sandbox` flag. Verify Chrome sandbox on the host kernel before making the service available.
+- Only `127.0.0.1:6080` is published on the VPS. Protect any Cloudflare Tunnel ingress with **Cloudflare Access** before adding a hostname.
+- The VNC password must be generated locally, never stored in Git, and readable by container UID 10001. Avoid world-readable password files.
+- Persistent profiles may contain passwords/cookies. Backups and logs must not export raw profiles, and no automation should interfere with manual authentication.
+- The browser is not an arbitrary code execution gateway. Container management is restricted to trusted Host Agent recipes.
+- No swap, firewall, Cloudflare zone or VPS services are modified by this PR.
 
-Access via SSH local forwarding of port 6080, then open http://localhost:6080/vnc.html. Do not publish VNC or noVNC on public interfaces. noVNC binds inside the container; Docker publishes only on host loopback. Use a dedicated Docker network and do not attach unrelated containers.
+## First installation after review
 
-## Pending
+1. Confirm `docker compose version`, system architecture and free memory.
+2. Install host `x11vnc` if needed and run `bash browser/scripts/prepare-vnc.sh` interactively.
+3. Grant read access to container UID 10001 on `browser/secrets/vnc.pass` using the host's preferred restricted ACL mechanism.
+4. From `browser/`, run `docker compose config --quiet`, then `docker compose build`.
+5. Run `docker compose up -d`; inspect `docker compose ps`, `docker compose logs` and validate Chrome sandbox / processes.
+6. Connect with an SSH local port forward for 6080, open `http://localhost:6080/vnc.html` and authenticate.
+7. Only after Cloudflare Access is provisioned and verified, set up a private Tunnel ingress.
 
-Validate Chrome sandbox on the target Docker kernel without disabling it; validate password permissions, process health and resource usage; add Playwright/CDP privately, manual takeover, profile isolation, authenticated Cloudflare access, redacted artifacts, and narrow Host Agent recipes. No production deployment until these checks pass. Existing swap is unchanged.
+## Browser automation follow-up
+
+No CDP network endpoint is exposed. Playwright control requires a local authenticated broker in the same isolation boundary or a socket-based control channel, bounded commands, explicit manual takeover and redacted output. Do not attach Playwright directly to the public noVNC endpoint.

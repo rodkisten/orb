@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { inspectProject, createPlan } from "./planner.mjs";
+import { getBrowserPlan } from "./browser-recipe.mjs";
 import { infisicalEnvironment, wrapWithInfisical } from "./infisical.mjs";
 import { publishRelease } from "./artifacts.mjs";
 import { notifyTerminal } from "./notifier.mjs";
@@ -196,7 +197,8 @@ export async function executeHostJob(
     }
     const context = await inspectProject(project.directory);
     const plan =
-      recipe === "self-update"
+      getBrowserPlan(recipe, project.repository, mode) ??
+      (recipe === "self-update"
         ? {
             steps: [
               {
@@ -206,7 +208,7 @@ export async function executeHostJob(
             ],
             producesBuild: false,
           }
-        : createPlan(context, recipe);
+        : createPlan(context, recipe));
     const projectEnv = await infisicalEnvironment(project, baseEnv);
 
     const runProject = async (argv, detail = {}) => {

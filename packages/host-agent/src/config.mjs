@@ -38,6 +38,14 @@ const recipes = new Set([
   "self-update",
   "runner-upgrade-request",
   "infisical-inspect",
+  "browser-config",
+  "browser-build",
+  "browser-start",
+  "browser-stop",
+  "browser-restart",
+  "browser-health",
+  "browser-logs",
+  "browser-metrics",
 ]);
 
 function within(root, directory) {
@@ -138,7 +146,7 @@ export function assertJobInput(input, projects) {
   if (!projects.has(project)) throw new Error("Project not allowed");
   if (!recipes.has(recipe)) throw new Error("Recipe not allowed");
   if (
-    ["runner-upgrade-request", "infisical-inspect"].includes(recipe) &&
+    (["runner-upgrade-request", "infisical-inspect"].includes(recipe) || recipe.startsWith("browser-")) &&
     projects.get(project)?.repository !== "rodkisten/orb"
   )
     throw new Error(recipe + " requires the Orb project");
@@ -147,7 +155,7 @@ export function assertJobInput(input, projects) {
     throw new Error("Invalid checkout mode");
   if (
     mode === "local" &&
-    ["update", "self-update", "runner-upgrade-request"].includes(recipe)
+    (["update", "self-update", "runner-upgrade-request"].includes(recipe) || recipe.startsWith("browser-"))
   )
     throw new Error("Administrative recipes require synced mode");
   return mode === "synced" ? { project, recipe } : { project, recipe, mode };
