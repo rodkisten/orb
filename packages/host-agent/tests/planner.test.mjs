@@ -77,6 +77,20 @@ test("oxformat recipe alias maps to the oxfmt CLI", () => {
   );
 });
 
+test("rust-format mutates while rust-verify only checks formatting", () => {
+  const context = { ...nodeContext, cargo: true };
+  const format = createPlan(context, "rust-format");
+  const verify = createPlan(context, "rust-verify");
+  assert.deepEqual(format.steps[0].argv, ["cargo", "fmt", "--all"]);
+  assert.deepEqual(verify.steps[0].argv, [
+    "cargo",
+    "fmt",
+    "--all",
+    "--",
+    "--check",
+  ]);
+});
+
 test("granular Rust verification does not build", () => {
   const plan = createPlan({ ...nodeContext, cargo: true }, "rust-verify");
   assert.equal(plan.producesBuild, false);
