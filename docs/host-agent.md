@@ -139,3 +139,55 @@ The request accepts only `clientId` and `clientSecret`. The service:
 7. never returns or logs the submitted secret.
 
 The workflow `.github/workflows/sync-host-infisical.yml` performs the cross-environment handoff. Its first job runs inside `infisical-bootstrap`, uses the scoped bootstrap identity to read the Orbot credentials, mints a short-lived Orbot installation token and copies only the Machine Identity credentials into the `production` environment. The second job uses production Access/Host Agent credentials to call the provisioning endpoint and verifies `machineIdentity.configured=true`, `localLogin=succeeded` and `canReadOrbSecrets=true`.
+
+
+## Direct exec channel
+
+The Host Agent exposes a second, intentionally isolated authentication domain for direct command execution.
+
+Routes:
+
+- `GET /v1/health`;
+- `GET /v1/jobs`;
+- `POST /v1/exec`;
+- `GET /v1/jobs/:id`;
+- `GET /v1/jobs/:id/logs`;
+- `POST /v1/jobs/:id/cancel`;
+- `GET /v1/jobs/:id/stream`.
+
+The `/v1/*` surface never accepts `ORB_HOST_TOKEN`. It requires a distinct `ORB_EXEC_TOKEN`, and the Host Agent rejects reuse of the administrative credential.
+
+Direct exec is constrained to registered projects, `runtime=host`, local checkout mode, a bounded timeout and an executable allowlist:
+
+`node`, `python3`, `bash`, `zsh`, `cargo`, `rustc`, `go`, `npm`, `pnpm`.
+
+The authenticated admin route `POST /admin/exec-token` rotates the dedicated token. Rotation validates a 64-character lowercase hex token, persists it atomically in the private Host Agent env file with mode 0600 and updates the live `/v1/*` authentication digest without restarting the service.
+
+GitHub workflow `.github/workflows/rotate-host-exec-token.yml` is the canonical rotation path. It:
+
+1. generates a fresh 256-bit token;
+2. stores it as `ORB_HOST_AGENT_EXEC_TOKEN` in the `production` environment;
+3. provisions the Host Agent through the normal Access + administrative Bearer boundary;
+4. proves `/v1/health`;
+5. executes `node --version` through `/v1/exec` and verifies stdout;
+6. dispatches an API-only production deployment.
+
+The MCP Worker consumes the same production secret as `ORB_HOST_AGENT_EXEC_TOKEN` and exposes:
+
+- `host_exec`;
+- `host_exec_list`;
+- `host_exec_status`;
+- `host_exec_logs`;
+- `host_exec_cancel`.
+
+The regular recipe tools continue to use `ORB_HOST_AGENT_TOKEN`; exec tools use only the dedicated exec token.
+
+### Verified 2026-12-02
+
+Host Agent checks passed on `cf2233080de1c245fca7f293200ecde0f57ed848`: `node-test`, `bash-check` and `typecheck`.
+
+Self-update `9db45ecb-3458-465c-9534-82d7e1c5faa0` activated the same runtime with healthy status.
+
+Token rotation workflow `46776484223` completed successfully and its direct `node --version` smoke passed.
+
+API-only deployment `46776517290` completed successfully. The deployment MCP smoke requires all five `host_exec*` tools, so production deployment success proves they are registered by the deployed MCP server. A ChatGPT connector refresh may still be required for an existing conversation to rediscover the new tool catalog.
