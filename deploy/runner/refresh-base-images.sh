@@ -91,10 +91,22 @@ pnpm_version=$(
   ' "$root/package.json"
 )
 
-# Os temporários contêm somente referências de imagem, mas continuam privados.
+# Os temporários administrativos ficam privados. O staging de build é separado
+# porque o usuário rootless orb-runner não pode e não deve atravessar
+# /opt/orb-admin (0700 root).
 tmp=$(mktemp -d /opt/orb-admin/.runner-images.XXXXXXXX)
+stage=$(mktemp -d /var/lib/orb-runner/.base-refresh.XXXXXXXX)
 cp -a "$env_file" "$tmp/orb-runner.env.backup"
 env_updated=false
+
+# Expõe ao usuário rootless somente os scripts e Dockerfiles necessários para
+# publicar as bases. O checkout administrativo completo continua inacessível.
+install -d -o orb-runner -g orb-runner -m 0700 "$stage/images"
+install -o root -g orb-runner -m 0550   "$root/deploy/runner/resolve-images.sh"   "$stage/resolve-images.sh"
+install -o root -g orb-runner -m 0550   "$root/deploy/runner/publish-images.sh"   "$stage/publish-images.sh"
+for profile in node rust python; do
+  install -o root -g orb-runner -m 0440     "$root/deploy/runner/images/$profile.Dockerfile"     "$stage/images/$profile.Dockerfile"
+done
 
 cleanup() {
   local rc=$?
@@ -106,7 +118,7 @@ cleanup() {
     chmod 0600 "$env_file" 2>/dev/null || true
   fi
 
-  rm -rf -- "$tmp"
+  rm -rf -- "$tmp" "$stage"
   exit "$rc"
 }
 trap cleanup EXIT
@@ -126,7 +138,7 @@ runner_env=(
 # Resolve as tags upstream para digests imutáveis antes do build.
 runuser -u orb-runner -- env \
   "\${runner_env[@]}" \
-  bash "$root/deploy/runner/resolve-images.sh" > "$tmp/upstream.env"
+  bash "$stage/resolve-images.sh" > "$tmp/upstream.env"
 
 # Extrai somente o trio de referências gerado pelo script confiável.
 node_base=$(grep '^NODE_BASE=' "$tmp/upstream.env" | cut -d= -f2-)
@@ -146,7 +158,7 @@ runuser -u orb-runner -- env \
   "NODE_BASE=$node_base" \
   "RUST_BASE=$rust_base" \
   "PYTHON_BASE=$python_base" \
-  bash "$root/deploy/runner/publish-images.sh" > "$tmp/published.env"
+  bash "$stage/publish-images.sh" > "$tmp/published.env"
 
 node_image=$(grep '^ORB_RUNNER_BASE_IMAGE=' "$tmp/published.env" | cut -d= -f2-)
 rust_image=$(grep '^ORB_RUNNER_RUST_IMAGE=' "$tmp/published.env" | cut -d= -f2-)
