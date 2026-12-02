@@ -342,3 +342,12 @@ Rust and Python base Dockerfiles now install Git explicitly. Added base-image co
 Added `deploy/runner/refresh-base-images.sh`: the root-owned administrative activation resolves upstream Node/Rust/Python images to immutable digests, publishes all three Orb runner bases through the runner-owned rootless Docker builder, pulls each published digest, proves `git --version` with networking disabled, and atomically updates all four runtime image bindings including npm. The helper has its own environment rollback, and atomic release activation additionally snapshots/restores `/etc/orb-runner.env` if later runtime activation fails.
 
 Real VPS validation at `f75cb52d47b0588fa357d152d0ac4e303d0c380c`: node-test, typecheck and bash-check succeeded. Live activation remains protected by the administrative supervisor.
+
+
+## 2026-12-02 — All-profile image refresh activation retry
+
+The first root-owned activation for all-profile Git parity failed before replacing the live Runner; `runner_info` remained on `855a3aed4f92b94c45b267ae3bcb60f0ece10309`.
+
+Static review of the new rootless base-image refresh found that `resolve-images.sh` invokes `node` by command name while the refresh environment did not explicitly expose the trusted runtime path. The refresh now prepends `/opt/orb/runtime/bin` to its restricted PATH.
+
+Real VPS validation at `d5ad8d98efc573d5539edeb6c04cc870521d476f`: node-test, typecheck and bash-check all succeeded. A new administrative activation is required; the existing live Runner was left unchanged by the failed attempt.
