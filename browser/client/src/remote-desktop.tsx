@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ChangeEvent } from "react";
 import RFB from "@novnc/novnc";
 import {
   ArrowDownToLine,
@@ -7,6 +8,7 @@ import {
   Keyboard,
   LockKeyhole,
   Maximize2,
+  Move,
   MonitorPlay,
   RefreshCcw,
   Send,
@@ -17,6 +19,25 @@ import {
 } from "lucide-react";
 
 type ConnectionState = "disconnected" | "connecting" | "connected" | "error";
+type ViewMode = "fit" | "pan";
+
+// Fit uses noVNC scaling. Pan preserves 1:1 pixels and drags the clipped view.
+function configureViewport(rfb: RFB, mode: ViewMode) {
+  if (mode === "fit") {
+    rfb.dragViewport = false;
+    rfb.clipViewport = false;
+    rfb.scaleViewport = true;
+  } else {
+    rfb.scaleViewport = false;
+    rfb.clipViewport = true;
+    rfb.dragViewport = true;
+  }
+}
+
+// X11 uses Latin-1 keysyms or UCS code points for non-Latin-1 text.
+function keysymFor(codePoint: number) {
+  return codePoint <= 0xff ? codePoint : 0x01000000 + codePoint;
+}
 type RemoteSession = {
   rfb: RFB;
   canvas: HTMLElement;
@@ -29,11 +50,14 @@ function websocketUrl() {
 
 export function Monitor() {
   const screen = useRef<HTMLDivElement>(null);
+  const keyboardInput = useRef<HTMLInputElement>(null);
+  const composing = useRef(false);
   const active = useRef<RemoteSession | null>(null);
   const [state, setState] = useState<ConnectionState>("disconnected");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [scaling, setScaling] = useState(true);
+  const [viewMode, setViewMode] = useState<ViewMode>("fit");
+  const [hint, setHint] = useState("");
   const [showKeyboard, setShowKeyboard] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [control, setControl] = useState(true);
@@ -52,7 +76,7 @@ export function Monitor() {
       credentials: { password },
     });
     active.current = { rfb, canvas: screen.current };
-    rfb.scaleViewport = scaling;
+    configureViewport(rfb, viewMode);
     rfb.resizeSession = false;
     rfb.viewOnly = !control;
     rfb.background = "#09090b";
@@ -73,12 +97,15 @@ export function Monitor() {
     rfb.addEventListener("credentialsrequired", () =>
       setError("A sessão exige senha VNC."),
     );
-  }, [password, scaling, control]);
+  }, [password, viewMode, control]);
 
   useEffect(() => () => active.current?.rfb.disconnect(), []);
   useEffect(() => {
-    if (active.current) active.current.rfb.scaleViewport = scaling;
-  }, [scaling]);
+    if (active.current) configureViewport(active.current.rfb, viewMode);
+  }, [viewMode]);
+  useEffect(() => {
+    if (showKeyboard) keyboardInput.current?.focus();
+  }, [showKeyboard]);
   useEffect(() => {
     if (active.current) active.current.rfb.viewOnly = !control;
   }, [control]);
@@ -91,6 +118,44 @@ export function Monitor() {
     rfb.sendKey(keysym);
     if (alt) rfb.sendKey(0xffe9, "AltLeft", false);
     if (ctrl) rfb.sendKey(0xffe3, "ControlLeft", false);
+  };
+
+  // Mobile input events also handle paste and composed characters (iOS/IME).
+  const sendText = (value: string) => {
+    const rfb = active.current?.rfb;
+    if (!rfb || state !== "connected" || !control) return;
+    for (const char of value) {
+      const codePoint = char.codePointAt(0);
+      if (codePoint !== undefined && codePoint >= 32) {
+        rfb.sendKey(keysymFor(codePoint));
+      }
+    }
+  };
+
+  const onMobileInput = (event: ChangeEvent<HTMLInputElement>) => {
+    if (composing.current) return;
+    const input = event.currentTarget;
+    const native = event.nativeEvent as InputEvent;
+    if (native.inputType?.startsWith("delete")) {
+      sendCombo(0xff08);
+    } else {
+      sendText(input.value);
+    }
+    input.value = "";
+  };
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.().catch(() => setHint("Não foi possível sair da tela cheia."));
+      return;
+    }
+    if (!document.documentElement.requestFullscreen) {
+      setHint("Este Safari não permite tela cheia nesta página. Use a opção Adicionar à Tela de Início.");
+      return;
+    }
+    void document.documentElement.requestFullscreen().catch(() => {
+      setHint("Tela cheia indisponível. Experimente girar o iPhone.");
+    });
   };
 
   return (
@@ -123,13 +188,18 @@ export function Monitor() {
           <CircleHelp size={19} />
         </button>
       </header>
-      <main className="orb-main">
+      <main className="orb-main" data-view-mode={viewMode}>
         <div className="orb-canvas-wrap">
           <div
             ref={screen}
             className="orb-canvas"
             aria-label="Área de trabalho remota"
           />
+          {state === "connected" && (
+            <span className="orb-view-label">
+              {viewMode === "pan" ? "Detalhe 1:1 · arraste para explorar" : "Desktop ajustado à largura"}
+            </span>
+          )}
           {state !== "connected" && (
             <div className="orb-overlay">
               <div className="orb-connect-card">
@@ -231,16 +301,28 @@ export function Monitor() {
         </div>
         <div className="orb-tool-group">
           <button
-            className={"orb-tool " + (scaling ? "active" : "")}
-            onClick={() => setScaling((v) => !v)}
+            className={"orb-tool " + (viewMode === "fit" ? "active" : "")}
+            onClick={() => setViewMode("fit")}
+            aria-pressed={viewMode === "fit"}
+            aria-label="Ajustar desktop à tela"
             title="Ajustar à tela"
           >
             <Maximize2 size={18} />
             <span>Ajustar</span>
           </button>
           <button
+            className={"orb-tool " + (viewMode === "pan" ? "active" : "")}
+            onClick={() => setViewMode("pan")}
+            aria-pressed={viewMode === "pan"}
+            aria-label="Ver detalhes em resolução original e arrastar"
+            title="Zoom 1:1 e arrastar"
+          >
+            <Move size={18} />
+            <span>Explorar</span>
+          </button>
+          <button
             className="orb-tool"
-            onClick={() => document.documentElement.requestFullscreen?.()}
+            onClick={toggleFullscreen}
             title="Tela cheia"
           >
             <Expand size={18} />
@@ -255,26 +337,39 @@ export function Monitor() {
       {showKeyboard && (
         <div className="orb-keyboard">
           <input
+            ref={keyboardInput}
             aria-label="Digitar no desktop remoto"
-            placeholder="Digite aqui e use as teclas especiais…"
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                sendCombo(0xff0d);
-              }
-              if (e.key === "Backspace") {
-                e.preventDefault();
+            placeholder="Digite no Chrome remoto…"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            onChange={onMobileInput}
+            onCompositionStart={() => { composing.current = true; }}
+            onCompositionEnd={(event) => {
+              composing.current = false;
+              sendText(event.currentTarget.value);
+              event.currentTarget.value = "";
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === "Tab" || event.key === "Escape") {
+                event.preventDefault();
+                const symbols: Record<string, number> = { Enter: 0xff0d, Tab: 0xff09, Escape: 0xff1b };
+                sendCombo(symbols[event.key]);
+              } else if (event.key === "Backspace" && !event.currentTarget.value) {
+                event.preventDefault();
                 sendCombo(0xff08);
-              }
-              if (e.key.length === 1) {
-                e.preventDefault();
-                active.current?.rfb.sendKey(e.key.codePointAt(0)!);
               }
             }}
           />
           <button onClick={() => sendCombo(0xff0d)}>Enter</button>
           <button onClick={() => sendCombo(0xff09)}>Tab</button>
           <button onClick={() => sendCombo(0xff1b)}>Esc</button>
+        </div>
+      )}
+      {hint && (
+        <div className="orb-notice" role="status">
+          <span>{hint}</span>
+          <button onClick={() => setHint("")} aria-label="Fechar aviso">×</button>
         </div>
       )}
       {showHelp && (
@@ -294,9 +389,10 @@ export function Monitor() {
             Permitir controlar o desktop
           </label>
           <p>
-            A senha VNC não é salva. O navegador continua no perfil persistente
-            do servidor.
+            <strong>Ajustar:</strong> desktop completo em escala reduzida.{" "}
+            <strong>Explorar:</strong> pixels em tamanho real. Arraste para mover a área visível; volte a Ajustar para clicar normalmente.
           </p>
+          <p>O servidor permanece em 1920 × 1080; esta opção não redimensiona o Chrome. A senha VNC não é salva e o perfil continua persistente.</p>
           <button onClick={disconnect}>Desconectar</button>
         </aside>
       )}

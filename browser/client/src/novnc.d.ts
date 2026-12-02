@@ -6,6 +6,8 @@ declare module "@novnc/novnc" {
       options?: { credentials?: { password?: string } },
     );
     scaleViewport: boolean;
+    clipViewport: boolean;
+    dragViewport: boolean;
     resizeSession: boolean;
     viewOnly: boolean;
     background: string;
