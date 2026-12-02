@@ -4,7 +4,8 @@ Persistent Google Chrome Stable in an isolated Docker container. Desktop: Xvfb +
 
 ## Safety
 
-- Chrome runs under UID 10001 without the `--no-sandbox` flag. Verify Chrome sandbox on the host kernel before making the service available.
+- Chrome runs under UID 10001 without the `--no-sandbox` flag. A restrictive seccomp profile based on [Playwright's Docker profile](https://github.com/microsoft/playwright/blob/main/utils/docker/seccomp_profile.json) (Apache-2.0) permits Chrome's namespace creation syscalls without granting `SYS_ADMIN` or disabling Docker's default-deny syscall policy. Verify `chrome://sandbox` on the host before release.
+- Ubuntu 23.10+ AppArmor or kernel settings can still prohibit unprivileged user namespaces. Do not disable those restrictions globally. Require a host-specific, reviewed userns allowance or keep the browser disabled. CI's container smoke test intentionally fails closed when Chrome cannot start sandboxed.
 - Only `127.0.0.1:6080` is published on the VPS. Protect any Cloudflare Tunnel ingress with **Cloudflare Access** before adding a hostname.
 - The VNC password must be generated locally, never stored in Git, and readable by container UID 10001. Avoid world-readable password files.
 - Persistent profiles may contain passwords/cookies. Backups and logs must not export raw profiles, and no automation should interfere with manual authentication.

@@ -9,6 +9,7 @@ services:
     shm_size: 1g
     security_opt:
       - no-new-privileges:true
+      - seccomp:./seccomp_profile.json
     cap_drop:
       - ALL
     ports:
