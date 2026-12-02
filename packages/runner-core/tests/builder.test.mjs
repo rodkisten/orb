@@ -58,3 +58,43 @@ test("builder registers verified digest and cleans up checkout", async () => {
     registry.close();
   }
 });
+
+
+test("Git tasks are rejected for non-Node repository profiles", async () => {
+  const registry = openPreparedImages(":memory:");
+  let cleaned = 0;
+  const gitInput = {
+    repository: "rodkisten/orb",
+    sha: "a".repeat(40),
+    task: "git-status",
+  };
+
+  try {
+    await assert.rejects(
+      prepareCommit(gitInput, {
+        registry,
+        allowedRepositories: [gitInput.repository],
+        baseImages: {
+          rust: "rust@sha256:" + "b".repeat(64),
+        },
+        checkout: async () => ({
+          repository: gitInput.repository,
+          sha: gitInput.sha,
+          context: "/isolated/rust-context",
+          profile: "rust",
+          lockfile: Buffer.from("lock"),
+          cleanup: async () => {
+            cleaned++;
+          },
+        }),
+        build: async () => {
+          throw new Error("must not build");
+        },
+      }),
+      /Git tasks require a Node repository profile/,
+    );
+    assert.equal(cleaned, 1);
+  } finally {
+    registry.close();
+  }
+});
