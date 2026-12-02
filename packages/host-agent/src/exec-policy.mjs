@@ -841,7 +841,7 @@ function validateInspection(executable, args) {
 
     if (!policy.allowPositional && !policy.allowPattern) return false;
     if (policy.allowPositional && safePath(arg)) return true;
-    if (policy.allowPattern && isSafePattern(arg)) return true;
+    if (policy.allowPattern && !arg.startsWith("/") && !arg.startsWith("~") && !arg.split("/").includes("..") && isSafePattern(arg)) return true;
 
     return false;
   });
@@ -864,6 +864,8 @@ export function validateHostExecArgv(argv) {
 
   // Garante que o executável seja apenas o nome base (nunca './malicious.sh' ou '/bin/rm')
   if (executable.includes("/") || executable.includes("\\")) return false;
+
+  if (["node", "cargo"].includes(executable) && args.length === 1 && args[0] === "--version") return true;
 
   if (runtimeSet.has(executable)) {
     return validateRuntime(executable, args);
