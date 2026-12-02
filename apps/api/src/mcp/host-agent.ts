@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { annotations, writeAnnotations, reply, type McpEnv } from "./shared";
+import { validateHostExecArgv } from "../../../../packages/host-agent/src/exec-policy.mjs";
 
 export function registerHostAgent(server: McpServer, env: McpEnv) {
   const config = env as McpEnv & {
@@ -83,25 +84,10 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
     .min(1)
     .max(2048)
     .refine((value) => !value.includes("\0"), "NUL bytes are not allowed");
-  const execArgv = z
-    .array(execArg)
-    .min(1)
-    .max(64)
-    .refine(
-      (argv) =>
-        [
-          "node",
-          "python3",
-          "bash",
-          "zsh",
-          "cargo",
-          "rustc",
-          "go",
-          "npm",
-          "pnpm",
-        ].includes(argv[0] ?? ""),
-      "Executable is not allowlisted",
-    );
+  const execArgv = z.array(execArg).min(1).max(64).refine(
+    validateHostExecArgv,
+    "Executable or arguments are not allowlisted",
+  );
   const recipe = z.enum([
     "update",
     "verify",

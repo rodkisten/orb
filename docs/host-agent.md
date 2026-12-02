@@ -158,7 +158,9 @@ The `/v1/*` surface never accepts `ORB_HOST_TOKEN`. It requires a distinct `ORB_
 
 Direct exec is constrained to registered projects, `runtime=host`, local checkout mode, a bounded timeout and an executable allowlist:
 
-`node`, `python3`, `bash`, `zsh`, `cargo`, `rustc`, `go`, `npm`, `pnpm`.
+Legacy toolchains: `node`, `python3`, `bash`, `zsh`, `cargo`, `rustc`, `go`, `npm`, `pnpm`.
+
+Additional inspection commands: `ls`, `pwd`, `tree`, `cat`, `head`, `tail`, `stat`, `file`, `wc`, `rg`, `grep`, `sort`, `uniq`, `cut`, `diff`, `uname`, `uptime`, `df`, `du`, `free`, `ps`. The command grammar is deliberately restrictive: arguments are bounded; absolute paths, parent traversal, unrecognized flags and output-file options are rejected. `find`, `jq` and `git` remain outside the inspection surface until their argument grammars have been audited. Validation is shared through `packages/host-agent/src/exec-policy.mjs` and applied by both the MCP and Host Agent. Legacy toolchain entries retain historical behavior; they are not a sandbox.
 
 The authenticated admin route `POST /admin/exec-token` rotates the dedicated token. Rotation validates a 64-character lowercase hex token, persists it atomically in the private Host Agent env file with mode 0600 and updates the live `/v1/*` authentication digest without restarting the service.
 
