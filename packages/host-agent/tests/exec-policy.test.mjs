@@ -13,7 +13,13 @@ test("permits audited inspection and existing toolchains", () => {
     ["jq", ".", "data.json"],
     ["node", "--version"],
     ["cargo", "--version"],
-    ["cargo", "test", "--manifest-path", "crates/rodlang/Cargo.toml", "--locked"],
+    [
+      "cargo",
+      "test",
+      "--manifest-path",
+      "crates/rodlang/Cargo.toml",
+      "--locked",
+    ],
   ]) {
     assert.equal(validateHostExecArgv(argv), true, JSON.stringify(argv));
   }

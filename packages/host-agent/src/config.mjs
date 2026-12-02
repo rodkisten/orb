@@ -146,7 +146,8 @@ export function assertJobInput(input, projects) {
   if (!projects.has(project)) throw new Error("Project not allowed");
   if (!recipes.has(recipe)) throw new Error("Recipe not allowed");
   if (
-    (["runner-upgrade-request", "infisical-inspect"].includes(recipe) || recipe.startsWith("browser-")) &&
+    (["runner-upgrade-request", "infisical-inspect"].includes(recipe) ||
+      recipe.startsWith("browser-")) &&
     projects.get(project)?.repository !== "rodkisten/orb"
   )
     throw new Error(recipe + " requires the Orb project");
@@ -155,7 +156,8 @@ export function assertJobInput(input, projects) {
     throw new Error("Invalid checkout mode");
   if (
     mode === "local" &&
-    (["update", "self-update", "runner-upgrade-request"].includes(recipe) || recipe.startsWith("browser-"))
+    (["update", "self-update", "runner-upgrade-request"].includes(recipe) ||
+      recipe.startsWith("browser-"))
   )
     throw new Error("Administrative recipes require synced mode");
   return mode === "synced" ? { project, recipe } : { project, recipe, mode };

@@ -10,7 +10,12 @@ const projects = new Map([
 ]);
 
 test("browser admin recipes cannot target other projects", () => {
-  for (const recipe of ["browser-build", "browser-start", "browser-stop", "browser-logs"]) {
+  for (const recipe of [
+    "browser-build",
+    "browser-start",
+    "browser-stop",
+    "browser-logs",
+  ]) {
     assert.throws(
       () => assertJobInput({ project: "jardim", recipe }, projects),
       /requires the Orb project/,
@@ -19,20 +24,25 @@ test("browser admin recipes cannot target other projects", () => {
       () => assertJobInput({ project: "orb", recipe, mode: "local" }, projects),
       /synced/,
     );
-    assert.deepEqual(
-      assertJobInput({ project: "orb", recipe }, projects),
-      { project: "orb", recipe },
-    );
+    assert.deepEqual(assertJobInput({ project: "orb", recipe }, projects), {
+      project: "orb",
+      recipe,
+    });
   }
 });
 
 test("browser lifecycle recipes never run through arbitrary project planner", () => {
   assert.equal(
-    getBrowserPlan("browser-config", "rodkisten/orb", "synced").steps[0].argv[1],
+    getBrowserPlan("browser-config", "rodkisten/orb", "synced").steps[0]
+      .argv[1],
     "compose",
   );
   assert.throws(
-    () => createPlan({ manager: null, cargo: false, go: false, scripts: {}, packages: {} }, "browser-start"),
+    () =>
+      createPlan(
+        { manager: null, cargo: false, go: false, scripts: {}, packages: {} },
+        "browser-start",
+      ),
     /Unsupported recipe/,
   );
 });

@@ -16,8 +16,22 @@ const commands = Object.freeze({
   "browser-stop": [...compose, "stop", "orbrowser"],
   "browser-restart": [...compose, "restart", "orbrowser"],
   "browser-health": [...compose, "ps", "--format", "json", "orbrowser"],
-  "browser-logs": [...compose, "logs", "--no-color", "--tail", "100", "orbrowser"],
-  "browser-metrics": ["docker", "stats", "--no-stream", "--format", "{{json .}}", "orbrowser"],
+  "browser-logs": [
+    ...compose,
+    "logs",
+    "--no-color",
+    "--tail",
+    "100",
+    "orbrowser",
+  ],
+  "browser-metrics": [
+    "docker",
+    "stats",
+    "--no-stream",
+    "--format",
+    "{{json .}}",
+    "orbrowser",
+  ],
 });
 
 export const browserRecipes = Object.freeze(Object.keys(commands));
@@ -25,7 +39,8 @@ export const browserRecipes = Object.freeze(Object.keys(commands));
 export function getBrowserPlan(recipe, repository, mode) {
   if (!Object.hasOwn(commands, recipe)) return null;
   if (repository !== "rodkisten/orb") throw new Error("Orb project required");
-  if (mode !== "synced") throw new Error("Browser recipes require a synced checkout");
+  if (mode !== "synced")
+    throw new Error("Browser recipes require a synced checkout");
   return {
     steps: [{ name: recipe, argv: [...commands[recipe]] }],
     producesBuild: false,

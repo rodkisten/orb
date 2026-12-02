@@ -20,7 +20,13 @@ services:
     environment:
       DISPLAY: ":99"
     healthcheck:
-      test: ["CMD", "sh", "-c", "pgrep -f '[g]oogle-chrome' >/dev/null && curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null"]
+      test:
+        [
+          "CMD",
+          "sh",
+          "-c",
+          "pgrep -f '[g]oogle-chrome' >/dev/null && curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null",
+        ]
       interval: 30s
       timeout: 5s
       retries: 3

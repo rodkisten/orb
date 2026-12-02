@@ -8,7 +8,11 @@ test("browser recipes are bounded and never run arbitrary shell", () => {
     const plan = getBrowserPlan(recipe, "rodkisten/orb", "synced");
     assert.equal(plan.steps.length, 1);
     assert.equal(plan.steps[0].argv[0], "docker");
-    assert.ok(!plan.steps[0].argv.some((arg) => /sh$|--privileged|--no-sandbox/.test(arg)));
+    assert.ok(
+      !plan.steps[0].argv.some((arg) =>
+        /sh$|--privileged|--no-sandbox/.test(arg),
+      ),
+    );
   }
 });
 
@@ -25,6 +29,10 @@ test("browser control requires Orb repo and synchronized checkout", () => {
 });
 
 test("browser lifecycle never mounts host Docker socket into browser", () => {
-  const commands = browserRecipes.map((recipe) => getBrowserPlan(recipe, "rodkisten/orb", "synced").steps[0].argv.join(" "));
-  assert.ok(!commands.some((command) => command.includes("/var/run/docker.sock")));
+  const commands = browserRecipes.map((recipe) =>
+    getBrowserPlan(recipe, "rodkisten/orb", "synced").steps[0].argv.join(" "),
+  );
+  assert.ok(
+    !commands.some((command) => command.includes("/var/run/docker.sock")),
+  );
 });

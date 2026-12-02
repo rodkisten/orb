@@ -742,7 +742,11 @@ function validateRuntime(executable, args) {
   if (!policy || args.length > policy.maxArgs) return false;
 
   // Consultar a versão não abre REPL nem executa código do checkout.
-  if (args.length === 1 && args[0] === "--version" && policy.flags.has("--version")) {
+  if (
+    args.length === 1 &&
+    args[0] === "--version" &&
+    policy.flags.has("--version")
+  ) {
     return true;
   }
 
@@ -843,7 +847,8 @@ function validateInspection(executable, args) {
 
   // Processadores estruturados não podem cair em stdin implícito no Host Agent.
   // Exige ao menos filtro/formato + um arquivo local explícito.
-  if ((executable === "jq" || executable === "yq") && args.length < 2) return false;
+  if ((executable === "jq" || executable === "yq") && args.length < 2)
+    return false;
 
   return args.every((arg) => {
     if (arg.startsWith("-")) {
@@ -858,7 +863,14 @@ function validateInspection(executable, args) {
 
     if (!policy.allowPositional && !policy.allowPattern) return false;
     if (policy.allowPositional && safePath(arg)) return true;
-    if (policy.allowPattern && !arg.startsWith("/") && !arg.startsWith("~") && !arg.split("/").includes("..") && isSafePattern(arg)) return true;
+    if (
+      policy.allowPattern &&
+      !arg.startsWith("/") &&
+      !arg.startsWith("~") &&
+      !arg.split("/").includes("..") &&
+      isSafePattern(arg)
+    )
+      return true;
 
     return false;
   });
@@ -882,7 +894,12 @@ export function validateHostExecArgv(argv) {
   // Garante que o executável seja apenas o nome base (nunca './malicious.sh' ou '/bin/rm')
   if (executable.includes("/") || executable.includes("\\")) return false;
 
-  if (["node", "cargo"].includes(executable) && args.length === 1 && args[0] === "--version") return true;
+  if (
+    ["node", "cargo"].includes(executable) &&
+    args.length === 1 &&
+    args[0] === "--version"
+  )
+    return true;
 
   if (runtimeSet.has(executable)) {
     return validateRuntime(executable, args);
