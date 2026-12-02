@@ -13,6 +13,7 @@ test("permits audited inspection and existing toolchains", () => {
     ["jq", ".", "data.json"],
     ["node", "--version"],
     ["cargo", "--version"],
+    ["cargo", "test", "--manifest-path", "crates/rodlang/Cargo.toml", "--locked"],
   ]) {
     assert.equal(validateHostExecArgv(argv), true, JSON.stringify(argv));
   }
@@ -22,6 +23,7 @@ test("blocks traversal, arbitrary flags and unsupported executables", () => {
   for (const argv of [
     ["ls", "/etc"],
     ["cat", "../.ssh/id_rsa"],
+    ["cargo", "test", "--manifest-path", "../outside/Cargo.toml"],
     ["rg", "--pre", "sh"],
     ["rg", "--files", "../"],
     ["find", ".", "-exec", "sh"],
