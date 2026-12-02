@@ -1,6 +1,10 @@
 const pnpmOffline = "--config.verify-deps-before-run=false";
 
 const tasks = Object.freeze({
+  "git-status": ["git", "status", "--short", "--branch"],
+  "git-head": ["git", "rev-parse", "HEAD"],
+  "git-log": ["git", "log", "-1", "--oneline", "--decorate=short"],
+  "git-diff": ["git", "diff", "--stat"],
   "rust-check": ["cargo", "check", "--locked", "--offline"],
   "rust-test": ["cargo", "test", "--locked", "--offline"],
   "rust-build": ["cargo", "build", "--locked", "--offline"],
