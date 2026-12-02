@@ -132,7 +132,6 @@ The refresh environment now explicitly uses:
 
 This keeps image resolution on the trusted runtime and avoids depending on a system-wide Node installation. VPS validation after the fix passed `node-test`, `typecheck` and `bash-check` at `d5ad8d98efc573d5539edeb6c04cc870521d476f`.
 
-
 ## CI-owned base image publication
 
 Base image compilation no longer happens during the privileged VPS activation.

@@ -359,7 +359,6 @@ The base-image refresh no longer asks `orb-runner` to execute scripts from the p
 
 Contract tests now require the rootless staging boundary explicitly. Real VPS validation at `19d053b403370ddcb5255d92b691591c70f2e823`: node-test, typecheck and bash-check succeeded.
 
-
 ## 2026-12-02 — Runner base builds moved out of privileged activation
 
 After repeated activation failures at the root/rootless boundary, base-image compilation was removed from the VPS upgrade path entirely.

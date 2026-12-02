@@ -150,8 +150,8 @@ test("atomic activation consumes CI-published runner images", () => {
   assert.ok(workflow.includes("packages: write"));
   assert.ok(workflow.includes("matrix:"));
   assert.ok(workflow.includes("profile: [node, rust, python]"));
-  assert.ok(workflow.includes("--tag \"$image:$RELEASE_SHA\""));
-  assert.ok(workflow.includes("--tag \"$image:prepared\""));
+  assert.ok(workflow.includes('--tag "$image:$RELEASE_SHA"'));
+  assert.ok(workflow.includes('--tag "$image:prepared"'));
   assert.ok(workflow.includes("--entrypoint git"));
 });
 
