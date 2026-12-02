@@ -1,0 +1,30 @@
+services:
+  orbrowser:
+    build: .
+    container_name: orbrowser
+    init: true
+    restart: unless-stopped
+    cpus: 2
+    mem_limit: 4g
+    shm_size: 1g
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    ports:
+      - "127.0.0.1:6080:6080"
+    volumes:
+      - profiles:/data/profiles
+      - artifacts:/data/artifacts
+      - ./secrets/vnc.pass:/run/secrets/vnc.pass:ro
+    environment:
+      DISPLAY: ":99"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "pgrep -f '[g]oogle-chrome' >/dev/null && curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+volumes:
+  profiles:
+  artifacts:

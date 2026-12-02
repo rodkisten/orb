@@ -126,6 +126,14 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
     "pnpm",
     "self-update",
     "infisical-inspect",
+    "browser-config",
+    "browser-build",
+    "browser-start",
+    "browser-stop",
+    "browser-restart",
+    "browser-health",
+    "browser-logs",
+    "browser-metrics",
   ]);
 
   server.registerTool(
