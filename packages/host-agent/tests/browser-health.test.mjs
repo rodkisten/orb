@@ -25,9 +25,18 @@ test("browser health only succeeds for running and healthy containers", () => {
 });
 
 test("browser health parses JSON arrays and rejects missing container", () => {
-  assert.equal(parseBrowserHealth("[" + status("running", "healthy") + "]").healthy, true);
+  assert.equal(
+    parseBrowserHealth("[" + status("running", "healthy") + "]").healthy,
+    true,
+  );
   assert.throws(() => parseBrowserHealth(""), /no browser status/);
-  assert.throws(() => parseBrowserHealth(status("running", "healthy").replaceAll("orbrowser", "other")), /not found/);
+  assert.throws(
+    () =>
+      parseBrowserHealth(
+        status("running", "healthy").replaceAll("orbrowser", "other"),
+      ),
+    /not found/,
+  );
 });
 
 test("browser start waits for the healthcheck, not just detached startup", () => {
