@@ -29,10 +29,17 @@ record() {
 control() {
   runuser -u orb-runner -- /opt/orb/runtime/bin/node /opt/orb/bin/orb-runner-admission.mjs "$1"
 }
-# Falha fechada em instalações legadas ou quando o banco não está acessível.
-if ! /opt/orb/bin/orb-runner info >/dev/null; then
+# Captura a identidade anterior para permitir recuperação comprovada.
+identity() {
+  /opt/orb/bin/orb-runner info | /opt/orb/runtime/bin/node -e 'const s=JSON.parse(require("node:fs").readFileSync(0,"utf8")); if(!/^[a-f0-9]{40}$/.test(s.releaseSha)) process.exit(1); console.log(s.releaseSha)'
+}
+if ! previous=$(identity); then
   record unhealthy_before_upgrade
   exit 1
+fi
+if [[ "$previous" == "$sha" && "$(realpath -e /opt/orb/runner-current)" == "/opt/orb/runner-releases/$sha" ]]; then
+  record already_active
+  exit 0
 fi
 record draining
 if ! control drain; then
@@ -64,7 +71,11 @@ if /usr/bin/bash "$root/deploy/runner/activate-release.sh"; then
     exit 1
   fi
 else
-  # Não reabre a fila sem confirmação de recuperação do serviço.
-  record failed
+  # Reabre somente se a identidade anterior e o link ativo forem confirmados.
+  if systemctl is-active --quiet orb-runner.service && [[ "$(identity)" == "$previous" && "$(realpath -e /opt/orb/runner-current)" == "/opt/orb/runner-releases/$previous" ]]; then
+    if control resume; then record failed_recovered; else record resume_failed; fi
+  else
+    record failed
+  fi
   exit 1
 fi
