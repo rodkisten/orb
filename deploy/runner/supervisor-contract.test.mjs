@@ -112,14 +112,13 @@ test("release preparation does not activate or stop the runner", () => {
   assert.ok(!/systemctl\\s+(start|stop|restart)\\b/.test(source));
 });
 
-test("atomic activation refreshes and rolls back runner image bindings", () => {
+test("atomic activation consumes CI-published runner images", () => {
   const activation = read("activate-release.sh");
   const refresh = read("refresh-base-images.sh");
-
-  assert.ok(refresh.includes("/var/lib/orb-runner/.base-refresh."));
-  assert.ok(refresh.includes('chown orb-runner:orb-runner "$stage"'));
-  assert.ok(refresh.includes('"$stage/resolve-images.sh"'));
-  assert.ok(refresh.includes('"$stage/publish-images.sh"'));
+  const workflow = readFileSync(
+    new URL("../../.github/workflows/runner-base-images.yml", import.meta.url),
+    "utf8",
+  );
 
   assert.ok(
     activation.includes('cp -a /etc/orb-runner.env "$backup/orb-runner.env"'),
@@ -139,10 +138,21 @@ test("atomic activation refreshes and rolls back runner image bindings", () => {
   ])
     assert.ok(refresh.includes(key));
 
+  assert.ok(refresh.includes("docker buildx imagetools inspect"));
+  assert.ok(refresh.includes("docker pull"));
   assert.ok(refresh.includes("docker run --rm"));
   assert.ok(refresh.includes("--entrypoint git"));
-  assert.ok(refresh.includes("env_updated=true"));
-  assert.ok(refresh.includes("orb-runner.env.backup"));
+  assert.ok(refresh.includes("runner-base-$profile"));
+  assert.ok(!refresh.includes("docker buildx build"));
+  assert.ok(!refresh.includes("publish-images.sh"));
+  assert.ok(!refresh.includes("/var/lib/orb-runner/.base-refresh."));
+
+  assert.ok(workflow.includes("packages: write"));
+  assert.ok(workflow.includes("matrix:"));
+  assert.ok(workflow.includes("profile: [node, rust, python]"));
+  assert.ok(workflow.includes("--tag \"$image:$RELEASE_SHA\""));
+  assert.ok(workflow.includes("--tag \"$image:prepared\""));
+  assert.ok(workflow.includes("--entrypoint git"));
 });
 
 test("atomic activation preserves previous unit and checks live identity", () => {
