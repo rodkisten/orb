@@ -40,3 +40,27 @@ Use the manually dispatched `runner-identity.yml` workflow to read authenticated
 ### Identity probe result
 
 [Run 46536257801](https://github.com/rodkisten/orb/actions/runs/46536257801) failed with HTTP 404 from authenticated GET `https://runner.orb.migos.club/info`. Job submission and status routes previously worked. This is consistent with an older installed service or route mismatch, not definitive proof of its release. Verify locally and upgrade from a trusted administrative checkout. Do not retry the same probe until the deployment or routing changes.
+
+
+## 2026-12-02 — Node Git workspace fix
+
+The reported failure had two independent causes by design:
+
+1. preparation exported repository files with `git archive`, so the execution workspace contained no `.git`;
+2. execution uses `--network=none`, so remote `git pull` is intentionally unavailable inside untrusted jobs.
+
+The fix preserves a shallow, credential-free Git database for Node/npm/pnpm profiles after the authenticated immutable fetch. Execution now checks `git rev-parse --verify HEAD` before starting Node tasks. The Node base Dockerfile also explicitly installs Git for future base-image rebuilds.
+
+The safe remote-sync UX is `runner_submit_ref`: resolve branch through the GitHub App, then submit the resolved immutable SHA.
+
+Validation on the real Orb checkout:
+
+- Node tests `baa898e6-a625-49a4-bca9-9207391791d3`: success;
+- typecheck `a5ad475f-89bc-48c4-a086-ae6df7ce30b0`: success;
+- bash-check `19467393-88e9-49eb-bc89-2c65d08b94fb`: success;
+- final Node tests `cc42b2b1-7ffe-4e24-80fa-6cebbc33ca8c`: success;
+- final typecheck `e1e7ec9a-d8d1-4676-b3b1-a3b5a87bd8ab`: success.
+
+The new integration test creates a local temporary Git repository, materializes the Runner workspace metadata and proves clean `git status`, exact `rev-parse HEAD`, public `origin`, absence of credential configuration and removal of transient `FETCH_HEAD`.
+
+Live Runner deployment remains a separate root-owned administrative operation.
