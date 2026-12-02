@@ -5,5 +5,5 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   base: "/desktop/",
-  build: { outDir: "../web/desktop", emptyOutDir: true },
+  build: { outDir: "../web/desktop", emptyOutDir: true, target: "es2022" },
 });
