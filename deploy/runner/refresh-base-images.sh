@@ -110,7 +110,7 @@ runner_env=(
 
 resolve_published_image() {
   local profile="$1"
-  local image="$registry/runner-base-$profile"
+  local image="$registry/orb-runner-base-$profile"
   local tag digest
 
   # Prefere a imagem da release exata. O alias prepared permite reutilizar uma
