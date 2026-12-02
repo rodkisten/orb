@@ -358,3 +358,77 @@ button:disabled {
     font-size: 10px;
   }
 }
+
+/* O modo Ajustar utiliza palco 16:9 no iPhone, sem coluna preta gigante. */
+.orb-main[data-view-mode="fit"] {
+  align-items: center;
+  justify-content: center;
+}
+.orb-main[data-view-mode="fit"] .orb-canvas-wrap {
+  flex: 0 1 auto;
+  width: 100%;
+  height: 100%;
+}
+.orb-main[data-view-mode="pan"] .orb-canvas-wrap {
+  flex: 1 1 0;
+}
+.orb-view-label {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  padding: 5px 8px;
+  border: 1px solid #ffffff20;
+  border-radius: 8px;
+  background: #111114d9;
+  color: #d4d4d8;
+  font-size: 10px;
+  pointer-events: none;
+  z-index: 2;
+}
+.orb-notice {
+  position: absolute;
+  z-index: 20;
+  bottom: calc(75px + env(safe-area-inset-bottom));
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #6155c4;
+  border-radius: 12px;
+  background: #29233f;
+  font-size: 12px;
+}
+.orb-notice button {
+  border: none;
+  background: transparent;
+  color: white;
+  font-size: 20px;
+}
+.orb-tool:focus-visible, .orb-keyboard button:focus-visible {
+  outline: 2px solid #a89bfd;
+  outline-offset: 2px;
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .orb-main[data-view-mode="fit"] .orb-canvas-wrap {
+    height: auto;
+    aspect-ratio: 16 / 9;
+    max-height: 100%;
+  }
+  .orb-main[data-view-mode="pan"] {
+    align-items: stretch;
+  }
+  .orb-toolbar {
+    min-height: 60px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .orb-tool {
+    min-width: 40px;
+    min-height: 42px;
+  }
+  .orb-canvas {
+    touch-action: none;
+  }
+}

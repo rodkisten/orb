@@ -33,6 +33,7 @@ case "$1" in
     # Não desabilita o sandbox do Chrome; o perfil permanece no volume privado.
     exec google-chrome-stable \
       --user-data-dir=/data/profiles/default \
+      --start-maximized \
       --no-first-run --no-default-browser-check about:blank
     ;;
 esac
