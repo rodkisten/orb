@@ -275,3 +275,53 @@ Validação pré-publicação:
 - `node-test` job `a0dd9edd-c2f1-4f02-96e4-fc65489f260f`: success;
 - self-update `ffba2b57-7beb-44de-aaf2-549c3e21b86d`: success;
 - runtime ativo: `7887ab2eb86341220e1ab4405571723066e3b408`, self-update healthy.
+
+
+## Fechamento final
+
+A recuperação local terminou com sucesso usando o modo `token`:
+
+- autenticação Infisical validada;
+- Host Agent validou token e leitura de `prod/orb`;
+- `ORB_INFISICAL_TOKEN` foi sincronizado nos environments `infisical-bootstrap` e `production`;
+- recovery concluiu sem expor credenciais.
+
+O `host_info` após a recuperação confirmou:
+
+- `machineIdentity.configured=true`;
+- `authMode=token`;
+- `localLogin=succeeded`;
+- `secretsStatus=200`;
+- `canReadOrbSecrets=true`;
+- runtime `7887ab2eb86341220e1ab4405571723066e3b408`.
+
+A primeira tentativa de provar o fluxo remoto ainda falhou porque `sync-host-infisical.yml` tentou validar o mesmo token pelo hostname público `secrets-kvm.migos.club`. O token funcionava no loopback, mas o caminho público retornou 401. Isso contrariava a arquitetura já estabelecida: serviços hospedados na VPS devem falar com o Infisical pelo loopback; o hostname público existe para UI humana atrás do Cloudflare Access.
+
+O workflow foi simplificado em `5038b282374c312be7ac80ff5ed4c71d393dfcdf`:
+
+`GitHub production secret → Host Agent autenticado → Infisical loopback`
+
+Ele não faz mais round-trip pelo hostname público do Infisical.
+
+A prova end-to-end final foi o workflow run `46775352656`, que terminou com `success`. O job `Provision Host Agent` concluiu com sucesso e o estado vivo permaneceu `configured=true`, `authMode=token`, `secretsStatus=200` e `canReadOrbSecrets=true`.
+
+### Estado final
+
+Resolvido:
+
+- GitHub App Orbot em produção;
+- installation token funcionando;
+- GitHub tools do Orb funcionando;
+- Infisical local acessível via loopback;
+- Host Agent com credencial Infisical persistida;
+- token validado por API HTTP direta, sem dependência do CLI Infisical;
+- workflow de provisionamento remoto funcionando;
+- CI e deploy web reparados;
+- runbook e worklog atualizados.
+
+Regra arquitetural definitiva:
+
+- UI humana: `https://secrets-kvm.migos.club` atrás de Cloudflare Access;
+- serviços na VPS: `http://127.0.0.1:8093`;
+- GitHub Actions não usa o hostname público para validar a credencial do Host Agent;
+- o Host Agent é o ponto que valida a credencial no loopback antes de persistir.
