@@ -326,3 +326,10 @@ Implemented a split fix that preserves the trust boundary:
 Validation on the real VPS checkout passed Node tests, typecheck and Bash checks. The integration test proves clean `git status`, exact HEAD, public origin and no credential material in Git config.
 
 Live isolated Runner activation remains protected by the root-owned administrative supervisor and must be upgraded separately from the Host Agent.
+
+
+## 2026-12-02 — Direct local Git tasks
+
+Completed the Node Runner Git contract by adding allowlisted `git-status`, `git-head`, `git-log` and `git-diff` tasks. Builder preparation rejects those tasks for non-Node profiles. Final VPS validation passed Node tests (`eb5a6a16-0c0d-4932-ab31-34602c55f53f`) and typecheck (`ad1d294f-52de-4a2c-8cc4-7d1568775190`).
+
+Together with `runner_submit_ref`, the Runner now separates local repository introspection from remote synchronization: local Git tasks execute inside the network-isolated container, while branch refresh resolves through the GitHub control plane to an immutable SHA before queueing.
