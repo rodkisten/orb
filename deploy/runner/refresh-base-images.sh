@@ -96,6 +96,8 @@ pnpm_version=$(
 # /opt/orb-admin (0700 root).
 tmp=$(mktemp -d /opt/orb-admin/.runner-images.XXXXXXXX)
 stage=$(mktemp -d /var/lib/orb-runner/.base-refresh.XXXXXXXX)
+chown orb-runner:orb-runner "$stage"
+chmod 0700 "$stage"
 cp -a "$env_file" "$tmp/orb-runner.env.backup"
 env_updated=false
 
