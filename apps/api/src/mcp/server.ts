@@ -16,6 +16,7 @@ import { registerGit } from "./git";
 import { registerComments } from "./comments";
 import { registerConfiguration } from "./configuration";
 import { registerSecretSync } from "./secret-sync";
+import { registerJardim } from "./jardim";
 
 export async function serveDispatchMcp(
   request: Request,
@@ -62,6 +63,7 @@ async function serveMcp(request: Request, env: McpEnv): Promise<Response> {
     registerConfiguration,
     registerSecretSync,
   });
+  registerJardim(server, env);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
