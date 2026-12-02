@@ -38,8 +38,13 @@ if ! previous=$(identity); then
   exit 1
 fi
 if [[ "$previous" == "$sha" && "$(realpath -e /opt/orb/runner-current)" == "/opt/orb/runner-releases/$sha" ]]; then
-  record already_active
-  exit 0
+  # Uma tentativa anterior pode ter ativado a release sem reabrir a admissão.
+  if systemctl is-active --quiet orb-runner.service && control resume; then
+    record already_active
+    exit 0
+  fi
+  record resume_failed
+  exit 1
 fi
 record draining
 if ! control drain; then
