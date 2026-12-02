@@ -7,6 +7,14 @@ const plan = createExecutionPlan(
   { repository: "rodkisten/orb", sha: "a".repeat(40), task: "test" },
   ["rodkisten/orb"],
 );
+test("local immutable image IDs preserve isolation", () => {
+  const id = "sha256:" + "a".repeat(64);
+  const args = containerArguments(plan, id, "orb-run-abc");
+  assert.ok(args.includes(id));
+  assert.ok(args.includes("--pull=never"));
+  assert.ok(args.includes("--network=none"));
+});
+
 test("requires pinned image, isolation flags, and a writable pnpm task-state root", () => {
   const args = containerArguments(
     plan,

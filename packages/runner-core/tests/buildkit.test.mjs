@@ -20,6 +20,12 @@ test("BuildKit uses explicit builder, generated Dockerfile and digest metadata",
   assert.deepEqual(args.slice(-2), ["--", "/tmp/context"]);
 });
 
+test("local BuildKit exports to Docker without publishing", () => {
+  const args = buildArguments({ builder: "isolated", image: "orb:local", dockerfile: "/tmp/Dockerfile", metadata: "/tmp/meta", context: "/tmp/context", local: true });
+  assert.ok(args.includes("--load"));
+  assert.ok(!args.includes("--push"));
+});
+
 test("invalid builder configuration and mutable targets are rejected", async () => {
   assert.throws(() =>
     createBuildkitAdapter({

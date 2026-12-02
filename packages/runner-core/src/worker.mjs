@@ -54,7 +54,17 @@ export function createWorker({
                 }
                 controller.signal.throwIfAborted();
                 stage("ensuring_image");
-                await ensureImage?.(image, controller.signal);
+                try {
+                  await ensureImage?.(image, controller.signal);
+                } catch (error) {
+                  controller.signal.throwIfAborted();
+                  if (!prepare || !image.startsWith("sha256:") || error.message !== "Prepared image unavailable" || !images.invalidateLocal) throw error;
+                  images.invalidateLocal(repo, sha, image);
+                  stage("rebuilding_local_image");
+                  await prepare({ repository: repo, sha }, controller.signal);
+                  image = images.resolve(repo, sha);
+                  await ensureImage?.(image, controller.signal);
+                }
                 stage("image_ready");
                 return image;
               },
