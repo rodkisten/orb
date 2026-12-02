@@ -13,6 +13,7 @@ test("administrative scripts parse as Bash", () => {
     "install.sh",
     "prepare-release.sh",
     "activate-release.sh",
+    "refresh-base-images.sh",
   ]) {
     const result = spawnSync("bash", ["-n"], {
       input: read(name),
@@ -109,6 +110,40 @@ test("release preparation does not activate or stop the runner", () => {
   assert.ok(source.includes("node_modules/typescript"));
   assert.ok(source.includes('mv -T "$stage" "$base/$sha"'));
   assert.ok(!/systemctl\\s+(start|stop|restart)\\b/.test(source));
+});
+
+test("atomic activation refreshes and rolls back runner image bindings", () => {
+  const activation = read("activate-release.sh");
+  const refresh = read("refresh-base-images.sh");
+
+  assert.ok(
+    activation.includes(
+      'cp -a /etc/orb-runner.env "$backup/orb-runner.env"',
+    ),
+  );
+  assert.ok(
+    activation.includes(
+      'bash "$root/deploy/runner/refresh-base-images.sh"',
+    ),
+  );
+  assert.ok(
+    activation.includes(
+      'cp -a "$backup/orb-runner.env" /etc/orb-runner.env',
+    ),
+  );
+
+  for (const key of [
+    "ORB_RUNNER_BASE_IMAGE",
+    "ORB_RUNNER_NPM_IMAGE",
+    "ORB_RUNNER_RUST_IMAGE",
+    "ORB_RUNNER_PYTHON_IMAGE",
+  ])
+    assert.ok(refresh.includes(key));
+
+  assert.ok(refresh.includes("docker run --rm"));
+  assert.ok(refresh.includes("--entrypoint git"));
+  assert.ok(refresh.includes("env_updated=true"));
+  assert.ok(refresh.includes("orb-runner.env.backup"));
 });
 
 test("atomic activation preserves previous unit and checks live identity", () => {
