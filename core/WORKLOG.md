@@ -368,3 +368,16 @@ New workflow `runner-base-images.yml` builds and publishes Node/Rust/Python base
 The VPS `refresh-base-images.sh` now performs only authenticated registry resolution, immutable digest selection, pull, offline Git smoke and atomic environment binding updates. Contract tests explicitly reject reintroducing `docker buildx build`, `publish-images.sh` or rootless staging into activation.
 
 Real VPS validation at `85ef28bae92ab59d634b33307bbfd358f29888a7`: node-test, typecheck and bash-check succeeded.
+
+
+## 2026-12-02 — Runner base packages moved to repo-owned GHCR namespace
+
+The first CI-owned base-image publication built all three profiles successfully but GHCR rejected the pushes to the historical `runner-base-*` packages with `permission_denied: read_package`. Those packages predate the repository-scoped Actions ownership model.
+
+CI now publishes new repository-owned packages:
+
+- `ghcr.io/rodkisten/orb-runner-base-node`;
+- `ghcr.io/rodkisten/orb-runner-base-rust`;
+- `ghcr.io/rodkisten/orb-runner-base-python`.
+
+Images carry `org.opencontainers.image.source=https://github.com/rodkisten/orb` and release revision labels. The VPS resolver consumes the matching new package names. Real checkout validation at `884525f3fd79e44f226e49051c397bb63398e1c8`: node-test, typecheck and bash-check succeeded.
