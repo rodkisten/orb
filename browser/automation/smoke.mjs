@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { BrowserController } from "./controller.mjs";
+import { dispatch } from "./protocol.mjs";
 
 const controller = new BrowserController();
 const id = await controller.create();
@@ -9,7 +10,7 @@ try {
     id,
     '<h1>ORBrowser</h1><input aria-label="Name"><button onclick="console.log(document.querySelector(\'input\').value)">Test</button>',
   );
-  await controller.fill(id, "input", "ready");
+  await dispatch(controller, { operation: "fill", params: { id, selector: "input", value: "ready" } });
   await controller.click(id, "button");
   assert.match(await controller.snapshot(id), /ORBrowser/);
   assert.ok(
