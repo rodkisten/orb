@@ -350,3 +350,12 @@ The first root-owned activation for all-profile Git parity failed before replaci
 Static review of the new rootless base-image refresh found that `resolve-images.sh` invokes `node` by command name while the refresh environment did not explicitly expose the trusted runtime path. The refresh now prepends `/opt/orb/runtime/bin` to its restricted PATH.
 
 Real VPS validation at `d5ad8d98efc573d5539edeb6c04cc870521d476f`: node-test, typecheck and bash-check all succeeded. A new administrative activation is required; the existing live Runner was left unchanged by the failed attempt.
+
+
+## 2026-12-02 — Rootless base-image staging boundary fix
+
+The second all-profile Runner activation still left the live release unchanged. Direct inspection from the Host Agent confirmed the security boundary itself was blocking the new helper: `/opt/orb-admin` is root-owned mode 0700, so the `orb-runner` user cannot traverse into `/opt/orb-admin/source/deploy/runner`.
+
+The base-image refresh no longer asks `orb-runner` to execute scripts from the private administrative checkout. Root now copies only `resolve-images.sh`, `publish-images.sh` and the three language Dockerfiles into an ephemeral staging directory under `/var/lib/orb-runner`, changes ownership of the staging root to `orb-runner`, and keeps the complete administrative source tree inaccessible.
+
+Contract tests now require the rootless staging boundary explicitly. Real VPS validation at `19d053b403370ddcb5255d92b691591c70f2e823`: node-test, typecheck and bash-check succeeded.
