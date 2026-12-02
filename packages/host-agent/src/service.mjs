@@ -9,6 +9,7 @@ import { createHostWorker } from "./worker.mjs";
 import { createHostServer } from "./http.mjs";
 import { resolveToolchainPath } from "./toolchain-path.mjs";
 import { persistInfisicalCredentials } from "./infisical-provision.mjs";
+import { persistHostExecToken } from "./exec-token.mjs";
 import { probeInfisicalCredentials } from "./infisical-probe.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -214,6 +215,12 @@ export async function startHostService(env = process.env) {
       apiUrl: localApiUrl,
     };
   };
+  const provisionExecToken = async (token) => {
+    await persistHostExecToken(envFile, token);
+    env.ORB_EXEC_TOKEN = token;
+    return { configured: true };
+  };
+
   const server = createHostServer({
     readUpdateStatus,
     store,
@@ -223,6 +230,7 @@ export async function startHostService(env = process.env) {
     execToken: env.ORB_EXEC_TOKEN,
     info,
     provisionInfisical,
+    provisionExecToken,
   });
 
   let timer;
