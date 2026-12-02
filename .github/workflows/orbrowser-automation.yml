@@ -2,9 +2,9 @@ name: "🧪 ORBrowser · Automation"
 on:
   pull_request:
     paths:
-      - 'browser/automation/**'
-      - 'browser/seccomp_profile.json'
-      - '.github/workflows/orbrowser-automation.yml'
+      - "browser/automation/**"
+      - "browser/seccomp_profile.json"
+      - ".github/workflows/orbrowser-automation.yml"
   workflow_dispatch:
 permissions:
   contents: read
