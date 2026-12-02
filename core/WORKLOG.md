@@ -351,7 +351,6 @@ Static review of the new rootless base-image refresh found that `resolve-images.
 
 Real VPS validation at `d5ad8d98efc573d5539edeb6c04cc870521d476f`: node-test, typecheck and bash-check all succeeded. A new administrative activation is required; the existing live Runner was left unchanged by the failed attempt.
 
-
 ## 2026-12-02 — Rootless base-image staging boundary fix
 
 The second all-profile Runner activation still left the live release unchanged. Direct inspection from the Host Agent confirmed the security boundary itself was blocking the new helper: `/opt/orb-admin` is root-owned mode 0700, so the `orb-runner` user cannot traverse into `/opt/orb-admin/source/deploy/runner`.
