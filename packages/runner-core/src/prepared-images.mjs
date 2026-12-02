@@ -14,7 +14,7 @@ export function openPreparedImages(filename) {
       if (
         !/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repository) ||
         !/^[a-f0-9]{40}$/.test(sha) ||
-        !/^[a-z0-9][a-z0-9./:_-]*@sha256:[a-f0-9]{64}$/.test(image) ||
+        !/^(?:[a-z0-9][a-z0-9./:_-]*@)?sha256:[a-f0-9]{64}$/.test(image) ||
         !/^[a-f0-9]{64}$/.test(lockDigest)
       )
         throw new Error("Invalid prepared image");
@@ -26,6 +26,11 @@ export function openPreparedImages(filename) {
           .run(repository.toLowerCase(), sha, image, lockDigest, Date.now())
           .changes === 1
       );
+    },
+    invalidateLocal(repository, sha, image) {
+      if (!/^sha256:[a-f0-9]{64}$/.test(image)) return false;
+      return db.prepare("DELETE FROM prepared_images WHERE repository=? AND sha=? AND image=?")
+        .run(repository.toLowerCase(), sha, image).changes === 1;
     },
     resolve(repository, sha) {
       const row = db

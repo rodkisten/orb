@@ -26,6 +26,7 @@ export function buildArguments({
   dockerfile,
   metadata,
   context,
+  local = false,
 }) {
   return [
     "buildx",
@@ -40,7 +41,7 @@ export function buildArguments({
     metadata,
     "--tag",
     image,
-    "--push",
+    local ? "--load" : "--push",
     "--provenance=false",
     "--",
     context,
@@ -53,6 +54,7 @@ export function createBuildkitAdapter({
   registryPrefix,
   dockerConfig,
   dockerHost,
+  local = false,
 }) {
   if (
     !/^[a-zA-Z0-9_-]+$/.test(builder) ||
@@ -84,6 +86,7 @@ export function createBuildkitAdapter({
           dockerfile: file,
           metadata,
           context,
+          local,
         }),
         {
           env: dockerEnvironment({ dockerHost, dockerConfig }),
@@ -93,14 +96,14 @@ export function createBuildkitAdapter({
         },
       );
       const result = JSON.parse(await readFile(metadata, "utf8"));
-      const digest = result["containerimage.digest"];
+      const digest = result[local ? "containerimage.config.digest" : "containerimage.digest"];
       if (!/^sha256:[a-f0-9]{64}$/.test(digest ?? ""))
         throw new Error("Missing immutable image digest");
       return {
         repository: plan.repository,
         sha: plan.sha,
         lockDigest: plan.lockDigest,
-        image: repository + "@" + digest,
+        image: local ? digest : repository + "@" + digest,
       };
     } catch {
       throw new Error("BuildKit preparation failed");

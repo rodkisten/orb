@@ -132,6 +132,14 @@ The refresh environment now explicitly uses:
 
 This keeps image resolution on the trusted runtime and avoids depending on a system-wide Node installation. VPS validation after the fix passed `node-test`, `typecheck` and `bash-check` at `d5ad8d98efc573d5539edeb6c04cc870521d476f`.
 
+## Independent runtime upgrades and base image publication
+
+Runtime activation no longer refreshes or pulls runner base images. It reuses the already approved, digest-pinned image bindings from the protected `/etc/orb-runner.env`. Updates to the Runner source can therefore activate without waiting for GHCR or GitHub Actions.
+
+Base image refresh remains an independent privileged administrative operation. Use `refresh-base-images.sh` separately when Node, Rust or Python base ingredients change and images have been published. It resolves and smoke-tests all three profiles before updating their protected bindings. An activation failure still restores the previous systemd unit, image bindings and runtime release through the existing rollback path.
+
+The separation does not itself introduce local BuildKit-based base publication, automatic fingerprint invalidation or retry reuse of an incomplete candidate. Those require separate changes before the full local image-build design is complete.
+
 ## CI-owned base image publication
 
 Base image compilation no longer happens during the privileged VPS activation.

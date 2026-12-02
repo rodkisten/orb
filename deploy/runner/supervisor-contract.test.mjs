@@ -47,7 +47,7 @@ test("installer does not start or enable the upgrade unit", () => {
   assert.ok(!/systemctl\s+(start|enable|restart)\b/.test(source));
 });
 
-test("supervisor drains before upgrade and resumes only after success", () => {
+test("supervisor drains before upgrade and resumes after success or verified recovery", () => {
   const source = read("supervisor.sh");
   assert.ok(source.includes("runuser -u orb-runner"));
   assert.ok(
@@ -56,6 +56,9 @@ test("supervisor drains before upgrade and resumes only after success", () => {
   assert.ok(source.includes("s.queued===0 && s.running===0"));
   assert.ok(source.includes("deadline=$((SECONDS + 600))"));
   assert.ok(source.includes("record resume_failed"));
+  assert.ok(source.includes("record already_active"));
+  assert.ok(source.includes("record failed_recovered"));
+  assert.ok(source.includes('"$(identity)" == "$previous"'));
   assert.ok(
     read("install-supervisor.sh").includes(
       "/opt/orb/bin/orb-runner-admission.mjs",
@@ -112,7 +115,7 @@ test("release preparation does not activate or stop the runner", () => {
   assert.ok(!/systemctl\\s+(start|stop|restart)\\b/.test(source));
 });
 
-test("atomic activation consumes CI-published runner images", () => {
+test("runtime activation is independent from runner base image publication", () => {
   const activation = read("activate-release.sh");
   const refresh = read("refresh-base-images.sh");
   const workflow = readFileSync(
@@ -124,7 +127,7 @@ test("atomic activation consumes CI-published runner images", () => {
     activation.includes('cp -a /etc/orb-runner.env "$backup/orb-runner.env"'),
   );
   assert.ok(
-    activation.includes('bash "$root/deploy/runner/refresh-base-images.sh"'),
+    !activation.includes('bash "$root/deploy/runner/refresh-base-images.sh"'),
   );
   assert.ok(
     activation.includes('cp -a "$backup/orb-runner.env" /etc/orb-runner.env'),
