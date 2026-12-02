@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "smoke": "node --test protocol.test.mjs stdio.test.mjs && node smoke.mjs"
+    "smoke": "node --test protocol.test.mjs stdio.test.mjs worker.test.mjs && node smoke.mjs"
   },
   "dependencies": {
     "playwright": "1.58.2"
