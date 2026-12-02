@@ -1,0 +1,27 @@
+name: "🧪 ORBrowser · Automation"
+on:
+  pull_request:
+    paths:
+      - "browser/automation/**"
+      - "browser/seccomp_profile.json"
+      - ".github/workflows/orbrowser-automation.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: orbrowser-automation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: "🐳 Build isolated browser"
+        run: docker build -t orb-automation-smoke browser/automation
+      - name: "🧪 Offline Playwright smoke"
+        run: |
+          docker run --rm --network none --shm-size=1g --memory=2g --cpus=2 \
+            --cap-drop ALL --cap-add SYS_CHROOT \
+            --security-opt no-new-privileges:true \
+            --security-opt seccomp=browser/seccomp_profile.json orb-automation-smoke
