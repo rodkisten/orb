@@ -1,0 +1,172 @@
+name: 🧱 ORB · Runner Base Images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - deploy/runner/images/**
+      - .github/workflows/runner-base-images.yml
+      - package.json
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit SHA to publish
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: orb-runner-base-images-${{ inputs.sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: 🧱 ${{ matrix.profile }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [node, rust, python]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          persist-credentials: false
+
+      - name: 🔐 Login to GHCR
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" |
+            docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: 🧰 Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: 🔎 Resolve immutable upstream base
+        id: base
+        shell: bash
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          set -euo pipefail
+
+          case "$PROFILE" in
+            node) tag='node:24-bookworm' ;;
+            rust) tag='rust:1-bookworm' ;;
+            python) tag='python:3.13-bookworm' ;;
+            *) exit 1 ;;
+          esac
+
+          digest=$(
+            docker buildx imagetools inspect "$tag" --format '{{json .Manifest}}' |
+              node -e '
+                let s="";
+                process.stdin.on("data",c=>s+=c);
+                process.stdin.on("end",()=>{
+                  const d=JSON.parse(s).digest;
+                  if(!/^sha256:[a-f0-9]{64}$/.test(d)) process.exit(1);
+                  process.stdout.write(d);
+                });
+              '
+          )
+
+          echo "image=$tag@$digest" >> "$GITHUB_OUTPUT"
+          echo "✓ $PROFILE upstream pinned to $digest"
+
+      - name: 📦 Resolve pnpm version
+        id: pnpm
+        if: matrix.profile == 'node'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(
+            node -e '
+              const p=require("./package.json");
+              const m=/^pnpm@(\d+\.\d+\.\d+)$/.exec(p.packageManager||"");
+              if(!m) process.exit(1);
+              process.stdout.write(m[1]);
+            '
+          )
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: 🏗️ Build and publish immutable runner base
+        id: build
+        shell: bash
+        env:
+          PROFILE: ${{ matrix.profile }}
+          BASE_IMAGE: ${{ steps.base.outputs.image }}
+          PNPM_VERSION: ${{ steps.pnpm.outputs.version }}
+          RELEASE_SHA: ${{ inputs.sha || github.sha }}
+        run: |
+          set -euo pipefail
+
+          [[ "$RELEASE_SHA" =~ ^[a-f0-9]{40}$ ]] || {
+            echo "::error::Release SHA must be a full commit SHA"
+            exit 1
+          }
+
+          image="ghcr.io/rodkisten/runner-base-$PROFILE"
+          args=(--build-arg "BASE_IMAGE=$BASE_IMAGE")
+          if [[ "$PROFILE" == node ]]; then
+            args+=(--build-arg "PNPM_VERSION=$PNPM_VERSION")
+          fi
+
+          metadata=$(mktemp)
+          trap 'rm -f "$metadata"' EXIT
+
+          docker buildx build \
+            --platform linux/amd64 \
+            --file "deploy/runner/images/$PROFILE.Dockerfile" \
+            "${args[@]}" \
+            --tag "$image:$RELEASE_SHA" \
+            --metadata-file "$metadata" \
+            --push \
+            .
+
+          digest=$(jq -er '."containerimage.digest"' "$metadata")
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || {
+            echo "::error::Published image digest is invalid"
+            exit 1
+          }
+
+          echo "image=$image@$digest" >> "$GITHUB_OUTPUT"
+          echo "✓ Published $image:$RELEASE_SHA"
+
+      - name: 🧪 Smoke Git inside published digest
+        shell: bash
+        env:
+          IMAGE: ${{ steps.build.outputs.image }}
+        run: |
+          set -euo pipefail
+
+          docker pull "$IMAGE" >/dev/null
+          docker run --rm \
+            --platform linux/amd64 \
+            --network none \
+            --read-only \
+            --entrypoint git \
+            "$IMAGE" \
+            --version
+
+      - name: 🧾 Record immutable image reference
+        shell: bash
+        env:
+          PROFILE: ${{ matrix.profile }}
+          IMAGE: ${{ steps.build.outputs.image }}
+        run: |
+          set -euo pipefail
+          mkdir -p runner-base-manifest
+          printf '%s=%s\n' "$PROFILE" "$IMAGE"             > "runner-base-manifest/$PROFILE.env"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runner-base-${{ matrix.profile }}-${{ inputs.sha || github.sha }}
+          path: runner-base-manifest/${{ matrix.profile }}.env
+          if-no-files-found: error
+          retention-days: 14
