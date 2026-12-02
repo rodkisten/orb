@@ -109,7 +109,9 @@ export function registerGit(server: McpServer, env: McpEnv) {
         !author.name ||
         !author.email ||
         !coauthorEmail ||
-        [author.name, author.email, coauthorEmail].some((v) => /[\r\n<>]/.test(v))
+        [author.name, author.email, coauthorEmail].some((v) =>
+          /[\r\n<>]/.test(v),
+        )
       )
         return reply(
           {
