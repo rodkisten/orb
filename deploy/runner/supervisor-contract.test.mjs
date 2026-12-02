@@ -116,6 +116,11 @@ test("atomic activation refreshes and rolls back runner image bindings", () => {
   const activation = read("activate-release.sh");
   const refresh = read("refresh-base-images.sh");
 
+  assert.ok(refresh.includes("/var/lib/orb-runner/.base-refresh."));
+  assert.ok(refresh.includes('chown orb-runner:orb-runner "$stage"'));
+  assert.ok(refresh.includes('"$stage/resolve-images.sh"'));
+  assert.ok(refresh.includes('"$stage/publish-images.sh"'));
+
   assert.ok(
     activation.includes('cp -a /etc/orb-runner.env "$backup/orb-runner.env"'),
   );
