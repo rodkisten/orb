@@ -85,7 +85,6 @@ Use `runner_submit_ref` when the desired behavior is “update this branch and r
 
 This keeps remote synchronization in the trusted control plane while repository scripts remain offline and credential-free.
 
-
 ### Direct Git tasks for Node profiles
 
 The Runner task allowlist now includes four local-only Git diagnostics for Node/npm/pnpm repositories:

@@ -54,7 +54,6 @@ test("typescript tasks are workspace-aware and non-interactive", () => {
   );
 });
 
-
 test("exposes only bounded local Git tasks", () => {
   const sha = "a".repeat(40);
   const expected = new Map([

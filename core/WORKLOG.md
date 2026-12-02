@@ -327,7 +327,6 @@ Validation on the real VPS checkout passed Node tests, typecheck and Bash checks
 
 Live isolated Runner activation remains protected by the root-owned administrative supervisor and must be upgraded separately from the Host Agent.
 
-
 ## 2026-12-02 — Direct local Git tasks
 
 Completed the Node Runner Git contract by adding allowlisted `git-status`, `git-head`, `git-log` and `git-diff` tasks. Builder preparation rejects those tasks for non-Node profiles. Final VPS validation passed Node tests (`eb5a6a16-0c0d-4932-ab31-34602c55f53f`) and typecheck (`ad1d294f-52de-4a2c-8cc4-7d1568775190`).

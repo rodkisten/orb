@@ -59,7 +59,6 @@ test("builder registers verified digest and cleans up checkout", async () => {
   }
 });
 
-
 test("Git tasks are rejected for non-Node repository profiles", async () => {
   const registry = openPreparedImages(":memory:");
   let cleaned = 0;
