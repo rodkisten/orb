@@ -111,7 +111,7 @@ jobs:
             exit 1
           }
 
-          image="ghcr.io/rodkisten/runner-base-$PROFILE"
+          image="ghcr.io/rodkisten/orb-runner-base-$PROFILE"
           args=(--build-arg "BASE_IMAGE=$BASE_IMAGE")
           if [[ "$PROFILE" == node ]]; then
             args+=(--build-arg "PNPM_VERSION=$PNPM_VERSION")
@@ -127,6 +127,7 @@ jobs:
             --tag "$image:$RELEASE_SHA" \
             --tag "$image:prepared" \
             --label "org.opencontainers.image.revision=$RELEASE_SHA" \
+            --label "org.opencontainers.image.source=https://github.com/rodkisten/orb" \
             --metadata-file "$metadata" \
             --push \
             .
