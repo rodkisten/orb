@@ -17,7 +17,9 @@ test("worker rebuilds an evicted local image without changing other records", as
   images.register({ repository, sha: other, image: old, lockDigest });
   let builds = 0;
   const worker = createWorker({
-    queue, images, allowedRepositories: [repository],
+    queue,
+    images,
+    allowedRepositories: [repository],
     prepare: async (input) => {
       builds++;
       images.register({ ...input, image: fresh, lockDigest });
@@ -27,7 +29,10 @@ test("worker rebuilds an evicted local image without changing other records", as
       assert.equal(image, fresh);
     },
     execute: async (input, options) => {
-      assert.equal(await options.resolvePreparedImage(input.repository, input.sha), fresh);
+      assert.equal(
+        await options.resolvePreparedImage(input.repository, input.sha),
+        fresh,
+      );
       return { status: "succeeded" };
     },
   });

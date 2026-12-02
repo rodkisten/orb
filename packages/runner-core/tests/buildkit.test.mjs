@@ -21,7 +21,14 @@ test("BuildKit uses explicit builder, generated Dockerfile and digest metadata",
 });
 
 test("local BuildKit exports to Docker without publishing", () => {
-  const args = buildArguments({ builder: "isolated", image: "orb:local", dockerfile: "/tmp/Dockerfile", metadata: "/tmp/meta", context: "/tmp/context", local: true });
+  const args = buildArguments({
+    builder: "isolated",
+    image: "orb:local",
+    dockerfile: "/tmp/Dockerfile",
+    metadata: "/tmp/meta",
+    context: "/tmp/context",
+    local: true,
+  });
   assert.ok(args.includes("--load"));
   assert.ok(!args.includes("--push"));
 });

@@ -29,8 +29,13 @@ export function openPreparedImages(filename) {
     },
     invalidateLocal(repository, sha, image) {
       if (!/^sha256:[a-f0-9]{64}$/.test(image)) return false;
-      return db.prepare("DELETE FROM prepared_images WHERE repository=? AND sha=? AND image=?")
-        .run(repository.toLowerCase(), sha, image).changes === 1;
+      return (
+        db
+          .prepare(
+            "DELETE FROM prepared_images WHERE repository=? AND sha=? AND image=?",
+          )
+          .run(repository.toLowerCase(), sha, image).changes === 1
+      );
     },
     resolve(repository, sha) {
       const row = db

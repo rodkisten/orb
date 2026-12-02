@@ -96,7 +96,10 @@ export function createBuildkitAdapter({
         },
       );
       const result = JSON.parse(await readFile(metadata, "utf8"));
-      const digest = result[local ? "containerimage.config.digest" : "containerimage.digest"];
+      const digest =
+        result[
+          local ? "containerimage.config.digest" : "containerimage.digest"
+        ];
       if (!/^sha256:[a-f0-9]{64}$/.test(digest ?? ""))
         throw new Error("Missing immutable image digest");
       return {

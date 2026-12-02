@@ -23,7 +23,8 @@ export function createImagePuller({ dockerConfig, dockerHost }) {
     } catch {
       signal?.throwIfAborted();
     }
-    if (image.startsWith("sha256:")) throw new Error("Prepared image unavailable");
+    if (image.startsWith("sha256:"))
+      throw new Error("Prepared image unavailable");
     try {
       await exec("/usr/bin/docker", ["pull", image], options);
       await exec("/usr/bin/docker", ["image", "inspect", image], options);
