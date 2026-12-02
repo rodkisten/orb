@@ -1,0 +1,159 @@
+name: 🔑 ORB · Rotate Host Exec Token
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orb-host-exec-token
+  cancel-in-progress: false
+
+jobs:
+  rotate:
+    name: 🔐 Rotate and verify isolated exec token
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: 🎲 Generate isolated exec token
+        id: token
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+
+          token=$(openssl rand -hex 32)
+          [[ "$token" =~ ^[a-f0-9]{64}$ ]]
+
+          echo "::add-mask::$token"
+
+          file=$(mktemp)
+          printf '%s' "$token" > "$file"
+          chmod 0600 "$file"
+
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+
+      - name: 🔐 Save token in GitHub production
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.ORB_BOOTSTRAP_GITHUB_TOKEN }}
+          TOKEN_FILE: ${{ steps.token.outputs.file }}
+        run: |
+          set -euo pipefail
+
+          [[ -n "$GH_TOKEN" ]] || {
+            echo "::error::ORB_BOOTSTRAP_GITHUB_TOKEN is missing"
+            exit 1
+          }
+
+          gh secret set ORB_HOST_AGENT_EXEC_TOKEN             --repo rodkisten/orb             --env production             < "$TOKEN_FILE"
+
+          echo "✓ production secret updated"
+
+      - name: 🖥️ Provision Host Agent token
+        shell: bash
+        env:
+          HOST_URL: ${{ vars.ORB_HOST_AGENT_URL }}
+          HOST_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
+          ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          TOKEN_FILE: ${{ steps.token.outputs.file }}
+        run: |
+          set -euo pipefail
+
+          token=$(cat "$TOKEN_FILE")
+          body=$(mktemp)
+          trap 'rm -f "$body"' EXIT
+
+          jq -n --arg token "$token" '{token:$token}' > "$body"
+
+          response=$(curl --fail-with-body --silent --show-error             -H "CF-Access-Client-Id: $ACCESS_ID"             -H "CF-Access-Client-Secret: $ACCESS_SECRET"             -H "Authorization: Bearer $HOST_TOKEN"             -H "Content-Type: application/json"             --data-binary @"$body"             "$HOST_URL/admin/exec-token")
+
+          jq -e '.configured == true' <<< "$response" >/dev/null
+          echo "✓ Host Agent exec token rotated in memory and on disk"
+
+      - name: 🧪 Smoke isolated exec API
+        shell: bash
+        env:
+          HOST_URL: ${{ vars.ORB_HOST_AGENT_URL }}
+          ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          TOKEN_FILE: ${{ steps.token.outputs.file }}
+        run: |
+          set -euo pipefail
+
+          exec_token=$(cat "$TOKEN_FILE")
+
+          exec_curl() {
+            curl --fail-with-body --silent --show-error               -H "CF-Access-Client-Id: $ACCESS_ID"               -H "CF-Access-Client-Secret: $ACCESS_SECRET"               -H "Authorization: Bearer $exec_token"               "$@"
+          }
+
+          health=$(exec_curl "$HOST_URL/v1/health")
+          jq -e '.enabled == true and .runtime == "host"' <<< "$health" >/dev/null
+
+          body=$(jq -n '{
+            project:"orb",
+            argv:["node","--version"],
+            runtime:"host",
+            timeoutMs:10000
+          }')
+
+          created=$(exec_curl             -X POST             -H "Content-Type: application/json"             --data "$body"             "$HOST_URL/v1/exec")
+
+          job_id=$(jq -er '.id' <<< "$created")
+          [[ "$job_id" =~ ^[a-f0-9-]{36}$ ]]
+
+          for attempt in $(seq 1 30); do
+            status=$(exec_curl "$HOST_URL/v1/jobs/$job_id")
+            state=$(jq -er '.state' <<< "$status")
+
+            case "$state" in
+              succeeded)
+                logs=$(exec_curl "$HOST_URL/v1/jobs/$job_id/logs?after=0")
+                printf '%s' "$logs" |
+                  jq -e '
+                    .events |
+                    any(
+                      .stream == "stdout" and
+                      ((.data | @base64d) | test("^v[0-9]+\\."))
+                    )
+                  ' >/dev/null
+                echo "✓ direct host exec succeeded: $job_id"
+                exit 0
+                ;;
+              failed|canceled)
+                echo "::error::Direct host exec finished as $state"
+                exit 1
+                ;;
+            esac
+
+            sleep 1
+          done
+
+          echo "::error::Timed out waiting for direct host exec"
+          exit 1
+
+      - name: 🚀 Deploy API with rotated token
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.ORB_BOOTSTRAP_GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          gh workflow run deploy.yml             --repo rodkisten/orb             --ref main             -f target=api
+
+          echo "✓ API-only production deploy dispatched"
+
+      - name: 🧹 Remove transient token file
+        if: always()
+        shell: bash
+        env:
+          TOKEN_FILE: ${{ steps.token.outputs.file }}
+        run: |
+          [[ -z "${TOKEN_FILE:-}" ]] || rm -f -- "$TOKEN_FILE"
