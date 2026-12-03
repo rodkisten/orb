@@ -1,6 +1,6 @@
-# 🪐 Orb Quality Gate · configuration contract (phase 1)
+# 🪐 Orb Quality Gate · candidate commit enforcement
 
-This module introduces the validated `.orb.yml` contract for **pre-commit checks**, scoped to the **candidate Git tree**. It does not yet intercept publication. Do **not** claim that commits are automatically blocked until the candidate-SHA runner proof and publication integration are deployed.
+The `.orb.yml` v1 contract selects allowlisted pre-commit checks for the candidate Git tree. Configured commits are prepared without publication until isolated Runner proofs are verified for the same immutable SHA.
 
 ## Example
 
@@ -20,7 +20,7 @@ Supported presets: `orb:typescript/pnpm`, `orb:typescript/npm`, `orb:rust/cargo`
 
 The TS preset selects typecheck and unit tests; it intentionally **does not** invoke the current whole-repository Prettier task. Diff-only formatting and autofix must be added separately before formatting becomes an automatic pre-commit default.
 
-## Required integration before enforcement
+## Implementation requirements and remaining deployment conditions
 
 1. Build the candidate tree with the existing GitHub tree API and create an **unpublished immutable commit SHA**.
 2. Load `.orb.yml` from that candidate tree, including newly added/edited configuration. Resolve the plan against the candidate diff.
@@ -30,3 +30,22 @@ The TS preset selects typecheck and unit tests; it intentionally **does not** in
 6. Preserve existing coauthor attribution, non-force pushes, branch protection, and journal recovery semantics.
 
 The `quality-gate.ts` helper is pure: it never executes commands, loads credentials, runs Docker, or modifies branches. Production activation must be an explicit subsequent change backed by end-to-end tests.
+
+## Two-phase commit
+
+On a repository with `.orb.yml`, pass a stable `operationId` to `github_commit_batch`. Orb creates an immutable commit object without advancing the branch, loads the candidate tree's `.orb.yml`, schedules allowlisted Runner tasks, and stores their IDs against the exact commit SHA in D1. The first call returns `ORB_QUALITY_GATE_PENDING` when checks are not yet complete.
+
+After checks finish, call `github_commit_batch` again with the **same payload and operationId**, adding `resumePrepared: true`. Orb verifies each job ID, repository, SHA, task, terminal state, result status and zero exit code. Only valid successful proofs allow publication.
+
+Failed, timed-out, incomplete or unavailable Runner results block publication. An advancing branch invalidates the proof; retry with a new operation and rerun checks. `[skip ci]` does not bypass the gate. Repositories without `.orb.yml` continue the existing commit behavior.
+
+### Deployment conditions
+
+- Apply `apps/api/migrations/0006_commit_quality_gate.sql` before enabling any repository with `.orb.yml`.
+- Verify the Runner can fetch **unpublished Git commit objects** by SHA; a missing candidate object must fail closed, never silently pass.
+- Diff-only Prettier autofix is not yet implemented in this gate. The pnpm preset currently selects typechecks and unit tests.
+
+### Resume example
+
+First call: `github_commit_batch({ operationId: 'stable-id', ...payload })`.
+Final call after successful jobs: `github_commit_batch({ operationId: 'stable-id', resumePrepared: true, ...payload })`.

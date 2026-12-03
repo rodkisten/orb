@@ -37,7 +37,7 @@ async function readCandidateConfig(api: GitApi, sha: string): Promise<string | n
   const blob = await api<{ encoding: string; content: string; size: number }>("/git/blobs/" + entry.sha);
   if (blob.encoding !== "base64" || blob.size > 65536) fail("CONFIG_INVALID_BLOB");
   try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(
       Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (c) => c.charCodeAt(0)),
     );
   } catch {
