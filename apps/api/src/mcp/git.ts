@@ -1,3 +1,4 @@
+import { candidateQualityGate } from "./quality-gate-runtime";
 import { planRevert } from "./commit-revert";
 import { isBotOnlyAdvance } from "./commit-recovery";
 import { CommitJournal, operationDigest } from "./commit-journal";
@@ -303,6 +304,26 @@ export function registerGit(server: McpServer, env: McpEnv) {
                     { error: "Prepared commit parent mismatch", operationId },
                     true,
                   );
+                const gate = await candidateQualityGate({
+                  api,
+                  runner: env as Parameters<typeof candidateQualityGate>[0]["runner"],
+                  db,
+                  operationKey: key,
+                  digest,
+                  repository: repo,
+                  sha: existing.commit_sha,
+                  changedPaths: allPaths,
+                });
+                if (gate.state === "pending" || gate.state === "failed")
+                  return reply({
+                    code: gate.state === "failed"
+                      ? "ORB_QUALITY_GATE_FAILED"
+                      : "ORB_QUALITY_GATE_PENDING",
+                    operationId,
+                    commitSha: existing.commit_sha,
+                    qualityGate: gate,
+                    resumePrepared: true,
+                  }, gate.state === "failed");
                 try {
                   await api(refPath, "PATCH", {
                     sha: existing.commit_sha,
@@ -597,6 +618,28 @@ export function registerGit(server: McpServer, env: McpEnv) {
             else await journal.record(key, digest, commit.sha, "prepared");
           }
           lastPreparedSha = commit.sha;
+          // Verify the immutable candidate, not the branch tip or a prior SHA.
+          const gate = await candidateQualityGate({
+            api,
+            runner: env as Parameters<typeof candidateQualityGate>[0]["runner"],
+            db,
+            operationKey: operationId ? key : undefined,
+            digest,
+            repository: repo,
+            sha: commit.sha,
+            changedPaths: allPaths,
+          });
+          const gatedCandidate = gate.state === "passed";
+          if (gate.state === "pending" || gate.state === "failed")
+            return reply({
+              code: gate.state === "failed"
+                ? "ORB_QUALITY_GATE_FAILED"
+                : "ORB_QUALITY_GATE_PENDING",
+              operationId,
+              commitSha: commit.sha,
+              qualityGate: gate,
+              resumePrepared: true,
+            }, gate.state === "failed");
           let publishError: unknown;
           try {
             await api(refPath, "PATCH", { sha: commit.sha, force: false });
@@ -628,6 +671,17 @@ export function registerGit(server: McpServer, env: McpEnv) {
               },
               true,
             );
+          // A different parent produces a different candidate. Never reuse
+          // a successful Quality Gate proof for a new tree after rebase.
+          if (gatedCandidate)
+            return reply({
+              code: "ORB_QUALITY_GATE_REPREPARE_REQUIRED",
+              error: "Branch advanced after candidate verification",
+              operationId,
+              commitSha: commit.sha,
+              actualHeadSha: latest.object.sha,
+              hint: "Create a new operationId and rerun checks",
+            }, true);
           if (
             !(await isBotOnlyAdvance(api, publicationBase, latest.object.sha))
           )
@@ -691,7 +745,13 @@ export function registerGit(server: McpServer, env: McpEnv) {
           sha: commit.sha,
           url: "https://github.com/" + repo + "/commit/" + commit.sha,
         });
-      } catch {
+      } catch (error) {
+        if (error instanceof Error && error.message.startsWith("ORB_QUALITY_GATE_"))
+          return reply({
+            error: "Quality Gate blocked commit publication",
+            code: error.message,
+            operationId,
+          }, true);
         return reply(
           {
             error:
