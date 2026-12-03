@@ -344,7 +344,11 @@ export function registerGit(server: McpServer, env: McpEnv) {
         }
         const effectiveHeadSha = head.object.sha;
         const rebased = effectiveHeadSha !== expectedHeadSha;
-        if (rebased && !allowSafeRebase && !(await isBotOnlyAdvance(api, expectedHeadSha, effectiveHeadSha)))
+        if (
+          rebased &&
+          !allowSafeRebase &&
+          !(await isBotOnlyAdvance(api, expectedHeadSha, effectiveHeadSha))
+        )
           return reply(
             {
               error: "Branch head changed",
@@ -587,8 +591,16 @@ export function registerGit(server: McpServer, env: McpEnv) {
           });
           const latest = await api<{ object: { sha: string } }>(refPath);
           if (latest.object.sha === publicationBase) break;
-          if (!(await isBotOnlyAdvance(api, publicationBase, latest.object.sha)))
-            return reply({ error: "Branch advanced by an unrecognized actor", actualHeadSha: latest.object.sha }, true);
+          if (
+            !(await isBotOnlyAdvance(api, publicationBase, latest.object.sha))
+          )
+            return reply(
+              {
+                error: "Branch advanced by an unrecognized actor",
+                actualHeadSha: latest.object.sha,
+              },
+              true,
+            );
           const previousTree = await api<{ tree: { sha: string } }>(
             "/git/commits/" + publicationBase,
           );
@@ -599,14 +611,31 @@ export function registerGit(server: McpServer, env: McpEnv) {
           for (const path of allPaths) {
             const before = await lookup(path, previousTree.tree.sha);
             const after = await lookup(path, nextTree.tree.sha);
-            if (before?.sha !== after?.sha || before?.mode !== after?.mode || before?.type !== after?.type)
+            if (
+              before?.sha !== after?.sha ||
+              before?.mode !== after?.mode ||
+              before?.type !== after?.type
+            )
               conflicts.push(path);
           }
           if (conflicts.length)
-            return reply({ error: "Concurrent file changes", conflicts, actualHeadSha: latest.object.sha }, true);
+            return reply(
+              {
+                error: "Concurrent file changes",
+                conflicts,
+                actualHeadSha: latest.object.sha,
+              },
+              true,
+            );
           publicationBase = latest.object.sha;
           if (attempt === 4)
-            return reply({ error: "Branch kept advancing", actualHeadSha: publicationBase }, true);
+            return reply(
+              {
+                error: "Branch kept advancing",
+                actualHeadSha: publicationBase,
+              },
+              true,
+            );
         }
         if (!commit) throw new Error("Commit not prepared");
         if (journal) await journal.record(key, digest, commit.sha, "prepared");
