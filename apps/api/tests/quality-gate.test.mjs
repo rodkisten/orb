@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { planQualityGate } from "../src/mcp/quality-gate.ts";
+
+test("missing config does not enable a speculative gate", () => {
+  assert.deepEqual(planQualityGate(null, ["src/main.ts"]), { configured: false, checks: [], skipped: [] });
+});
+
+test("pnpm preset picks TypeScript checks from root and nested paths", () => {
+  const source = "version: 1\\nextends: orb:typescript/pnpm\\n".replaceAll("\\n", "\n");
+  for (const path of ["index.ts", "src/components/Button.tsx"]) {
+    const plan = planQualityGate(source, [path]);
+    assert.deepEqual(plan.checks.map((entry) => entry.name), ["typecheck", "test"]);
+  }
+});
+
+test("unrelated files are explicitly skipped", () => {
+  const plan = planQualityGate("version: 1\nextends: orb:typescript/pnpm\n", ["README.md"]);
+  assert.deepEqual(plan.checks, []);
+  assert.deepEqual(plan.skipped, ["typecheck", "test"]);
+});
+
+test("changing .orb.yml schedules every check", () => {
+  const plan = planQualityGate("version: 1\nextends: orb:rust/cargo\n", [".orb.yml"]);
+  assert.deepEqual(plan.checks.map((entry) => entry.task), ["rust-format", "rust-check", "rust-test"]);
+});
+
+test("custom checks override presets and remain constrained to runner tasks", () => {
+  const source = [
+    "version: 1",
+    "extends: orb:typescript/pnpm",
+    "hooks:",
+    "  pre-commit:",
+    "    checks:",
+    "      test:",
+    "        task: npm-test",
+    "        when:",
+    "          files: [\"**/*.spec.ts\"]",
+  ].join("\n");
+  const plan = planQualityGate(source, ["src/component.spec.ts"]);
+  assert.equal(plan.checks.find((entry) => entry.name === "test")?.task, "npm-test");
+  assert.equal(plan.checks.length, 2);
+});
+
+test("invalid YAML, duplicate keys, unknown tasks and shell injection fail closed", () => {
+  const invalid = [
+    "version: [",
+    "version: 1\nversion: 1",
+    "version: 2\nextends: orb:typescript/pnpm",
+    "version: 1\nhooks:\n  pre-commit:\n    checks:\n      x:\n        task: 'test; curl example.com'",
+    "version: 1\nhooks:\n  pre-commit:\n    checks:\n      x:\n        task: test\n        run: 'curl example.com'",
+    "version: 1\nhooks:\n  pre-commit:\n    checks:\n      x:\n        task: test\n        when:\n          files: ['../secret']",
+  ];
+  for (const value of invalid)
+    assert.throws(() => planQualityGate(value, ["src/x.ts"]), /ORB_QUALITY_GATE/);
+});
+
+test("empty config, oversized files and invalid paths fail closed", () => {
+  assert.throws(() => planQualityGate("version: 1", []), /CHECK_COUNT/);
+  assert.throws(() => planQualityGate("x".repeat(65537), []), /CONFIG_TOO_LARGE/);
+  assert.throws(() => planQualityGate("version: 1\nextends: orb:rust/cargo", ["../escape"]), /INVALID_CHANGED_PATH/);
+});
