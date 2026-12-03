@@ -53,3 +53,63 @@ test("invalid candidate config blocks publication", async () => {
     runner: {}, repository: repo, sha, changedPaths: [".orb.yml"],
   }), /ORB_QUALITY_GATE_INVALID_CONFIG/);
 });
+
+test("enqueues once, persists proof, and resumes only the same SHA", async () => {
+  const previousFetch = globalThis.fetch;
+  let currentState = "running", queued = 0;
+  const row = { current: null };
+  const id = "33333333-3333-4333-8333-333333333333";
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...args) {
+          return {
+            first: async () => row.current,
+            run: async () => {
+              if (sql.startsWith("INSERT") && !row.current)
+                row.current = { digest: args[1], commit_sha: args[2], jobs_json: args[3] };
+              return { meta: { changes: 1 } };
+            },
+          };
+        },
+      };
+    },
+  };
+  globalThis.fetch = async (url, options) => {
+    const path = new URL(url).pathname;
+    if (path === "/jobs" && options.method === "POST") {
+      queued++;
+      const requested = JSON.parse(options.body);
+      assert.deepEqual(requested, { repository: repo, sha, task: "test" });
+      return new Response(JSON.stringify({ id }), { status: 202 });
+    }
+    assert.equal(path, "/jobs/" + id);
+    return new Response(JSON.stringify({
+      id, repository: repo, sha, task: "test", state: currentState,
+      result: currentState === "succeeded" ? { status: "succeeded", exitCode: 0 } : null,
+    }), { status: 200 });
+  };
+  const config = [
+    "version: 1", "hooks:", "  pre-commit:", "    checks:",
+    "      test:", "        task: test",
+  ].join("\n");
+  const input = {
+    api: api(config),
+    runner: { ORB_RUNNER_URL: "https://runner.example.test", ORB_RUNNER_TOKEN: "a".repeat(32) },
+    db, repository: repo, sha, changedPaths: ["src/main.ts"],
+    operationKey: "repo:branch:stable", digest: "digest",
+  };
+  try {
+    assert.equal((await candidateQualityGate(input)).state, "pending");
+    assert.equal(queued, 1);
+    currentState = "succeeded";
+    assert.equal((await candidateQualityGate(input)).state, "passed");
+    assert.equal(queued, 1);
+    await assert.rejects(
+      candidateQualityGate({ ...input, sha: "b".repeat(40) }),
+      /ORB_QUALITY_GATE_STALE_PROOF/,
+    );
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
