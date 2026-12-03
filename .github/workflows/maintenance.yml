@@ -8,6 +8,16 @@ on:
         type: choice
         options: [format, lockfile, update, install, add, uninstall, custom]
         default: format
+      format-scope:
+        description: "Git diff lines or entire repository"
+        type: choice
+        options: [diff, global]
+        default: diff
+      format-mode:
+        description: "Check or fix formatting"
+        type: choice
+        options: [check, fix]
+        default: fix
       packages:
         type: string
         default: ""
@@ -19,12 +29,22 @@ on:
         default: true
 permissions:
   contents: write
+  pull-requests: write
+  issues: write
 concurrency:
   group: orb-maintenance-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   format:
-    if: github.event_name == 'workflow_dispatch' || (github.actor != 'github-actions[bot]' && !contains(github.event.head_commit.message, '[format]'))
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip ci]')) || (github.event_name == 'workflow_dispatch' && inputs.operation == 'format')
+    uses: rodkisten/github/.github/workflows/format.yml@main
+    with:
+      scope: ${{ inputs.format-scope || 'diff' }}
+      mode: ${{ inputs.format-mode || 'fix' }}
+    secrets: inherit
+
+  operations:
+    if: github.event_name == 'workflow_dispatch' && inputs.operation != 'format'
     runs-on: ubuntu-latest
     steps:
       - name: Check App configuration
@@ -66,9 +86,6 @@ jobs:
           esac
           if [[ -n "$CUSTOM_COMMAND" ]]; then bash -e -o pipefail -c "$CUSTOM_COMMAND"; fi
           pnpm install --frozen-lockfile
-      - name: Format
-        if: github.event_name == 'push' || inputs.operation == 'format'
-        run: pnpm format
       - run: pnpm typecheck
       - run: pnpm --filter @orb/web build
       - run: pnpm --filter @orb/api exec wrangler deploy --dry-run --outdir ../../.wrangler-dry-run
@@ -85,5 +102,5 @@ jobs:
           git add -u
           git add pnpm-lock.yaml
           git diff --cached --quiet && exit 0
-          git commit -m 'chore: maintain workspace [format] [deploy]'
+          git commit -m 'chore(orb): maintain workspace dependencies [deploy]' -m 'Co-authored-by: Rodolfo da Costa Clemente <rodolfocostaclemente@gmail.com>'
           git push
