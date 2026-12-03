@@ -22,7 +22,12 @@ export class CommitJournal {
     if (!row) throw new Error("Journal unavailable");
     return { acquired: result.meta.changes === 1, row };
   }
-  async reprepare(key: string, digest: string, priorSha: string, nextSha: string) {
+  async reprepare(
+    key: string,
+    digest: string,
+    priorSha: string,
+    nextSha: string,
+  ) {
     const result = await this.db
       .prepare(
         "UPDATE commit_operations SET commit_sha=?,state='prepared',updated_at=? WHERE operation_key=? AND digest=? AND state='prepared' AND commit_sha=?",

@@ -15,13 +15,29 @@ test("reprepare uses a conditional compare-and-swap on the prepared SHA", async 
       };
     },
   };
-  await new CommitJournal(db).reprepare("repo:branch:op", "digest", "before", "after");
+  await new CommitJournal(db).reprepare(
+    "repo:branch:op",
+    "digest",
+    "before",
+    "after",
+  );
   assert.match(observed[0], /state='prepared' AND commit_sha=\?/);
-  assert.deepEqual(observed[1].slice(0,1), ["after"]);
-  assert.deepEqual(observed[1].slice(-3), ["repo:branch:op", "digest", "before"]);
+  assert.deepEqual(observed[1].slice(0, 1), ["after"]);
+  assert.deepEqual(observed[1].slice(-3), [
+    "repo:branch:op",
+    "digest",
+    "before",
+  ]);
 });
 
 test("reprepare rejects stale or concurrently changed journal records", async () => {
-  const db = { prepare: () => ({ bind: () => ({ run: async () => ({ meta: { changes: 0 } }) }) }) };
-  await assert.rejects(new CommitJournal(db).reprepare("key", "digest", "before", "after"), /Journal reprepare failed/);
+  const db = {
+    prepare: () => ({
+      bind: () => ({ run: async () => ({ meta: { changes: 0 } }) }),
+    }),
+  };
+  await assert.rejects(
+    new CommitJournal(db).reprepare("key", "digest", "before", "after"),
+    /Journal reprepare failed/,
+  );
 });

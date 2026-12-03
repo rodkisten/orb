@@ -616,12 +616,18 @@ export function registerGit(server: McpServer, env: McpEnv) {
             break;
           }
           if (latest.object.sha === publicationBase)
-            return reply({
-              error: "Branch publication rejected or unconfirmed",
-              commitSha: commit.sha,
-              actualHeadSha: latest.object.sha,
-              detail: publishError instanceof Error ? publishError.message : "GitHub publication failed",
-            }, true);
+            return reply(
+              {
+                error: "Branch publication rejected or unconfirmed",
+                commitSha: commit.sha,
+                actualHeadSha: latest.object.sha,
+                detail:
+                  publishError instanceof Error
+                    ? publishError.message
+                    : "GitHub publication failed",
+              },
+              true,
+            );
           if (
             !(await isBotOnlyAdvance(api, publicationBase, latest.object.sha))
           )
@@ -669,7 +675,14 @@ export function registerGit(server: McpServer, env: McpEnv) {
             );
         }
         if (!commit || !publicationConfirmed)
-          return reply({ error: "Branch publication not confirmed after safe retry budget", commitSha: commit?.sha, branch }, true);
+          return reply(
+            {
+              error: "Branch publication not confirmed after safe retry budget",
+              commitSha: commit?.sha,
+              branch,
+            },
+            true,
+          );
         if (journal) await journal.record(key, digest, commit.sha, "published");
         return reply({
           operationId,
