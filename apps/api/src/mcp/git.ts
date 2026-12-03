@@ -571,6 +571,8 @@ export function registerGit(server: McpServer, env: McpEnv) {
         }
         let publicationBase = effectiveHeadSha;
         let commit: { sha: string } | undefined;
+        let lastPreparedSha: string | undefined;
+        let publicationConfirmed = false;
         for (let attempt = 0; attempt < 5; attempt++) {
           const currentParent = await api<{ tree: { sha: string } }>(
             "/git/commits/" + publicationBase,
@@ -589,8 +591,37 @@ export function registerGit(server: McpServer, env: McpEnv) {
             parents: [publicationBase],
             author,
           });
+          if (journal) {
+            if (lastPreparedSha)
+              await journal.reprepare(key, digest, lastPreparedSha, commit.sha);
+            else await journal.record(key, digest, commit.sha, "prepared");
+          }
+          lastPreparedSha = commit.sha;
+          let publishError: unknown;
+          try {
+            await api(refPath, "PATCH", { sha: commit.sha, force: false });
+            publicationConfirmed = true;
+            break;
+          } catch (error) {
+            publishError = error;
+          }
+          // A rejected or timed-out publication may actually have succeeded.
+          // Never reapply it unless reachability is checked first.
           const latest = await api<{ object: { sha: string } }>(refPath);
-          if (latest.object.sha === publicationBase) break;
+          const reachability = await api<{ status: string }>(
+            "/compare/" + commit.sha + "..." + latest.object.sha,
+          );
+          if (["identical", "ahead"].includes(reachability.status)) {
+            publicationConfirmed = true;
+            break;
+          }
+          if (latest.object.sha === publicationBase)
+            return reply({
+              error: "Branch publication rejected or unconfirmed",
+              commitSha: commit.sha,
+              actualHeadSha: latest.object.sha,
+              detail: publishError instanceof Error ? publishError.message : "GitHub publication failed",
+            }, true);
           if (
             !(await isBotOnlyAdvance(api, publicationBase, latest.object.sha))
           )
@@ -637,27 +668,8 @@ export function registerGit(server: McpServer, env: McpEnv) {
               true,
             );
         }
-        if (!commit) throw new Error("Commit not prepared");
-        if (journal) await journal.record(key, digest, commit.sha, "prepared");
-        try {
-          await api(refPath, "PATCH", { sha: commit.sha, force: false });
-        } catch (error) {
-          const status =
-            error instanceof Error
-              ? /^GitHub request rejected: (\\d+)$/.exec(error.message)?.[1]
-              : undefined;
-          return reply(
-            {
-              error: "Branch publication rejected or unconfirmed",
-              status: status ? Number(status) : undefined,
-              commitSha: commit.sha,
-              branch,
-              expectedHeadSha,
-              hint: "Inspect branch head and GitHub rulesets before retrying",
-            },
-            true,
-          );
-        }
+        if (!commit || !publicationConfirmed)
+          return reply({ error: "Branch publication not confirmed after safe retry budget", commitSha: commit?.sha, branch }, true);
         if (journal) await journal.record(key, digest, commit.sha, "published");
         return reply({
           operationId,
