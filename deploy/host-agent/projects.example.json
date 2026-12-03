@@ -71,6 +71,15 @@
         "provider": "none"
       },
       "artifacts": []
+    },
+    "rodverse": {
+      "repository": "rodverse/rodverse",
+      "directory": "/home/rod/code/rodverse",
+      "branch": "main",
+      "env": {
+        "provider": "none"
+      },
+      "artifacts": []
     }
   }
 }
