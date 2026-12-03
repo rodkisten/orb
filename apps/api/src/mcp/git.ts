@@ -1,4 +1,5 @@
 import { planRevert } from "./commit-revert";
+import { isBotOnlyAdvance } from "./commit-recovery";
 import { CommitJournal, operationDigest } from "./commit-journal";
 import { applyHunks, replaceUnique } from "./commit-edits";
 import { githubFetch } from "./github-client";
@@ -343,7 +344,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
         }
         const effectiveHeadSha = head.object.sha;
         const rebased = effectiveHeadSha !== expectedHeadSha;
-        if (rebased && !allowSafeRebase)
+        if (rebased && !allowSafeRebase && !(await isBotOnlyAdvance(api, expectedHeadSha, effectiveHeadSha)))
           return reply(
             {
               error: "Branch head changed",
@@ -564,27 +565,51 @@ export function registerGit(server: McpServer, env: McpEnv) {
               true,
             );
         }
-        const tree = await api<{ sha: string }>("/git/trees", "POST", {
-          base_tree: parent.tree.sha,
-          tree: changes,
-        });
-        const commit = await api<{ sha: string }>("/git/commits", "POST", {
-          message:
-            message.trimEnd() +
-            "\n\nCo-authored-by: Rodolfo da Costa Clemente <" +
-            coauthorEmail +
-            ">",
-          tree: tree.sha,
-          parents: [effectiveHeadSha],
-          author,
-        });
-        if (journal) await journal.record(key, digest, commit.sha, "prepared");
-        const latest = await api<{ object: { sha: string } }>(refPath);
-        if (latest.object.sha !== effectiveHeadSha)
-          return reply(
-            { error: "Branch head changed before publication" },
-            true,
+        let publicationBase = effectiveHeadSha;
+        let commit: { sha: string } | undefined;
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const currentParent = await api<{ tree: { sha: string } }>(
+            "/git/commits/" + publicationBase,
           );
+          const tree = await api<{ sha: string }>("/git/trees", "POST", {
+            base_tree: currentParent.tree.sha,
+            tree: changes,
+          });
+          commit = await api<{ sha: string }>("/git/commits", "POST", {
+            message:
+              message.trimEnd() +
+              "\n\nCo-authored-by: Rodolfo da Costa Clemente <" +
+              coauthorEmail +
+              ">",
+            tree: tree.sha,
+            parents: [publicationBase],
+            author,
+          });
+          const latest = await api<{ object: { sha: string } }>(refPath);
+          if (latest.object.sha === publicationBase) break;
+          if (!(await isBotOnlyAdvance(api, publicationBase, latest.object.sha)))
+            return reply({ error: "Branch advanced by an unrecognized actor", actualHeadSha: latest.object.sha }, true);
+          const previousTree = await api<{ tree: { sha: string } }>(
+            "/git/commits/" + publicationBase,
+          );
+          const nextTree = await api<{ tree: { sha: string } }>(
+            "/git/commits/" + latest.object.sha,
+          );
+          const conflicts: string[] = [];
+          for (const path of allPaths) {
+            const before = await lookup(path, previousTree.tree.sha);
+            const after = await lookup(path, nextTree.tree.sha);
+            if (before?.sha !== after?.sha || before?.mode !== after?.mode || before?.type !== after?.type)
+              conflicts.push(path);
+          }
+          if (conflicts.length)
+            return reply({ error: "Concurrent file changes", conflicts, actualHeadSha: latest.object.sha }, true);
+          publicationBase = latest.object.sha;
+          if (attempt === 4)
+            return reply({ error: "Branch kept advancing", actualHeadSha: publicationBase }, true);
+        }
+        if (!commit) throw new Error("Commit not prepared");
+        if (journal) await journal.record(key, digest, commit.sha, "prepared");
         try {
           await api(refPath, "PATCH", { sha: commit.sha, force: false });
         } catch (error) {
