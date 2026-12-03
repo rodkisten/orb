@@ -23,7 +23,7 @@ function fail(code: string): never {
   throw new Error("ORB_QUALITY_GATE_" + code);
 }
 
-async function readCandidateConfig(api: GitApi, sha: string): Promise<string | null> {
+export async function readCandidateConfig(api: GitApi, sha: string): Promise<string | null> {
   const commit = await api<{ tree: { sha: string } }>("/git/commits/" + sha);
   const result = await api<{
     tree: Array<{ path: string; type: string; mode: string; sha: string; size?: number }>;
@@ -105,8 +105,15 @@ export async function candidateQualityGate(input: {
   repository: string;
   sha: string;
   changedPaths: string[];
+  parentSha?: string;
 }): Promise<GateResult> {
-  const plan = planQualityGate(await readCandidateConfig(input.api, input.sha), input.changedPaths);
+  const source = await readCandidateConfig(input.api, input.sha);
+  if (input.parentSha && input.changedPaths.includes(".orb.yml")) {
+    const previous = await readCandidateConfig(input.api, input.parentSha);
+    if (previous !== null && previous !== source)
+      fail("POLICY_CHANGE_REQUIRES_ADMIN");
+  }
+  const plan = planQualityGate(source, input.changedPaths);
   if (!plan.configured) return { state: "unconfigured", checks: [], skipped: [] };
   if (!plan.checks.length) return { state: "skipped", checks: [], skipped: plan.skipped };
   if (!input.db || !input.operationKey || !input.digest) fail("OPERATION_ID_REQUIRED");

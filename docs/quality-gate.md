@@ -39,6 +39,10 @@ After checks finish, call `github_commit_batch` again with the **same payload an
 
 Failed, timed-out, incomplete or unavailable Runner results block publication. An advancing branch invalidates the proof; retry with a new operation and rerun checks. `[skip ci]` does not bypass the gate. Repositories without `.orb.yml` continue the existing commit behavior.
 
+### Policy protection
+
+Existing `.orb.yml` content cannot be changed or removed through the batch tool. Policy administration must use a separately reviewed GitHub change. Direct revert publication is blocked for configured repositories; use a validated batch instead. These restrictions protect Orb's batch and revert paths, not external GitHub writers.
+
 ### Deployment conditions
 
 - Apply `apps/api/migrations/0006_commit_quality_gate.sql` before enabling any repository with `.orb.yml`.

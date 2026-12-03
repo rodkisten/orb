@@ -1,4 +1,4 @@
-import { candidateQualityGate } from "./quality-gate-runtime";
+import { candidateQualityGate, readCandidateConfig } from "./quality-gate-runtime";
 import { planRevert } from "./commit-revert";
 import { isBotOnlyAdvance } from "./commit-recovery";
 import { CommitJournal, operationDigest } from "./commit-journal";
@@ -312,6 +312,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
                   digest,
                   repository: repo,
                   sha: existing.commit_sha,
+                  parentSha: head.object.sha,
                   changedPaths: allPaths,
                 });
                 if (gate.state === "pending" || gate.state === "failed")
@@ -627,6 +628,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
             digest,
             repository: repo,
             sha: commit.sha,
+            parentSha: publicationBase,
             changedPaths: allPaths,
           });
           const gatedCandidate = gate.state === "passed";
@@ -962,6 +964,16 @@ export function registerGit(server: McpServer, env: McpEnv) {
             expectedHeadSha,
             changes: plan.changes,
           });
+        if (await readCandidateConfig(api, expectedHeadSha) !== null)
+          return reply({
+            code: "ORB_QUALITY_GATE_REVERT_REQUIRES_BATCH",
+            error: "Use a validated github_commit_batch to revert a configured repository",
+          }, true);
+        if (plan.changes.some((change) => change.path === ".orb.yml"))
+          return reply({
+            code: "ORB_QUALITY_GATE_REVERT_REQUIRES_BATCH",
+            error: "Quality Gate configuration changes require validated batch publication",
+          }, true);
         const identity = env as McpEnv & {
           ORB_COMMIT_AUTHOR_NAME?: string;
           ORB_COMMIT_AUTHOR_EMAIL?: string;

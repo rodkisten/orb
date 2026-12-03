@@ -47,6 +47,19 @@ test("configured candidate requires operation ID before queueing jobs", async ()
   }), /OPERATION_ID_REQUIRED/);
 });
 
+test("existing policy cannot be removed or weakened through a batch commit", async () => {
+  const parentSha = "b".repeat(40);
+  const config = "version: 1\nextends: orb:typescript/pnpm\n";
+  const read = async (path) => {
+    if (path.startsWith("/git/commits/")) return { tree: { sha: path.endsWith(parentSha) ? parentSha : sha } };
+    if (path.startsWith("/git/trees/")) return { tree: path.endsWith(parentSha) ? [{ path: ".orb.yml", mode: "100644", type: "blob", sha: parentSha }] : [] };
+    return { encoding: "base64", size: config.length, content: btoa(config) };
+  };
+  await assert.rejects(candidateQualityGate({
+    api: read, runner: {}, repository: repo, sha, parentSha, changedPaths: [".orb.yml"],
+  }), /POLICY_CHANGE_REQUIRES_ADMIN/);
+});
+
 test("invalid candidate config blocks publication", async () => {
   await assert.rejects(candidateQualityGate({
     api: api("version: 1\nunknown: true\n"),
