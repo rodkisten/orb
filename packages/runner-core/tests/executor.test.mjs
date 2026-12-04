@@ -7,8 +7,8 @@ const plan = createExecutionPlan(
   { repository: "rodkisten/orb", sha: "a".repeat(40), task: "test" },
   ["rodkisten/orb"],
 );
-test("typecheck tasks receive bounded compiler resources", () => {
-  for (const task of ["typecheck", "npm-typecheck"]) {
+test("compiler tasks receive bounded resources", () => {
+  for (const task of ["typecheck", "npm-typecheck", "build", "npm-build"]) {
     const check = createExecutionPlan(
       { repository: "rodkisten/orb", sha: "a".repeat(40), task },
       ["rodkisten/orb"],
@@ -83,6 +83,8 @@ test("requires pinned image, isolation flags, and a writable pnpm task-state roo
     ["rodkisten/orb"],
   );
   assert.ok(check.argv.includes("--workspace-concurrency=1"));
+  const build = createExecutionPlan({ repository: "rodkisten/orb", sha: "a".repeat(40), task: "build" }, ["rodkisten/orb"]);
+  assert.ok(build.argv.includes("--workspace-concurrency=1"));
   assert.match(shell, /ln -s "\$source" "\/scratch\/node_modules\/\$name"/);
   assert.doesNotMatch(
     shell,
