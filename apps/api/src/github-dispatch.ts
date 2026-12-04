@@ -34,6 +34,56 @@ export function dispatchFailure(stage: DispatchStage, error: unknown) {
   };
 }
 
+// Only expose known diagnostic fields, never arbitrary upstream bodies.
+export async function dispatchRejection(response: Response, sensitive: string[] = []) {
+  const clean = (value: unknown) => {
+    if (typeof value !== "string") return undefined;
+    let result = value.slice(0, 2048);
+    for (const secret of sensitive.filter(Boolean).sort((a, b) => b.length - a.length)) {
+      result = result.split(secret).join("[redacted]");
+    }
+    return result.replace(/(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]+/gi, "[redacted]")
+      .replace(/Bearer\s+\S+/gi, "[redacted]")
+      .replace(/[\x00-\x1f\x7f]/g, " ").slice(0, 512);
+  };
+  let body: Record<string, unknown> = {};
+  const reader = response.body?.getReader();
+  if (reader) {
+    try {
+      const decoder = new TextDecoder();
+      let size = 0;
+      let raw = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) {
+          const parsed: unknown = JSON.parse(raw + decoder.decode());
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+            body = parsed as Record<string, unknown>;
+          break;
+        }
+        size += value.byteLength;
+        if (size > 16384) break;
+        raw += decoder.decode(value, { stream: true });
+      }
+    } catch { /* Malformed or unavailable upstream diagnostics. */ }
+    finally { void reader.cancel().catch(() => {}); }
+  }
+  const doc = body.documentation_url;
+  const requestId = response.headers.get("x-github-request-id");
+  const permissions = response.headers.get("x-accepted-github-permissions");
+  return {
+    error: "GitHub rejected dispatch (" + response.status + ")",
+    stage: "request",
+    status: response.status,
+    github: {
+      message: clean(body.message),
+      documentationUrl: typeof doc === "string" && /^https:\/\/docs\.github\.com\/[a-zA-Z0-9_./#-]{1,400}$/.test(doc) ? clean(doc) : undefined,
+      requestId: requestId && /^[A-Fa-f0-9:]{1,128}$/.test(requestId) ? requestId : undefined,
+      acceptedPermissions: permissions && /^[a-zA-Z0-9_=;, -]{1,512}$/.test(permissions) ? clean(permissions) : undefined,
+    },
+  };
+}
+
 export async function dispatchWorkflow(
   env: DispatchEnvironment,
   params: { owner: string; repo: string },
@@ -131,9 +181,7 @@ export async function dispatchWorkflow(
       if (!response.ok) {
         set.status =
           response.status === 403 ? 403 : response.status === 422 ? 422 : 502;
-        return {
-          error: "GitHub rejected dispatch (" + response.status + ")",
-        };
+        return await dispatchRejection(response, [token, ...Object.values(inputs)]);
       }
       stage = "decode";
       const details = await response
