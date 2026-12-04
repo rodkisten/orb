@@ -14,7 +14,7 @@ export function parseHmac(contents) {
   return match[1] ?? match[2] ?? match[3];
 }
 
-async function readHmac() {
+export async function readHmac() {
   const f = await open(gatewayEnv, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const stat = await f.stat();

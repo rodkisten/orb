@@ -50,3 +50,60 @@ Tests: npm --prefix packages/host-agent run test:terminal-provision (Node 24, mo
 ## Pending
 
 Dedicated Infisical project/folder and scoped bootstrap identity are not yet confirmed. Cloudflare provisioning credential must be supplied through a trusted local secret channel; the existing MCP connection cannot transfer a one-time service-token secret directly into the local vault. No generic secret-write endpoint should be exposed to solve this.
+
+## Edge and Worker cutover (2026-12-04)
+
+Read-only Cloudflare inventory: orb-host-kvm4 configuration revision 3, two
+existing Access-protected routes (host and browser) and 404 fallback, WARP
+disabled; no terminal.migos.club Access application or DNS record, and no
+manage-to-terminal-gateway service token. Production photointel-manage has
+four terminal bindings but no MANAGE_TERMINAL_GATEWAY_SECRET. Its currently
+observed deployment is e1bb4436-f9ee-401a-87f3-3b2ee978f1e8 (100% version
+4c66472d-573c-4191-9662-e0aed4d23504). This is inventory, not permission to
+activate that version; re-read immediately before any mutation.
+
+Pure helpers in terminal-edge-plan.mjs prepare the self-hosted Access
+application, a single non_identity service-token policy, the protected
+ingress insertion (preserving existing routes, WARP and 404 fallback), and
+a proxied CNAME. They reject unexpected state and never apply infrastructure
+changes by themselves. The operator must obtain the dedicated token ID
+after scoped vault provisioning, create and verify the policy, then re-read
+the tunnel configuration before applying the planned change. The Tunnel API
+does not provide an atomic compare-and-swap here; serialize writers and
+verify immediately afterward. Verify the exact policy and the absence of
+overlapping permissive Access policies before publishing DNS.
+
+The Worker cutover CLI reads the same fixed local HMAC and target allowlist
+and retrieves the unified credential pair from the dedicated Infisical
+identity. Use a separate least-privilege TERMINAL_WORKER_API_TOKEN for the
+fixed production Worker, not the Access provisioning token. The new URL is
+fixed to terminal.migos.club; the initial allowlist is kvm4 only.
+
+After positive/negative edge checks and **after deploying and verifying the
+reviewed Manage code**, run from the trusted operator context:
+
+```sh
+cd /home/rod/code/orb
+/opt/node24/bin/node packages/host-agent/src/terminal-worker-cli.mjs --dry-run
+```
+
+The read-only output includes the deployment and version IDs, binding names
+only, and planned actions. If reviewed and stable, an authorized operator
+can run the CLI with --apply DEPLOYMENT_ID (the fresh dry-run deployment ID,
+not the historical ID above). Apply acquires a local lock, runs the remote
+PTY/resize/replay and SFTP version-conflict smoke in the reviewed Rodverse
+checkout (credentials only through child stdin, output discarded apart from
+a bounded success marker), then updates the five fixed bindings via a single
+bulk Worker secrets PATCH. The script requires the deployment ID to match
+again immediately before the write; no blind retry. It verifies a new
+deployment/version and the five binding names afterward. The API does not
+reveal secret values, so authenticated browser smoke remains mandatory.
+Unexpected/ambiguous writes retain the lock and report only non-secret
+rollback metadata. A local lock cannot coordinate other operators.
+
+Keep the legacy gateway running and preserve its configuration. Capture the
+actual previous deployed version and confirm rollback is possible before
+applying; don't assume past versions can recover rotated credentials. On a
+failed browser smoke, stop cutover, reconcile current Worker deployment
+and restore the reviewed prior version/configuration if viable. Do not
+delete the candidate route or legacy gateway until explicit review.
