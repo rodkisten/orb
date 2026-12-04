@@ -24,3 +24,34 @@ test("bounded binary logs preserve streams and cursor ordering", () => {
     logs.close();
   }
 });
+
+test("command lifecycle survives output truncation and concurrent jobs", () => {
+  const logs = openLogs(":memory:");
+  try {
+    const start = {
+      type: "command.started",
+      commandId: "a",
+      argv: ["pnpm", "test"],
+      cwd: "/scratch",
+    };
+    logs.command("one", start);
+    logs.command("two", { ...start, commandId: "b" });
+    logs.append("one", "stdout", Buffer.alloc(1024 * 1024), {
+      type: "command.output",
+      commandId: "a",
+    });
+    logs.command("one", {
+      type: "command.finished",
+      commandId: "a",
+      exitCode: 1,
+      durationMs: 42,
+    });
+    const tail = logs.tail(0);
+    assert.equal(tail.events.at(-1).type, "command.finished");
+    assert.equal(tail.events.at(-1).exitCode, 1);
+    assert.equal(logs.read("two").events[0].commandId, "b");
+    assert.deepEqual(logs.read("one", 0, 1).events[0].argv, start.argv);
+  } finally {
+    logs.close();
+  }
+});

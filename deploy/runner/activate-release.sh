@@ -19,6 +19,7 @@ bash "$root/deploy/runner/prepare-release.sh"
 unit=/etc/systemd/system/orb-runner.service
 backup=$(mktemp -d /opt/orb-admin/activation.XXXXXXXX)
 cp -a "$unit" "$backup/unit"
+cp -a /opt/orb/bin/orb-runner "$backup/control"
 cp -a /etc/orb-runner.env "$backup/orb-runner.env"
 previous=
 if [[ -L "$current" ]]; then
@@ -53,6 +54,7 @@ rollback() {
   systemctl stop orb-runner
   if [[ -n "$previous" ]]; then swap "$previous"; else rm -f "$current"; fi
   cp -a "$backup/unit" "$unit"
+  install -m 0755 "$backup/control" /opt/orb/bin/orb-runner
   cp -a "$backup/orb-runner.env" /etc/orb-runner.env
   chown root:root /etc/orb-runner.env
   chmod 0600 /etc/orb-runner.env
@@ -75,5 +77,6 @@ install -m 0644 "$root/deploy/runner/orb-runner-atomic.service" "$unit"
 systemctl daemon-reload
 systemctl start orb-runner
 healthy "$sha"
+install -m 0755 "$root/deploy/runner/control.sh" /opt/orb/bin/orb-runner
 trap - ERR
 echo "Atomic activation healthy: $sha"
