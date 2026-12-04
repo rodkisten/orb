@@ -11,7 +11,7 @@ jobs:
       - uses: rodkisten/github/setup-pnpm@main
       - name: 🔍 Audit architecture and duplicates
         id: quality
-        uses: rodkisten/github/check-quality@a041588860151b7ea3bd358d4b820f2f0e06c990
+        uses: rodkisten/github/check-quality@5cc4586e56414e3a688d1b488a76737714dfd257
         with:
           paths: .
           fail-on-findings: 'false'
