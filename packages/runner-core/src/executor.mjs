@@ -37,6 +37,9 @@ export function containerArguments(plan, image, name) {
     "/scratch",
     "--env",
     "HOME=/scratch",
+    ...(plan.limits.nodeHeapMiB
+      ? ["--env", `NODE_OPTIONS=--max-old-space-size=${plan.limits.nodeHeapMiB}`]
+      : []),
     "--env",
     "CARGO_HOME=/opt/cargo",
     "--env",

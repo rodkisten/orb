@@ -7,6 +7,27 @@ const plan = createExecutionPlan(
   { repository: "rodkisten/orb", sha: "a".repeat(40), task: "test" },
   ["rodkisten/orb"],
 );
+test("typecheck tasks receive bounded compiler resources", () => {
+  for (const task of ["typecheck", "npm-typecheck"]) {
+    const check = createExecutionPlan(
+      { repository: "rodkisten/orb", sha: "a".repeat(40), task },
+      ["rodkisten/orb"],
+    );
+    assert.equal(check.limits.memoryBytes, 4 * 1073741824);
+    assert.equal(check.limits.timeoutSeconds, 600);
+    assert.equal(check.limits.cpu, 2);
+    const args = containerArguments(check, "sha256:" + "a".repeat(64), "orb-run-abc");
+    assert.equal(args[args.indexOf("--memory") + 1], "4294967296");
+    assert.equal(args[args.indexOf("--memory-swap") + 1], "4294967296");
+    assert.ok(args.includes("NODE_OPTIONS=--max-old-space-size=3072"));
+    assert.ok(args.includes("--network=none"));
+  }
+  assert.equal(plan.limits.memoryBytes, 1073741824);
+  assert.equal(plan.limits.cpu, 1);
+  assert.equal(plan.limits.timeoutSeconds, 300);
+  assert.ok(!containerArguments(plan, "sha256:" + "a".repeat(64), "orb-run-abc").some((arg) => arg.startsWith("NODE_OPTIONS=")));
+});
+
 test("local immutable image IDs preserve isolation", () => {
   const id = "sha256:" + "a".repeat(64);
   const args = containerArguments(plan, id, "orb-run-abc");
