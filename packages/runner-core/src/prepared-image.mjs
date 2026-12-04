@@ -1,17 +1,22 @@
 export async function resolvePreparedImage({ images, prepare, ensureImage, stage, signal }, repo, sha) {
+  const started = performance.now();
+  let cacheHit = true;
   let image;
   try {
     image = images.resolve(repo, sha);
   } catch (error) {
     if (!prepare || error.message !== "Commit image not prepared")
       throw error;
+    cacheHit = false;
+    const preparationStarted = performance.now();
     stage("preparing_image");
     await prepare({ repository: repo, sha }, signal);
     image = images.resolve(repo, sha);
-    stage("image_prepared");
+    stage("image_prepared", { durationMs: Math.round(performance.now() - preparationStarted) });
   }
   signal.throwIfAborted();
-  stage("ensuring_image");
+  const ensureStarted = performance.now();
+  stage("ensuring_image", { cacheHit });
   try {
     await ensureImage?.(image, signal);
   } catch (error) {
@@ -23,12 +28,17 @@ export async function resolvePreparedImage({ images, prepare, ensureImage, stage
       !images.invalidateLocal
     )
       throw error;
+    cacheHit = false;
     images.invalidateLocal(repo, sha, image);
     stage("rebuilding_local_image");
     await prepare({ repository: repo, sha }, signal);
     image = images.resolve(repo, sha);
     await ensureImage?.(image, signal);
   }
-  stage("image_ready");
+  stage("image_ready", {
+    cacheHit,
+    ensureDurationMs: Math.round(performance.now() - ensureStarted),
+    durationMs: Math.round(performance.now() - started),
+  });
   return image;
 }
