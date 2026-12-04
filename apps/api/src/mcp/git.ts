@@ -361,7 +361,8 @@ export function registerGit(server: McpServer, env: McpEnv) {
                   api,
                   runner: env as Parameters<typeof candidateFormatGate>[0]["runner"],
                   db, operationKey:key, digest, repository:repo,
-                  sha:existing.commit_sha, authorizedPaths:allPaths, pollBudgetMs:5000,
+                  sha:existing.commit_sha, parentSha:head.object.sha, authorizedPaths:allPaths,
+                  renameTargets:files.flatMap((file) => file.renameTo ? [file.path, file.renameTo] : []), pollBudgetMs:5000,
                 });
                 if (formatting.state === "pending" || formatting.state === "failed")
                   return reply({
@@ -699,7 +700,8 @@ export function registerGit(server: McpServer, env: McpEnv) {
             api,
             runner: env as Parameters<typeof candidateFormatGate>[0]["runner"],
             db, operationKey:operationId ? key : undefined, digest, repository:repo,
-            sha:commit.sha, authorizedPaths:allPaths, pollBudgetMs:5000,
+            sha:commit.sha, parentSha:publicationBase, authorizedPaths:allPaths,
+            renameTargets:files.flatMap((file) => file.renameTo ? [file.path, file.renameTo] : []), pollBudgetMs:5000,
           });
           if (formatting.state === "pending" || formatting.state === "failed")
             return reply({

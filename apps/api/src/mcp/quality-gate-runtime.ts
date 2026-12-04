@@ -1,5 +1,6 @@
 import { planQualityGate, type QualityGateTask } from "./quality-gate";
-import { validateFormatPayload, type FormatChange } from "./quality-gate-format";
+import { isFormatPath, validateFormatPayload, type FormatChange } from "./quality-gate-format";
+import { verifyFormatChanges } from "./quality-gate-scope";
 
 type GitApi = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 type RunnerConfig = {
@@ -115,16 +116,20 @@ export async function candidateFormatGate(input: {
   repository: string;
   sha: string;
   authorizedPaths: string[];
+  parentSha: string;
+  renameTargets?: readonly string[];
   pollBudgetMs?: number;
 }): Promise<FormatGateResult> {
   const policy = await readCandidateConfig(input.api, input.sha);
+  if (input.authorizedPaths.includes(".orb.yml")) {
+    const previous = await readCandidateConfig(input.api, input.parentSha);
+    if (previous !== null && previous !== policy) fail("POLICY_CHANGE_REQUIRES_ADMIN");
+  }
   if (policy === null) return { state: "skipped", changes: [] };
   // Validate config even when the formatter is the only selected task.
   planQualityGate(policy, input.authorizedPaths);
-  const supported = /\.(?:[cm]?[jt]sx?|jsonc?|ya?ml|css|scss|less|html|vue|mdx?|graphql|gql|svelte|astro)$/i;
-  const generatedLocks = new Set(["pnpm-lock.yaml", "package-lock.json", "yarn.lock", "Cargo.lock", "bun.lock", "bun.lockb"]);
-  if (!input.authorizedPaths.some((path) => path !== ".orb.yml" &&
-      !generatedLocks.has(path.split("/").at(-1) ?? "") && supported.test(path)))
+  const allowed = input.authorizedPaths.filter((path) => isFormatPath(path) && !input.renameTargets?.includes(path));
+  if (!allowed.length)
     return { state: "skipped", changes: [] };
   if (!input.db || !input.operationKey || !input.digest) fail("OPERATION_ID_REQUIRED");
   const key = input.operationKey + ":format:" + input.sha;
@@ -166,7 +171,8 @@ export async function candidateFormatGate(input: {
       status.result.exitCode !== 0 || status.result.cleanupConfirmed !== true ||
       typeof status.result.formatPayload !== "string")
     return {state:"failed",jobId,changes:[]};
-  const changes = validateFormatPayload(status.result.formatPayload, input.authorizedPaths);
+  const changes = validateFormatPayload(status.result.formatPayload, allowed);
+  await verifyFormatChanges(input.api, input.parentSha, input.sha, changes);
   return {state:changes.length ? "changes" : "passed",jobId,changes};
 }
 

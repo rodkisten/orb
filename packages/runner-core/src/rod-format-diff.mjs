@@ -2,7 +2,7 @@
 // Revision: 2921ce0cda2cc3577153799cc4895fdb3c2c3b04
 // Installed by the trusted Runner, never loaded from candidate repository files.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync, lstatSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { writeFileSync, lstatSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join, extname } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -44,7 +44,8 @@ function formatterHunks(before, after) {
 }
 export function selectAllowedFormatting(before, after, ranges) {
   if (before === after) return {content: before, applied: 0, ignored: 0};
-  const originalLines = before.split("\n"), formattedLines = after.split("\n");
+  const split = (text) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+  const originalLines = split(before), formattedLines = split(after);
   const all = formatterHunks(before, after).flatMap((h) => {
     if (h.oldCount !== h.newCount || h.oldCount < 2) return [h];
     return Array.from({ length: h.oldCount }, (_, index) => ({
@@ -63,7 +64,7 @@ export function selectAllowedFormatting(before, after, ranges) {
   for (const h of accepted.reverse())
     originalLines.splice(h.oldCount === 0 ? h.oldStart : h.oldStart - 1, h.oldCount,
       ...formattedLines.slice(h.newStart - 1, h.newStart - 1 + h.newCount));
-  return { content: originalLines.join("\n"), applied: accepted.length, ignored };
+  return { content: originalLines.join(""), applied: accepted.length, ignored };
 }
 const extensions = new Set([
   ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts",
@@ -72,11 +73,11 @@ const extensions = new Set([
 ]);
 function main() {
   git(["rev-parse", "--verify", "HEAD^"]);
-  const raw = execFileSync("git", ["diff", "--name-only", "--diff-filter=ACMR", "-z", "HEAD^...HEAD"],
+  const raw = execFileSync("git", ["diff", "--name-only", "--find-renames", "--diff-filter=ACM", "-z", "HEAD^...HEAD"],
     {maxBuffer: 16 * 1024 * 1024});
   const names = [...new Set(raw.toString("utf8").split("\0").filter(Boolean))].sort();
   if (names.length > 50) throw new Error("Too many changed files for formatter");
-  const generatedLocks = new Set(["pnpm-lock.yaml", "package-lock.json", "yarn.lock", "Cargo.lock", "bun.lock", "bun.lockb"]);
+  const generatedLocks = new Set(["pnpm-lock.yaml", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "Cargo.lock", "bun.lock", "bun.lockb"]);
   const selected = names.filter((name) =>
     !generatedLocks.has(name.split("/").at(-1)) && name !== ".orb.yml" &&
     extensions.has(extname(name).toLowerCase()) &&
@@ -89,19 +90,22 @@ function main() {
   }
   const prettier = "node_modules/.bin/prettier";
   if (!existsSync(prettier)) throw new Error("Prettier unavailable for changed source files");
-  const changes = [];
-  for (const name of selected) {
-    const before = readFileSync(name, "utf8");
+  // Capture immutable source and ranges for every file before running any project code.
+  const snapshots = selected.map((name) => {
+    const before = git(["show", "HEAD:" + name]);
     if (Buffer.byteLength(before, "utf8") > 262144 || before.includes("\0"))
       throw new Error("Formatter source invalid or too large");
     const ranges = changedLineRanges(name);
+    return {name, before, ranges};
+  });
+  const changes = [];
+  for (const {name, before, ranges} of snapshots) {
     if (!ranges.length) continue;
-    execFileSync(prettier, ["--write", "--ignore-unknown", "--", name], {
-      maxBuffer: 1024 * 1024, timeout: 90000, env: {...process.env, npm_config_offline: "true"},
+    const formatted = execFileSync(prettier, ["--stdin-filepath", name, "--ignore-unknown"], {
+      input: before, encoding: "utf8", maxBuffer: 1024 * 1024, timeout: 90000,
+      env: {...process.env, npm_config_offline: "true"},
     });
-    const formatted = readFileSync(name, "utf8");
     const allowed = selectAllowedFormatting(before, formatted, ranges);
-    if (allowed.content !== formatted) writeFileSync(name, allowed.content, "utf8");
     if (allowed.content !== before) {
       if (Buffer.byteLength(allowed.content, "utf8") > 262144)
         throw new Error("Formatted file too large");

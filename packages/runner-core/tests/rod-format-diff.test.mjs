@@ -4,6 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { chmod, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { stageTrustedFormatter } from "../src/trusted-format.mjs";
 
 const script = new URL("../src/rod-format-diff.mjs", import.meta.url);
@@ -29,9 +30,8 @@ async function fixture() {
   await writeFile(prettier, [
     "#!/usr/bin/env node",
     'const fs = require("node:fs");',
-    'const path = process.argv.at(-1);',
-    'const text = fs.readFileSync(path, "utf8");',
-    'fs.writeFileSync(path, text.replace("const untouched = 1;", "const untouched =  1;").replace("const value= 1", "const value = 1;"));',
+    'const text = fs.readFileSync(0, "utf8");',
+    'process.stdout.write(text.replace("const untouched = 1;", "const untouched =  1;").replace("const value= 1", "const value = 1;"));',
   ].join("\n"));
   await chmod(prettier, 0o755);
   return {cwd, filename};
@@ -44,7 +44,7 @@ test("central scoped algorithm formats only lines changed in the candidate commi
     assert.deepEqual(JSON.parse(run.stdout), [
       {path:"example.ts",content:"const untouched = 1;\nconst value = 1;\n"},
     ]);
-    assert.equal(await readFile(filename, "utf8"), "const untouched = 1;\nconst value = 1;\n");
+    assert.equal(await readFile(filename, "utf8"), "const untouched = 1;\nconst value= 1\n");
     assert.equal(git(cwd, "show", "HEAD:example.ts"), "const untouched = 1;\nconst value= 1\n");
   } finally {
     await rm(cwd, {recursive:true,force:true});
@@ -84,5 +84,27 @@ test("trusted formatter staging cannot be replaced by repository files", async (
     await assert.rejects(stageTrustedFormatter(root), /Reserved formatter directory/);
   } finally {
     await rm(root, {recursive:true,force:true});
+  }
+});
+
+test("real Prettier formats a changed line without rewriting the workspace", async () => {
+  const {cwd, filename} = await fixture();
+  try {
+    const bin = join(cwd, "node_modules", ".bin", "prettier");
+    const cli = fileURLToPath(new URL("../../../node_modules/prettier/bin/prettier.cjs", import.meta.url));
+    await writeFile(bin, "#!/usr/bin/env node\nimport(" + JSON.stringify(cli) + ");\n");
+    await chmod(bin, 0o755);
+    await writeFile(filename, "const untouched=1;\nconst value= 2\n");
+    git(cwd, "add", "example.ts");
+    git(cwd, "commit", "-qm", "unformatted first line");
+    await writeFile(filename, "const untouched=1;\nconst value= 3\n");
+    git(cwd, "add", "example.ts");
+    git(cwd, "commit", "-qm", "change value only");
+    const run = spawnSync(process.execPath, [script.pathname], {cwd, encoding:"utf8"});
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(JSON.parse(run.stdout), [{path:"example.ts",content:"const untouched=1;\nconst value = 3;\n"}]);
+    assert.equal(await readFile(filename,"utf8"), "const untouched=1;\nconst value= 3\n");
+  } finally {
+    await rm(cwd, {recursive:true,force:true});
   }
 });

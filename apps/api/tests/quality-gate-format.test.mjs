@@ -28,3 +28,9 @@ test("rejects excessive content, malformed JSON and extra properties", () => {
     payload(Array.from({length:51}, () => ({path,content:"x"}))),
   ]) assert.throws(() => validateFormatPayload(input, allowed), /ORB_QUALITY_GATE_FORMAT_/);
 });
+
+test("protected files are rejected even if explicitly listed in the commit", () => {
+  for (const path of [".orb.yml", "pnpm-lock.yaml", "nested/package-lock.json", "npm-shrinkwrap.json", ".GIT/test.ts", "script.sh"]) {
+    assert.throws(() => validateFormatPayload(payload([{path, content:"changed"}]), [path]), /UNAUTHORIZED_PATH/);
+  }
+});
