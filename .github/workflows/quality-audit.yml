@@ -8,14 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 12
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: 📦 Install workspace dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: rodkisten/github/setup-pnpm@main
       - name: 🔍 Audit architecture and duplicates
         id: quality
         uses: rodkisten/github/check-quality@ec47005f748cf255064d94e31f97df8bca4f80e3
