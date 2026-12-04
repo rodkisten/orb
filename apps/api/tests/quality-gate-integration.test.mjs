@@ -17,6 +17,17 @@ test("resumePrepared checks the candidate and never bypasses validation", () => 
   assert.ok(start > 0 && gate > start && update > gate);
 });
 
+test("format changes reprepare a distinct SHA before quality checks and publication", () => {
+  const initial = source.indexOf("const formatting = await candidateFormatGate({", source.indexOf("lastPreparedSha = commit.sha"));
+  const reprepare = source.indexOf("await journal.reprepare(key,digest,commit.sha,formatted.sha)", initial);
+  const gate = source.indexOf("const gate = await candidateQualityGate({", initial);
+  assert.ok(initial > 0 && reprepare > initial && gate > reprepare);
+  const resume = source.indexOf("const formatting = await candidateFormatGate({");
+  const resumption = source.indexOf("await journal.reprepare(key, digest, existing.commit_sha, formatted.sha)", resume);
+  const resumeGate = source.indexOf("const gate = await candidateQualityGate({", resume);
+  assert.ok(resume > 0 && resumption > resume && resumeGate > resumption);
+});
+
 test("a successful Quality Gate result cannot be reused after advancing HEAD", () => {
   assert.match(source, /if \(gatedCandidate\)[\s\S]*?ORB_QUALITY_GATE_REPREPARE_REQUIRED/);
 });
