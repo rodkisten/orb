@@ -72,14 +72,22 @@ try {
   }
   if (!schema.ok) throw new Error("MCP OpenAPI unavailable: " + schema.status);
   const spec = await schema.json();
-  const documented = new Set(Object.entries(spec.paths).map(([path, operation]) => {
-    const name = operation.post?.operationId;
-    if (path !== "/mcp/tools/" + name) throw new Error("Invalid tool route: " + path);
-    return name;
-  }));
+  const documented = new Set(
+    Object.entries(spec.paths).map(([path, operation]) => {
+      const name = operation.post?.operationId;
+      if (path !== "/mcp/tools/" + name)
+        throw new Error("Invalid tool route: " + path);
+      return name;
+    }),
+  );
   for (const tool of tools) {
     const operation = spec.paths["/mcp/tools/" + tool.name]?.post;
-    if (!operation?.tags?.length || JSON.stringify(operation.requestBody.content["application/json"].schema) !== JSON.stringify(tool.inputSchema)) {
+    if (
+      !operation?.tags?.length ||
+      JSON.stringify(
+        operation.requestBody.content["application/json"].schema,
+      ) !== JSON.stringify(tool.inputSchema)
+    ) {
       throw new Error("Invalid documented schema: " + tool.name);
     }
   }
@@ -91,12 +99,31 @@ try {
   }
   console.log("Scalar catalog verified:", documented.size, "tools");
   const route = new URL("/mcp/tools/runner_status", base);
-  const anonymous = await fetch(route, { method: "POST", redirect: "manual", headers: { "content-type": "application/json" }, body: "{}" });
-  if (![302, 303, 401, 403].includes(anonymous.status)) throw new Error("Anonymous tool route not protected: " + anonymous.status);
-  const rest = await fetch(route, { method: "POST", redirect: "error", headers: { ...docsHeaders, "content-type": "application/json" }, body: JSON.stringify({ id: "00000000-0000-4000-8000-000000000000" }) });
+  const anonymous = await fetch(route, {
+    method: "POST",
+    redirect: "manual",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+  if (![302, 303, 401, 403].includes(anonymous.status))
+    throw new Error("Anonymous tool route not protected: " + anonymous.status);
+  const rest = await fetch(route, {
+    method: "POST",
+    redirect: "error",
+    headers: { ...docsHeaders, "content-type": "application/json" },
+    body: JSON.stringify({ id: "00000000-0000-4000-8000-000000000000" }),
+  });
   const envelope = await rest.json();
-  const restText = envelope.result?.content?.find((part) => part.type === "text")?.text;
-  if (!rest.ok || !envelope.result?.isError || !restText || JSON.parse(restText).status !== 404) throw new Error("REST tool routing probe failed");
+  const restText = envelope.result?.content?.find(
+    (part) => part.type === "text",
+  )?.text;
+  if (
+    !rest.ok ||
+    !envelope.result?.isError ||
+    !restText ||
+    JSON.parse(restText).status !== 404
+  )
+    throw new Error("REST tool routing probe failed");
   console.log("REST tool route authorization and routing verified");
 
   const missing = requiredTools.filter((name) => !names.has(name));
