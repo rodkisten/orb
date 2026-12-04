@@ -32,9 +32,22 @@ test("authenticated job submission, status, logs and cancellation", async () => 
     assert.equal(info.nodeVersion, process.version);
     // Return actionable rejection codes without disclosing credentials or stack traces.
     for (const [input, expectedCode] of [
-      [{ repository: "rodkisten/userscripts-cf", sha: "a".repeat(40), task: "typecheck" }, "repository_not_allowed"],
-      [{ repository: "rodkisten/orb", sha: "invalid", task: "typecheck" }, "invalid_sha"],
-      [{ repository: "rodkisten/orb", sha: "a".repeat(40), task: "shell" }, "unsupported_task"],
+      [
+        {
+          repository: "rodkisten/userscripts-cf",
+          sha: "a".repeat(40),
+          task: "typecheck",
+        },
+        "repository_not_allowed",
+      ],
+      [
+        { repository: "rodkisten/orb", sha: "invalid", task: "typecheck" },
+        "invalid_sha",
+      ],
+      [
+        { repository: "rodkisten/orb", sha: "a".repeat(40), task: "shell" },
+        "unsupported_task",
+      ],
     ]) {
       const rejected = await fetch(base + "/jobs", {
         method: "POST",
