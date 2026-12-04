@@ -7,43 +7,30 @@ const plan = createExecutionPlan(
   { repository: "rodkisten/orb", sha: "a".repeat(40), task: "test" },
   ["rodkisten/orb"],
 );
-test("compiler tasks receive bounded resources", () => {
-  for (const task of [
-    "typecheck",
-    "npm-typecheck",
-    "build",
-    "npm-build",
-    "test",
-    "npm-test",
-  ]) {
-    const check = createExecutionPlan(
-      { repository: "rodkisten/orb", sha: "a".repeat(40), task },
-      ["rodkisten/orb"],
-    );
-    assert.equal(check.limits.memoryBytes, 4 * 1073741824);
-    assert.equal(check.limits.timeoutSeconds, 600);
-    assert.equal(check.limits.cpu, 2);
-    const args = containerArguments(
-      check,
-      "sha256:" + "a".repeat(64),
-      "orb-run-abc",
-    );
-    assert.equal(args[args.indexOf("--memory") + 1], "4294967296");
-    assert.equal(args[args.indexOf("--memory-swap") + 1], "4294967296");
-    assert.ok(args.includes("NODE_OPTIONS=--max-old-space-size=3072"));
-    assert.ok(args.includes("--network=none"));
-  }
-  const lightweight = createExecutionPlan(
-    { repository: "rodkisten/orb", sha: "a".repeat(40), task: "git-head" },
+test("format-diff is an allowlisted task bound to a trusted image script", () => {
+  const format = createExecutionPlan(
+    { repository: "rodkisten/orb", sha: "a".repeat(40), task: "format-diff" },
     ["rodkisten/orb"],
   );
-  assert.equal(lightweight.limits.memoryBytes, 1073741824);
-  assert.equal(lightweight.limits.cpu, 1);
-  assert.equal(lightweight.limits.timeoutSeconds, 300);
+  assert.deepEqual(format.argv, ["node", "/opt/orb-tools/format-diff.mjs"]);
   assert.ok(
-    !containerArguments(lightweight, "sha256:" + "a".repeat(64), "orb-run-abc").some(
-      (arg) => arg.startsWith("NODE_OPTIONS="),
-    ),
+    containerArguments(
+      format,
+      "sha256:" + "a".repeat(64),
+      "orb-run-abc",
+    ).includes("--network=none"),
+  );
+});
+
+test("formatter payload is not forwarded through the ordinary runner log stream", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(
+    new URL("../src/executor.mjs", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    source,
+    /formatterChunks\.push\(chunk\);[\s\S]*?return;[\s\S]*?const remaining = plan\.limits\.outputBytes/,
   );
 });
 

@@ -13,6 +13,9 @@ export function openQueue(filename, allowedRepositories) {
       started_at INTEGER, finished_at INTEGER, result TEXT
     );
     CREATE INDEX IF NOT EXISTS jobs_state ON jobs(state, created_at);
+    CREATE TABLE IF NOT EXISTS job_idempotency (
+      key TEXT PRIMARY KEY, job_id TEXT NOT NULL UNIQUE REFERENCES jobs(id)
+    );
     CREATE TABLE IF NOT EXISTS runner_admission (id INTEGER PRIMARY KEY CHECK(id=1), draining INTEGER NOT NULL CHECK(draining IN (0,1)));
     INSERT OR IGNORE INTO runner_admission VALUES(1,0);
   `);
@@ -31,18 +34,56 @@ export function openQueue(filename, allowedRepositories) {
     },
     enqueue(input) {
       const plan = createExecutionPlan(input, allowedRepositories);
-      const id = randomUUID();
-      const inserted = db
-        .prepare(
+      const key = input.idempotencyKey;
+      if (
+        key !== undefined &&
+        (typeof key !== "string" || !/^[a-f0-9]{64}$/.test(key))
+      )
+        throw new Error("Invalid idempotency key");
+      // The lookup and insert share a write transaction, including across
+      // separate SQLite connections. Existing jobs remain readable while draining.
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        if (key !== undefined) {
+          const existing = db
+            .prepare(
+              "SELECT j.id,j.repository,j.sha,j.task FROM job_idempotency k JOIN jobs j ON j.id=k.job_id WHERE k.key=?",
+            )
+            .get(key);
+          if (existing) {
+            if (
+              existing.repository !== plan.repository ||
+              existing.sha !== plan.sha ||
+              existing.task !== plan.task
+            ) {
+              const error = new Error("Idempotency key already used");
+              error.code = "IDEMPOTENCY_CONFLICT";
+              throw error;
+            }
+            db.exec("COMMIT");
+            return existing.id;
+          }
+        }
+        const id = randomUUID();
+        const inserted = db.prepare(
           "INSERT INTO jobs(id,repository,sha,task,state,created_at) SELECT ?,?,?,?,'queued',? WHERE (SELECT draining FROM runner_admission WHERE id=1)=0",
-        )
-        .run(id, plan.repository, plan.sha, plan.task, Date.now());
-      if (inserted.changes !== 1) {
-        const error = new Error("Runner is draining");
-        error.code = "RUNNER_DRAINING";
+        ).run(id, plan.repository, plan.sha, plan.task, Date.now());
+        if (inserted.changes !== 1) {
+          const error = new Error("Runner is draining");
+          error.code = "RUNNER_DRAINING";
+          throw error;
+        }
+        if (key !== undefined)
+          db.prepare("INSERT INTO job_idempotency(key,job_id) VALUES(?,?)").run(
+            key,
+            id,
+          );
+        db.exec("COMMIT");
+        return id;
+      } catch (error) {
+        db.exec("ROLLBACK");
         throw error;
       }
-      return id;
     },
     claim() {
       return (

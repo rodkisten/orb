@@ -145,6 +145,8 @@ export function registerRunner(server: McpServer, env: McpEnv) {
     "npm-build",
     "npm-typecheck",
     "npm-format",
+    "affected-typecheck",
+    "affected-test",
   ]);
 
   async function resolveBranchSha(repo: string, ref: string) {

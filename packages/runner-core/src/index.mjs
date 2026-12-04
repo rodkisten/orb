@@ -5,6 +5,7 @@ const tasks = Object.freeze({
   "git-head": ["git", "rev-parse", "HEAD"],
   "git-log": ["git", "log", "-1", "--oneline", "--decorate=short"],
   "git-diff": ["git", "diff", "--stat"],
+  "format-diff": ["node", "/opt/orb-tools/format-diff.mjs"],
   "rust-check": ["cargo", "check", "--locked", "--offline"],
   "rust-test": ["cargo", "test", "--locked", "--offline"],
   "rust-build": ["cargo", "build", "--locked", "--offline"],
@@ -16,6 +17,12 @@ const tasks = Object.freeze({
   "npm-build": ["npm", "run", "build"],
   "npm-typecheck": ["npm", "run", "typecheck"],
   "npm-format": ["npm", "exec", "--offline", "--", "prettier", "--check", "."],
+  "affected-typecheck": [
+    "node",
+    "/opt/orb-tools/affected-check.mjs",
+    "typecheck",
+  ],
+  "affected-test": ["node", "/opt/orb-tools/affected-check.mjs", "test"],
   typecheck: [
     "pnpm",
     pnpmOffline,
@@ -52,6 +59,8 @@ export function createExecutionPlan(input, allowedRepositories) {
   const isCompilerTask = [
     "typecheck",
     "npm-typecheck",
+    "affected-typecheck",
+    "affected-test",
     "test",
     "npm-test",
     "build",

@@ -1,4 +1,5 @@
 import { createExecutionPlan } from "./index.mjs";
+import { stageTrustedFormatter } from "./trusted-format.mjs";
 import { createHash } from "node:crypto";
 import {
   createPreparationPlan,
@@ -46,6 +47,7 @@ export async function prepareCommit(input, options) {
       baseImages?.[source.profile ?? "typescript"] ?? baseImage,
       source.lockfile,
     );
+    await stageTrustedFormatter(source.context);
     const result = await build({
       plan,
       context: source.context,

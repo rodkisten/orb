@@ -1,3 +1,8 @@
+import {
+  candidateFormatGate,
+  candidateQualityGate,
+  readCandidateConfig,
+} from "./quality-gate-runtime";
 import { planRevert } from "./commit-revert";
 import { isBotOnlyAdvance } from "./commit-recovery";
 import { CommitJournal, operationDigest } from "./commit-journal";
@@ -208,6 +213,88 @@ export function registerGit(server: McpServer, env: McpEnv) {
             throw new Error("GitHub request rejected: " + response.status);
           return response.json<T>();
         }
+
+        async function createFormattedCandidate(
+          candidateSha: string,
+          parentSha: string,
+          changes: Array<{ path: string; content: string }>,
+        ): Promise<{ sha: string }> {
+          const prepared = await api<{
+            tree: { sha: string };
+            parents: Array<{ sha: string }>;
+            message: string;
+            author: { name: string; email: string; date?: string };
+          }>("/git/commits/" + candidateSha);
+          if (
+            prepared.parents.length !== 1 ||
+            prepared.parents[0]?.sha !== parentSha
+          )
+            throw new Error("ORB_QUALITY_GATE_FORMAT_PARENT_MISMATCH");
+          type FormatEntry = {
+            path: string;
+            mode: string;
+            type: string;
+            sha: string;
+          };
+          const cache = new Map<string, FormatEntry[]>();
+          async function findEntry(
+            path: string,
+          ): Promise<FormatEntry | undefined> {
+            let treeSha = prepared.tree.sha;
+            const parts = path.split("/");
+            for (let index = 0; index < parts.length; index++) {
+              let entries = cache.get(treeSha);
+              if (!entries) {
+                const listing = await api<{
+                  truncated?: boolean;
+                  tree: FormatEntry[];
+                }>("/git/trees/" + treeSha);
+                if (listing.truncated || !Array.isArray(listing.tree))
+                  throw new Error("ORB_QUALITY_GATE_FORMAT_TREE_INCOMPLETE");
+                entries = listing.tree;
+                cache.set(treeSha, entries);
+              }
+              const entry = entries.find((item) => item.path === parts[index]);
+              if (!entry) return undefined;
+              if (index === parts.length - 1) return entry;
+              if (entry.type !== "tree")
+                throw new Error("ORB_QUALITY_GATE_FORMAT_INVALID_TARGET");
+              treeSha = entry.sha;
+            }
+            return undefined;
+          }
+          const replacement: Array<{
+            path: string;
+            mode: string;
+            type: "blob";
+            content: string;
+          }> = [];
+          for (const { path, content } of changes) {
+            const entry = await findEntry(path);
+            if (
+              !entry ||
+              entry.type !== "blob" ||
+              !["100644", "100755"].includes(entry.mode)
+            )
+              throw new Error("ORB_QUALITY_GATE_FORMAT_INVALID_TARGET");
+            replacement.push({ path, mode: entry.mode, type: "blob", content });
+          }
+          if (
+            new TextEncoder().encode(JSON.stringify(replacement)).length >
+            1048576
+          )
+            throw new Error("ORB_QUALITY_GATE_FORMAT_PAYLOAD_TOO_LARGE");
+          const tree = await api<{ sha: string }>("/git/trees", "POST", {
+            base_tree: prepared.tree.sha,
+            tree: replacement,
+          });
+          return await api<{ sha: string }>("/git/commits", "POST", {
+            message: prepared.message,
+            tree: tree.sha,
+            parents: [parentSha],
+            author: prepared.author,
+          });
+        }
         const metadata = await api<{ default_branch: string }>("");
         if (branch === metadata.default_branch && !allowDefaultBranch)
           return reply(
@@ -291,7 +378,8 @@ export function registerGit(server: McpServer, env: McpEnv) {
                   operationId,
                 });
               }
-              if (resumePrepared && existing.state === "prepared") {
+              // An identical journaled retry is safe to resume without a separate flag.
+              if (!dryRun && existing.state === "prepared") {
                 const prepared = await api<{ parents: Array<{ sha: string }> }>(
                   "/git/commits/" + existing.commit_sha,
                 );
@@ -302,6 +390,89 @@ export function registerGit(server: McpServer, env: McpEnv) {
                   return reply(
                     { error: "Prepared commit parent mismatch", operationId },
                     true,
+                  );
+
+                const formatting = await candidateFormatGate({
+                  api,
+                  runner: env as Parameters<
+                    typeof candidateFormatGate
+                  >[0]["runner"],
+                  db,
+                  operationKey: key,
+                  digest,
+                  repository: repo,
+                  sha: existing.commit_sha,
+                  parentSha: head.object.sha,
+                  authorizedPaths: allPaths,
+                  renameTargets: files.flatMap((file) =>
+                    file.renameTo ? [file.path, file.renameTo] : [],
+                  ),
+                  pollBudgetMs: 5000,
+                });
+                if (
+                  formatting.state === "pending" ||
+                  formatting.state === "failed"
+                )
+                  return reply(
+                    {
+                      code:
+                        formatting.state === "pending"
+                          ? "ORB_QUALITY_GATE_FORMAT_PENDING"
+                          : "ORB_QUALITY_GATE_FORMAT_FAILED",
+                      operationId,
+                      commitSha: existing.commit_sha,
+                      formatJobId: formatting.jobId,
+                      resumePrepared: true,
+                    },
+                    formatting.state === "failed",
+                  );
+                if (formatting.state === "changes") {
+                  const formatted = await createFormattedCandidate(
+                    existing.commit_sha,
+                    head.object.sha,
+                    formatting.changes,
+                  );
+                  await journal.reprepare(
+                    key,
+                    digest,
+                    existing.commit_sha,
+                    formatted.sha,
+                  );
+                  return reply({
+                    code: "ORB_QUALITY_GATE_FORMAT_APPLIED",
+                    operationId,
+                    commitSha: formatted.sha,
+                    formattedPaths: formatting.changes.map((item) => item.path),
+                    resumePrepared: true,
+                  });
+                }
+                const gate = await candidateQualityGate({
+                  api,
+                  runner: env as Parameters<
+                    typeof candidateQualityGate
+                  >[0]["runner"],
+                  db,
+                  operationKey: key,
+                  digest,
+                  repository: repo,
+                  sha: existing.commit_sha,
+                  parentSha: head.object.sha,
+                  pollBudgetMs: 5000,
+                  changedPaths: allPaths,
+                });
+                if (gate.state === "pending" || gate.state === "failed")
+                  return reply(
+                    {
+                      code:
+                        gate.state === "failed"
+                          ? "ORB_QUALITY_GATE_FAILED"
+                          : "ORB_QUALITY_GATE_PENDING",
+                      operationId,
+                      commitSha: existing.commit_sha,
+                      qualityGate: gate,
+                      resumePrepared: true,
+                    },
+                    gate.state === "failed",
                   );
                 try {
                   await api(refPath, "PATCH", {
@@ -597,6 +768,82 @@ export function registerGit(server: McpServer, env: McpEnv) {
             else await journal.record(key, digest, commit.sha, "prepared");
           }
           lastPreparedSha = commit.sha;
+          // Format changes create a new immutable commit before any typecheck proof.
+
+          const formatting = await candidateFormatGate({
+            api,
+            runner: env as Parameters<typeof candidateFormatGate>[0]["runner"],
+            db,
+            operationKey: operationId ? key : undefined,
+            digest,
+            repository: repo,
+            sha: commit.sha,
+            parentSha: publicationBase,
+            authorizedPaths: allPaths,
+            renameTargets: files.flatMap((file) =>
+              file.renameTo ? [file.path, file.renameTo] : [],
+            ),
+            pollBudgetMs: 5000,
+          });
+          if (formatting.state === "pending" || formatting.state === "failed")
+            return reply(
+              {
+                code:
+                  formatting.state === "pending"
+                    ? "ORB_QUALITY_GATE_FORMAT_PENDING"
+                    : "ORB_QUALITY_GATE_FORMAT_FAILED",
+                operationId,
+                commitSha: commit.sha,
+                formatJobId: formatting.jobId,
+                resumePrepared: true,
+              },
+              formatting.state === "failed",
+            );
+          if (formatting.state === "changes") {
+            if (!journal)
+              throw new Error("ORB_QUALITY_GATE_OPERATION_ID_REQUIRED");
+            const formatted = await createFormattedCandidate(
+              commit.sha,
+              publicationBase,
+              formatting.changes,
+            );
+            await journal.reprepare(key, digest, commit.sha, formatted.sha);
+            return reply({
+              code: "ORB_QUALITY_GATE_FORMAT_APPLIED",
+              operationId,
+              commitSha: formatted.sha,
+              formattedPaths: formatting.changes.map((item) => item.path),
+              resumePrepared: true,
+            });
+          }
+          // Verify the immutable candidate, not the branch tip or a prior SHA.
+          const gate = await candidateQualityGate({
+            api,
+            runner: env as Parameters<typeof candidateQualityGate>[0]["runner"],
+            db,
+            operationKey: operationId ? key : undefined,
+            digest,
+            repository: repo,
+            sha: commit.sha,
+            parentSha: publicationBase,
+            pollBudgetMs: 5000,
+            changedPaths: allPaths,
+          });
+          const gatedCandidate = gate.state === "passed";
+          if (gate.state === "pending" || gate.state === "failed")
+            return reply(
+              {
+                code:
+                  gate.state === "failed"
+                    ? "ORB_QUALITY_GATE_FAILED"
+                    : "ORB_QUALITY_GATE_PENDING",
+                operationId,
+                commitSha: commit.sha,
+                qualityGate: gate,
+                resumePrepared: true,
+              },
+              gate.state === "failed",
+            );
           let publishError: unknown;
           try {
             await api(refPath, "PATCH", { sha: commit.sha, force: false });
@@ -625,6 +872,20 @@ export function registerGit(server: McpServer, env: McpEnv) {
                   publishError instanceof Error
                     ? publishError.message
                     : "GitHub publication failed",
+              },
+              true,
+            );
+          // A different parent produces a different candidate. Never reuse
+          // a successful Quality Gate proof for a new tree after rebase.
+          if (gatedCandidate)
+            return reply(
+              {
+                code: "ORB_QUALITY_GATE_REPREPARE_REQUIRED",
+                error: "Branch advanced after candidate verification",
+                operationId,
+                commitSha: commit.sha,
+                actualHeadSha: latest.object.sha,
+                hint: "Create a new operationId and rerun checks",
               },
               true,
             );
@@ -691,7 +952,19 @@ export function registerGit(server: McpServer, env: McpEnv) {
           sha: commit.sha,
           url: "https://github.com/" + repo + "/commit/" + commit.sha,
         });
-      } catch {
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message.startsWith("ORB_QUALITY_GATE_")
+        )
+          return reply(
+            {
+              error: "Quality Gate blocked commit publication",
+              code: error.message,
+              operationId,
+            },
+            true,
+          );
         return reply(
           {
             error:
@@ -902,6 +1175,24 @@ export function registerGit(server: McpServer, env: McpEnv) {
             expectedHeadSha,
             changes: plan.changes,
           });
+        if ((await readCandidateConfig(api, expectedHeadSha)) !== null)
+          return reply(
+            {
+              code: "ORB_QUALITY_GATE_REVERT_REQUIRES_BATCH",
+              error:
+                "Use a validated github_commit_batch to revert a configured repository",
+            },
+            true,
+          );
+        if (plan.changes.some((change) => change.path === ".orb.yml"))
+          return reply(
+            {
+              code: "ORB_QUALITY_GATE_REVERT_REQUIRES_BATCH",
+              error:
+                "Quality Gate configuration changes require validated batch publication",
+            },
+            true,
+          );
         const identity = env as McpEnv & {
           ORB_COMMIT_AUTHOR_NAME?: string;
           ORB_COMMIT_AUTHOR_EMAIL?: string;

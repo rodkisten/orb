@@ -18,6 +18,7 @@ test("builds a fixed command with bounded resources", () => {
   ]);
   assert.equal(plan.isolation.network, "none");
   assert.equal(plan.limits.timeoutSeconds, 600);
+  assert.equal(plan.limits.memoryBytes, 4 * 1073741824);
 });
 
 test("pnpm tasks disable the pre-run install at CLI precedence", () => {
