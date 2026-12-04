@@ -1,5 +1,8 @@
 const origin = "http://127.0.0.1:8093";
 const scope = "/terminal";
+const pairKey = "MANAGE_TERMINAL_ACCESS_CREDENTIALS";
+const idKey = "MANAGE_TERMINAL_ACCESS_CLIENT_ID";
+const secretKey = "MANAGE_TERMINAL_ACCESS_CLIENT_SECRET";
 const keys = new Set(["MANAGE_TERMINAL_GATEWAY_SECRET", "MANAGE_TERMINAL_ACCESS_CLIENT_ID", "MANAGE_TERMINAL_ACCESS_CLIENT_SECRET"]);
 
 export function terminalVault({ projectId, clientId, clientSecret, fetcher = fetch }) {
@@ -47,15 +50,27 @@ export function terminalVault({ projectId, clientId, clientSecret, fetcher = fet
       const result = await request(listPath(scope), "GET");
       if (!Array.isArray(result?.secrets)) throw new Error("Invalid secret list");
       const output = Object.create(null);
+      let pair;
       for (const entry of result.secrets) {
+        if (entry?.secretKey === idKey || entry?.secretKey === secretKey) throw new Error("Legacy split credentials require reconciliation");
+        if (entry?.secretKey === pairKey) {
+          if (pair !== undefined) throw new Error("Duplicate credential pair");
+          try { pair = JSON.parse(entry.secretValue); } catch { throw new Error("Invalid credential pair"); }
+          if (!pair || typeof pair.clientId !== "string" || !pair.clientId || typeof pair.clientSecret !== "string" || !pair.clientSecret) throw new Error("Invalid credential pair");
+          continue;
+        }
         if (!names.includes(entry?.secretKey)) continue;
         if (Object.hasOwn(output, entry.secretKey) || typeof entry.secretValue !== "string" || !entry.secretValue)
           throw new Error("Invalid or duplicate secret");
         output[entry.secretKey] = entry.secretValue;
       }
+      if (pair) {
+        if (names.includes(idKey)) output[idKey] = pair.clientId;
+        if (names.includes(secretKey)) output[secretKey] = pair.clientSecret;
+      }
       return output;
     },
-    // Fail closed until create-only and atomic batch behavior are verified.
+    // Fail closed until the single-secret create-only API is verified.
     async createFixed() { throw new Error("Vault writes not enabled"); },
     async createTokenPair() { throw new Error("Vault writes not enabled"); },
   };
