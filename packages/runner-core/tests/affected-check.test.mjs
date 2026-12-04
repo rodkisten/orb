@@ -2,13 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const script = fileURLToPath(new URL("../src/affected-check.mjs", import.meta.url));
 function fixture(t, { workspace = true, aggregate, alias = false } = {}) {
-  const root = mkdtempSync(join(tmpdir(), "orb-affected-"));
+  const root = mkdtempSync(join(process.cwd(), ".orb-affected-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const write = (path, value) => writeFileSync(join(root, path), value);
   const git = (...args) => execFileSync("git", args, { cwd: root, stdio: "ignore" });
@@ -31,12 +30,13 @@ function fixture(t, { workspace = true, aggregate, alias = false } = {}) {
   mkdirSync(join(root,"bin"));
   const capture = join(root,"invocation.json");
   const fake = join(root,"bin","pnpm");
-  writeFileSync(fake, "#!/usr/bin/env node\nconst fs = require('node:fs');\nconst args = process.argv.slice(2);\nif (args.includes('list')) { if (process.env.BROKEN_INVENTORY) process.exit(7); console.log(process.env.INVENTORY); } else { fs.writeFileSync(process.env.CAPTURE, JSON.stringify(args)); process.exit(Number(process.env.CHECK_EXIT || 0)); }\n", {mode:0o755});
+  writeFileSync(fake, "#!"+process.execPath+"\nconst fs = require('node:fs');\nconst args = process.argv.slice(2);\nif (args.includes('list')) { if (process.env.BROKEN_INVENTORY) process.exit(7); console.log(process.env.INVENTORY); } else { fs.writeFileSync(process.env.CAPTURE, JSON.stringify(args)); process.exit(Number(process.env.CHECK_EXIT || 0)); }\n", {mode:0o755});
   return {
     change(path) { write(path, "// changed\n"); git("add",path); git("commit","-qm","change"); },
     run(extra = {}) {
       const result = spawnSync(process.execPath,[script,"typecheck"],{cwd:root,encoding:"utf8",env:{...process.env,PATH:join(root,"bin")+":"+process.env.PATH,INVENTORY:JSON.stringify(inventory),CAPTURE:capture,...extra}});
       assert.ifError(result.error);
+      assert.ok(result.status === 0 || result.status === Number(extra.CHECK_EXIT), result.stderr || result.stdout || "CLI failed");
       return {status:result.status,args:JSON.parse(readFileSync(capture,"utf8")),stderr:result.stderr};
     }
   };
