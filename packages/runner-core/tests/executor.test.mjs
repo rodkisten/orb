@@ -8,7 +8,7 @@ const plan = createExecutionPlan(
   ["rodkisten/orb"],
 );
 test("compiler tasks receive bounded resources", () => {
-  for (const task of ["typecheck", "npm-typecheck", "build", "npm-build"]) {
+  for (const task of ["typecheck", "npm-typecheck", "build", "npm-build", "test", "npm-test"]) {
     const check = createExecutionPlan(
       { repository: "rodkisten/orb", sha: "a".repeat(40), task },
       ["rodkisten/orb"],
