@@ -9,11 +9,7 @@ import {
 import { repository } from "../schemas";
 import { repositoryAllowed, reply, type RepositoryPolicy } from "../contracts";
 
-export type EdgeKind =
-  | "import"
-  | "type_only"
-  | "reexport"
-  | "dynamic_import";
+export type EdgeKind = "import" | "type_only" | "reexport" | "dynamic_import";
 
 export interface CodeLocation {
   line: number;
