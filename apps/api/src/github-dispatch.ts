@@ -104,6 +104,53 @@ export async function dispatchRejection(
   };
 }
 
+type DispatchSchema = Record<string, {
+  type?: string;
+  required?: boolean;
+  default?: unknown;
+  options?: string[];
+}>;
+
+// Schema metadata only: never return submitted values or literal defaults.
+export function describeDispatchInputs(schema: DispatchSchema) {
+  return Object.entries(schema).map(([name, field]) => ({
+    name,
+    type: field.type ?? "string",
+    required: field.required === true,
+    hasDefault: field.default !== undefined,
+    options: field.type === "choice" ? field.options : undefined,
+  }));
+}
+
+export function validateDispatchInputs(schema: DispatchSchema, inputs: Record<string, string>) {
+  const unknownInputs = Object.keys(inputs).filter(key => !Object.hasOwn(schema, key));
+  const missingInputs: string[] = [];
+  const invalidInputs: string[] = [];
+  for (const [key, field] of Object.entries(schema)) {
+    const value = Object.hasOwn(inputs, key) ? inputs[key] : undefined;
+    if (value === undefined) {
+      if (field.required && field.default === undefined) missingInputs.push(key);
+      continue;
+    }
+    if ((field.required && !value.trim()) ||
+        (field.type === "boolean" && !["true", "false"].includes(value)) ||
+        (field.type === "number" && (!value.trim() || !Number.isFinite(Number(value)))) ||
+        (field.type === "choice" && !field.options?.includes(value))) invalidInputs.push(key);
+  }
+  const payloadTooLarge = Object.keys(inputs).length > 25 || JSON.stringify(inputs).length > 65535;
+  if (!payloadTooLarge && !unknownInputs.length && !missingInputs.length && !invalidInputs.length) return null;
+  return {
+    error: "Invalid workflow dispatch inputs",
+    stage: "inspect",
+    status: 422,
+    availableInputs: describeDispatchInputs(schema),
+    unknownInputs: unknownInputs.slice(0, 25).map(key => key.slice(0, 128)),
+    missingInputs,
+    invalidInputs,
+    payloadTooLarge,
+  };
+}
+
 export async function dispatchWorkflow(
   env: DispatchEnvironment,
   params: { owner: string; repo: string },
@@ -116,6 +163,7 @@ export async function dispatchWorkflow(
       return { error: "GitHub App required for dispatch" };
     }
     let stage: DispatchStage = "source";
+    let availableInputs: ReturnType<typeof describeDispatchInputs> | undefined;
     try {
       const source = await workflowSource(
         env,
@@ -134,43 +182,13 @@ export async function dispatchWorkflow(
         set.status = 422;
         return { error: "Workflow has no valid manual trigger" };
       }
-      const schema = model.dispatchSchema as Record<
-        string,
-        {
-          type?: string;
-          required?: boolean;
-          default?: unknown;
-          options?: string[];
-        }
-      >;
+      const schema = model.dispatchSchema as DispatchSchema;
+      availableInputs = describeDispatchInputs(schema);
       const inputs = body.inputs;
-      if (
-        Object.keys(inputs).length > 25 ||
-        JSON.stringify(inputs).length > 65535 ||
-        Object.keys(inputs).some((k) => !Object.hasOwn(schema, k))
-      ) {
+      const validation = validateDispatchInputs(schema, inputs);
+      if (validation) {
         set.status = 422;
-        return { error: "Invalid input names or payload size" };
-      }
-      for (const [key, field] of Object.entries(schema)) {
-        const v = Object.hasOwn(inputs, key) ? inputs[key] : undefined;
-        if (v === undefined) {
-          if (field.required && field.default === undefined) {
-            set.status = 422;
-            return { error: "Missing required input: " + key };
-          }
-          continue;
-        }
-        if (
-          (field.required && !v.trim()) ||
-          (field.type === "boolean" && !["true", "false"].includes(v)) ||
-          (field.type === "number" &&
-            (!v.trim() || !Number.isFinite(Number(v)))) ||
-          (field.type === "choice" && !field.options?.includes(v))
-        ) {
-          set.status = 422;
-          return { error: "Invalid input: " + key };
-        }
+        return validation;
       }
       stage = "token";
       const token = await githubToken(env);
@@ -201,10 +219,10 @@ export async function dispatchWorkflow(
       if (!response.ok) {
         set.status =
           response.status === 403 ? 403 : response.status === 422 ? 422 : 502;
-        return await dispatchRejection(response, [
-          token,
-          ...Object.values(inputs),
-        ]);
+        return {
+          ...await dispatchRejection(response, [token, ...Object.values(inputs)]),
+          availableInputs,
+        };
       }
       stage = "decode";
       const details = await response
@@ -234,7 +252,7 @@ export async function dispatchWorkflow(
       };
     } catch (error) {
       set.status = error instanceof GatewayError ? error.status : 502;
-      return dispatchFailure(stage, error);
+      return { ...dispatchFailure(stage, error), availableInputs };
     }
   })();
   return { status: set.status, result };
