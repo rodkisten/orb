@@ -3,7 +3,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  id-token: write
 jobs:
   parity:
     if: github.ref == 'refs/heads/main'
@@ -11,10 +10,11 @@ jobs:
     environment: production
     steps:
       - name: 🔐 Load Infisical
-        uses: rodkisten/github/use-env@9ce25f9d30107a7403e63e7a0263f1de4f872e2c
+        uses: rodkisten/github/use-env@5f9064662946ee4982b770729005461260052e0a
         with:
-          method: oidc
-          identity-id: ${{ vars.ORB_INFISICAL_IDENTITY_ID }}
+          method: universal
+          client-id: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
           domain: https://secrets-kvm.migos.club
           project-id: ${{ vars.ORB_INFISICAL_PROJECT_ID }}
           environment: prod
