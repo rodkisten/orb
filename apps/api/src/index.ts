@@ -1,6 +1,7 @@
 import { readRunner } from "./runner-read";
 import { listPreviews, updatePreview } from "./previews/registry";
 import { serveDispatchMcp } from "./mcp/server";
+import { mcpDocs, mcpOpenApi } from "./mcp/openapi";
 import { createFileIntelligence } from "./mcp/file-intelligence";
 import { filePathIndex } from "./file-path-index";
 import { dispatchWorkflow } from "./github-dispatch";
@@ -1294,7 +1295,8 @@ export type OrbApi = ReturnType<typeof createApp>;
 export default {
   async fetch(request: Request, env: Bindings) {
     try {
-      if (new URL(request.url).pathname === "/mcp") {
+      const path = new URL(request.url).pathname;
+      if (["/mcp", "/mcp/docs", "/mcp/openapi.json"].includes(path)) {
         const secret = env.ORB_DISPATCH_TOKEN;
         const configured = !!secret && secret.length >= 32;
         const bearer =
@@ -1344,6 +1346,43 @@ export default {
               },
             },
           );
+        }
+        if (path !== "/mcp") {
+          if (request.method !== "GET") {
+            return new Response(null, { status: 405, headers: { allow: "GET" } });
+          }
+          if (path === "/mcp/docs") return mcpDocs();
+          const tools: Parameters<typeof mcpOpenApi>[0] = [];
+          let cursor: string | undefined;
+          do {
+            const response = await serveDispatchMcp(
+              new Request(new URL("/mcp", request.url), {
+                method: "POST",
+                headers: {
+                  "content-type": "application/json",
+                  accept: "application/json, text/event-stream",
+                },
+                body: JSON.stringify({
+                  jsonrpc: "2.0",
+                  id: 1,
+                  method: "tools/list",
+                  params: cursor ? { cursor } : {},
+                }),
+              }),
+              async () => new Response(null, { status: 405 }),
+              env,
+            );
+            if (!response.ok) throw new Error("MCP catalog unavailable");
+            const catalog = await response.json() as {
+              result?: { tools: Parameters<typeof mcpOpenApi>[0]; nextCursor?: string };
+            };
+            if (!catalog.result) throw new Error("MCP catalog unavailable");
+            tools.push(...catalog.result.tools);
+            cursor = catalog.result.nextCursor;
+          } while (cursor);
+          return Response.json(mcpOpenApi(tools), {
+            headers: { "cache-control": "no-store" },
+          });
         }
         return await serveDispatchMcp(
           request,
