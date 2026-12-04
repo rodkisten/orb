@@ -221,18 +221,36 @@ export function registerGit(server: McpServer, env: McpEnv) {
           }>("/git/commits/" + candidateSha);
           if (prepared.parents.length !== 1 || prepared.parents[0]?.sha !== parentSha)
             throw new Error("ORB_QUALITY_GATE_FORMAT_PARENT_MISMATCH");
-          const listing = await api<{truncated?:boolean;tree:Array<{
-            path:string;mode:string;type:string;sha:string;
-          }>}>("/git/trees/" + prepared.tree.sha + "?recursive=1");
-          if (listing.truncated || !Array.isArray(listing.tree) || listing.tree.length > 20000)
-            throw new Error("ORB_QUALITY_GATE_FORMAT_TREE_INCOMPLETE");
-          const entries = new Map(listing.tree.map((entry) => [entry.path, entry]));
-          const replacement = changes.map(({path,content}) => {
-            const entry = entries.get(path);
+          type FormatEntry = {path:string;mode:string;type:string;sha:string};
+          const cache = new Map<string,FormatEntry[]>();
+          async function findEntry(path:string):Promise<FormatEntry|undefined> {
+            let treeSha = prepared.tree.sha;
+            const parts = path.split("/");
+            for (let index = 0; index < parts.length; index++) {
+              let entries = cache.get(treeSha);
+              if (!entries) {
+                const listing = await api<{truncated?:boolean;tree:FormatEntry[]}>("/git/trees/" + treeSha);
+                if (listing.truncated || !Array.isArray(listing.tree))
+                  throw new Error("ORB_QUALITY_GATE_FORMAT_TREE_INCOMPLETE");
+                entries = listing.tree;
+                cache.set(treeSha,entries);
+              }
+              const entry = entries.find((item) => item.path === parts[index]);
+              if (!entry) return undefined;
+              if (index === parts.length - 1) return entry;
+              if (entry.type !== "tree")
+                throw new Error("ORB_QUALITY_GATE_FORMAT_INVALID_TARGET");
+              treeSha = entry.sha;
+            }
+            return undefined;
+          }
+          const replacement:Array<{path:string;mode:string;type:"blob";content:string}> = [];
+          for (const {path,content} of changes) {
+            const entry = await findEntry(path);
             if (!entry || entry.type !== "blob" || !["100644","100755"].includes(entry.mode))
               throw new Error("ORB_QUALITY_GATE_FORMAT_INVALID_TARGET");
-            return {path,mode:entry.mode,type:"blob" as const,content};
-          });
+            replacement.push({path,mode:entry.mode,type:"blob",content});
+          }
           if (new TextEncoder().encode(JSON.stringify(replacement)).length > 1048576)
             throw new Error("ORB_QUALITY_GATE_FORMAT_PAYLOAD_TOO_LARGE");
           const tree = await api<{sha:string}>("/git/trees", "POST", {
