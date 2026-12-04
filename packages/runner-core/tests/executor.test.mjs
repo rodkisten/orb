@@ -33,11 +33,15 @@ test("compiler tasks receive bounded resources", () => {
     assert.ok(args.includes("NODE_OPTIONS=--max-old-space-size=3072"));
     assert.ok(args.includes("--network=none"));
   }
-  assert.equal(plan.limits.memoryBytes, 1073741824);
-  assert.equal(plan.limits.cpu, 1);
-  assert.equal(plan.limits.timeoutSeconds, 300);
+  const lightweight = createExecutionPlan(
+    { repository: "rodkisten/orb", sha: "a".repeat(40), task: "git-head" },
+    ["rodkisten/orb"],
+  );
+  assert.equal(lightweight.limits.memoryBytes, 1073741824);
+  assert.equal(lightweight.limits.cpu, 1);
+  assert.equal(lightweight.limits.timeoutSeconds, 300);
   assert.ok(
-    !containerArguments(plan, "sha256:" + "a".repeat(64), "orb-run-abc").some(
+    !containerArguments(lightweight, "sha256:" + "a".repeat(64), "orb-run-abc").some(
       (arg) => arg.startsWith("NODE_OPTIONS="),
     ),
   );
