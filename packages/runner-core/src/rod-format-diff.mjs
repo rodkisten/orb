@@ -43,12 +43,12 @@ function formatterHunks(before, after) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
-export function selectAllowedFormatting(before, after, ranges) {
+export function selectAllowedFormatting(before, after, ranges, { atomic = false } = {}) {
   if (before === after) return {content: before, applied: 0, ignored: 0};
   const split = (text) => text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
   const originalLines = split(before), formattedLines = split(after);
   const all = formatterHunks(before, after).flatMap((h) => {
-    if (h.oldCount !== h.newCount || h.oldCount < 2) return [h];
+    if (atomic || h.oldCount !== h.newCount || h.oldCount < 2) return [h];
     return Array.from({ length: h.oldCount }, (_, index) => ({
       oldStart: h.oldStart + index, oldCount: 1,
       newStart: h.newStart + index, newCount: 1,
@@ -60,6 +60,7 @@ export function selectAllowedFormatting(before, after, ranges) {
         (h.oldStart + 1 >= start && h.oldStart + 1 <= end)
       : h.oldStart >= start && h.oldStart + h.oldCount - 1 <= end));
   const ignored = all.length - accepted.length;
+  if (atomic && ignored) return {content: before, applied: 0, ignored: all.length};
   if (!accepted.length) return {content: before, applied: 0, ignored};
   if (!ignored) return {content: after, applied: accepted.length, ignored: 0};
   for (const h of accepted.reverse())
@@ -106,7 +107,7 @@ function main() {
     let input = before;
     if (lint?.engine === "eslint" && /\.[cm]?[jt]sx?$/.test(name)) {
       const filename = relative(lint.cwd, join(root, name));
-      const args = ["--stdin", "--stdin-filename", filename, "--fix-dry-run", "--fix-type", "problem,suggestion,layout", "--format", "json"];
+      const args = ["--stdin", "--stdin-filename", filename, "--fix-dry-run", "--fix-type", "layout", "--format", "json"];
       let output;
       try {
         output = execFileSync(lint.binary, args, {cwd: lint.cwd, input, encoding: "utf8", maxBuffer: 1024 * 1024, timeout: 90000});
@@ -117,7 +118,7 @@ function main() {
       const result = JSON.parse(output);
       if (!Array.isArray(result) || result.length !== 1 || result[0].fatalErrorCount || (result[0].output !== undefined && typeof result[0].output !== "string"))
         throw new Error("Invalid ESLint fix result for " + name);
-      input = selectAllowedFormatting(before, result[0].output ?? before, ranges).content;
+      input = selectAllowedFormatting(before, result[0].output ?? before, ranges, {atomic:true}).content;
     }
     if (lint?.engine === "oxlint" && /\.[cm]?[jt]sx?$/.test(name)) {
       const path = join(root, name);
@@ -132,7 +133,7 @@ function main() {
           if (error.status !== 1) throw error;
         }
         if (!lstatSync(path).isFile()) throw new Error("Oxlint replaced source with non-regular file");
-        input = selectAllowedFormatting(before, readFileSync(path, "utf8"), ranges).content;
+        input = selectAllowedFormatting(before, readFileSync(path, "utf8"), ranges, {atomic:true}).content;
       } finally {
         if (lstatSync(path).isFile()) writeFileSync(path, original);
       }
@@ -142,7 +143,7 @@ function main() {
       const fixed = execFileSync(lint.binary, ["lint", "--write", "--stdin-file-path=" + filename], {
         cwd: lint.cwd, input: before, encoding: "utf8", maxBuffer: 1024 * 1024, timeout: 90000,
       });
-      input = selectAllowedFormatting(before, fixed, ranges).content;
+      input = selectAllowedFormatting(before, fixed, ranges, {atomic:true}).content;
     }
     const filename = tool ? relative(tool.cwd, join(root, name)) : name;
     const args = tool?.engine === "biome" ? ["format", "--stdin-file-path=" + filename]
