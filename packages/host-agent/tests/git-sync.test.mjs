@@ -85,10 +85,24 @@ test("clean divergent checkout is backed up before reset", async () => {
   assert.ok(reset);
 });
 
-test("dirty checkout is never mutated", async () => {
+test("dirty checkout with wrong origin is never mutated", async () => {
   const { run, calls } = fakeRun({
     "git status --porcelain --untracked-files=no": " M package.json",
   });
-  await assert.rejects(syncProjectCheckout(project, run), /dirty/);
-  assert.equal(calls.length, 1);
+  await assert.rejects(syncProjectCheckout(project, run), /origin mismatch/);
+  assert.equal(calls.length, 2);
+});
+
+test("tracked edits are stashed before switching", async () => {
+  const sha = "a".repeat(40);
+  const { run, calls } = fakeRun({
+    "git status --porcelain --untracked-files=no": " M package.json",
+    "git remote get-url origin": "https://github.com/rodkisten/orb.git",
+    "git rev-parse HEAD": sha,
+    "git rev-parse origin/main": sha,
+  });
+  await syncProjectCheckout(project, run);
+  const stash = calls.findIndex(({ argv }) => argv[1] === "stash");
+  const switching = calls.findIndex(({ argv }) => argv[1] === "switch");
+  assert.ok(stash >= 0 && stash < switching);
 });
