@@ -8,15 +8,30 @@ const plan = createExecutionPlan(
   ["rodkisten/orb"],
 );
 test("format-diff is an allowlisted task bound to a trusted image script", () => {
-  const format = createExecutionPlan({ repository: "rodkisten/orb", sha: "a".repeat(40), task: "format-diff" }, ["rodkisten/orb"]);
+  const format = createExecutionPlan(
+    { repository: "rodkisten/orb", sha: "a".repeat(40), task: "format-diff" },
+    ["rodkisten/orb"],
+  );
   assert.deepEqual(format.argv, ["node", "/opt/orb-tools/format-diff.mjs"]);
-  assert.ok(containerArguments(format, "sha256:" + "a".repeat(64), "orb-run-abc").includes("--network=none"));
+  assert.ok(
+    containerArguments(
+      format,
+      "sha256:" + "a".repeat(64),
+      "orb-run-abc",
+    ).includes("--network=none"),
+  );
 });
 
 test("formatter payload is not forwarded through the ordinary runner log stream", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../src/executor.mjs", import.meta.url), "utf8");
-  assert.match(source, /formatterChunks\.push\(chunk\);[\s\S]*?return;[\s\S]*?const remaining = plan\.limits\.outputBytes/);
+  const source = await readFile(
+    new URL("../src/executor.mjs", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    source,
+    /formatterChunks\.push\(chunk\);[\s\S]*?return;[\s\S]*?const remaining = plan\.limits\.outputBytes/,
+  );
 });
 
 test("local immutable image IDs preserve isolation", () => {

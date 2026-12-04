@@ -29,16 +29,22 @@ test("key survives reopen and draining; mismatched jobs cannot reuse it", () => 
     assert.throws(() => queue.enqueue({ ...input, sha: "c".repeat(40) }), {
       code: "IDEMPOTENCY_CONFLICT",
     });
-    assert.throws(() => queue.enqueue({ ...input, idempotencyKey: "d".repeat(64) }), {
-      code: "RUNNER_DRAINING",
-    });
+    assert.throws(
+      () => queue.enqueue({ ...input, idempotencyKey: "d".repeat(64) }),
+      {
+        code: "RUNNER_DRAINING",
+      },
+    );
     assert.equal(queue.claim().id, id);
     assert.equal(queue.claim(), null);
     assert.equal(queue.finish(id, { status: "failed" }), true);
     assert.equal(queue.enqueue(input), id);
     queue.setDraining(false);
     assert.notEqual(queue.enqueue({ ...input, idempotencyKey: undefined }), id);
-    assert.notEqual(queue.enqueue({ ...input, idempotencyKey: "d".repeat(64) }), id);
+    assert.notEqual(
+      queue.enqueue({ ...input, idempotencyKey: "d".repeat(64) }),
+      id,
+    );
   } finally {
     queue.close();
     rmSync(dir, { recursive: true, force: true });
@@ -51,18 +57,26 @@ test("concurrent HTTP retries create a single job and reject missing/conflicting
   const server = createRunnerServer({ queue, token });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const url = "http://127.0.0.1:" + server.address().port + "/jobs/idempotent";
-  const post = (body) => fetch(url, {
-    method: "POST",
-    headers: { Authorization: ["Bearer", token].join(" ") },
-    body: JSON.stringify(body),
-  });
+  const post = (body) =>
+    fetch(url, {
+      method: "POST",
+      headers: { Authorization: ["Bearer", token].join(" ") },
+      body: JSON.stringify(body),
+    });
   try {
-    const responses = await Promise.all(Array.from({ length: 16 }, () => post(input)));
+    const responses = await Promise.all(
+      Array.from({ length: 16 }, () => post(input)),
+    );
     assert.ok(responses.every((response) => response.status === 202));
-    const ids = await Promise.all(responses.map(async (response) => (await response.json()).id));
+    const ids = await Promise.all(
+      responses.map(async (response) => (await response.json()).id),
+    );
     assert.equal(new Set(ids).size, 1);
     assert.equal(queue.admissionStatus().queued, 1);
-    assert.equal((await post({ ...input, idempotencyKey: undefined })).status, 400);
+    assert.equal(
+      (await post({ ...input, idempotencyKey: undefined })).status,
+      400,
+    );
     assert.equal((await post({ ...input, task: "build" })).status, 409);
     assert.equal(queue.admissionStatus().queued, 1);
   } finally {

@@ -35,20 +35,27 @@ export function openQueue(filename, allowedRepositories) {
     enqueue(input) {
       const plan = createExecutionPlan(input, allowedRepositories);
       const key = input.idempotencyKey;
-      if (key !== undefined &&
-          (typeof key !== "string" || !/^[a-f0-9]{64}$/.test(key)))
+      if (
+        key !== undefined &&
+        (typeof key !== "string" || !/^[a-f0-9]{64}$/.test(key))
+      )
         throw new Error("Invalid idempotency key");
       // The lookup and insert share a write transaction, including across
       // separate SQLite connections. Existing jobs remain readable while draining.
       db.exec("BEGIN IMMEDIATE");
       try {
         if (key !== undefined) {
-          const existing = db.prepare(
-            "SELECT j.id,j.repository,j.sha,j.task FROM job_idempotency k JOIN jobs j ON j.id=k.job_id WHERE k.key=?",
-          ).get(key);
+          const existing = db
+            .prepare(
+              "SELECT j.id,j.repository,j.sha,j.task FROM job_idempotency k JOIN jobs j ON j.id=k.job_id WHERE k.key=?",
+            )
+            .get(key);
           if (existing) {
-            if (existing.repository !== plan.repository || existing.sha !== plan.sha ||
-                existing.task !== plan.task) {
+            if (
+              existing.repository !== plan.repository ||
+              existing.sha !== plan.sha ||
+              existing.task !== plan.task
+            ) {
               const error = new Error("Idempotency key already used");
               error.code = "IDEMPOTENCY_CONFLICT";
               throw error;
@@ -67,7 +74,10 @@ export function openQueue(filename, allowedRepositories) {
           throw error;
         }
         if (key !== undefined)
-          db.prepare("INSERT INTO job_idempotency(key,job_id) VALUES(?,?)").run(key, id);
+          db.prepare("INSERT INTO job_idempotency(key,job_id) VALUES(?,?)").run(
+            key,
+            id,
+          );
         db.exec("COMMIT");
         return id;
       } catch (error) {

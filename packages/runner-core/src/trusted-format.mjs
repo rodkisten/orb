@@ -9,13 +9,20 @@ export async function stageTrustedFormatter(context) {
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
-  await mkdir(dir, {mode: 0o700});
+  await mkdir(dir, { mode: 0o700 });
   try {
-    await copyFile(new URL("./rod-format-diff.mjs", import.meta.url), join(dir, "format-diff.mjs"));
-    await copyFile(new URL("./autofix-tools.mjs", import.meta.url), join(dir, "autofix-tools.mjs"));
-    for (const file of ["affected-workspaces.mjs", "affected-check.mjs"]) await copyFile(new URL("./" + file, import.meta.url), join(dir, file));
+    await copyFile(
+      new URL("./rod-format-diff.mjs", import.meta.url),
+      join(dir, "format-diff.mjs"),
+    );
+    await copyFile(
+      new URL("./autofix-tools.mjs", import.meta.url),
+      join(dir, "autofix-tools.mjs"),
+    );
+    for (const file of ["affected-workspaces.mjs", "affected-check.mjs"])
+      await copyFile(new URL("./" + file, import.meta.url), join(dir, file));
   } catch (error) {
-    await rm(dir, {recursive: true, force: true});
+    await rm(dir, { recursive: true, force: true });
     throw error;
   }
 }

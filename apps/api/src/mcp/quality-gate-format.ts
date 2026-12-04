@@ -12,11 +12,24 @@ export function rejectFormat(code: string): never {
   throw new Error("ORB_QUALITY_GATE_FORMAT_" + code);
 }
 
-const generatedLocks = new Set(["pnpm-lock.yaml", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "Cargo.lock", "bun.lock", "bun.lockb"]);
-const supported = /\.(?:[cm]?[jt]sx?|jsonc?|ya?ml|css|scss|less|html|vue|mdx?|graphql|gql|svelte|astro)$/i;
+const generatedLocks = new Set([
+  "pnpm-lock.yaml",
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "yarn.lock",
+  "Cargo.lock",
+  "bun.lock",
+  "bun.lockb",
+]);
+const supported =
+  /\.(?:[cm]?[jt]sx?|jsonc?|ya?ml|css|scss|less|html|vue|mdx?|graphql|gql|svelte|astro)$/i;
 
 export function isFormatPath(path: string): boolean {
-  return path !== ".orb.yml" && !generatedLocks.has(path.split("/").at(-1) ?? "") && supported.test(path);
+  return (
+    path !== ".orb.yml" &&
+    !generatedLocks.has(path.split("/").at(-1) ?? "") &&
+    supported.test(path)
+  );
 }
 
 export function validateFormatPayload(
@@ -38,20 +51,39 @@ export function validateFormatPayload(
   const results: FormatChange[] = [];
   for (const entry of parsed) {
     if (
-      !entry || typeof entry !== "object" || Array.isArray(entry) ||
+      !entry ||
+      typeof entry !== "object" ||
+      Array.isArray(entry) ||
       Object.keys(entry).sort().join(",") !== "content,path" ||
       typeof entry.path !== "string" ||
       typeof entry.content !== "string"
-    ) rejectFormat("INVALID_ENTRY");
+    )
+      rejectFormat("INVALID_ENTRY");
     const { path, content } = entry as FormatChange;
     if (
-      !path || path.startsWith("/") || path.includes("\\") ||
-      path.split("/").some((part) => !part || part === "." || part === ".." || part.toLowerCase() === ".git") ||
-      /[\u0000-\u001f]/.test(path) || !allowed.has(path) || !isFormatPath(path)
-    ) rejectFormat("UNAUTHORIZED_PATH");
+      !path ||
+      path.startsWith("/") ||
+      path.includes("\\") ||
+      path
+        .split("/")
+        .some(
+          (part) =>
+            !part ||
+            part === "." ||
+            part === ".." ||
+            part.toLowerCase() === ".git",
+        ) ||
+      /[\u0000-\u001f]/.test(path) ||
+      !allowed.has(path) ||
+      !isFormatPath(path)
+    )
+      rejectFormat("UNAUTHORIZED_PATH");
     if (seen.has(path)) rejectFormat("DUPLICATE_PATH");
-    if (new TextEncoder().encode(content).length > MAX_CONTENT_BYTES ||
-        content.includes("\u0000")) rejectFormat("INVALID_CONTENT");
+    if (
+      new TextEncoder().encode(content).length > MAX_CONTENT_BYTES ||
+      content.includes("\u0000")
+    )
+      rejectFormat("INVALID_CONTENT");
     seen.add(path);
     results.push({ path, content });
   }

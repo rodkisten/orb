@@ -18,15 +18,15 @@ test("builder registers verified digest and cleans up checkout", async () => {
       const context = await mkdtemp(join(tmpdir(), "orb-builder-"));
       return {
       ...input,
-      context,
+        context,
       profile: "typescript",
       packageManagerVersion: "12.22.0",
       lockfile: Buffer.from("lock"),
       cleanup: async () => {
         cleaned++;
-        await rm(context, {recursive:true,force:true});
+          await rm(context, { recursive: true, force: true });
       },
-    };
+      };
     },
     build: async ({ plan, dockerfile }) => {
       assert.match(dockerfile, /--ignore-scripts/);
@@ -99,16 +99,16 @@ test("Git tasks are accepted for every supported repository profile", async () =
           return {
           repository: gitInput.repository,
           sha: gitInput.sha,
-          context,
+            context,
           profile,
           packageManagerVersion:
             profile === "typescript" ? "12.22.0" : undefined,
           lockfile: Buffer.from("lock-" + profile),
           cleanup: async () => {
             cleaned = true;
-            await rm(context, {recursive:true,force:true});
+              await rm(context, { recursive: true, force: true });
           },
-        };
+          };
         },
         build: async ({ plan }) => {
           built = true;

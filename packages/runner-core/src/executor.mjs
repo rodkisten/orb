@@ -140,7 +140,8 @@ export async function executePreparedImage(input, options) {
   const capture = (stream, chunk) => {
     if (plan.task === "format-diff" && stream === "stdout") {
       formatterBytes += chunk.length;
-      if (formatterBytes <= plan.limits.outputBytes) formatterChunks.push(chunk);
+      if (formatterBytes <= plan.limits.outputBytes)
+        formatterChunks.push(chunk);
       else truncated = true;
       // Full file contents belong only in the authenticated result payload,
       // never in streamed logs or the ordinary stdout diagnostic buffer.
@@ -175,7 +176,8 @@ export async function executePreparedImage(input, options) {
     });
     const cleanupConfirmed =
       stopReason || result.error || result.code === 125 ? await remove() : true;
-    const status = stopReason ?? (result.code === 0 && !truncated ? "succeeded" : "failed");
+    const status =
+      stopReason ?? (result.code === 0 && !truncated ? "succeeded" : "failed");
     emit("command.finished", {
       status,
       exitCode: result.code,
@@ -187,7 +189,9 @@ export async function executePreparedImage(input, options) {
       exitCode: result.code,
       output: Buffer.concat(chunks).toString("utf8"),
       truncated,
-      ...(plan.task === "format-diff" && !truncated ? { formatPayload: Buffer.concat(formatterChunks).toString("utf8") } : {}),
+      ...(plan.task === "format-diff" && !truncated
+        ? { formatPayload: Buffer.concat(formatterChunks).toString("utf8") }
+        : {}),
       cleanupConfirmed,
     };
   } finally {

@@ -34,7 +34,8 @@ export class CommitJournal {
       )
       .bind(nextSha, Date.now(), key, digest, priorSha)
       .run();
-    if (result.meta.changes !== 1) throw new Error("ORB_QUALITY_GATE_REPREPARE_LIMIT_OR_CONFLICT");
+    if (result.meta.changes !== 1)
+      throw new Error("ORB_QUALITY_GATE_REPREPARE_LIMIT_OR_CONFLICT");
   }
   async record(
     key: string,
