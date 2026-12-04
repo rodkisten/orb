@@ -71,6 +71,14 @@ export function preparationDockerfile(plan) {
           "ENV PNPM_CONFIG_CACHE_DIR=/opt/pnpm-cache",
         ]
       : []),
+    ...(plan.profile === "typescript"
+      ? [
+          "COPY --chown=10001:10001 pnpm-lock.yaml ./",
+          "USER 10001:10001",
+          "RUN --mount=type=cache,id=orb-" + plan.cacheKey + ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked pnpm fetch --ignore-scripts --store-dir=/tmp/pnpm-store || true",
+          "USER root",
+        ]
+      : []),
     "COPY --chown=10001:10001 . .",
     "USER 10001:10001",
     "ENV HOME=/tmp",
