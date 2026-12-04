@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dispatchFailure, dispatchRejection , describeDispatchInputs, validateDispatchInputs } from "../src/github-dispatch.ts";
+import {
+  dispatchFailure,
+  dispatchRejection,
+  describeDispatchInputs,
+  validateDispatchInputs,
+} from "../src/github-dispatch.ts";
 
 test("dispatch diagnostics expose only a safe stage and error class", () => {
   const error = Object.assign(
@@ -79,12 +84,16 @@ test("dispatch rejection survives invalid and oversized bodies", async () => {
 
 test("dispatch input diagnostics list schema and all invalid names without values", () => {
   const schema = {
-    action: {type: "choice", required: true, options: ["build", "deploy"]},
-    app: {type: "string", required: true},
-    token: {type: "string", default: "private-default"},
-    force: {type: "boolean"},
+    action: { type: "choice", required: true, options: ["build", "deploy"] },
+    app: { type: "string", required: true },
+    token: { type: "string", default: "private-default" },
+    force: { type: "boolean" },
   };
-  const result = validateDispatchInputs(schema, {action: "private-value", extra: "private-extra", force: "maybe"});
+  const result = validateDispatchInputs(schema, {
+    action: "private-value",
+    extra: "private-extra",
+    force: "maybe",
+  });
   assert.deepEqual(result.unknownInputs, ["extra"]);
   assert.deepEqual(result.missingInputs, ["app"]);
   assert.deepEqual(result.invalidInputs, ["action", "force"]);
@@ -92,10 +101,20 @@ test("dispatch input diagnostics list schema and all invalid names without value
   assert.deepEqual(result.availableInputs[0].options, ["build", "deploy"]);
   assert.equal(result.availableInputs[2].hasDefault, true);
   assert.ok(!JSON.stringify(result).includes("private-"));
-  assert.equal(validateDispatchInputs(schema, {action: "build", app: "manage"}), null);
+  assert.equal(
+    validateDispatchInputs(schema, { action: "build", app: "manage" }),
+    null,
+  );
 });
 
 test("dispatch input diagnostics preserve empty schema and payload limit", () => {
-  assert.deepEqual(validateDispatchInputs({}, {extra: "value"}).availableInputs, []);
-  assert.equal(validateDispatchInputs({value: {}}, {value: "x".repeat(65536)}).payloadTooLarge, true);
+  assert.deepEqual(
+    validateDispatchInputs({}, { extra: "value" }).availableInputs,
+    [],
+  );
+  assert.equal(
+    validateDispatchInputs({ value: {} }, { value: "x".repeat(65536) })
+      .payloadTooLarge,
+    true,
+  );
 });

@@ -104,12 +104,15 @@ export async function dispatchRejection(
   };
 }
 
-type DispatchSchema = Record<string, {
-  type?: string;
-  required?: boolean;
-  default?: unknown;
-  options?: string[];
-}>;
+type DispatchSchema = Record<
+  string,
+  {
+    type?: string;
+    required?: boolean;
+    default?: unknown;
+    options?: string[];
+  }
+>;
 
 // Schema metadata only: never return submitted values or literal defaults.
 export function describeDispatchInputs(schema: DispatchSchema) {
@@ -122,29 +125,46 @@ export function describeDispatchInputs(schema: DispatchSchema) {
   }));
 }
 
-export function validateDispatchInputs(schema: DispatchSchema, inputs: Record<string, string>) {
-  const unknownInputs = Object.keys(inputs).filter(key => !Object.hasOwn(schema, key));
+export function validateDispatchInputs(
+  schema: DispatchSchema,
+  inputs: Record<string, string>,
+) {
+  const unknownInputs = Object.keys(inputs).filter(
+    (key) => !Object.hasOwn(schema, key),
+  );
   const missingInputs: string[] = [];
   const invalidInputs: string[] = [];
   for (const [key, field] of Object.entries(schema)) {
     const value = Object.hasOwn(inputs, key) ? inputs[key] : undefined;
     if (value === undefined) {
-      if (field.required && field.default === undefined) missingInputs.push(key);
+      if (field.required && field.default === undefined)
+        missingInputs.push(key);
       continue;
     }
-    if ((field.required && !value.trim()) ||
-        (field.type === "boolean" && !["true", "false"].includes(value)) ||
-        (field.type === "number" && (!value.trim() || !Number.isFinite(Number(value)))) ||
-        (field.type === "choice" && !field.options?.includes(value))) invalidInputs.push(key);
+    if (
+      (field.required && !value.trim()) ||
+      (field.type === "boolean" && !["true", "false"].includes(value)) ||
+      (field.type === "number" &&
+        (!value.trim() || !Number.isFinite(Number(value)))) ||
+      (field.type === "choice" && !field.options?.includes(value))
+    )
+      invalidInputs.push(key);
   }
-  const payloadTooLarge = Object.keys(inputs).length > 25 || JSON.stringify(inputs).length > 65535;
-  if (!payloadTooLarge && !unknownInputs.length && !missingInputs.length && !invalidInputs.length) return null;
+  const payloadTooLarge =
+    Object.keys(inputs).length > 25 || JSON.stringify(inputs).length > 65535;
+  if (
+    !payloadTooLarge &&
+    !unknownInputs.length &&
+    !missingInputs.length &&
+    !invalidInputs.length
+  )
+    return null;
   return {
     error: "Invalid workflow dispatch inputs",
     stage: "inspect",
     status: 422,
     availableInputs: describeDispatchInputs(schema),
-    unknownInputs: unknownInputs.slice(0, 25).map(key => key.slice(0, 128)),
+    unknownInputs: unknownInputs.slice(0, 25).map((key) => key.slice(0, 128)),
     missingInputs,
     invalidInputs,
     payloadTooLarge,
@@ -220,7 +240,10 @@ export async function dispatchWorkflow(
         set.status =
           response.status === 403 ? 403 : response.status === 422 ? 422 : 502;
         return {
-          ...await dispatchRejection(response, [token, ...Object.values(inputs)]),
+          ...(await dispatchRejection(response, [
+            token,
+            ...Object.values(inputs),
+          ])),
           availableInputs,
         };
       }
