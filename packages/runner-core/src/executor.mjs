@@ -2,6 +2,7 @@ import { dockerEnvironment } from "./docker-env.mjs";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createExecutionPlan } from "./index.mjs";
+import { workspaceBootstrap } from "./workspace-bootstrap.mjs";
 
 export function containerArguments(plan, image, name) {
   if (!/^(?:[a-z0-9][a-z0-9./:_-]*@)?sha256:[a-f0-9]{64}$/.test(image))
@@ -64,7 +65,7 @@ export function containerArguments(plan, image, name) {
     "/bin/sh",
     image,
     "-c",
-    'echo \'[orb-runner] {"stage":"workspace_copy_start"}\' >&2; tar -C /workspace --exclude=\'./node_modules\' --exclude=\'./.venv\' -cf - . | tar -C /scratch -xf -; echo \'[orb-runner] {"stage":"workspace_copy_done"}\' >&2; if [ -d /workspace/node_modules ]; then mkdir -p /scratch/node_modules; for source in /workspace/node_modules/* /workspace/node_modules/.[!.]* /workspace/node_modules/..?*; do [ -e "$source" ] || [ -L "$source" ] || continue; name=${source##*/}; [ "$name" = ".pnpm-task-run-state-v1" ] && continue; ln -s "$source" "/scratch/node_modules/$name"; done; fi; if [ -d /workspace/.venv ]; then ln -s /workspace/.venv /scratch/.venv; fi; cd /scratch; export PATH="/scratch/node_modules/.bin:/workspace/node_modules/.bin:$PATH"; if [ -d .git ]; then git rev-parse --verify HEAD >/dev/null; echo \'[orb-runner] {"stage":"git_workspace_ready"}\' >&2; fi; echo \'[orb-runner] {"stage":"command_start"}\' >&2; exec "$@"',
+    workspaceBootstrap,
     "orb-task",
     ...plan.argv,
   ];
