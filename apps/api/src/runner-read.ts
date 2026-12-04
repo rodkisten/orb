@@ -29,7 +29,9 @@ export async function readRunner(
   }
   const response = await fetch(
     new URL(
-      id === "" ? "/jobs/logs?after=" + (after ?? 0) : "/jobs/" + id + (after === undefined ? "" : "/logs?after=" + after),
+      id === ""
+        ? "/jobs/logs?after=" + (after ?? 0)
+        : "/jobs/" + id + (after === undefined ? "" : "/logs?after=" + after),
       base,
     ),
     {

@@ -78,10 +78,13 @@ export function createRunnerServer({
         }
         if (req.method === "GET" && url.pathname === "/jobs/logs") {
           const page = logs.tail(Number(url.searchParams.get("after") ?? 0));
-          return reply(200, { ...page, events: page.events.map(event => {
-            const job = queue.get(event.jobId);
-            return { ...event, repository: job?.repository, task: job?.task };
-          }) });
+          return reply(200, {
+            ...page,
+            events: page.events.map((event) => {
+              const job = queue.get(event.jobId);
+              return { ...event, repository: job?.repository, task: job?.task };
+            }),
+          });
         }
         const match =
           /^\/jobs\/([a-f0-9-]{36})(?:\/(logs|cancel|events|artifact|manifest))?$/.exec(

@@ -11,7 +11,15 @@ type Job = {
   started_at: number | null;
   finished_at: number | null;
 };
-type Event = { seq: number; stream: string; data: string; createdAt: number; jobId?: string; repository?: string; task?: string };
+type Event = {
+  seq: number;
+  stream: string;
+  data: string;
+  createdAt: number;
+  jobId?: string;
+  repository?: string;
+  task?: string;
+};
 type Page = { events: Event[]; nextCursor: number; hasMore: boolean };
 async function read<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch("/v1/jobs/" + path, {
@@ -81,13 +89,21 @@ export function RunnerJobs({ id }: { id: string }) {
     <section className="explorer">
       <p className="eyebrow">RUNNER OPERATIONS</p>
       <h1>Live jobs</h1>
-      <p className="text-sm text-muted-foreground">Live output across Runner jobs. Filter by job ID to inspect one execution.</p>
-      <form className="flex flex-wrap items-center gap-2"
+      <p className="text-sm text-muted-foreground">
+        Live output across Runner jobs. Filter by job ID to inspect one
+        execution.
+      </p>
+      <form
+        className="flex flex-wrap items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           const value = new FormData(e.currentTarget).get("id");
           if (typeof value === "string")
-            location.assign(value.trim() ? "/jobs/" + encodeURIComponent(value.trim()) : "/jobs");
+            location.assign(
+              value.trim()
+                ? "/jobs/" + encodeURIComponent(value.trim())
+                : "/jobs",
+            );
         }}
       >
         <input
@@ -97,7 +113,11 @@ export function RunnerJobs({ id }: { id: string }) {
           className="text-base"
         />
         <Button type="submit">Filter</Button>
-        {id && <a href="/jobs" className="text-sm text-muted-foreground">Clear filter</a>}
+        {id && (
+          <a href="/jobs" className="text-sm text-muted-foreground">
+            Clear filter
+          </a>
+        )}
       </form>
       {job.data && (
         <p>
@@ -135,7 +155,14 @@ export function RunnerJobs({ id }: { id: string }) {
           >
             {visible.map((e) => (
               <div key={e.seq} className="border-b border-border/40 py-1">
-                {e.jobId && <a href={"/jobs/" + e.jobId} className="mr-2 text-xs text-muted-foreground hover:underline">{e.repository} · {e.task} · {e.jobId.slice(0, 8)}</a>}
+                {e.jobId && (
+                  <a
+                    href={"/jobs/" + e.jobId}
+                    className="mr-2 text-xs text-muted-foreground hover:underline"
+                  >
+                    {e.repository} · {e.task} · {e.jobId.slice(0, 8)}
+                  </a>
+                )}
                 <span className="text-muted-foreground">
                   {new Date(e.createdAt).toLocaleTimeString()}{" "}
                 </span>
