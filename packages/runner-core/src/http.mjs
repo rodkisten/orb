@@ -149,8 +149,20 @@ export function createRunnerServer({
         return reply(405, { error: "Method not allowed" });
       } catch (error) {
         if (error?.code === "RUNNER_DRAINING")
-          return reply(503, { error: "Runner is draining" });
-        return reply(400, { error: "Invalid or unavailable operation" });
+          return reply(503, { error: "Runner is draining", code: "runner_draining" });
+        // Emit only known validation reasons. Never expose stack traces, paths,
+        // tokens or unexpected infrastructure exception messages to clients.
+        const safeErrors = {
+          "Repository not allowed": "repository_not_allowed",
+          "Immutable commit SHA required": "invalid_sha",
+          "Unsupported task": "unsupported_task",
+          "Invalid input": "invalid_input",
+        };
+        const code = safeErrors[error?.message];
+        return reply(code ? 400 : 500, {
+          error: code ? error.message : "Runner operation failed",
+          code: code ?? "runner_internal_error",
+        });
       }
     },
   );
