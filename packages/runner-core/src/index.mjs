@@ -17,6 +17,7 @@ const tasks = Object.freeze({
   "npm-build": ["npm", "run", "build"],
   "npm-typecheck": ["npm", "run", "typecheck"],
   "npm-format": ["npm", "exec", "--offline", "--", "prettier", "--check", "."],
+  "affected-typecheck": ["node", "/opt/orb-tools/affected-check.mjs", "typecheck"],
   typecheck: ["pnpm", pnpmOffline, "-r", "--if-present", "typecheck"],
   test: ["pnpm", pnpmOffline, "test"],
   build: ["pnpm", pnpmOffline, "-r", "--if-present", "build"],

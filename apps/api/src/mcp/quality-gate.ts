@@ -3,6 +3,7 @@ import { z } from "zod";
 
 const runnerTask = z.enum([
   "typecheck",
+  "affected-typecheck",
   "test",
   "build",
   "rust-format",
