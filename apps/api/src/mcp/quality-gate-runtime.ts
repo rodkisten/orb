@@ -243,7 +243,7 @@ export async function candidateQualityGate(input: {
     state,
     skipped: plan.skipped,
     checks: jobs.map((job, i) => ({
-      name: job.name, task: job.task, id: job.id, state: statuses[i]?.state,
+      name: job.name, task: plan.checks[i]!.task, id: job.id, state: statuses[i]?.state,
       exitCode: statuses[i]?.result?.exitCode,
       cleanupConfirmed: statuses[i]?.result?.cleanupConfirmed,
     })),
