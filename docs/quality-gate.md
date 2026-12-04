@@ -18,7 +18,7 @@ hooks:
 
 Supported presets: `orb:typescript/pnpm`, `orb:typescript/npm`, `orb:rust/cargo`. Only the existing, fixed runner task identifiers are accepted, never shell commands. Checks can be overridden by name. Matching uses repository-relative glob patterns. An edit to `.orb.yml` selects **all** checks. Unmatched checks are reported as skipped. Parsing and schema errors fail closed.
 
-The TS preset selects typecheck and unit tests; it intentionally **does not** invoke the current whole-repository Prettier task. Diff-only formatting and autofix must be added separately before formatting becomes an automatic pre-commit default.
+The TS preset selects typecheck and unit tests, including dependency lockfile changes. Whole-tree Prettier task identifiers are rejected in pre-commit policies; it intentionally **does not** invoke the current whole-repository Prettier task. Diff-only formatting and autofix must be added separately before formatting becomes an automatic pre-commit default.
 
 ## Implementation requirements and remaining deployment conditions
 
@@ -35,7 +35,7 @@ The `quality-gate.ts` helper is pure: it never executes commands, loads credenti
 
 On a repository with `.orb.yml`, pass a stable `operationId` to `github_commit_batch`. Orb creates an immutable commit object without advancing the branch, loads the candidate tree's `.orb.yml`, schedules allowlisted Runner tasks, and stores their IDs against the exact commit SHA in D1. The first call returns `ORB_QUALITY_GATE_PENDING` when checks are not yet complete.
 
-After checks finish, call `github_commit_batch` again with the **same payload and operationId**, with the same operation ID. `resumePrepared: true` remains supported but is no longer required for identical journaled retries. Orb verifies each job ID, repository, SHA, task, terminal state, result status and zero exit code. Only valid successful proofs allow publication.
+After checks finish, call `github_commit_batch` again with the **same payload and operationId**. `resumePrepared: true` remains supported but is no longer required for identical journaled retries. Orb verifies each job ID, repository, SHA, task, terminal state, result status and zero exit code. Only valid successful proofs allow publication.
 
 Failed, timed-out, incomplete or unavailable Runner results block publication. An advancing branch invalidates the proof; retry with a new operation and rerun checks. `[skip ci]` does not bypass the gate. Repositories without `.orb.yml` continue the existing commit behavior.
 

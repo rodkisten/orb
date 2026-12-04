@@ -2,7 +2,6 @@ import { parseDocument } from "yaml";
 import { z } from "zod";
 
 const runnerTask = z.enum([
-  "format",
   "typecheck",
   "test",
   "build",
@@ -10,7 +9,6 @@ const runnerTask = z.enum([
   "rust-check",
   "rust-test",
   "rust-build",
-  "npm-format",
   "npm-typecheck",
   "npm-test",
   "npm-build",
@@ -56,7 +54,7 @@ export type QualityGatePlan = {
 const presets: Record<z.infer<typeof presetName>, Record<string, z.infer<typeof check>>> = {
   "orb:typescript/pnpm": {
     typecheck: { task: "typecheck", when: { files: ["**/*.ts", "**/*.tsx", "**/tsconfig*.json", "**/package.json", "pnpm-lock.yaml"] } },
-    test: { task: "test", when: { files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs", "**/*.jsx", "**/package.json"] } },
+    test: { task: "test", when: { files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs", "**/*.jsx", "**/*.mts", "**/*.cts", "**/*.cjs", "**/package.json", "**/tsconfig*.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"] } },
   },
   "orb:rust/cargo": {
     format: { task: "rust-format", when: { files: ["**/*.rs"] } },
@@ -65,7 +63,7 @@ const presets: Record<z.infer<typeof presetName>, Record<string, z.infer<typeof 
   },
   "orb:typescript/npm": {
     typecheck: { task: "npm-typecheck", when: { files: ["**/*.ts", "**/*.tsx", "**/tsconfig*.json", "**/package.json", "package-lock.json"] } },
-    test: { task: "npm-test", when: { files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs", "**/*.jsx", "**/package.json"] } },
+    test: { task: "npm-test", when: { files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs", "**/*.jsx", "**/*.mts", "**/*.cts", "**/*.cjs", "**/package.json", "**/tsconfig*.json", "package-lock.json"] } },
   },
 };
 

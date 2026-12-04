@@ -14,6 +14,18 @@ test("pnpm preset picks TypeScript checks from root and nested paths", () => {
   }
 });
 
+test("dependency lockfiles trigger tests in both TypeScript presets", () => {
+  for (const [preset, lock] of [["pnpm", "pnpm-lock.yaml"], ["npm", "package-lock.json"]]) {
+    const plan = planQualityGate("version: 1\nextends: orb:typescript/" + preset, [lock]);
+    assert.deepEqual(plan.checks.map((entry) => entry.name), ["typecheck", "test"]);
+  }
+});
+
+test("whole-tree Prettier cannot be selected by precommit policy", () => {
+  for (const task of ["format", "npm-format"])
+    assert.throws(() => planQualityGate("version: 1\nhooks:\n  pre-commit:\n    checks:\n      prettier:\n        task: " + task, ["index.ts"]), /INVALID_CONFIG/);
+});
+
 test("unrelated files are explicitly skipped", () => {
   const plan = planQualityGate("version: 1\nextends: orb:typescript/pnpm\n", ["README.md"]);
   assert.deepEqual(plan.checks, []);
