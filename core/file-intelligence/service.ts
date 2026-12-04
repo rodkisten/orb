@@ -9,6 +9,36 @@ import {
 import { repository } from "../schemas";
 import { repositoryAllowed, reply, type RepositoryPolicy } from "../contracts";
 
+export type EdgeKind =
+  | "import"
+  | "type_only"
+  | "reexport"
+  | "dynamic_import";
+
+export interface CodeLocation {
+  line: number;
+  endLine: number;
+  snippet?: string;
+}
+
+export interface FileEdge {
+  path: string;
+  distance: number;
+  kind: EdgeKind;
+  symbols: string[];
+  locations: CodeLocation[];
+}
+
+export interface StaticIndexPayload {
+  sha: string;
+  path: string;
+  cached?: boolean;
+  dependencies: FileEdge[];
+  dependents: FileEdge[];
+  tests: string[];
+  warnings: string[];
+}
+
 type Commit = {
   sha: string;
   html_url: string;
@@ -35,6 +65,28 @@ export interface FileIntelligenceDependencies {
   }) => Promise<unknown>;
 }
 
+function applySnippetBudget(
+  edges: FileEdge[] | undefined | null,
+  options: { includeSnippets: boolean; maxSnippets: number },
+): FileEdge[] | null {
+  if (!edges) return null;
+  let remaining = options.includeSnippets ? options.maxSnippets : 0;
+
+  return edges.map((edge) => {
+    const allowSnippetForEdge = remaining > 0 && edge.distance <= 1;
+    if (allowSnippetForEdge) remaining--;
+
+    return {
+      ...edge,
+      locations: edge.locations.map(({ line, endLine, snippet }) =>
+        allowSnippetForEdge && snippet
+          ? { line, endLine, snippet }
+          : { line, endLine },
+      ),
+    };
+  });
+}
+
 export function createFileIntelligence(
   env: RepositoryPolicy,
   dependencies: FileIntelligenceDependencies,
@@ -56,6 +108,7 @@ export function createFileIntelligence(
     page: z.number().int().min(1).max(1000).default(1),
     limit: z.number().int().min(1).max(5).default(3),
   };
+
   async function history({
     repository: repo,
     path,
@@ -75,6 +128,7 @@ export function createFileIntelligence(
     if (!token) return reply({ error: "GitHub credentials unavailable" }, true);
     const base = githubRepositoryUrl(repo);
     const warnings: string[] = [];
+
     async function read<T>(suffix: string, query?: Record<string, string>) {
       const url = new URL(base + suffix);
       for (const [key, value] of Object.entries(query ?? {}))
@@ -88,6 +142,7 @@ export function createFileIntelligence(
         more: (response.headers.get("link") ?? "").includes('rel="next"'),
       };
     }
+
     try {
       const revision =
         ref ?? (await read<{ default_branch: string }>("")).data.default_branch;
@@ -100,6 +155,7 @@ export function createFileIntelligence(
         page: String(page),
         per_page: String(limit),
       });
+
       const changes = new Map<string, Set<string>>();
       const renames: { commit: string; from: string; to: string }[] = [];
       const pulls = new Map<number, Pull>();
@@ -111,6 +167,7 @@ export function createFileIntelligence(
           { kind: "commit" | "pull_request"; source: string; reference: string }
         >
       >();
+
       function collectReferences(
         message: string,
         kind: "commit" | "pull_request",
@@ -130,6 +187,7 @@ export function createFileIntelligence(
           references.set(number, evidence);
         }
       }
+
       const queue = history.data.map((commit) => ({
         commit,
         historicalPath: path,
@@ -138,6 +196,7 @@ export function createFileIntelligence(
       const visitedNames = new Set<string>();
       const processed: { commit: Commit; historicalPath: string }[] = [];
       let renameHops = 0;
+
       for (const { commit, historicalPath } of queue) {
         const key = commit.sha + ":" + historicalPath;
         if (seen.has(key)) continue;
@@ -148,6 +207,7 @@ export function createFileIntelligence(
         seen.add(key);
         processed.push({ commit, historicalPath });
         collectReferences(commit.commit.message, "commit", commit.sha);
+
         try {
           const detail = await read<Commit>("/commits/" + commit.sha, {
             per_page: "100",
@@ -174,8 +234,8 @@ export function createFileIntelligence(
                     page: "1",
                   });
                   queue.push(
-                    ...older.data.map((commit) => ({
-                      commit,
+                    ...older.data.map((c) => ({
+                      commit: c,
                       historicalPath: file.previous_filename!,
                     })),
                   );
@@ -209,6 +269,7 @@ export function createFileIntelligence(
         } catch {
           warnings.push("Commit details unavailable: " + commit.sha);
         }
+
         try {
           const associated = await read<Pull[]>(
             "/commits/" + commit.sha + "/pulls",
@@ -231,6 +292,7 @@ export function createFileIntelligence(
           warnings.push("Associated PRs unavailable: " + commit.sha);
         }
       }
+
       const issues: Issue[] = [];
       if (references.size > 5)
         warnings.push("Issue lookup limited to five references");
@@ -247,8 +309,10 @@ export function createFileIntelligence(
           warnings.push("Issue unavailable: #" + number);
         }
       }
+
       if (renames.length && page > 1)
         warnings.push("Rename history is scoped to the requested page");
+
       return reply({
         repository: repo,
         path,
@@ -297,10 +361,14 @@ export function createFileIntelligence(
       );
     }
   }
+
   const contextSchema = z.object({
     ...inputSchema,
     depth: z.number().int().min(1).max(5).default(3),
+    includeSnippets: z.boolean().default(true),
+    maxSnippets: z.number().int().min(0).max(50).default(15),
   });
+
   async function context(
     input: z.infer<typeof contextSchema>,
     staticOnly = false,
@@ -358,30 +426,38 @@ export function createFileIntelligence(
       if (result.isError) return result;
       data = JSON.parse(result.content[0].text);
     }
+
     const revisionMs = Date.now() - started;
     const indexStarted = Date.now();
+
     try {
-      const index = (await dependencies.index({
+      const rawIndex = (await dependencies.index({
         repository: input.repository,
         sha: data.sha,
         path: input.path,
         depth: input.depth,
-      })) as {
-        sha: string;
-        path: string;
-        dependencies: unknown[];
-        dependents: unknown[];
-        tests: unknown[];
-        warnings: unknown[];
-      };
+      })) as StaticIndexPayload;
+
       if (
-        index.sha !== data.sha ||
-        index.path !== input.path ||
-        !Array.isArray(index.dependencies) ||
-        !Array.isArray(index.dependents) ||
-        !Array.isArray(index.tests)
+        rawIndex.sha !== data.sha ||
+        rawIndex.path !== input.path ||
+        !Array.isArray(rawIndex.dependencies) ||
+        !Array.isArray(rawIndex.dependents) ||
+        !Array.isArray(rawIndex.tests)
       )
         throw new Error("Invalid index response");
+
+      const budget = {
+        includeSnippets: input.includeSnippets ?? true,
+        maxSnippets: input.maxSnippets ?? 15,
+      };
+
+      const index: StaticIndexPayload = {
+        ...rawIndex,
+        dependencies: applySnippetBudget(rawIndex.dependencies, budget) ?? [],
+        dependents: applySnippetBudget(rawIndex.dependents, budget) ?? [],
+      };
+
       return reply({
         ...data,
         complete: false,
@@ -406,6 +482,7 @@ export function createFileIntelligence(
         error instanceof Error ? error.message : "Runner unavailable",
       );
     }
+
     return reply({
       ...data,
       complete: false,
@@ -430,6 +507,7 @@ export function createFileIntelligence(
       ],
     });
   }
+
   async function impact(input: z.infer<typeof contextSchema>) {
     const result = await context(input);
     if (result.isError) return result;
@@ -446,6 +524,7 @@ export function createFileIntelligence(
       warnings: data.warnings,
     });
   }
+
   async function select(
     input: z.infer<typeof contextSchema>,
     operation: "dependencies" | "dependents" | "tests" | "related",
@@ -453,7 +532,8 @@ export function createFileIntelligence(
     const result = await context(input, operation !== "related");
     if (result.isError) return result;
     const data = JSON.parse(result.content[0].text);
-    const index = data.staticAnalysis;
+    const index: StaticIndexPayload | undefined = data.staticAnalysis;
+
     const items =
       operation === "related"
         ? {
@@ -472,6 +552,7 @@ export function createFileIntelligence(
             issues: data.issues ?? [],
           }
         : (index?.[operation] ?? null);
+
     return reply({
       repository: input.repository,
       path: input.path,
@@ -485,5 +566,6 @@ export function createFileIntelligence(
       warnings: data.warnings,
     });
   }
+
   return { inputSchema, contextSchema, history, context, impact, select };
 }
