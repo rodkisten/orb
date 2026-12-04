@@ -25,7 +25,14 @@ const tasks = Object.freeze({
     "typecheck",
   ],
   test: ["pnpm", pnpmOffline, "test"],
-  build: ["pnpm", pnpmOffline, "-r", "--workspace-concurrency=1", "--if-present", "build"],
+  build: [
+    "pnpm",
+    pnpmOffline,
+    "-r",
+    "--workspace-concurrency=1",
+    "--if-present",
+    "build",
+  ],
   format: ["pnpm", pnpmOffline, "exec", "prettier", "--check", "."],
 });
 
@@ -42,7 +49,12 @@ export function createExecutionPlan(input, allowedRepositories) {
     throw new Error("Immutable commit SHA required");
   if (typeof task !== "string" || !Object.hasOwn(tasks, task))
     throw new Error("Unsupported task");
-  const isCompilerTask = ["typecheck", "npm-typecheck", "build", "npm-build"].includes(task);
+  const isCompilerTask = [
+    "typecheck",
+    "npm-typecheck",
+    "build",
+    "npm-build",
+  ].includes(task);
   return {
     repository: repository.toLowerCase(),
     sha,

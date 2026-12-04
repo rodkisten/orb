@@ -83,7 +83,10 @@ test("requires pinned image, isolation flags, and a writable pnpm task-state roo
     ["rodkisten/orb"],
   );
   assert.ok(check.argv.includes("--workspace-concurrency=1"));
-  const build = createExecutionPlan({ repository: "rodkisten/orb", sha: "a".repeat(40), task: "build" }, ["rodkisten/orb"]);
+  const build = createExecutionPlan(
+    { repository: "rodkisten/orb", sha: "a".repeat(40), task: "build" },
+    ["rodkisten/orb"],
+  );
   assert.ok(build.argv.includes("--workspace-concurrency=1"));
   assert.match(shell, /ln -s "\$source" "\/scratch\/node_modules\/\$name"/);
   assert.doesNotMatch(
