@@ -149,7 +149,10 @@ export function createRunnerServer({
         return reply(405, { error: "Method not allowed" });
       } catch (error) {
         if (error?.code === "RUNNER_DRAINING")
-          return reply(503, { error: "Runner is draining", code: "runner_draining" });
+          return reply(503, {
+            error: "Runner is draining",
+            code: "runner_draining",
+          });
         // Emit only known validation reasons. Never expose stack traces, paths,
         // tokens or unexpected infrastructure exception messages to clients.
         const safeErrors = {
