@@ -292,7 +292,8 @@ export function registerGit(server: McpServer, env: McpEnv) {
                   operationId,
                 });
               }
-              if (resumePrepared && existing.state === "prepared") {
+              // An identical journaled retry is safe to resume without a separate flag.
+              if (!dryRun && existing.state === "prepared") {
                 const prepared = await api<{ parents: Array<{ sha: string }> }>(
                   "/git/commits/" + existing.commit_sha,
                 );

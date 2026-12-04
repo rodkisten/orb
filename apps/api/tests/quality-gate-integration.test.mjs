@@ -11,7 +11,7 @@ test("github_commit_batch validates the prepared candidate before its first ref 
 });
 
 test("resumePrepared checks the candidate and never bypasses validation", () => {
-  const start = source.indexOf('if (resumePrepared && existing.state === "prepared")');
+  const start = source.indexOf('if (!dryRun && existing.state === "prepared")');
   const gate = source.indexOf("const gate = await candidateQualityGate({", start);
   const update = source.indexOf('await api(refPath, "PATCH", {', start);
   assert.ok(start > 0 && gate > start && update > gate);
