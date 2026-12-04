@@ -119,6 +119,13 @@ function main() {
         throw new Error("Invalid ESLint fix result for " + name);
       input = selectAllowedFormatting(before, result[0].output ?? before, ranges).content;
     }
+    if (lint?.engine === "biome" && /\.[cm]?[jt]sx?$/.test(name)) {
+      const filename = relative(lint.cwd, join(root, name));
+      const fixed = execFileSync(lint.binary, ["lint", "--write", "--stdin-file-path=" + filename], {
+        cwd: lint.cwd, input: before, encoding: "utf8", maxBuffer: 1024 * 1024, timeout: 90000,
+      });
+      input = selectAllowedFormatting(before, fixed, ranges).content;
+    }
     const filename = tool ? relative(tool.cwd, join(root, name)) : name;
     const args = tool?.engine === "biome" ? ["format", "--stdin-file-path=" + filename]
       : tool?.engine === "oxfmt" ? ["--stdin-filepath", filename]

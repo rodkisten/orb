@@ -64,6 +64,19 @@ test("ESLint dry-run fixes remain scoped to candidate lines", async () => {
     assert.equal(await readFile(filename,"utf8"), "const untouched = 1;\nconst value= 1\n");
   } finally { await rm(cwd,{recursive:true,force:true}); }
 });
+test("Biome stdin lint never requests unsafe fixes and preserves untouched lines", async () => {
+  const {cwd, filename} = await fixture();
+  try {
+    await writeFile(join(cwd,"package.json"), JSON.stringify({devDependencies:{"@biomejs/biome":"2"}}));
+    const bin = join(cwd,"node_modules/.bin/biome");
+    await writeFile(bin, ["#!/usr/bin/env node", 'const fs = require("node:fs");', 'const input = fs.readFileSync(0,"utf8");', 'if (process.argv.includes("--unsafe")) process.exit(2);', 'process.stdout.write(process.argv.includes("lint") ? input.replace("untouched = 1","untouched = 9").replace("value= 1","value = 2;") : input);'].join("\n"));
+    await chmod(bin,0o755);
+    const run = spawnSync(process.execPath,[script.pathname],{cwd,encoding:"utf8"});
+    assert.equal(run.status,0,run.stderr);
+    assert.deepEqual(JSON.parse(run.stdout),[{path:"example.ts",content:"const untouched = 1;\nconst value = 2;\n"}]);
+    assert.equal(await readFile(filename,"utf8"),"const untouched = 1;\nconst value= 1\n");
+  } finally { await rm(cwd,{recursive:true,force:true}); }
+});
 test("formatter fails closed when there is no immutable candidate parent", async () => {
   const {cwd} = await fixture();
   try {
