@@ -58,7 +58,7 @@ test("existing policy cannot be removed or weakened through a batch commit", asy
     return { encoding: "base64", size: config.length, content: btoa(config) };
   };
   await assert.rejects(candidateQualityGate({
-    api: read, runner: {}, repository: repo, sha, parentSha, changedPaths: [".orb.yml"],
+    api: read, runner: {}, repository: repo, sha, parentSha, changedPaths: ["src/main.ts"],
   }), /POLICY_CHANGE_REQUIRES_ADMIN/);
 });
 

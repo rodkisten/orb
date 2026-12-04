@@ -119,6 +119,6 @@ test("policy changes fail before a formatter job can be submitted", async () => 
   };
   await assert.rejects(candidateFormatGate({
     api:read, repository:repo, sha, parentSha, runner:{},
-    authorizedPaths:[".orb.yml","src/main.ts"],
+    authorizedPaths:["src/main.ts"],
   }), /POLICY_CHANGE_REQUIRES_ADMIN/);
 });

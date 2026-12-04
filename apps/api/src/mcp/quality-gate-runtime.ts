@@ -121,7 +121,7 @@ export async function candidateFormatGate(input: {
   pollBudgetMs?: number;
 }): Promise<FormatGateResult> {
   const policy = await readCandidateConfig(input.api, input.sha);
-  if (input.authorizedPaths.includes(".orb.yml")) {
+  if (input.parentSha !== input.sha) {
     const previous = await readCandidateConfig(input.api, input.parentSha);
     if (previous !== null && previous !== policy) fail("POLICY_CHANGE_REQUIRES_ADMIN");
   }
@@ -210,7 +210,7 @@ export async function candidateQualityGate(input: {
   pollBudgetMs?: number;
 }): Promise<GateResult> {
   const source = await readCandidateConfig(input.api, input.sha);
-  if (input.parentSha && input.changedPaths.includes(".orb.yml")) {
+  if (input.parentSha && input.parentSha !== input.sha) {
     const previous = await readCandidateConfig(input.api, input.parentSha);
     if (previous !== null && previous !== source)
       fail("POLICY_CHANGE_REQUIRES_ADMIN");
@@ -219,7 +219,7 @@ export async function candidateQualityGate(input: {
   if (!plan.configured) return { state: "unconfigured", checks: [], skipped: [] };
   if (!plan.checks.length) return { state: "skipped", checks: [], skipped: plan.skipped };
   if (!input.db || !input.operationKey || !input.digest) fail("OPERATION_ID_REQUIRED");
-  const db = input.db, key = input.operationKey, digest = input.digest;
+  const db = input.db, key = input.operationKey + ":checks:" + input.sha, digest = input.digest;
   let row = await db.prepare(
     "SELECT digest,commit_sha,jobs_json FROM commit_quality_gate WHERE operation_key=?",
   ).bind(key).first<Row>();
