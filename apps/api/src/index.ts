@@ -1371,7 +1371,7 @@ export default {
             }),
             async () => new Response(null, { status: 405 }),
             env,
-          ));
+          );
         }
         if (path !== "/mcp") {
           if (request.method !== "GET") {
