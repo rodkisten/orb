@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
@@ -84,9 +85,10 @@ try {
     const operation = spec.paths["/mcp/tools/" + tool.name]?.post;
     if (
       !operation?.tags?.length ||
-      JSON.stringify(
+      !isDeepStrictEqual(
         operation.requestBody.content["application/json"].schema,
-      ) !== JSON.stringify(tool.inputSchema)
+        tool.inputSchema,
+      )
     ) {
       throw new Error("Invalid documented schema: " + tool.name);
     }
