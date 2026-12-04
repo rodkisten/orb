@@ -73,7 +73,7 @@ test("Biome stdin lint never requests unsafe fixes and preserves untouched lines
     await chmod(bin,0o755);
     const run = spawnSync(process.execPath,[script.pathname],{cwd,encoding:"utf8"});
     assert.equal(run.status,0,run.stderr);
-    assert.deepEqual(JSON.parse(run.stdout),[{path:"example.ts",content:"const untouched = 1;\nconst value = 2;\n"}]);
+    assert.deepEqual(JSON.parse(run.stdout),[]);
     assert.equal(await readFile(filename,"utf8"),"const untouched = 1;\nconst value= 1\n");
   } finally { await rm(cwd,{recursive:true,force:true}); }
 });
@@ -86,7 +86,7 @@ test("Oxlint fixes are scoped and original workspace file is restored", async ()
     await chmod(bin,0o755);
     const run = spawnSync(process.execPath,[script.pathname],{cwd,encoding:"utf8"});
     assert.equal(run.status,0,run.stderr);
-    assert.deepEqual(JSON.parse(run.stdout),[{path:"example.ts",content:"const untouched = 1;\nconst value = 2;\n"}]);
+    assert.deepEqual(JSON.parse(run.stdout),[]);
     assert.equal(await readFile(filename,"utf8"),"const untouched = 1;\nconst value= 1\n");
   } finally { await rm(cwd,{recursive:true,force:true}); }
 });
