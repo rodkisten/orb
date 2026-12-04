@@ -27,9 +27,11 @@ jobs:
       - name: 📦 Checkout
         uses: actions/checkout@v4
       - name: 🧬 Node runtime
-        uses: actions/setup-node@v4
+        uses: rodkisten/github/setup-node@main
         with:
           node-version: "22"
+          install: 'false'
+          cache: 'false'
       - name: 🐚 Validate Bash syntax
         run: |
           for file in deploy/host-agent/*.sh; do bash -n "$file"; done
