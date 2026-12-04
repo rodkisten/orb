@@ -20,7 +20,17 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
     missingError: string,
   ) {
     try {
-      const response = await requestService({url:config.ORB_HOST_AGENT_URL,token:bearerToken,accessId:config.ORB_HOST_AGENT_ACCESS_ID,accessSecret:config.ORB_HOST_AGENT_ACCESS_SECRET}, path, body, 10000);
+      const response = await requestService(
+        {
+          url: config.ORB_HOST_AGENT_URL,
+          token: bearerToken,
+          accessId: config.ORB_HOST_AGENT_ACCESS_ID,
+          accessSecret: config.ORB_HOST_AGENT_ACCESS_SECRET,
+        },
+        path,
+        body,
+        10000,
+      );
       if (!response) return reply({ error: missingError }, true);
       if (!response.ok)
         return reply(

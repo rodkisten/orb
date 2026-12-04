@@ -27,7 +27,17 @@ export function registerRunner(server: McpServer, env: McpEnv) {
 
   async function call(path: string, body?: unknown) {
     try {
-      const response = await requestService({url:config.ORB_RUNNER_URL,token:config.ORB_RUNNER_TOKEN,accessId:config.ORB_RUNNER_ACCESS_ID,accessSecret:config.ORB_RUNNER_ACCESS_SECRET}, path, body, 10000);
+      const response = await requestService(
+        {
+          url: config.ORB_RUNNER_URL,
+          token: config.ORB_RUNNER_TOKEN,
+          accessId: config.ORB_RUNNER_ACCESS_ID,
+          accessSecret: config.ORB_RUNNER_ACCESS_SECRET,
+        },
+        path,
+        body,
+        10000,
+      );
       if (!response) return reply({ error: "Runner not configured" }, true);
       const context = {
         method: body === undefined ? "GET" : "POST",
