@@ -9,31 +9,8 @@ import {
 import { repository } from "../schemas";
 import { repositoryAllowed, reply, type RepositoryPolicy } from "../contracts";
 
-export type EdgeKind = "import" | "type_only" | "reexport" | "dynamic_import";
-
-export interface CodeLocation {
-  line: number;
-  endLine: number;
-  snippet?: string;
-}
-
-export interface FileEdge {
-  path: string;
-  distance: number;
-  kind: EdgeKind;
-  symbols: string[];
-  locations: CodeLocation[];
-}
-
-export interface StaticIndexPayload {
-  sha: string;
-  path: string;
-  cached?: boolean;
-  dependencies: FileEdge[];
-  dependents: FileEdge[];
-  tests: string[];
-  warnings: string[];
-}
+import type { FileEdge, StaticIndexPayload } from "./types";
+export type { EdgeKind, CodeLocation, FileEdge, StaticIndexPayload } from "./types";
 
 type Commit = {
   sha: string;
