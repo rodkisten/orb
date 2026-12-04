@@ -93,16 +93,16 @@ jobs:
       contents: read
       actions: read
       pull-requests: read
-      id-token: write
     environment: production
     timeout-minutes: 20
     steps:
       - name: 🔐 Load deployment environment
         if: vars.ORB_INFISICAL_DEPLOY == 'true'
-        uses: rodkisten/github/use-env@9ce25f9d30107a7403e63e7a0263f1de4f872e2c
+        uses: rodkisten/github/use-env@5f9064662946ee4982b770729005461260052e0a
         with:
-          method: oidc
-          identity-id: ${{ vars.ORB_INFISICAL_IDENTITY_ID }}
+          method: universal
+          client-id: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
           domain: https://secrets-kvm.migos.club
           project-id: ${{ vars.ORB_INFISICAL_PROJECT_ID }}
           environment: prod
@@ -156,16 +156,16 @@ jobs:
       contents: read
       actions: read
       pull-requests: read
-      id-token: write
     environment: production
     timeout-minutes: 45
     steps:
       - name: 🔐 Load deployment environment
         if: vars.ORB_INFISICAL_DEPLOY == 'true'
-        uses: rodkisten/github/use-env@9ce25f9d30107a7403e63e7a0263f1de4f872e2c
+        uses: rodkisten/github/use-env@5f9064662946ee4982b770729005461260052e0a
         with:
-          method: oidc
-          identity-id: ${{ vars.ORB_INFISICAL_IDENTITY_ID }}
+          method: universal
+          client-id: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
           domain: https://secrets-kvm.migos.club
           project-id: ${{ vars.ORB_INFISICAL_PROJECT_ID }}
           environment: prod
@@ -250,16 +250,16 @@ jobs:
       contents: read
       actions: read
       pull-requests: read
-      id-token: write
     environment: production
     timeout-minutes: 15
     steps:
       - name: 🔐 Load deployment environment
         if: vars.ORB_INFISICAL_DEPLOY == 'true'
-        uses: rodkisten/github/use-env@9ce25f9d30107a7403e63e7a0263f1de4f872e2c
+        uses: rodkisten/github/use-env@5f9064662946ee4982b770729005461260052e0a
         with:
-          method: oidc
-          identity-id: ${{ vars.ORB_INFISICAL_IDENTITY_ID }}
+          method: universal
+          client-id: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
           domain: https://secrets-kvm.migos.club
           project-id: ${{ vars.ORB_INFISICAL_PROJECT_ID }}
           environment: prod
