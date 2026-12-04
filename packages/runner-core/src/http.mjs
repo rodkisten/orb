@@ -62,7 +62,7 @@ export function createRunnerServer({
           const input = JSON.parse(Buffer.concat(chunks).toString("utf8"));
           return reply(200, await fileIndex(input));
         }
-        if (req.method === "POST" && url.pathname === "/jobs") {
+        if (req.method === "POST" && ["/jobs", "/jobs/idempotent"].includes(url.pathname)) {
           let size = 0;
           const chunks = [];
           for await (const chunk of req) {
@@ -74,6 +74,9 @@ export function createRunnerServer({
             chunks.push(chunk);
           }
           const input = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          if (url.pathname === "/jobs/idempotent" &&
+              (typeof input?.idempotencyKey !== "string" || !/^[a-f0-9]{64}$/.test(input.idempotencyKey)))
+            return reply(400, { error: "Idempotency key required" });
           return reply(202, { id: queue.enqueue(input) });
         }
         const match =
@@ -148,6 +151,8 @@ export function createRunnerServer({
         }
         return reply(405, { error: "Method not allowed" });
       } catch (error) {
+        if (error?.code === "IDEMPOTENCY_CONFLICT")
+          return reply(409, { error: "Idempotency key already used" });
         if (error?.code === "RUNNER_DRAINING")
           return reply(503, { error: "Runner is draining" });
         return reply(400, { error: "Invalid or unavailable operation" });

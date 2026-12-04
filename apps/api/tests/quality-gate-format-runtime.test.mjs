@@ -37,9 +37,11 @@ test("format gate schedules exactly once, returns scoped changes, and verifies c
   let state = "running", submissions = 0, payload = JSON.stringify([{path:"src/main.ts",content:"const x = 1;\n"}]);
   globalThis.fetch = async (url, options) => {
     const path = new URL(url).pathname;
-    if (path === "/jobs") {
+    if (path === "/jobs/idempotent") {
       submissions++;
-      assert.deepEqual(JSON.parse(options.body), {repository:repo,sha,task:"format-diff"});
+      const {idempotencyKey, ...requested} = JSON.parse(options.body);
+      assert.match(idempotencyKey, /^[a-f0-9]{64}$/);
+      assert.deepEqual(requested, {repository:repo,sha,task:"format-diff"});
       return new Response(JSON.stringify({id}), {status:202});
     }
     assert.equal(path, "/jobs/" + id);

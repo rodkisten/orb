@@ -47,7 +47,7 @@ export async function readCandidateConfig(api: GitApi, sha: string): Promise<str
 }
 
 async function callRunner(config: RunnerConfig, path: string, body?: {
-  repository: string; sha: string; task: QualityGateTask | "format-diff";
+  repository: string; sha: string; task: QualityGateTask | "format-diff"; idempotencyKey: string;
 }): Promise<unknown> {
   let url: URL;
   try { url = new URL(config.ORB_RUNNER_URL ?? ""); }
@@ -77,6 +77,23 @@ async function callRunner(config: RunnerConfig, path: string, body?: {
   catch { return fail("RUNNER_INVALID_RESPONSE"); }
 }
 
+
+// A separate endpoint fails closed on older Runners instead of silently
+// enqueueing duplicate work. Include the full immutable operation identity.
+async function submitGateJob(
+  runner: RunnerConfig,
+  repository: string,
+  sha: string,
+  task: Job["task"],
+  name: string,
+  operationKey: string,
+  digest: string,
+): Promise<{ id?: string }> {
+  const identity = JSON.stringify(["orb-quality-gate-v1", repository.toLowerCase(), sha, task, name, operationKey, digest]);
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identity));
+  const idempotencyKey = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return await callRunner(runner, "/jobs/idempotent", { repository, sha, task, idempotencyKey }) as { id?: string };
+}
 
 export type FormatGateResult = {
   state: "skipped" | "pending" | "failed" | "passed" | "changes";
@@ -116,9 +133,7 @@ export async function candidateFormatGate(input: {
     "SELECT digest,commit_sha,jobs_json FROM commit_quality_gate WHERE operation_key=?",
   ).bind(key).first<Row>();
   if (!row) {
-    const queued = await callRunner(input.runner, "/jobs", {
-      repository: input.repository, sha: input.sha, task: "format-diff",
-    }) as {id?: string};
+    const queued = await submitGateJob(input.runner, input.repository, input.sha, "format-diff", "format", key, input.digest);
     if (!queued || typeof queued.id !== "string" || !/^[a-f0-9-]{36}$/.test(queued.id))
       fail("RUNNER_INVALID_RESPONSE");
     await db.prepare(
@@ -204,9 +219,7 @@ export async function candidateQualityGate(input: {
   if (!row) {
     const jobs: Job[] = [];
     for (const check of plan.checks) {
-      const response = await callRunner(input.runner, "/jobs", {
-        repository: input.repository, sha: input.sha, task: check.task,
-      }) as { id?: string };
+      const response = await submitGateJob(input.runner, input.repository, input.sha, check.task, check.name, key, digest);
       if (!response || typeof response.id !== "string" ||
         !/^[a-f0-9-]{36}$/.test(response.id)) fail("RUNNER_INVALID_RESPONSE");
       jobs.push({ name: check.name, task: check.task, id: response.id });

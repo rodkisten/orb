@@ -71,7 +71,8 @@ test("invalid candidate config blocks publication", async () => {
 
 test("enqueues once, persists proof, and resumes only the same SHA", async () => {
   const previousFetch = globalThis.fetch;
-  let currentState = "running", queued = 0, reads = 0;
+  let currentState = "running", queued = 0, reads = 0, failWrite = true;
+  const submittedKeys = new Set();
   const row = { current: null };
   const id = "33333333-3333-4333-8333-333333333333";
   const db = {
@@ -81,6 +82,7 @@ test("enqueues once, persists proof, and resumes only the same SHA", async () =>
           return {
             first: async () => row.current,
             run: async () => {
+              if (failWrite) { failWrite = false; throw new Error("D1 write interrupted"); }
               if (sql.startsWith("INSERT") && !row.current)
                 row.current = { digest: args[1], commit_sha: args[2], jobs_json: args[3] };
               return { meta: { changes: 1 } };
@@ -92,9 +94,11 @@ test("enqueues once, persists proof, and resumes only the same SHA", async () =>
   };
   globalThis.fetch = async (url, options) => {
     const path = new URL(url).pathname;
-    if (path === "/jobs" && options.method === "POST") {
+    if (path === "/jobs/idempotent" && options.method === "POST") {
       queued++;
-      const requested = JSON.parse(options.body);
+      const { idempotencyKey, ...requested } = JSON.parse(options.body);
+      assert.match(idempotencyKey, /^[a-f0-9]{64}$/);
+      submittedKeys.add(idempotencyKey);
       assert.deepEqual(requested, { repository: repo, sha, task: "test" });
       return new Response(JSON.stringify({ id }), { status: 202 });
     }
@@ -117,11 +121,13 @@ test("enqueues once, persists proof, and resumes only the same SHA", async () =>
     operationKey: "repo:branch:stable", digest: "digest",
   };
   try {
+    await assert.rejects(candidateQualityGate(input), /D1 write interrupted/);
     assert.equal((await candidateQualityGate(input)).state, "pending");
-    assert.equal(queued, 1);
+    assert.equal(queued, 2);
+    assert.equal(submittedKeys.size, 1);
     assert.equal((await candidateQualityGate({ ...input, pollBudgetMs: 2500 })).state, "passed");
     assert.equal(reads, 3);
-    assert.equal(queued, 1);
+    assert.equal(queued, 2);
     await assert.rejects(
       candidateQualityGate({ ...input, sha: "b".repeat(40) }),
       /ORB_QUALITY_GATE_STALE_PROOF/,
