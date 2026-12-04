@@ -125,6 +125,9 @@ export async function executePreparedImage(input, options) {
       formatterBytes += chunk.length;
       if (formatterBytes <= plan.limits.outputBytes) formatterChunks.push(chunk);
       else truncated = true;
+      // Full file contents belong only in the authenticated result payload,
+      // never in streamed logs or the ordinary stdout diagnostic buffer.
+      return;
     }
     const remaining = plan.limits.outputBytes - bytes;
     if (chunk.length > remaining) truncated = true;

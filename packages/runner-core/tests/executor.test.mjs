@@ -13,6 +13,12 @@ test("format-diff is an allowlisted task bound to a trusted image script", () =>
   assert.ok(containerArguments(format, "sha256:" + "a".repeat(64), "orb-run-abc").includes("--network=none"));
 });
 
+test("formatter payload is not forwarded through the ordinary runner log stream", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../src/executor.mjs", import.meta.url), "utf8");
+  assert.match(source, /formatterChunks\.push\(chunk\);[\s\S]*?return;[\s\S]*?const remaining = plan\.limits\.outputBytes/);
+});
+
 test("local immutable image IDs preserve isolation", () => {
   const id = "sha256:" + "a".repeat(64);
   const args = containerArguments(plan, id, "orb-run-abc");
