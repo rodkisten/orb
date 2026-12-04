@@ -55,7 +55,7 @@ export type QualityGatePlan = {
 
 const presets: Record<z.infer<typeof presetName>, Record<string, z.infer<typeof check>>> = {
   "orb:typescript/pnpm": {
-    typecheck: { task: "typecheck", when: { files: ["**/*.ts", "**/*.tsx", "**/tsconfig*.json", "**/package.json", "pnpm-lock.yaml"] } },
+    typecheck: { task: "typecheck", when: { files: ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/tsconfig*.json", "**/package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"] } },
     test: { task: "test", when: { files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs", "**/*.jsx", "**/*.mts", "**/*.cts", "**/*.cjs", "**/package.json", "**/tsconfig*.json", "pnpm-lock.yaml", "pnpm-workspace.yaml"] } },
   },
   "orb:rust/cargo": {
@@ -64,7 +64,7 @@ const presets: Record<z.infer<typeof presetName>, Record<string, z.infer<typeof 
     test: { task: "rust-test", when: { files: ["**/*.rs", "**/Cargo.toml", "Cargo.lock"] } },
   },
   "orb:typescript/npm": {
-    typecheck: { task: "npm-typecheck", when: { files: ["**/*.ts", "**/*.tsx", "**/tsconfig*.json", "**/package.json", "package-lock.json"] } },
+    typecheck: { task: "npm-typecheck", when: { files: ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.js", "**/*.jsx", "**/*.mjs", "**/*.cjs", "**/tsconfig*.json", "**/package.json", "package-lock.json"] } },
     test: { task: "npm-test", when: { files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs", "**/*.jsx", "**/*.mts", "**/*.cts", "**/*.cjs", "**/package.json", "**/tsconfig*.json", "package-lock.json"] } },
   },
 };

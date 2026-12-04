@@ -14,6 +14,11 @@ test("pnpm preset picks TypeScript checks from root and nested paths", () => {
   }
 });
 
+test("module variants and workspace manifests trigger typecheck", () => {
+  for (const path of ["packages/core/src/index.mts", "apps/web/index.cts", "packages/core/index.mjs", "pnpm-workspace.yaml"]) {
+    assert.ok(planQualityGate("version: 1\nextends: orb:typescript/pnpm\n", [path]).checks.some(check => check.task === "typecheck"), path);
+  }
+});
 test("dependency lockfiles trigger tests in both TypeScript presets", () => {
   for (const [preset, lock] of [["pnpm", "pnpm-lock.yaml"], ["npm", "package-lock.json"]]) {
     const plan = planQualityGate("version: 1\nextends: orb:typescript/" + preset, [lock]);
