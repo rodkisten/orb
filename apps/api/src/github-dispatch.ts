@@ -1,7 +1,11 @@
 import { githubFetch } from "./mcp/github-client";
 import { inspectWorkflow } from "@orb/workflow-core";
 import { workflowSource } from "./workflow-builder";
-import { githubToken, githubAuthMode, githubAppDiagnostics } from "./github-auth";
+import {
+  githubToken,
+  githubAuthMode,
+  githubAppDiagnostics,
+} from "./github-auth";
 import { GatewayError } from "./repository-read";
 
 export type DispatchEnvironment = Parameters<typeof workflowSource>[0] &
@@ -245,20 +249,28 @@ export async function dispatchWorkflow(
             ...Object.values(inputs),
           ])),
           availableInputs,
-          installation: response.status === 403
-            ? await githubAppDiagnostics(env).then(diagnostics => {
-                const configured = diagnostics.installations?.find(item => item.id === diagnostics.configuredInstallationId);
-                return {
-                  lookupStatus: diagnostics.installationsLookupStatus,
-                  configuredInstallationMatches: diagnostics.configuredInstallationMatches,
-                  accountMatchesRepositoryOwner: configured
-                    ? configured.account.toLowerCase() === params.owner.toLowerCase()
-                    : undefined,
-                  actionsPermission: configured?.actionsPermission,
-                  suspended: configured?.suspended,
-                };
-              }).catch(() => ({ unavailable: true }))
-            : undefined,
+          installation:
+            response.status === 403
+              ? await githubAppDiagnostics(env)
+                  .then((diagnostics) => {
+                    const configured = diagnostics.installations?.find(
+                      (item) =>
+                        item.id === diagnostics.configuredInstallationId,
+                    );
+                    return {
+                      lookupStatus: diagnostics.installationsLookupStatus,
+                      configuredInstallationMatches:
+                        diagnostics.configuredInstallationMatches,
+                      accountMatchesRepositoryOwner: configured
+                        ? configured.account.toLowerCase() ===
+                          params.owner.toLowerCase()
+                        : undefined,
+                      actionsPermission: configured?.actionsPermission,
+                      suspended: configured?.suspended,
+                    };
+                  })
+                  .catch(() => ({ unavailable: true }))
+              : undefined,
         };
       }
       stage = "decode";

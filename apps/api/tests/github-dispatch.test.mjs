@@ -120,7 +120,8 @@ test("dispatch input diagnostics preserve empty schema and payload limit", () =>
 });
 
 test("installation Actions permission only exposes recognized permission levels", async () => {
-  const { actionsPermission } = await import("../../../core/auth/github-auth.ts");
+  const { actionsPermission } =
+    await import("../../../core/auth/github-auth.ts");
   assert.equal(actionsPermission("write"), "write");
   assert.equal(actionsPermission("read"), "read");
   assert.equal(actionsPermission("secret-value"), null);
