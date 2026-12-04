@@ -38,6 +38,6 @@ test("reprepare rejects stale or concurrently changed journal records", async ()
   };
   await assert.rejects(
     new CommitJournal(db).reprepare("key", "digest", "before", "after"),
-    /Journal reprepare failed/,
+    /ORB_QUALITY_GATE_REPREPARE_LIMIT_OR_CONFLICT/,
   );
 });
