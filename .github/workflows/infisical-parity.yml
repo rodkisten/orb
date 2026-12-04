@@ -9,6 +9,34 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
+      - name: 🔎 Diagnose authentication
+        shell: bash
+        env:
+          CLIENT_ID: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
+          EXTRA_HEADERS: ${{ secrets.ORB_INFISICAL_EXTRA_HEADERS }}
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          headers=()
+          while IFS= read -r line; do
+            [[ -z "$line" ]] || headers+=(-H "$line")
+          done <<< "$EXTRA_HEADERS"
+          status=$(jq -n '{clientId:env.CLIENT_ID,clientSecret:env.CLIENT_SECRET}' | curl -sS --max-time 20 -D "$tmp/headers" -o "$tmp/body" -w '%{http_code}' "${headers[@]}" -H 'Content-Type: application/json' --data-binary @- https://secrets-kvm.migos.club/api/v1/auth/universal-auth/login)
+          echo "Universal Auth HTTP status: $status"
+          if jq -e 'type == "object"' "$tmp/body" >/dev/null 2>&1; then
+            echo "Response format: JSON object"
+            if jq -e '.accessToken | type == "string"' "$tmp/body" >/dev/null 2>&1; then
+              echo "Universal Auth token received"
+            fi
+          else
+            echo "Response format: non-JSON"
+          fi
+          if grep -qi '^cf-access-' "$tmp/headers"; then
+            echo "Cloudflare Access response header detected"
+          fi
+          [[ "$status" == 200 ]]
       - name: 🔐 Load Infisical
         uses: rodkisten/github/use-env@5f9064662946ee4982b770729005461260052e0a
         with:
