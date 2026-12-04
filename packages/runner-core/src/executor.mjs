@@ -87,6 +87,8 @@ export async function executePreparedImage(input, options) {
     stdio: ["ignore", "pipe", "pipe"],
   });
   const chunks = [];
+  const formatterChunks = [];
+  let formatterBytes = 0;
   let bytes = 0;
   let truncated = false;
   let stopReason;
@@ -119,6 +121,11 @@ export async function executePreparedImage(input, options) {
     void remove().finally(() => child.kill("SIGKILL"));
   };
   const capture = (stream, chunk) => {
+    if (plan.task === "format-diff" && stream === "stdout") {
+      formatterBytes += chunk.length;
+      if (formatterBytes <= plan.limits.outputBytes) formatterChunks.push(chunk);
+      else truncated = true;
+    }
     const remaining = plan.limits.outputBytes - bytes;
     if (chunk.length > remaining) truncated = true;
     if (remaining > 0) {
@@ -149,10 +156,11 @@ export async function executePreparedImage(input, options) {
     const cleanupConfirmed =
       stopReason || result.error || result.code === 125 ? await remove() : true;
     return {
-      status: stopReason ?? (result.code === 0 ? "succeeded" : "failed"),
+      status: stopReason ?? (result.code === 0 && !truncated ? "succeeded" : "failed"),
       exitCode: result.code,
       output: Buffer.concat(chunks).toString("utf8"),
       truncated,
+      ...(plan.task === "format-diff" && !truncated ? { formatPayload: Buffer.concat(formatterChunks).toString("utf8") } : {}),
       cleanupConfirmed,
     };
   } finally {

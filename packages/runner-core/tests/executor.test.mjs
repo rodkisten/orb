@@ -7,6 +7,12 @@ const plan = createExecutionPlan(
   { repository: "rodkisten/orb", sha: "a".repeat(40), task: "test" },
   ["rodkisten/orb"],
 );
+test("format-diff is an allowlisted task bound to a trusted image script", () => {
+  const format = createExecutionPlan({ repository: "rodkisten/orb", sha: "a".repeat(40), task: "format-diff" }, ["rodkisten/orb"]);
+  assert.deepEqual(format.argv, ["node", "/opt/orb-tools/format-diff.mjs"]);
+  assert.ok(containerArguments(format, "sha256:" + "a".repeat(64), "orb-run-abc").includes("--network=none"));
+});
+
 test("local immutable image IDs preserve isolation", () => {
   const id = "sha256:" + "a".repeat(64);
   const args = containerArguments(plan, id, "orb-run-abc");
