@@ -14,6 +14,6 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tool-registry.test.mjs telemetry/pulse.test.mjs"
+    "test": "node --experimental-strip-types --test tool-registry.test.mjs telemetry/pulse.test.mjs transport/service-http.test.mjs"
   }
 }
