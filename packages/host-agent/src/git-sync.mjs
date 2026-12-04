@@ -2,9 +2,21 @@ async function preserveOnCollision(run, argv) {
   try {
     await run(argv, true);
   } catch (error) {
-    if (!/untracked working tree files|untracked working tree file/i.test(String(error))) throw error;
+    if (
+      !/untracked working tree files|untracked working tree file/i.test(
+        String(error),
+      )
+    )
+      throw error;
     // Keep the stash locally; applying it here could contaminate synced builds.
-    await run(["git", "stash", "push", "--include-untracked", "--message", "orb-host: untracked collision before sync"]);
+    await run([
+      "git",
+      "stash",
+      "push",
+      "--include-untracked",
+      "--message",
+      "orb-host: untracked collision before sync",
+    ]);
     await run(argv, true);
   }
 }
@@ -38,9 +50,20 @@ export async function syncProjectCheckout(project, run, now = Date.now()) {
 
   await run(["git", "fetch", "--prune", "origin", project.branch]);
   if (dirty) {
-    await run(["git", "stash", "push", "--message", "orb-host: tracked changes before sync"]);
+    await run([
+      "git",
+      "stash",
+      "push",
+      "--message",
+      "orb-host: tracked changes before sync",
+    ]);
   }
-  await preserveOnCollision(run, ["git", "switch", "--no-overwrite-ignore", project.branch]);
+  await preserveOnCollision(run, [
+    "git",
+    "switch",
+    "--no-overwrite-ignore",
+    project.branch,
+  ]);
 
   const localSha = await run(["git", "rev-parse", "HEAD"], true);
   const remoteRef = "origin/" + project.branch;
