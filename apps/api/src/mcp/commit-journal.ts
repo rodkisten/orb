@@ -30,11 +30,11 @@ export class CommitJournal {
   ) {
     const result = await this.db
       .prepare(
-        "UPDATE commit_operations SET commit_sha=?,state='prepared',updated_at=? WHERE operation_key=? AND digest=? AND state='prepared' AND commit_sha=?",
+        "UPDATE commit_operations SET commit_sha=?,state='prepared',updated_at=?,reprepare_count=reprepare_count+1 WHERE operation_key=? AND digest=? AND state='prepared' AND commit_sha=? AND reprepare_count<3",
       )
       .bind(nextSha, Date.now(), key, digest, priorSha)
       .run();
-    if (result.meta.changes !== 1) throw new Error("Journal reprepare failed");
+    if (result.meta.changes !== 1) throw new Error("ORB_QUALITY_GATE_REPREPARE_LIMIT_OR_CONFLICT");
   }
   async record(
     key: string,
