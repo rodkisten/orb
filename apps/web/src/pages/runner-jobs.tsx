@@ -168,7 +168,14 @@ export function RunnerJobs({ id }: { id: string }) {
             className="h-[55vh] overflow-auto rounded-lg border border-border bg-card p-3 font-mono text-xs whitespace-pre-wrap break-all text-card-foreground"
           >
             {visible.map((e) => (
-              <div key={e.seq} className={e.type === "command.started" || e.type === "command.finished" ? "my-2 border-y border-border bg-muted px-2 py-2 font-semibold" : "border-b border-border/40 py-1"}>
+              <div
+                key={e.seq}
+                className={
+                  e.type === "command.started" || e.type === "command.finished"
+                    ? "my-2 border-y border-border bg-muted px-2 py-2 font-semibold"
+                    : "border-b border-border/40 py-1"
+                }
+              >
                 {e.jobId && (
                   <a
                     href={"/jobs/" + e.jobId}
@@ -187,7 +194,11 @@ export function RunnerJobs({ id }: { id: string }) {
                       : undefined
                   }
                 >
-                  {e.commandId && <span className="mr-2 text-muted-foreground">[{e.commandId.slice(0, 8)}]</span>}
+                  {e.commandId && (
+                    <span className="mr-2 text-muted-foreground">
+                      [{e.commandId.slice(0, 8)}]
+                    </span>
+                  )}
                   {label(e)}
                 </span>
               </div>

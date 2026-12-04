@@ -90,9 +90,14 @@ export async function executePreparedImage(input, options) {
   } catch {}
   const commandId = randomUUID();
   const started = performance.now();
-  const emit = (type, detail = {}) => options.onCommand?.({
-    type, commandId, argv: plan.argv, cwd: "/scratch", ...detail,
-  });
+  const emit = (type, detail = {}) =>
+    options.onCommand?.({
+      type,
+      commandId,
+      argv: plan.argv,
+      cwd: "/scratch",
+      ...detail,
+    });
   emit("command.started");
   const child = spawn("/usr/bin/docker", args, {
     env,
@@ -161,7 +166,12 @@ export async function executePreparedImage(input, options) {
     const cleanupConfirmed =
       stopReason || result.error || result.code === 125 ? await remove() : true;
     const status = stopReason ?? (result.code === 0 ? "succeeded" : "failed");
-    emit("command.finished", { status, exitCode: result.code, durationMs: Math.round(performance.now() - started), truncated });
+    emit("command.finished", {
+      status,
+      exitCode: result.code,
+      durationMs: Math.round(performance.now() - started),
+      truncated,
+    });
     return {
       status,
       exitCode: result.code,

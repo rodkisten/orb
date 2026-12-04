@@ -20,13 +20,20 @@ export function openLogs(filename) {
   } catch (error) {
     if (!String(error.message).includes("duplicate column name")) throw error;
   }
-  const metadata = (row) => row.command_event ? JSON.parse(row.command_event) : {};
+  const metadata = (row) =>
+    row.command_event ? JSON.parse(row.command_event) : {};
   const insert = db.prepare(
     "INSERT INTO log_chunks(job_id,stream,data,created_at,command_event) VALUES(?,?,?,?,?)",
   );
   return {
     command(jobId, event) {
-      insert.run(jobId, "stderr", Buffer.alloc(0), Date.now(), JSON.stringify(event));
+      insert.run(
+        jobId,
+        "stderr",
+        Buffer.alloc(0),
+        Date.now(),
+        JSON.stringify(event),
+      );
     },
     append(jobId, stream, chunk, event) {
       if (!["stdout", "stderr"].includes(stream) || !Buffer.isBuffer(chunk))

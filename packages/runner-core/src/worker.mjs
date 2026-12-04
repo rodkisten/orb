@@ -75,7 +75,8 @@ export function createWorker({
                 return image;
               },
               signal: controller.signal,
-              onOutput: (stream, chunk, event) => logs?.append(job.id, stream, chunk, event),
+              onOutput: (stream, chunk, event) =>
+                logs?.append(job.id, stream, chunk, event),
               onCommand: (event) => logs?.command?.(job.id, event),
             },
           );
