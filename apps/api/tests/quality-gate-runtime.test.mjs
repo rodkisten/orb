@@ -71,7 +71,7 @@ test("invalid candidate config blocks publication", async () => {
 
 test("enqueues once, persists proof, and resumes only the same SHA", async () => {
   const previousFetch = globalThis.fetch;
-  let currentState = "running", queued = 0;
+  let currentState = "running", queued = 0, reads = 0;
   const row = { current: null };
   const id = "33333333-3333-4333-8333-333333333333";
   const db = {
@@ -99,6 +99,8 @@ test("enqueues once, persists proof, and resumes only the same SHA", async () =>
       return new Response(JSON.stringify({ id }), { status: 202 });
     }
     assert.equal(path, "/jobs/" + id);
+    reads++;
+    if (reads === 3) currentState = "succeeded";
     return new Response(JSON.stringify({
       id, repository: repo, sha, task: "test", state: currentState,
       result: currentState === "succeeded" ? { status: "succeeded", exitCode: 0, cleanupConfirmed: true } : null,
@@ -117,8 +119,8 @@ test("enqueues once, persists proof, and resumes only the same SHA", async () =>
   try {
     assert.equal((await candidateQualityGate(input)).state, "pending");
     assert.equal(queued, 1);
-    currentState = "succeeded";
-    assert.equal((await candidateQualityGate(input)).state, "passed");
+    assert.equal((await candidateQualityGate({ ...input, pollBudgetMs: 2500 })).state, "passed");
+    assert.equal(reads, 3);
     assert.equal(queued, 1);
     await assert.rejects(
       candidateQualityGate({ ...input, sha: "b".repeat(40) }),

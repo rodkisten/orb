@@ -314,6 +314,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
                   repository: repo,
                   sha: existing.commit_sha,
                   parentSha: head.object.sha,
+                  pollBudgetMs: 5000,
                   changedPaths: allPaths,
                 });
                 if (gate.state === "pending" || gate.state === "failed")
@@ -630,6 +631,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
             repository: repo,
             sha: commit.sha,
             parentSha: publicationBase,
+            pollBudgetMs: 5000,
             changedPaths: allPaths,
           });
           const gatedCandidate = gate.state === "passed";

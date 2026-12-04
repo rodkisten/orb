@@ -106,6 +106,7 @@ export async function candidateQualityGate(input: {
   sha: string;
   changedPaths: string[];
   parentSha?: string;
+  pollBudgetMs?: number;
 }): Promise<GateResult> {
   const source = await readCandidateConfig(input.api, input.sha);
   if (input.parentSha && input.changedPaths.includes(".orb.yml")) {
@@ -149,11 +150,20 @@ export async function candidateQualityGate(input: {
     !job || job.name !== plan.checks[i]?.name || job.task !== plan.checks[i]?.task ||
     typeof job.id !== "string" || !/^[a-f0-9-]{36}$/.test(job.id)))
     fail("PROOF_MISMATCH");
-  const statuses: Status[] = [];
-  for (const job of jobs)
-    statuses.push(await callRunner(input.runner, "/jobs/" + job.id) as Status);
+  const readStatuses = async () => Promise.all(jobs.map(async (job) =>
+    await callRunner(input.runner, "/jobs/" + job.id) as Status));
+  let statuses = await readStatuses();
+  let state = verifyGateProof(jobs, statuses, input.repository, input.sha);
+  // Bounded polling avoids holding a Worker request for a full image build.
+  // Longer jobs remain durable and can be resumed with the same operation ID.
+  const deadline = Date.now() + (input.pollBudgetMs ?? 0);
+  while (state === "pending" && Date.now() + 1000 < deadline) {
+    await new Promise<void>((resolve) => setTimeout(resolve, 1000));
+    statuses = await readStatuses();
+    state = verifyGateProof(jobs, statuses, input.repository, input.sha);
+  }
   return {
-    state: verifyGateProof(jobs, statuses, input.repository, input.sha),
+    state,
     skipped: plan.skipped,
     checks: jobs.map((job, i) => ({
       name: job.name, task: job.task, id: job.id, state: statuses[i]?.state,
