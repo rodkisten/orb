@@ -63,9 +63,10 @@ export function preparationDockerfile(plan) {
     "# syntax=docker/dockerfile:1",
     "FROM " + plan.baseImage,
     "USER root",
-    "RUN mkdir -p /workspace /opt/cargo /opt/pnpm-cache && chown 10001:10001 /workspace /opt/cargo /opt/pnpm-cache",
+    "RUN mkdir -p /workspace /opt/cargo /opt/pnpm-cache /opt/orb-tools && chown 10001:10001 /workspace /opt/cargo /opt/pnpm-cache /opt/orb-tools",
     "WORKDIR /workspace",
     "COPY --chown=10001:10001 . .",
+    "COPY --chown=10001:10001 .orb-trusted-format/format-diff.mjs /opt/orb-tools/format-diff.mjs",
     ...(plan.profile === "typescript"
       ? [
           "RUN npm install --global pnpm@" + plan.packageManagerVersion,

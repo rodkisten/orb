@@ -30,6 +30,7 @@ test("dependency cache is stable across commits but changes with lockfile", () =
     preparationDockerfile(plan()),
     /--frozen-lockfile --ignore-scripts/,
   );
+  assert.match(preparationDockerfile(plan()), /\.orb-trusted-format\/format-diff\.mjs \/opt\/orb-tools\/format-diff\.mjs/);
   assert.throws(() =>
     createPreparationPlan(
       { repository, sha },

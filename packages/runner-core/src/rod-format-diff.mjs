@@ -1,0 +1,117 @@
+// Scoped formatting algorithm adapted from rodkisten/github/src/format/scoped.ts
+// Revision: 2921ce0cda2cc3577153799cc4895fdb3c2c3b04
+// Installed by the trusted Runner, never loaded from candidate repository files.
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync, lstatSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { join, extname } from "node:path";
+import { tmpdir } from "node:os";
+
+function git(args) {
+  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+}
+function hunks(diff) {
+  return [...diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)]
+    .map((m) => ({
+      oldStart: Number(m[1]), oldCount: Number(m[2] ?? 1),
+      newStart: Number(m[3]), newCount: Number(m[4] ?? 1),
+    }));
+}
+function changedLineRanges(path) {
+  return hunks(git(["diff", "--no-ext-diff", "--no-color", "--unified=0", "HEAD^...HEAD", "--", path]))
+    .filter((h) => h.newCount > 0)
+    .map((h) => [h.newStart, h.newStart + h.newCount - 1]);
+}
+function formatterHunks(before, after) {
+  if (before === after) return [];
+  const dir = mkdtempSync(join(tmpdir(), "orb-format-"));
+  try {
+    const a = join(dir, "before"), b = join(dir, "after");
+    writeFileSync(a, before);
+    writeFileSync(b, after);
+    let diff;
+    try {
+      diff = git(["diff", "--no-index", "--no-ext-diff", "--no-color", "--unified=0", "--", a, b]);
+    } catch (error) {
+      if (error.status !== 1) throw error;
+      diff = String(error.stdout ?? "");
+    }
+    const result = hunks(diff);
+    if (!result.length) throw new Error("Cannot safely map formatter changes");
+    return result;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+export function selectAllowedFormatting(before, after, ranges) {
+  if (before === after) return {content: before, applied: 0, ignored: 0};
+  const originalLines = before.split("\n"), formattedLines = after.split("\n");
+  const all = formatterHunks(before, after).flatMap((h) => {
+    if (h.oldCount !== h.newCount || h.oldCount < 2) return [h];
+    return Array.from({ length: h.oldCount }, (_, index) => ({
+      oldStart: h.oldStart + index, oldCount: 1,
+      newStart: h.newStart + index, newCount: 1,
+    })).filter((part) => originalLines[part.oldStart - 1] !== formattedLines[part.newStart - 1]);
+  });
+  const accepted = all.filter((h) => ranges.some(([start, end]) =>
+    h.oldCount === 0
+      ? (h.oldStart >= start && h.oldStart <= end) ||
+        (h.oldStart + 1 >= start && h.oldStart + 1 <= end)
+      : h.oldStart >= start && h.oldStart + h.oldCount - 1 <= end));
+  const ignored = all.length - accepted.length;
+  if (!accepted.length) return {content: before, applied: 0, ignored};
+  if (!ignored) return {content: after, applied: accepted.length, ignored: 0};
+  for (const h of accepted.reverse())
+    originalLines.splice(h.oldCount === 0 ? h.oldStart : h.oldStart - 1, h.oldCount,
+      ...formattedLines.slice(h.newStart - 1, h.newStart - 1 + h.newCount));
+  return { content: originalLines.join("\n"), applied: accepted.length, ignored };
+}
+const extensions = new Set([
+  ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts",
+  ".json", ".jsonc", ".yaml", ".yml", ".css", ".scss", ".less",
+  ".html", ".vue", ".md", ".mdx", ".graphql", ".gql", ".svelte", ".astro",
+]);
+function main() {
+  git(["rev-parse", "--verify", "HEAD^"]);
+  const raw = execFileSync("git", ["diff", "--name-only", "--diff-filter=ACMR", "-z", "HEAD^...HEAD"],
+    {maxBuffer: 16 * 1024 * 1024});
+  const names = [...new Set(raw.toString("utf8").split("\0").filter(Boolean))].sort();
+  if (names.length > 50) throw new Error("Too many changed files for formatter");
+  const selected = names.filter((name) =>
+    extensions.has(extname(name).toLowerCase()) &&
+    !name.startsWith("/") && !name.includes("\\") &&
+    name.split("/").every((part) => part && part !== "." && part !== ".." && part !== ".git") &&
+    existsSync(name) && lstatSync(name).isFile());
+  if (!selected.length) {
+    process.stdout.write("[]");
+    return;
+  }
+  const prettier = "node_modules/.bin/prettier";
+  if (!existsSync(prettier)) throw new Error("Prettier unavailable for changed source files");
+  const changes = [];
+  for (const name of selected) {
+    const before = readFileSync(name, "utf8");
+    if (Buffer.byteLength(before, "utf8") > 262144 || before.includes("\0"))
+      throw new Error("Formatter source invalid or too large");
+    const ranges = changedLineRanges(name);
+    if (!ranges.length) continue;
+    execFileSync(prettier, ["--write", "--ignore-unknown", "--", name], {
+      maxBuffer: 1024 * 1024, timeout: 90000, env: {...process.env, npm_config_offline: "true"},
+    });
+    const formatted = readFileSync(name, "utf8");
+    const allowed = selectAllowedFormatting(before, formatted, ranges);
+    if (allowed.content !== formatted) writeFileSync(name, allowed.content, "utf8");
+    if (allowed.content !== before) {
+      if (Buffer.byteLength(allowed.content, "utf8") > 262144)
+        throw new Error("Formatted file too large");
+      changes.push({path: name, content: allowed.content});
+    }
+  }
+  const output = JSON.stringify(changes);
+  if (Buffer.byteLength(output, "utf8") > 1048576)
+    throw new Error("Formatter payload too large");
+  process.stdout.write(output);
+}
+try { main(); } catch (error) {
+  console.error("[orb-format-diff] " + (error instanceof Error ? error.message : "Formatter failed"));
+  process.exitCode = 1;
+}

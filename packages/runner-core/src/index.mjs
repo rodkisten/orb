@@ -5,6 +5,7 @@ const tasks = Object.freeze({
   "git-head": ["git", "rev-parse", "HEAD"],
   "git-log": ["git", "log", "-1", "--oneline", "--decorate=short"],
   "git-diff": ["git", "diff", "--stat"],
+  "format-diff": ["node", "/opt/orb-tools/format-diff.mjs"],
   "rust-check": ["cargo", "check", "--locked", "--offline"],
   "rust-test": ["cargo", "test", "--locked", "--offline"],
   "rust-build": ["cargo", "build", "--locked", "--offline"],
