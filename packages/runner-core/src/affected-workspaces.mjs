@@ -15,7 +15,7 @@ export function planAffectedWorkspaces(workspaces, changedPaths) {
   const affected = new Set();
   for (const path of changedPaths) {
     const owner = ordered.find(w => path.startsWith(w.path + "/"));
-    if (!owner || /(?:^|\/)(?:pnpm-lock\.yaml|package-lock\.json|pnpm-workspace\.yaml|tsconfig[^/]*\.json)$/.test(path)) {
+    if (!owner || /(?:^|\/)(?:package\.json|pnpm-lock\.yaml|package-lock\.json|pnpm-workspace\.yaml|tsconfig[^/]*\.json)$/.test(path)) {
       return {scope: "global", reason: "shared-or-unmapped-change"};
     }
     affected.add(owner.name);
