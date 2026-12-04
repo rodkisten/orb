@@ -54,6 +54,28 @@ try {
   await client.connect(transport);
   const { tools } = await client.listTools();
   const names = new Set(tools.map((tool) => tool.name));
+  const base = new URL(process.env.ORB_MCP_URL ?? "https://api.orb.migos.club/mcp");
+  const docsHeaders = {
+    Authorization: "Bearer " + process.env.ORB_DISPATCH_TOKEN,
+    "CF-Access-Client-Id": process.env.CF_ACCESS_CLIENT_ID,
+    "CF-Access-Client-Secret": process.env.CF_ACCESS_CLIENT_SECRET,
+  };
+  const [docs, schema] = await Promise.all(
+    ["/mcp/docs", "/mcp/openapi.json"].map((path) =>
+      fetch(new URL(path, base), { headers: docsHeaders, redirect: "error" }),
+    ),
+  );
+  if (!docs.ok || !(await docs.text()).includes("Scalar.createApiReference")) {
+    throw new Error("Scalar reference unavailable: " + docs.status);
+  }
+  if (!schema.ok) throw new Error("MCP OpenAPI unavailable: " + schema.status);
+  const spec = await schema.json();
+  const variants = spec.paths["/mcp"].post.requestBody.content["application/json"].schema.oneOf;
+  const documented = new Set(variants.map((variant) => variant.properties.params.properties.name.const));
+  if (documented.size !== names.size || [...names].some((name) => !documented.has(name))) {
+    throw new Error("MCP OpenAPI catalog does not match registered tools");
+  }
+  console.log("Scalar catalog verified:", documented.size, "tools");
   const missing = requiredTools.filter((name) => !names.has(name));
   if (missing.length) {
     throw new Error("Missing MCP tools: " + missing.join(", "));
