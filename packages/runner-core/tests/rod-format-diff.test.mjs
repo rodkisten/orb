@@ -60,6 +60,21 @@ test("formatter fails closed when there is no immutable candidate parent", async
     await rm(cwd, {recursive:true,force:true});
   }
 });
+test("generated lockfiles are never formatted automatically", async () => {
+  const {cwd} = await fixture();
+  try {
+    await writeFile(join(cwd, "package-lock.json"), '{"lockfileVersion":3}');
+    git(cwd, "add", "package-lock.json");
+    git(cwd, "commit", "-qm", "change dependency lock");
+    const run = spawnSync(process.execPath, [script.pathname], {cwd,encoding:"utf8"});
+    assert.equal(run.status,0,run.stderr);
+    assert.deepEqual(JSON.parse(run.stdout),[]);
+    assert.equal(await readFile(join(cwd,"package-lock.json"),"utf8"),'{"lockfileVersion":3}');
+  } finally {
+    await rm(cwd,{recursive:true,force:true});
+  }
+});
+
 test("trusted formatter staging cannot be replaced by repository files", async () => {
   const root = await mkdtemp(join(tmpdir(), "orb-trusted-format-"));
   try {

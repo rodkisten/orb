@@ -76,7 +76,9 @@ function main() {
     {maxBuffer: 16 * 1024 * 1024});
   const names = [...new Set(raw.toString("utf8").split("\0").filter(Boolean))].sort();
   if (names.length > 50) throw new Error("Too many changed files for formatter");
+  const generatedLocks = new Set(["pnpm-lock.yaml", "package-lock.json", "yarn.lock", "Cargo.lock", "bun.lock", "bun.lockb"]);
   const selected = names.filter((name) =>
+    !generatedLocks.has(name.split("/").at(-1)) && name !== ".orb.yml" &&
     extensions.has(extname(name).toLowerCase()) &&
     !name.startsWith("/") && !name.includes("\\") &&
     name.split("/").every((part) => part && part !== "." && part !== ".." && part !== ".git") &&

@@ -47,7 +47,7 @@ Existing `.orb.yml` content cannot be changed or removed through the batch tool.
 
 - Apply `apps/api/migrations/0006_commit_quality_gate.sql` before enabling any repository with `.orb.yml`.
 - Verify the Runner can fetch **unpublished Git commit objects** by SHA; a missing candidate object must fail closed, never silently pass.
-- Diff-only formatting now runs as a separate isolated pre-check on supported file changes. It uses the pinned Rod scoped-formatting algorithm, stages its trusted script during Runner image preparation, and returns a bounded JSON payload. Orb creates a second unpublished candidate from approved fixes, then starts typecheck and unit tests against the new SHA. This still needs real Runner smoke testing and deployment before production activation.
+- Diff-only formatting now runs as a separate isolated pre-check on supported file changes. Generated dependency lockfiles and the root `.orb.yml` policy are excluded from autofix, but still trigger configured quality checks. It uses the pinned Rod scoped-formatting algorithm, stages its trusted script during Runner image preparation, and returns a bounded JSON payload. Orb creates a second unpublished candidate from approved fixes, then starts typecheck and unit tests against the new SHA. This still needs real Runner smoke testing and deployment before production activation.
 
 ### Resume example
 
