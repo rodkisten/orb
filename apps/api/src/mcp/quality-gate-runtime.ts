@@ -11,11 +11,11 @@ type Job = { name: string; task: QualityGateTask; id: string };
 type Row = { digest: string; commit_sha: string; jobs_json: string };
 type Status = {
   id?: string; repository?: string; sha?: string; task?: string; state?: string;
-  result?: { status?: string; exitCode?: number };
+  result?: { status?: string; exitCode?: number; cleanupConfirmed?: boolean; reason?: string };
 };
 export type GateResult = {
   state: "unconfigured" | "skipped" | "pending" | "passed" | "failed";
-  checks: Array<{ name: string; task: QualityGateTask; id?: string; state?: string }>;
+  checks: Array<{ name: string; task: QualityGateTask; id?: string; state?: string; exitCode?: number; cleanupConfirmed?: boolean }>;
   skipped: string[];
 };
 
@@ -86,7 +86,7 @@ export function verifyGateProof(jobs: readonly Job[], results: readonly Status[]
       actual.sha !== sha || actual.task !== expected.task) fail("PROOF_MISMATCH");
     if (actual.state === "queued" || actual.state === "running") pending = true;
     else if (actual.state === "succeeded" && actual.result?.status === "succeeded" &&
-      actual.result.exitCode === 0) { /* Verified. */ }
+      actual.result.exitCode === 0 && actual.result.cleanupConfirmed === true) { /* Verified. */ }
     else failed = true;
   }
   return failed ? "failed" : pending ? "pending" : "passed";
@@ -157,6 +157,8 @@ export async function candidateQualityGate(input: {
     skipped: plan.skipped,
     checks: jobs.map((job, i) => ({
       name: job.name, task: job.task, id: job.id, state: statuses[i]?.state,
+      exitCode: statuses[i]?.result?.exitCode,
+      cleanupConfirmed: statuses[i]?.result?.cleanupConfirmed,
     })),
   };
 }

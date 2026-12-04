@@ -7,13 +7,15 @@ const id = "11111111-1111-4111-8111-111111111111";
 const jobs = [{ name: "test", task: "test", id }];
 const proof = (overrides = {}) => ({
   id, repository: repo, sha, task: "test", state: "succeeded",
-  result: { status: "succeeded", exitCode: 0 }, ...overrides,
+  result: { status: "succeeded", exitCode: 0, cleanupConfirmed: true }, ...overrides,
 });
 
 test("verify running, failed, successful, and failed-result states", () => {
   assert.equal(verifyGateProof(jobs, [proof()], repo, sha), "passed");
   assert.equal(verifyGateProof(jobs, [proof({ state: "running", result: null })], repo, sha), "pending");
   assert.equal(verifyGateProof(jobs, [proof({ state: "failed" })], repo, sha), "failed");
+  assert.equal(verifyGateProof(jobs, [proof({ result: { status: "succeeded", exitCode: 0 } })], repo, sha), "failed");
+  assert.equal(verifyGateProof(jobs, [proof({ result: { status: "succeeded", exitCode: 0, cleanupConfirmed: false } })], repo, sha), "failed");
   assert.equal(verifyGateProof(jobs, [proof({ result: { status: "failed", exitCode: 1 } })], repo, sha), "failed");
 });
 
@@ -99,7 +101,7 @@ test("enqueues once, persists proof, and resumes only the same SHA", async () =>
     assert.equal(path, "/jobs/" + id);
     return new Response(JSON.stringify({
       id, repository: repo, sha, task: "test", state: currentState,
-      result: currentState === "succeeded" ? { status: "succeeded", exitCode: 0 } : null,
+      result: currentState === "succeeded" ? { status: "succeeded", exitCode: 0, cleanupConfirmed: true } : null,
     }), { status: 200 });
   };
   const config = [
