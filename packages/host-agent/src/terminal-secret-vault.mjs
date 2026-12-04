@@ -18,7 +18,7 @@ export function terminalVault({ projectId, clientId, clientSecret, fetcher = fet
         headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
-      if (response.status !== expected) {
+      if (!(Array.isArray(expected) ? expected : [expected]).includes(response.status)) {
         await response.body?.cancel();
         throw new Error("Unexpected status");
       }
@@ -31,6 +31,18 @@ export function terminalVault({ projectId, clientId, clientSecret, fetcher = fet
       workspaceId: projectId, environment: "prod", secretPath: path,
       include_imports: "false", recursive: "false", expandSecretReferences: "false",
     });
+  }
+  async function create(name, value) {
+    if (!verified) throw new Error("Scope not verified");
+    const result = await request(listPath(scope), "GET");
+    if (!Array.isArray(result?.secrets) || result.secrets.some(entry => entry.secretKey === name))
+      throw new Error("Existing secret or invalid inventory");
+    await request("/api/v3/secrets/raw/" + name, "POST", {
+      workspaceId: projectId, environment: "prod", secretPath: scope, type: "shared", secretValue: value,
+    }, [200, 201]);
+    const after = await request(listPath(scope), "GET");
+    const matches = after?.secrets?.filter(entry => entry.secretKey === name);
+    if (matches?.length !== 1 || matches[0].secretValue !== value) throw new Error("Write verification failed");
   }
   return {
     async verifyScope() {
@@ -70,8 +82,15 @@ export function terminalVault({ projectId, clientId, clientSecret, fetcher = fet
       }
       return output;
     },
-    // Fail closed until the single-secret create-only API is verified.
-    async createFixed() { throw new Error("Vault writes not enabled"); },
-    async createTokenPair() { throw new Error("Vault writes not enabled"); },
+    async createFixed(name, value) {
+      if (name !== "MANAGE_TERMINAL_GATEWAY_SECRET" || typeof value !== "string" || !/^[a-f0-9]{64}$/i.test(value))
+        throw new Error("Invalid HMAC");
+      await create(name, value);
+    },
+    async createTokenPair(values) {
+      if (!values || Object.keys(values).length !== 2 || typeof values[idKey] !== "string" || !values[idKey] || typeof values[secretKey] !== "string" || !values[secretKey])
+        throw new Error("Invalid pair");
+      await create(pairKey, JSON.stringify({ clientId: values[idKey], clientSecret: values[secretKey] }));
+    },
   };
 }
