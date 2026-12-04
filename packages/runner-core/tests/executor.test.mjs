@@ -73,6 +73,9 @@ test("requires pinned image, isolation flags, and a writable pnpm task-state roo
   assert.match(shell, /\.pnpm-task-run-state-v1/);
   assert.match(shell, /git rev-parse --verify HEAD/);
   assert.match(shell, /git_workspace_ready/);
+  assert.ok(shell.includes('export PATH="/scratch/node_modules/.bin:/workspace/node_modules/.bin:$PATH"')); 
+  const check = createExecutionPlan({ repository: "rodkisten/orb", sha: "a".repeat(40), task: "typecheck" }, ["rodkisten/orb"]);
+  assert.ok(check.argv.includes("--workspace-concurrency=1"));
   assert.match(shell, /ln -s "\$source" "\/scratch\/node_modules\/\$name"/);
   assert.doesNotMatch(
     shell,
