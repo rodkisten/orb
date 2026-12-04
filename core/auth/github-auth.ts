@@ -253,6 +253,10 @@ async function requestGitHubToken(
   throw Error("GitHub credentials unavailable");
 }
 
+export function actionsPermission(value: unknown): "read" | "write" | null {
+  return value === "read" || value === "write" ? value : null;
+}
+
 export type GitHubAppDiagnostics = {
   mode: "app" | "token" | "unconfigured";
   configuredAppId?: string;
@@ -263,6 +267,7 @@ export type GitHubAppDiagnostics = {
     account: string;
     repositorySelection: string | null;
     suspended: boolean;
+    actionsPermission: "read" | "write" | null;
   }>;
   configuredInstallationMatches?: boolean;
   appLookupStatus?: number;
@@ -335,6 +340,7 @@ export async function githubAppDiagnostics(
       account?: { login?: unknown };
       repository_selection?: unknown;
       suspended_at?: unknown;
+      permissions?: { actions?: unknown };
     }>;
     result.installations = installations
       .filter(
@@ -350,6 +356,7 @@ export async function githubAppDiagnostics(
             ? item.repository_selection
             : null,
         suspended: typeof item.suspended_at === "string",
+        actionsPermission: actionsPermission(item.permissions?.actions),
       }));
     result.configuredInstallationMatches =
       result.configuredInstallationId !== null &&

@@ -5,7 +5,7 @@ set -euo pipefail
 [[ $EUID -ne 0 ]] || { echo "Run as deployment user"; exit 1; }
 source_dir="$(git -C "${1:-.}" rev-parse --show-toplevel)"
 sha="$(git -C "$source_dir" rev-parse HEAD)"
-[[ -z "$(git -C "$source_dir" status --porcelain)" ]] || { echo "Clean checkout required"; exit 1; }
+[[ -z "$(git -C "$source_dir" status --porcelain --untracked-files=no)" ]] || { echo "Clean checkout required"; exit 1; }
 stage="$(mktemp -d)"
 trap 'rm -rf -- "$stage"' EXIT
 git -C "$source_dir" archive "$sha" | tar -xf - -C "$stage"

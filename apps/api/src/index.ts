@@ -1,3 +1,4 @@
+import { readRunner } from "./runner-read";
 import { listPreviews, updatePreview } from "./previews/registry";
 import { serveDispatchMcp } from "./mcp/server";
 import { createFileIntelligence } from "./mcp/file-intelligence";
@@ -32,6 +33,10 @@ import {
 } from "./storage";
 
 type Bindings = JardimBindings & {
+  ORB_RUNNER_URL?: string;
+  ORB_RUNNER_TOKEN?: string;
+  ORB_RUNNER_ACCESS_ID?: string;
+  ORB_RUNNER_ACCESS_SECRET?: string;
   ORB_INGEST_TOKEN?: string;
   ORB_DISPATCH_TOKEN?: string;
   ORB_WEBHOOK_SECRET?: string;
@@ -85,6 +90,45 @@ function createApp(env: Bindings) {
           ],
         },
       }),
+    )
+    .get(
+      "/jobs/:id",
+      async ({ request, params, set }) => {
+        set.headers["cache-control"] = "no-store";
+        if (!(await accessIdentity(request, env))) {
+          set.status = 401;
+          return { error: "Unauthorized" };
+        }
+        try {
+          return await readRunner(env, params.id);
+        } catch {
+          set.status = 502;
+          return { error: "Runner unavailable" };
+        }
+      },
+      { params: t.Object({ id: t.String({ format: "uuid" }) }) },
+    )
+    .get(
+      "/jobs/:id/logs",
+      async ({ request, params, query, set }) => {
+        set.headers["cache-control"] = "no-store";
+        if (!(await accessIdentity(request, env))) {
+          set.status = 401;
+          return { error: "Unauthorized" };
+        }
+        try {
+          return await readRunner(env, params.id, query.after ?? 0);
+        } catch {
+          set.status = 502;
+          return { error: "Runner unavailable" };
+        }
+      },
+      {
+        params: t.Object({ id: t.String({ format: "uuid" }) }),
+        query: t.Object({
+          after: t.Optional(t.Numeric({ minimum: 0, multipleOf: 1 })),
+        }),
+      },
     )
     .post(
       "/files/index",

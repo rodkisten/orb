@@ -32,7 +32,7 @@ test("clean behind checkout fast-forwards", async () => {
   const local = "a".repeat(40);
   const remote = "b".repeat(40);
   const { run, calls } = fakeRun({
-    "git status --porcelain": "",
+    "git status --porcelain --untracked-files=no": "",
     "git remote get-url origin": "https://github.com/rodkisten/orb.git",
     "git rev-parse HEAD": local,
     "git rev-parse origin/main": remote,
@@ -43,7 +43,9 @@ test("clean behind checkout fast-forwards", async () => {
   assert.equal(result.sha, remote);
   assert.ok(
     calls.some(
-      ({ argv }) => argv.join(" ") === "git merge --ff-only origin/main",
+      ({ argv }) =>
+        argv.join(" ") ===
+        "git merge --ff-only --no-overwrite-ignore origin/main",
     ),
   );
 });
@@ -52,7 +54,7 @@ test("clean divergent checkout is backed up before reset", async () => {
   const local = "c".repeat(40);
   const remote = "d".repeat(40);
   const { run, calls } = fakeRun({
-    "git status --porcelain": "",
+    "git status --porcelain --untracked-files=no": "",
     "git remote get-url origin": "git@github.com:rodkisten/orb.git",
     "git rev-parse HEAD": local,
     "git rev-parse origin/main": remote,
@@ -72,7 +74,7 @@ test("clean divergent checkout is backed up before reset", async () => {
     ({ argv }) => argv[0] === "git" && argv[1] === "update-ref",
   );
   const reset = calls.find(
-    ({ argv }) => argv.join(" ") === "git reset --hard origin/main",
+    ({ argv }) => argv.join(" ") === "git reset --keep origin/main",
   );
   assert.deepEqual(update.argv, [
     "git",
@@ -83,10 +85,24 @@ test("clean divergent checkout is backed up before reset", async () => {
   assert.ok(reset);
 });
 
-test("dirty checkout is never mutated", async () => {
+test("dirty checkout with wrong origin is never mutated", async () => {
   const { run, calls } = fakeRun({
-    "git status --porcelain": " M package.json",
+    "git status --porcelain --untracked-files=no": " M package.json",
   });
-  await assert.rejects(syncProjectCheckout(project, run), /dirty/);
-  assert.equal(calls.length, 1);
+  await assert.rejects(syncProjectCheckout(project, run), /origin mismatch/);
+  assert.equal(calls.length, 2);
+});
+
+test("tracked edits are stashed before switching", async () => {
+  const sha = "a".repeat(40);
+  const { run, calls } = fakeRun({
+    "git status --porcelain --untracked-files=no": " M package.json",
+    "git remote get-url origin": "https://github.com/rodkisten/orb.git",
+    "git rev-parse HEAD": sha,
+    "git rev-parse origin/main": sha,
+  });
+  await syncProjectCheckout(project, run);
+  const stash = calls.findIndex(({ argv }) => argv[1] === "stash");
+  const switching = calls.findIndex(({ argv }) => argv[1] === "switch");
+  assert.ok(stash >= 0 && stash < switching);
 });

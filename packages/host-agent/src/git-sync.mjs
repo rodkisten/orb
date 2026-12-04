@@ -1,3 +1,26 @@
+async function preserveOnCollision(run, argv) {
+  try {
+    await run(argv, true);
+  } catch (error) {
+    if (
+      !/untracked working tree files|untracked working tree file/i.test(
+        String(error),
+      )
+    )
+      throw error;
+    // Keep the stash locally; applying it here could contaminate synced builds.
+    await run([
+      "git",
+      "stash",
+      "push",
+      "--include-untracked",
+      "--message",
+      "orb-host: untracked collision before sync",
+    ]);
+    await run(argv, true);
+  }
+}
+
 function normalizeRepositoryUrl(value) {
   return String(value)
     .trim()
@@ -16,15 +39,31 @@ export function backupRef(project, sha, now = Date.now()) {
 }
 
 export async function syncProjectCheckout(project, run, now = Date.now()) {
-  const dirty = await run(["git", "status", "--porcelain"], true);
-  if (dirty) throw new Error("Working tree is dirty");
+  const dirty = await run(
+    ["git", "status", "--porcelain", "--untracked-files=no"],
+    true,
+  );
 
   const remote = await run(["git", "remote", "get-url", "origin"], true);
   if (normalizeRepositoryUrl(remote) !== project.repository.toLowerCase())
     throw new Error("Repository origin mismatch");
 
   await run(["git", "fetch", "--prune", "origin", project.branch]);
-  await run(["git", "switch", project.branch]);
+  if (dirty) {
+    await run([
+      "git",
+      "stash",
+      "push",
+      "--message",
+      "orb-host: tracked changes before sync",
+    ]);
+  }
+  await preserveOnCollision(run, [
+    "git",
+    "switch",
+    "--no-overwrite-ignore",
+    project.branch,
+  ]);
 
   const localSha = await run(["git", "rev-parse", "HEAD"], true);
   const remoteRef = "origin/" + project.branch;
@@ -50,7 +89,13 @@ export async function syncProjectCheckout(project, run, now = Date.now()) {
     throw new Error("Unable to determine checkout divergence");
 
   if (ahead === 0) {
-    await run(["git", "merge", "--ff-only", remoteRef]);
+    await preserveOnCollision(run, [
+      "git",
+      "merge",
+      "--ff-only",
+      "--no-overwrite-ignore",
+      remoteRef,
+    ]);
     return {
       sha: remoteSha,
       mode: "fast-forward",
@@ -62,7 +107,7 @@ export async function syncProjectCheckout(project, run, now = Date.now()) {
 
   const ref = backupRef(project, localSha, now);
   await run(["git", "update-ref", ref, localSha]);
-  await run(["git", "reset", "--hard", remoteRef]);
+  await preserveOnCollision(run, ["git", "reset", "--keep", remoteRef]);
   return {
     sha: remoteSha,
     mode: "reset-with-backup",

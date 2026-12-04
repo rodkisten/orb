@@ -16,6 +16,7 @@ import { Connectors } from "./pages/connectors";
 import { WorkspaceProvider, ContextSelector } from "./workspace/context";
 import { WorkspaceStudio } from "./workspace/studio";
 import { FileIntelligencePage } from "./pages/file-intelligence";
+import { RunnerJobs } from "./pages/runner-jobs";
 import "./styles.css";
 
 const searchSchema = z.object({
@@ -61,6 +62,9 @@ const root = createRootRoute({
             activeProps={{ className: "active" }}
           >
             Files
+          </Link>
+          <Link to="/jobs" activeProps={{ className: "active" }}>
+            Jobs
           </Link>
           <Link to="/connectors" activeProps={{ className: "active" }}>
             Connectors
@@ -133,7 +137,19 @@ const files = createRoute({
   }),
   component: FileIntelligencePage,
 });
+const jobs = createRoute({
+  getParentRoute: () => root,
+  path: "/jobs",
+  component: () => <RunnerJobs id="" />,
+});
+const jobDetail = createRoute({
+  getParentRoute: () => root,
+  path: "/jobs/$id",
+  component: () => <RunnerJobs id={jobDetail.useParams().id} />,
+});
 const routeTree = root.addChildren([
+  jobs,
+  jobDetail,
   files,
   home,
   events,

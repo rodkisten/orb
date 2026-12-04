@@ -47,31 +47,30 @@ concurrency:
 
 jobs:
   gate:
-    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.workflow_run.conclusion == 'success' && (contains(github.event.workflow_run.head_commit.message, '[deploy]') || contains(github.event.workflow_run.head_commit.message, '[deploy:api]') || contains(github.event.workflow_run.head_commit.message, '[deploy:web]')))
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.workflow_run.conclusion == 'success' && (contains(github.event.workflow_run.head_commit.message, '[deploy]') || contains(github.event.workflow_run.head_commit.message, '[deploy:api]') || contains(github.event.workflow_run.head_commit.message, '[deploy:web]') || contains(github.event.workflow_run.head_commit.message, '[deploy:host]') || contains(github.event.workflow_run.head_commit.message, '[deploy:all]')))
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ github.event.workflow_run.head_sha || github.sha }}
       target: ${{ steps.scope.outputs.target }}
+      api: ${{ steps.scope.outputs.api }}
+      web: ${{ steps.scope.outputs.web }}
+      host: ${{ steps.scope.outputs.host }}
       ci_run_id: ${{ github.event.workflow_run.id }}
       ci_targets: ${{ inputs.target == 'all' && 'api,web,workspace,parser' || inputs.target }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
       - name: Resolve deployment scope
         id: scope
         env:
+          GH_TOKEN: ${{ github.token }}
           MANUAL_TARGET: ${{ inputs.target }}
           MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
-        run: |
-          target=all
-          if [[ -n "$MANUAL_TARGET" ]]; then
-            target=$MANUAL_TARGET
-          elif [[ "$MESSAGE" != *'[deploy]'* ]]; then
-            if [[ "$MESSAGE" == *'[deploy:api]'* && "$MESSAGE" != *'[deploy:web]'* ]]; then
-              target=api
-            elif [[ "$MESSAGE" == *'[deploy:web]'* && "$MESSAGE" != *'[deploy:api]'* ]]; then
-              target=web
-            fi
-          fi
-          echo "target=$target" >> "$GITHUB_OUTPUT"
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: node scripts/deploy-scope.mjs
       - name: Check deployment target
         env:
           DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -88,7 +87,7 @@ jobs:
 
   api:
     needs: [gate, verify-manual]
-    if: always() && needs.gate.result == 'success' && (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped') && needs.gate.outputs.target != 'web' && needs.gate.outputs.target != 'host'
+    if: always() && needs.gate.result == 'success' && (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped') && needs.gate.outputs.api == 'true'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 20
@@ -134,7 +133,7 @@ jobs:
 
   host:
     needs: [gate, verify-manual]
-    if: always() && github.event_name == 'workflow_dispatch' && inputs.target == 'host' && needs.gate.result == 'success' && (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped')
+    if: always() && needs.gate.outputs.host == 'true' && needs.gate.result == 'success' && (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped')
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 45
@@ -146,8 +145,8 @@ jobs:
           HOST_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
           ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
           ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-          PROJECT: ${{ inputs.host_project }}
-          RECIPE: ${{ inputs.host_recipe }}
+          PROJECT: ${{ inputs.host_project || 'orb' }}
+          RECIPE: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'host' && inputs.host_recipe || 'self-update' }}
         run: |
           set -euo pipefail
           body=$(jq -n --arg project "$PROJECT" --arg recipe "$RECIPE" '{project:$project,recipe:$recipe}')
@@ -211,7 +210,7 @@ jobs:
 
   web:
     needs: [gate, verify-manual, api]
-    if: always() && needs.gate.result == 'success' && (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped') && (needs.api.result == 'success' || needs.api.result == 'skipped') && needs.gate.outputs.target != 'api' && needs.gate.outputs.target != 'host'
+    if: always() && needs.gate.result == 'success' && (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped') && (needs.api.result == 'success' || needs.api.result == 'skipped') && needs.gate.outputs.web == 'true'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 15

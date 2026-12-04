@@ -154,8 +154,33 @@ export function createRunnerServer({
         if (error?.code === "IDEMPOTENCY_CONFLICT")
           return reply(409, { error: "Idempotency key already used" });
         if (error?.code === "RUNNER_DRAINING")
-          return reply(503, { error: "Runner is draining" });
-        return reply(400, { error: "Invalid or unavailable operation" });
+          return reply(503, {
+            error: "Runner is draining",
+            code: "runner_draining",
+          });
+        // Emit only known validation reasons. Never expose stack traces, paths,
+        // tokens or unexpected infrastructure exception messages to clients.
+        const safeErrors = {
+          "Repository not allowed": "repository_not_allowed",
+          "Immutable commit SHA required": "invalid_sha",
+          "Unsupported task": "unsupported_task",
+          "Invalid input": "invalid_input",
+        };
+        const code =
+          error instanceof SyntaxError
+            ? "invalid_json"
+            : Object.hasOwn(safeErrors, error?.message)
+              ? safeErrors[error.message]
+              : undefined;
+        return reply(code ? 400 : 500, {
+          error:
+            code === "invalid_json"
+              ? "Invalid JSON request"
+              : code
+                ? error.message
+                : "Runner operation failed",
+          code: code ?? "runner_internal_error",
+        });
       }
     },
   );

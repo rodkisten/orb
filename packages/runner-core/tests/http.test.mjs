@@ -30,6 +30,43 @@ test("authenticated job submission, status, logs and cancellation", async () => 
     assert.equal(info.releaseSha, "f".repeat(40));
     assert.equal(info.concurrency, 2);
     assert.equal(info.nodeVersion, process.version);
+    // Return actionable rejection codes without disclosing credentials or stack traces.
+    for (const [input, expectedCode] of [
+      [
+        {
+          repository: "rodkisten/userscripts-cf",
+          sha: "a".repeat(40),
+          task: "typecheck",
+        },
+        "repository_not_allowed",
+      ],
+      [
+        { repository: "rodkisten/orb", sha: "invalid", task: "typecheck" },
+        "invalid_sha",
+      ],
+      [
+        { repository: "rodkisten/orb", sha: "a".repeat(40), task: "shell" },
+        "unsupported_task",
+      ],
+    ]) {
+      const rejected = await fetch(base + "/jobs", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(input),
+      });
+      assert.equal(rejected.status, 400);
+      const payload = await rejected.json();
+      assert.equal(payload.code, expectedCode);
+      assert.ok(!JSON.stringify(payload).includes(token));
+      assert.equal(Object.hasOwn(payload, "stack"), false);
+    }
+    const invalidJson = await fetch(base + "/jobs", {
+      method: "POST",
+      headers,
+      body: "{",
+    });
+    assert.equal(invalidJson.status, 400);
+    assert.equal((await invalidJson.json()).code, "invalid_json");
     const response = await fetch(base + "/jobs", {
       method: "POST",
       headers,

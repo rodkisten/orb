@@ -51,14 +51,71 @@ export function registerRunner(server: McpServer, env: McpEnv) {
         redirect: "manual",
         signal: AbortSignal.timeout(10000),
       });
-      if (!response.ok)
+      const context = {
+        method: body === undefined ? "GET" : "POST",
+        endpoint: path,
+        status: response.status,
+        requestId: response.headers.get("x-request-id"),
+        cfRay: response.headers.get("cf-ray"),
+      };
+      if (!response.ok) {
+        // Never forward arbitrary HTML, headers or credential-bearing response bodies.
+        const upstream = (await response.json().catch(() => null)) as Record<
+          string,
+          unknown
+        > | null;
+        const redact = (value: unknown) => {
+          if (typeof value !== "string") return undefined;
+          let safe = value;
+          for (const secret of [
+            config.ORB_RUNNER_TOKEN,
+            config.ORB_RUNNER_ACCESS_ID,
+            config.ORB_RUNNER_ACCESS_SECRET,
+          ]) {
+            if (secret) safe = safe.split(secret).join("[REDACTED]");
+          }
+          return safe
+            .replace(/Bearer\s+[^\s,;]+/gi, "Bearer [REDACTED]")
+            .slice(0, 2000);
+        };
         return reply(
-          { error: "Runner request failed", status: response.status },
+          {
+            error:
+              redact(upstream?.error) ??
+              redact(upstream?.message) ??
+              "Runner request failed",
+            code: redact(upstream?.code) ?? "runner_http_error",
+            detail: redact(upstream?.detail) ?? redact(upstream?.message),
+            ...context,
+            input: path === "/jobs" ? body : undefined,
+          },
           true,
         );
-      return reply(await response.json());
-    } catch {
-      return reply({ error: "Runner unavailable" }, true);
+      }
+      const payload = await response.json().catch(() => undefined);
+      if (payload === undefined)
+        return reply(
+          {
+            error: "Runner returned invalid JSON",
+            code: "runner_invalid_response",
+            ...context,
+          },
+          true,
+        );
+      return reply(payload);
+    } catch (error) {
+      const timeout =
+        error instanceof Error &&
+        ["TimeoutError", "AbortError"].includes(error.name);
+      return reply(
+        {
+          error: timeout ? "Runner request timed out" : "Runner unavailable",
+          code: timeout ? "runner_timeout" : "runner_transport_error",
+          endpoint: path,
+          method: body === undefined ? "GET" : "POST",
+        },
+        true,
+      );
     }
   }
 
