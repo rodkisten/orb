@@ -16,7 +16,10 @@ export function backupRef(project, sha, now = Date.now()) {
 }
 
 export async function syncProjectCheckout(project, run, now = Date.now()) {
-  const dirty = await run(["git", "status", "--porcelain", "--untracked-files=no"], true);
+  const dirty = await run(
+    ["git", "status", "--porcelain", "--untracked-files=no"],
+    true,
+  );
   if (dirty) throw new Error("Working tree is dirty");
 
   const remote = await run(["git", "remote", "get-url", "origin"], true);
@@ -50,7 +53,13 @@ export async function syncProjectCheckout(project, run, now = Date.now()) {
     throw new Error("Unable to determine checkout divergence");
 
   if (ahead === 0) {
-    await run(["git", "merge", "--ff-only", "--no-overwrite-ignore", remoteRef]);
+    await run([
+      "git",
+      "merge",
+      "--ff-only",
+      "--no-overwrite-ignore",
+      remoteRef,
+    ]);
     return {
       sha: remoteSha,
       mode: "fast-forward",

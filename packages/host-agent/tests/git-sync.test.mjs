@@ -43,7 +43,9 @@ test("clean behind checkout fast-forwards", async () => {
   assert.equal(result.sha, remote);
   assert.ok(
     calls.some(
-      ({ argv }) => argv.join(" ") === "git merge --ff-only --no-overwrite-ignore origin/main",
+      ({ argv }) =>
+        argv.join(" ") ===
+        "git merge --ff-only --no-overwrite-ignore origin/main",
     ),
   );
 });
