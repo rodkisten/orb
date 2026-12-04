@@ -1,10 +1,6 @@
 import ts from "typescript";
 
-export type EdgeKind =
-  | "import"
-  | "type_only"
-  | "reexport"
-  | "dynamic_import";
+export type EdgeKind = "import" | "type_only" | "reexport" | "dynamic_import";
 
 export interface CodeLocation {
   line: number;
