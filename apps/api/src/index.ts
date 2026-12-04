@@ -1349,7 +1349,10 @@ export default {
         }
         if (path !== "/mcp") {
           if (request.method !== "GET") {
-            return new Response(null, { status: 405, headers: { allow: "GET" } });
+            return new Response(null, {
+              status: 405,
+              headers: { allow: "GET" },
+            });
           }
           if (path === "/mcp/docs") return mcpDocs();
           const tools: Parameters<typeof mcpOpenApi>[0] = [];
@@ -1373,8 +1376,11 @@ export default {
               env,
             );
             if (!response.ok) throw new Error("MCP catalog unavailable");
-            const catalog = await response.json() as {
-              result?: { tools: Parameters<typeof mcpOpenApi>[0]; nextCursor?: string };
+            const catalog = (await response.json()) as {
+              result?: {
+                tools: Parameters<typeof mcpOpenApi>[0];
+                nextCursor?: string;
+              };
             };
             if (!catalog.result) throw new Error("MCP catalog unavailable");
             tools.push(...catalog.result.tools);
