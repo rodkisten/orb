@@ -1,4 +1,5 @@
 import { planQualityGate, type QualityGateTask } from "./quality-gate";
+import { validateFormatPayload, type FormatChange } from "./quality-gate-format";
 
 type GitApi = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 type RunnerConfig = {
@@ -7,11 +8,11 @@ type RunnerConfig = {
   ORB_RUNNER_ACCESS_ID?: string;
   ORB_RUNNER_ACCESS_SECRET?: string;
 };
-type Job = { name: string; task: QualityGateTask; id: string };
+type Job = { name: string; task: QualityGateTask | "format-diff"; id: string };
 type Row = { digest: string; commit_sha: string; jobs_json: string };
 type Status = {
   id?: string; repository?: string; sha?: string; task?: string; state?: string;
-  result?: { status?: string; exitCode?: number; cleanupConfirmed?: boolean; reason?: string };
+  result?: { status?: string; exitCode?: number; cleanupConfirmed?: boolean; reason?: string; formatPayload?: string };
 };
 export type GateResult = {
   state: "unconfigured" | "skipped" | "pending" | "passed" | "failed";
@@ -46,7 +47,7 @@ export async function readCandidateConfig(api: GitApi, sha: string): Promise<str
 }
 
 async function callRunner(config: RunnerConfig, path: string, body?: {
-  repository: string; sha: string; task: QualityGateTask;
+  repository: string; sha: string; task: QualityGateTask | "format-diff";
 }): Promise<unknown> {
   let url: URL;
   try { url = new URL(config.ORB_RUNNER_URL ?? ""); }
@@ -74,6 +75,82 @@ async function callRunner(config: RunnerConfig, path: string, body?: {
   if (!response.ok) fail("RUNNER_UNAVAILABLE");
   try { return await response.json(); }
   catch { return fail("RUNNER_INVALID_RESPONSE"); }
+}
+
+
+export type FormatGateResult = {
+  state: "skipped" | "pending" | "failed" | "passed" | "changes";
+  jobId?: string;
+  changes: FormatChange[];
+};
+
+/**
+ * Format checks run before typechecking. The Runner's trusted script returns
+ * only edits inside the candidate-parent diff, never whole-file replacements
+ * beyond that diff. A separate immutable candidate must be created for fixes.
+ */
+export async function candidateFormatGate(input: {
+  api: GitApi;
+  runner: RunnerConfig;
+  db?: D1Database;
+  operationKey?: string;
+  digest?: string;
+  repository: string;
+  sha: string;
+  authorizedPaths: string[];
+  pollBudgetMs?: number;
+}): Promise<FormatGateResult> {
+  const policy = await readCandidateConfig(input.api, input.sha);
+  if (policy === null) return { state: "skipped", changes: [] };
+  // Validate config even when the formatter is the only selected task.
+  planQualityGate(policy, input.authorizedPaths);
+  const supported = /\.(?:[cm]?[jt]sx?|jsonc?|ya?ml|css|scss|less|html|vue|mdx?|graphql|gql|svelte|astro)$/i;
+  if (!input.authorizedPaths.some((path) => supported.test(path)))
+    return { state: "skipped", changes: [] };
+  if (!input.db || !input.operationKey || !input.digest) fail("OPERATION_ID_REQUIRED");
+  const key = input.operationKey + ":format:" + input.sha;
+  const db = input.db;
+  let row = await db.prepare(
+    "SELECT digest,commit_sha,jobs_json FROM commit_quality_gate WHERE operation_key=?",
+  ).bind(key).first<Row>();
+  if (!row) {
+    const queued = await callRunner(input.runner, "/jobs", {
+      repository: input.repository, sha: input.sha, task: "format-diff",
+    }) as {id?: string};
+    if (!queued || typeof queued.id !== "string" || !/^[a-f0-9-]{36}$/.test(queued.id))
+      fail("RUNNER_INVALID_RESPONSE");
+    await db.prepare(
+      "INSERT OR IGNORE INTO commit_quality_gate(operation_key,digest,commit_sha,jobs_json,updated_at) VALUES(?,?,?,?,?)",
+    ).bind(key, input.digest, input.sha, JSON.stringify([{name:"format",task:"format-diff",id:queued.id}]), Date.now()).run();
+    row = await db.prepare(
+      "SELECT digest,commit_sha,jobs_json FROM commit_quality_gate WHERE operation_key=?",
+    ).bind(key).first<Row>();
+  }
+  if (!row || row.digest !== input.digest || row.commit_sha !== input.sha) fail("STALE_PROOF");
+  let jobs: Job[];
+  try {
+    jobs = JSON.parse(row.jobs_json) as Job[];
+  } catch { return fail("PROOF_MISMATCH"); }
+  if (jobs.length !== 1 || jobs[0]?.task !== "format-diff" ||
+      jobs[0]?.name !== "format" || !/^[a-f0-9-]{36}$/.test(jobs[0]?.id ?? ""))
+    fail("PROOF_MISMATCH");
+  const jobId = jobs[0]!.id;
+  const deadline = Date.now() + (input.pollBudgetMs ?? 0);
+  let status: Status;
+  do {
+    status = await callRunner(input.runner, "/jobs/" + jobId) as Status;
+    if (status.id !== jobId || status.repository?.toLowerCase() !== input.repository.toLowerCase() ||
+      status.sha !== input.sha || status.task !== "format-diff") fail("PROOF_MISMATCH");
+    if (status.state !== "queued" && status.state !== "running") break;
+    if (Date.now() + 1000 >= deadline) return {state:"pending",jobId,changes:[]};
+    await new Promise<void>((resolve) => setTimeout(resolve, 1000));
+  } while (true);
+  if (status.state !== "succeeded" || status.result?.status !== "succeeded" ||
+      status.result.exitCode !== 0 || status.result.cleanupConfirmed !== true ||
+      typeof status.result.formatPayload !== "string")
+    return {state:"failed",jobId,changes:[]};
+  const changes = validateFormatPayload(status.result.formatPayload, input.authorizedPaths);
+  return {state:changes.length ? "changes" : "passed",jobId,changes};
 }
 
 export function verifyGateProof(jobs: readonly Job[], results: readonly Status[], repository: string, sha: string): GateResult["state"] {
