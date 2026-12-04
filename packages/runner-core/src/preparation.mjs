@@ -72,10 +72,6 @@ export function preparationDockerfile(plan) {
         ]
       : []),
     "COPY --chown=10001:10001 . .",
-    "COPY --chown=10001:10001 .orb-trusted-format/format-diff.mjs /opt/orb-tools/format-diff.mjs",
-    "COPY --chown=10001:10001 .orb-trusted-format/autofix-tools.mjs /opt/orb-tools/autofix-tools.mjs",
-    "COPY --chown=10001:10001 .orb-trusted-format/affected-workspaces.mjs /opt/orb-tools/affected-workspaces.mjs",
-    "COPY --chown=10001:10001 .orb-trusted-format/affected-check.mjs /opt/orb-tools/affected-check.mjs",
     "USER 10001:10001",
     "ENV HOME=/tmp",
     ...(plan.profile === "npm"
@@ -92,6 +88,9 @@ export function preparationDockerfile(plan) {
                 plan.cacheKey +
                 ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked pnpm install --frozen-lockfile --ignore-scripts --store-dir=/tmp/pnpm-store",
             ]),
+    ...["format-diff", "autofix-tools", "affected-workspaces", "affected-check"].map(
+      (tool) => `COPY --chown=10001:10001 .orb-trusted-format/${tool}.mjs /opt/orb-tools/${tool}.mjs`,
+    ),
     "",
   ].join("\n");
 }
