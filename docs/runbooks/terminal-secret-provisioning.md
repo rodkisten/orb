@@ -1,6 +1,6 @@
 # Terminal credential provisioning
 
-Status: design only; no credentials or Cloudflare resources created.
+Status: Node 24 bootstrap CLI and 40 mocked tests implemented; no production credentials or Cloudflare resources created.
 
 ## Existing infrastructure
 
@@ -10,9 +10,31 @@ Infisical is available at http://127.0.0.1:8093. Existing orb-vps identity is sc
 
 ## Fixed provisioning contract
 
-Create a dedicated terminal project or explicitly scoped folder and temporary bootstrap identity with create/read only for that scope. Runtime identity gets read only. Use prod as the environment slug. Store only MANAGE_TERMINAL_GATEWAY_SECRET, MANAGE_TERMINAL_ACCESS_CLIENT_ID and MANAGE_TERMINAL_ACCESS_CLIENT_SECRET. SSH private key stays on host. Existing HMAC must be imported from root-owned gateway.env without rotation or printing. Reject duplicates with differing values; rotation is a separate operation.
+Create a dedicated terminal project or explicitly scoped folder and temporary bootstrap identity with create/read only for that scope. Runtime identity gets read only. Use prod as the environment slug. Store MANAGE_TERMINAL_GATEWAY_SECRET and a single MANAGE_TERMINAL_ACCESS_CREDENTIALS JSON object with clientId and clientSecret. The Worker receives the individual bindings only during deployment; split vault entries are rejected. SSH private key stays on host. Existing HMAC must be imported from root-owned gateway.env without rotation or printing. Reject duplicates with differing values; rotation is a separate operation.
 
-Use a trusted operator-side Node 24 process with fixed endpoints and destination names, not an arbitrary MCP secret writer. Cloudflare service-token creation response must be transferred directly in memory to Infisical; never emit response body, argv values, artifacts or job logs. If persistence fails, revoke the newly created token or report its non-secret identifier for cleanup. Do not reuse the existing PhotoIntel token.
+Use a trusted operator-side Node 24 process with fixed endpoints and destination names, not an arbitrary MCP secret writer. Cloudflare service-token creation response must be transferred directly in memory to Infisical; never emit response body, argv values, artifacts or job logs. If creation or persistence is uncertain, retain the operator lock and reconcile without blindly retrying or revoking a potentially persisted token. Only revoke a known newly-created token before persistence begins. Do not reuse the existing PhotoIntel token.
+
+## Operator CLI
+
+Run from a reviewed trusted checkout on kvm4 with Node 24, using a dedicated bootstrap identity and a least-privilege Cloudflare API token (Access: Service Tokens Write for the fixed account). Supply the following environment variables through a trusted local secret channel, never as command arguments or in chat:
+
+- TERMINAL_INFISICAL_PROJECT_ID
+- TERMINAL_INFISICAL_CLIENT_ID
+- TERMINAL_INFISICAL_CLIENT_SECRET
+- TERMINAL_CLOUDFLARE_API_TOKEN
+
+The CLI reads the existing root-owned gateway.env directly (no shell evaluation, no symlinks, no world access or group write). Run as an authorized local operator able to read that file. Inspect the project role and its allowed paths separately; the negative / and /orb probes are sanity checks, not proof of all permissions. The approved dedicated folder is prod/terminal.
+
+```sh
+cd /home/rod/code/orb
+/opt/node24/bin/node packages/host-agent/src/terminal-secret-cli.mjs --dry-run
+```
+
+Only after a satisfactory dry run and review of identity permissions, run the same command with --apply from the trusted local context. The CLI does not change DNS, Access applications, tunnel ingress, or Worker bindings. Apply acquires /run/lock/rod-terminal-secret-provision; an existing lock prevents a second apply. Uncertain outcomes retain the lock. Reconcile vault and Cloudflare inventory before an authorized operator removes the empty lock directory; never blindly rerun or rotate. The lock is local to the host and cannot coordinate external operators.
+
+Dry-run performs authenticated reads only. Reuse checks the named token's client ID, enabled state and expiry but cannot verify the existing secret against Cloudflare until authenticated integration testing. Incomplete inventory fails closed; do not bypass it.
+
+Tests: npm --prefix packages/host-agent run test:terminal-provision (Node 24, mocked HTTP, no real credentials).
 
 ## Activation gates
 

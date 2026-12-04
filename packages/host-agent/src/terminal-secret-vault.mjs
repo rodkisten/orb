@@ -35,18 +35,21 @@ export function terminalVault({ projectId, clientId, clientSecret, fetcher = fet
   async function create(name, value) {
     if (!verified) throw new Error("Scope not verified");
     const result = await request(listPath(scope), "GET");
-    if (!Array.isArray(result?.secrets) || result.secrets.some(entry => entry.secretKey === name))
+    if (!Array.isArray(result?.secrets) || result.secrets.some(entry => !entry || [name, idKey, secretKey].includes(entry.secretKey)))
       throw new Error("Existing secret or invalid inventory");
     await request("/api/v3/secrets/raw/" + name, "POST", {
       workspaceId: projectId, environment: "prod", secretPath: scope, type: "shared", secretValue: value,
     }, [200, 201]);
     const after = await request(listPath(scope), "GET");
-    const matches = after?.secrets?.filter(entry => entry.secretKey === name);
+    if (!Array.isArray(after?.secrets) || after.secrets.some(entry => !entry || [idKey, secretKey].includes(entry.secretKey)))
+      throw new Error("Write verification failed");
+    const matches = after.secrets.filter(entry => entry.secretKey === name);
     if (matches?.length !== 1 || matches[0].secretValue !== value) throw new Error("Write verification failed");
   }
   return {
     async verifyScope() {
       verified = false;
+      token = undefined;
       const auth = await request("/api/v1/auth/universal-auth/login", "POST", { clientId, clientSecret });
       if (typeof auth?.accessToken !== "string" || !auth.accessToken) throw new Error("Authentication failed");
       token = auth.accessToken;

@@ -20,6 +20,8 @@ export async function provisionTerminal({ vault, cloudflare, readHmac, dryRun = 
     const hasSecret = Boolean(existing[SECRET]);
     if (hasId !== hasSecret)
       return { ok: false, stage, reason: "partial-token" };
+    stage = "token-inventory";
+    await cloudflare.preflight(hasId ? existing[ID] : undefined);
     const actions = [
       ...(existing[HMAC] === undefined ? ["import-hmac"] : []),
       ...(!hasId ? ["create-service-token", "persist-token-pair"] : []),
@@ -30,7 +32,7 @@ export async function provisionTerminal({ vault, cloudflare, readHmac, dryRun = 
     if (hasId) return { ok: true, reused: true };
     stage = "create-token";
     created = await cloudflare.createTerminalToken();
-    if (!created?.id || !created.clientId || !created.clientSecret)
+    if (!created?.id || typeof created.clientId !== "string" || !created.clientId || typeof created.clientSecret !== "string" || !created.clientSecret)
       throw new Error("Invalid token response");
     stage = "persist-token";
     persistenceStarted = true;
@@ -48,6 +50,6 @@ export async function provisionTerminal({ vault, cloudflare, readHmac, dryRun = 
         return { ok: false, stage, cleanupRequired: true, tokenId: created.id };
       }
     }
-    return { ok: false, stage, ...(created?.id ? { reconciliationRequired: true, tokenId: created.id } : {}) };
+    return { ok: false, stage, ...(created?.id ? { reconciliationRequired: true, tokenId: created.id } : ["create-token", "import-hmac"].includes(stage) ? { reconciliationRequired: true } : {}) };
   }
 }

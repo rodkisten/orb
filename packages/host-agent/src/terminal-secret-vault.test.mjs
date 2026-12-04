@@ -45,7 +45,7 @@ test("rejects duplicate entries", async () => {
   await vault.verifyScope();
   await assert.rejects(vault.readFixed([key]));
 });
-test("writes remain disabled", async () => {
+test("invalid writes are rejected before network calls", async () => {
   const { vault, calls } = fixture();
   await vault.verifyScope();
   await assert.rejects(vault.createFixed(key, "fixture"));
@@ -76,5 +76,62 @@ for (const [name, entries] of [
     const { vault } = fixture({ entries });
     await vault.verifyScope();
     await assert.rejects(vault.readFixed([idKey, secretKey]));
+  });
+}
+
+function writable({ entries = [], writeStatus = 201, mutate = true } = {}) {
+  const calls = [];
+  const vault = terminalVault({
+    projectId: "12345678-1234-1234-1234-123456789abc", clientId: "fixture", clientSecret: "fixture",
+    fetcher: async (url, init) => {
+      calls.push({ url, init });
+      if (url.pathname.includes("login")) return Response.json({ accessToken: "mock" });
+      if (init.method === "POST") {
+        const body = JSON.parse(init.body);
+        if (mutate && writeStatus < 300) entries.push({ secretKey: url.pathname.split("/").at(-1), secretValue: body.secretValue });
+        return Response.json({}, { status: writeStatus });
+      }
+      return url.searchParams.get("secretPath") === "/terminal" ? Response.json({ secrets: entries }) : new Response(null, { status: 403 });
+    },
+  });
+  return { vault, calls, entries };
+}
+test("create HMAC with fixed scope and verify readback", async () => {
+  const { vault, calls } = writable();
+  await vault.verifyScope();
+  await vault.createFixed(key, "a".repeat(64));
+  const write = calls[5];
+  assert.equal(write.url.pathname, "/api/v3/secrets/raw/" + key);
+  assert.equal(write.init.method, "POST");
+  assert.deepEqual(JSON.parse(write.init.body), { workspaceId: "12345678-1234-1234-1234-123456789abc", environment: "prod", secretPath: "/terminal", type: "shared", secretValue: "a".repeat(64) });
+  assert.equal(calls[6].init.method, "GET");
+  await assert.rejects(vault.createFixed(key, "b".repeat(64)));
+  assert.equal(calls.filter(c => c.init.method === "POST").length, 2);
+});
+test("create atomic JSON pair in one request", async () => {
+  const { vault, entries } = writable();
+  await vault.verifyScope();
+  await vault.createTokenPair({ [idKey]: "id", [secretKey]: "secret" });
+  assert.deepEqual(entries, [pair]);
+  assert.deepEqual({ ...await vault.readFixed([idKey, secretKey]) }, { [idKey]: "id", [secretKey]: "secret" });
+});
+test("reject split credentials appearing after preflight", async () => {
+  const { vault, entries, calls } = writable();
+  await vault.verifyScope();
+  entries.push({ secretKey: idKey, secretValue: "id" });
+  await assert.rejects(vault.createTokenPair({ [idKey]: "id", [secretKey]: "secret" }));
+  assert.equal(calls.filter(c => c.init.method === "POST").length, 1);
+});
+test("write requires scope verification", async () => {
+  const { vault, calls } = writable();
+  await assert.rejects(vault.createFixed(key, "a".repeat(64)));
+  assert.equal(calls.length, 0);
+});
+for (const options of [{ writeStatus: 409 }, { mutate: false }]) {
+  test("reject write conflict or failed readback without retry " + JSON.stringify(options), async () => {
+    const { vault, calls } = writable(options);
+    await vault.verifyScope();
+    await assert.rejects(vault.createFixed(key, "a".repeat(64)));
+    assert.equal(calls.filter(c => c.init.method === "POST").length, 2);
   });
 }

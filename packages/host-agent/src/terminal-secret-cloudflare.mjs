@@ -11,7 +11,7 @@ export function terminalCloudflare({ apiToken, fetcher = fetch }) {
         headers: { Authorization: "Bearer " + apiToken, "Content-Type": "application/json" },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
-      if (response.status !== status) {
+      if (!(Array.isArray(status) ? status : [status]).includes(response.status)) {
         await response.body?.cancel();
         throw new Error("Unexpected status");
       }
@@ -20,14 +20,27 @@ export function terminalCloudflare({ apiToken, fetcher = fetch }) {
       return data;
     } catch { throw new Error("Cloudflare request failed"); }
   }
-  return {
-    async createTerminalToken() {
-      const list = await request(endpoint + "?" + new URLSearchParams({ name, per_page: "1000" }), "GET", undefined, 200);
-      if (!Array.isArray(list.result) || (list.result_info?.total_pages ?? 1) > 1)
+  async function inventory() {
+      const list = await request(endpoint + "?" + new URLSearchParams({ page: "1", per_page: "100" }), "GET", undefined, 200);
+      if (!Array.isArray(list.result) || !Number.isInteger(list.result_info?.total_pages) || list.result_info.total_pages > 1 || list.result_info.total_pages < 0 || list.result_info.page !== 1 || list.result_info.total_count !== list.result.length || list.result.some(token => !token || typeof token.name !== "string"))
         throw new Error("Token inventory incomplete");
-      if (list.result.some(token => token.name === name)) throw new Error("Existing token requires reconciliation");
+      return list.result.filter(token => token.name === name);
+  }
+  const preflight = async (clientId) => {
+    const matches = await inventory();
+    if (clientId === undefined && matches.length === 0) return;
+    if (typeof clientId === "string" && matches.length === 1 && matches[0].client_id === clientId && matches[0].enabled !== false && Date.parse(matches[0].expires_at) > Date.now()) return;
+    throw new Error("Token inventory requires reconciliation");
+  };
+  let creationAttempted = false;
+  return {
+    preflight,
+    async createTerminalToken() {
+      if (creationAttempted) throw new Error("Creation already attempted");
+      creationAttempted = true;
+      await preflight();
       // Never retry creation: a lost response may still have created a token.
-      const { result } = await request(endpoint, "POST", { name, duration: "8760h" }, 201);
+      const { result } = await request(endpoint, "POST", { name, duration: "8760h" }, [200, 201]);
       if (typeof result?.id !== "string" || !/^[a-f0-9-]{36}$/i.test(result.id))
         throw new Error("Invalid token identifier");
       created.add(result.id);

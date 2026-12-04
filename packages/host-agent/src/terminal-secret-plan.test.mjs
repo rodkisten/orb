@@ -16,6 +16,7 @@ function fixture(existing = {}) {
       createTokenPair: async () => calls.push("persist"),
     },
     cloudflare: {
+      preflight: async () => {},
       createTerminalToken: async () => {
         calls.push("create");
         return { id: "token-id", clientId: "fixture-id", clientSecret: "fixture-secret" };
@@ -73,4 +74,15 @@ test("scope failure prevents writes and sanitizes errors", async () => {
   options.vault.verifyScope = async () => { throw new Error("fixture-secret"); };
   assert.deepEqual(await provisionTerminal(options), { ok: false, stage: "preflight" });
   assert.deepEqual(calls, []);
+});
+test("dry run rejects inconsistent Cloudflare inventory before writes", async () => {
+  const { options, calls } = fixture();
+  options.cloudflare.preflight = async () => { throw new Error("inventory"); };
+  assert.deepEqual(await provisionTerminal({ ...options, dryRun: true }), { ok: false, stage: "token-inventory" });
+  assert.deepEqual(calls, ["scope"]);
+});
+test("unknown creation outcome requires reconciliation", async () => {
+  const { options } = fixture();
+  options.cloudflare.createTerminalToken = async () => { throw new Error("lost response"); };
+  assert.deepEqual(await provisionTerminal(options), { ok: false, stage: "create-token", reconciliationRequired: true });
 });
