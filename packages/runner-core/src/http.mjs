@@ -161,9 +161,19 @@ export function createRunnerServer({
           "Unsupported task": "unsupported_task",
           "Invalid input": "invalid_input",
         };
-        const code = safeErrors[error?.message];
+        const code =
+          error instanceof SyntaxError
+            ? "invalid_json"
+            : Object.hasOwn(safeErrors, error?.message)
+              ? safeErrors[error.message]
+              : undefined;
         return reply(code ? 400 : 500, {
-          error: code ? error.message : "Runner operation failed",
+          error:
+            code === "invalid_json"
+              ? "Invalid JSON request"
+              : code
+                ? error.message
+                : "Runner operation failed",
           code: code ?? "runner_internal_error",
         });
       }
