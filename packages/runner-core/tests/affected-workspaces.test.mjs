@@ -15,7 +15,7 @@ test("leaf changes only affect their owner", () => {
   assert.deepEqual(planAffectedWorkspaces(inventory,["apps/web/index.ts"]),{scope:"affected",names:["web"]});
 });
 test("shared or unmapped changes fall back to global checks", () => {
-  for (const path of ["pnpm-lock.yaml","tsconfig.json","unknown/index.ts","packages/core/tsconfig.json"]) {
+  for (const path of ["pnpm-lock.yaml","tsconfig.json","unknown/index.ts","packages/core/tsconfig.json","packages/core/package.json"]) {
     assert.equal(planAffectedWorkspaces(inventory,[path]).scope,"global");
   }
 });

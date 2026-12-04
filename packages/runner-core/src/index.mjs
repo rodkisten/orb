@@ -47,6 +47,7 @@ export function createExecutionPlan(input, allowedRepositories) {
   const isCompilerTask = [
     "typecheck",
     "npm-typecheck",
+    "affected-typecheck",
     "test",
     "npm-test",
     "build",
