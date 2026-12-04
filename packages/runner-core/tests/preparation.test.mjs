@@ -78,6 +78,7 @@ test("typescript preparation pins the exact pnpm version into the image", () => 
   );
   const dockerfile = preparationDockerfile(plan);
   assert.match(dockerfile, /npm install --global pnpm@12\.22\.0/);
+  assert.ok(dockerfile.indexOf("RUN npm install --global pnpm@") < dockerfile.indexOf("COPY --chown=10001:10001 . ."));
   assert.match(dockerfile, /PNPM_CONFIG_CACHE_DIR=\/opt\/pnpm-cache/);
   assert.match(
     dockerfile,
