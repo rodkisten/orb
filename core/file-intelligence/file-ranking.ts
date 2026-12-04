@@ -1,69 +1,84 @@
-export type FileEvidence = {
-  kind: "import" | "dependent" | "test" | "convention" | "co_change";
-  distance?: number;
-  via?: string[];
-  commits?: string[];
-  verified: boolean;
-};
-type GraphEntry = {
+import type { FileEdge } from "./types";
+
+export interface RankFilesInput {
+  dependencies?: FileEdge[] | null;
+  dependents?: FileEdge[] | null;
+  tests?: string[] | null;
+  historicalCoChanges?: Array<{ target: string; commits: string[] }> | null;
+}
+
+export interface RankedFile {
   path: string;
-  distance?: number;
-  via?: string[];
-  confirmed?: boolean;
-};
-export function rankFiles(input: {
-  dependencies?: GraphEntry[];
-  dependents?: GraphEntry[];
-  tests?: GraphEntry[];
-  historicalCoChanges?: { target: string; commits: string[] }[];
-}) {
-  const files = new Map<
+  score: number;
+  reasons: string[];
+  locations?: Array<{ line: number; endLine: number; snippet?: string }>;
+}
+
+export function rankFiles(input: RankFilesInput): RankedFile[] {
+  const scores = new Map<
     string,
     {
-      target: string;
       score: number;
-      confirmed: boolean;
-      evidence: FileEvidence[];
+      reasons: Set<string>;
+      locations: Array<{ line: number; endLine: number; snippet?: string }>;
     }
   >();
-  function add(target: string, score: number, evidence: FileEvidence) {
-    if (!target) return;
-    const entry = files.get(target) ?? {
-      target,
+
+  function add(
+    path: string,
+    points: number,
+    reason: string,
+    locations?: Array<{ line: number; endLine: number; snippet?: string }>,
+  ) {
+    const entry = scores.get(path) ?? {
       score: 0,
-      confirmed: false,
-      evidence: [],
+      reasons: new Set<string>(),
+      locations: [],
     };
-    entry.score = Math.max(entry.score, score);
-    entry.confirmed ||= evidence.verified;
-    entry.evidence.push(evidence);
-    files.set(target, entry);
-  }
-  for (const [kind, entries] of [
-    ["import", input.dependencies],
-    ["dependent", input.dependents],
-    ["test", input.tests],
-  ] as const) {
-    for (const entry of entries ?? []) {
-      const verified = kind !== "test" || entry.confirmed === true;
-      const distance = Math.max(1, entry.distance ?? 1);
-      add(entry.path, verified ? Math.max(70, 100 - (distance - 1) * 7) : 40, {
-        kind: verified ? kind : "convention",
-        distance: entry.distance,
-        via: entry.via,
-        verified,
-      });
+    entry.score += points;
+    entry.reasons.add(reason);
+    if (locations?.length && entry.locations.length === 0) {
+      entry.locations = locations;
     }
+    scores.set(path, entry);
   }
-  for (const entry of input.historicalCoChanges ?? []) {
-    const commits = [...new Set(entry.commits)];
-    add(entry.target, Math.min(65, 35 + commits.length * 5), {
-      kind: "co_change",
-      commits,
-      verified: false,
-    });
+
+  for (const dep of input.dependents ?? []) {
+    const base = dep.distance === 1 ? 10 : 4;
+    const weight = dep.kind === "type_only" ? base * 0.6 : base;
+    add(
+      dep.path,
+      weight,
+      dep.distance === 1 ? "direct_dependent" : "transitive_dependent",
+      dep.locations,
+    );
   }
-  return [...files.values()].sort(
-    (a, b) => b.score - a.score || a.target.localeCompare(b.target),
-  );
+
+  for (const dep of input.dependencies ?? []) {
+    const base = dep.distance === 1 ? 7 : 3;
+    const weight = dep.kind === "type_only" ? base * 0.6 : base;
+    add(
+      dep.path,
+      weight,
+      dep.distance === 1 ? "direct_dependency" : "transitive_dependency",
+      dep.locations,
+    );
+  }
+
+  for (const testPath of input.tests ?? []) {
+    add(testPath, 9, "related_test");
+  }
+
+  for (const co of input.historicalCoChanges ?? []) {
+    add(co.target, Math.min(co.commits.length * 2, 8), "historical_co_change");
+  }
+
+  return [...scores.entries()]
+    .map(([path, info]) => ({
+      path,
+      score: Number(info.score.toFixed(2)),
+      reasons: [...info.reasons],
+      ...(info.locations.length ? { locations: info.locations } : {}),
+    }))
+    .sort((a, b) => b.score - a.score);
 }
