@@ -41,14 +41,14 @@ flock -n 9 || { echo "Another self-update is running" >&2; exit 1; }
 
 # Atualiza somente main limpa, sem reset destrutivo.
 [[ "$(git -C "$repo" symbolic-ref --short HEAD)" == main ]] || { echo "Expected main branch" >&2; exit 1; }
-dirty=$(git -C "$repo" status --porcelain)
+dirty=$(git -C "$repo" status --porcelain --untracked-files=no)
 [[ -z "$dirty" ]] || {
   echo "Refusing self-update from a dirty checkout" >&2
   exit 1
 }
 
 git -C "$repo" fetch origin main
-git -C "$repo" merge --ff-only origin/main
+git -C "$repo" merge --ff-only --no-overwrite-ignore origin/main
 head=$(git -C "$repo" rev-parse HEAD)
 remote=$(git -C "$repo" rev-parse origin/main)
 [[ "$head" == "$remote" ]] || {
@@ -64,8 +64,7 @@ trap 'rm -rf -- "$next"; rm -f -- "${link:-$next.link}"' EXIT
 # Preserva releases existentes e publica sem aninhar diretórios.
 if [[ ! -e "$release" && ! -L "$release" ]]; then
   mkdir -m 0700 "$next"
-  cp -R "$source_dir/src" "$next/"
-  cp "$source_dir/package.json" "$next/package.json"
+  git -C "$repo" archive "$head" packages/host-agent/src packages/host-agent/package.json | tar -xf - -C "$next" --strip-components=2
   chmod -R u=rwX,go= "$next"
   mv -T "$next" "$release"
 fi
