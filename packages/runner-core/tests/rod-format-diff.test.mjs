@@ -51,6 +51,19 @@ test("central scoped algorithm formats only lines changed in the candidate commi
     await rm(cwd, {recursive:true,force:true});
   }
 });
+test("ESLint dry-run fixes remain scoped to candidate lines", async () => {
+  const {cwd, filename} = await fixture();
+  try {
+    await writeFile(join(cwd, "package.json"), JSON.stringify({devDependencies:{eslint:"9"}}));
+    const bin = join(cwd, "node_modules/.bin/eslint");
+    await writeFile(bin, ["#!/usr/bin/env node", 'const fs = require("node:fs");', 'if (!process.argv.includes("--fix-dry-run")) process.exit(2);', 'const input = fs.readFileSync(0,"utf8");', 'console.log(JSON.stringify([{fatalErrorCount:0,output:input.replace("untouched = 1", "untouched = 9").replace("value= 1", "value = 2;")}]))'].join("\n"));
+    await chmod(bin, 0o755);
+    const run = spawnSync(process.execPath, [script.pathname], {cwd, encoding:"utf8"});
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(JSON.parse(run.stdout), [{path:"example.ts",content:"const untouched = 1;\nconst value = 2;\n"}]);
+    assert.equal(await readFile(filename,"utf8"), "const untouched = 1;\nconst value= 1\n");
+  } finally { await rm(cwd,{recursive:true,force:true}); }
+});
 test("formatter fails closed when there is no immutable candidate parent", async () => {
   const {cwd} = await fixture();
   try {

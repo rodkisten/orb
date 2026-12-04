@@ -96,21 +96,37 @@ function main() {
     if (Buffer.byteLength(before, "utf8") > 262144 || before.includes("\0"))
       throw new Error("Formatter source invalid or too large");
     const ranges = changedLineRanges(name);
-    const tool = resolveAutofixTools(root, name).format;
-    if (!tool) throw new Error("No installed formatter configured for " + name);
-    return {name, before, ranges, tool};
+    const {format: tool, lint} = resolveAutofixTools(root, name);
+    if (!tool && !lint) throw new Error("No installed autofix tool configured for " + name);
+    return {name, before, ranges, tool, lint};
   });
   const changes = [];
-  for (const {name, before, ranges, tool} of snapshots) {
+  for (const {name, before, ranges, tool, lint} of snapshots) {
     if (!ranges.length) continue;
-    const filename = relative(tool.cwd, join(root, name));
-    const args = tool.engine === "biome" ? ["format", "--stdin-file-path=" + filename]
-      : tool.engine === "oxfmt" ? ["--stdin-filepath", filename]
+    let input = before;
+    if (lint?.engine === "eslint" && /\.[cm]?[jt]sx?$/.test(name)) {
+      const filename = relative(lint.cwd, join(root, name));
+      const args = ["--stdin", "--stdin-filename", filename, "--fix-dry-run", "--fix-type", "problem,suggestion,layout", "--format", "json"];
+      let output;
+      try {
+        output = execFileSync(lint.binary, args, {cwd: lint.cwd, input, encoding: "utf8", maxBuffer: 1024 * 1024, timeout: 90000});
+      } catch (error) {
+        if (error.status !== 1) throw error;
+        output = String(error.stdout ?? "");
+      }
+      const result = JSON.parse(output);
+      if (!Array.isArray(result) || result.length !== 1 || result[0].fatalErrorCount || (result[0].output !== undefined && typeof result[0].output !== "string"))
+        throw new Error("Invalid ESLint fix result for " + name);
+      input = selectAllowedFormatting(before, result[0].output ?? before, ranges).content;
+    }
+    const filename = tool ? relative(tool.cwd, join(root, name)) : name;
+    const args = tool?.engine === "biome" ? ["format", "--stdin-file-path=" + filename]
+      : tool?.engine === "oxfmt" ? ["--stdin-filepath", filename]
       : ["--stdin-filepath", filename, "--ignore-unknown"];
-    const formatted = execFileSync(tool.binary, args, {
-      cwd: tool.cwd, input: before, encoding: "utf8", maxBuffer: 1024 * 1024, timeout: 90000,
+    const formatted = tool ? execFileSync(tool.binary, args, {
+      cwd: tool.cwd, input, encoding: "utf8", maxBuffer: 1024 * 1024, timeout: 90000,
       env: {...process.env, npm_config_offline: "true"},
-    });
+    }) : input;
     const allowed = selectAllowedFormatting(before, formatted, ranges);
     if (allowed.content !== before) {
       if (Buffer.byteLength(allowed.content, "utf8") > 262144)
