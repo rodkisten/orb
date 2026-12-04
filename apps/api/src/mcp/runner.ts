@@ -1,3 +1,4 @@
+import { requestService } from "../../../../core/transport/service-http";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { githubToken } from "../github-auth";
@@ -26,31 +27,8 @@ export function registerRunner(server: McpServer, env: McpEnv) {
 
   async function call(path: string, body?: unknown) {
     try {
-      const base = new URL(config.ORB_RUNNER_URL ?? "");
-      if (
-        base.protocol !== "https:" ||
-        base.username ||
-        base.password ||
-        !config.ORB_RUNNER_TOKEN
-      )
-        return reply({ error: "Runner not configured" }, true);
-
-      const headers = new Headers({
-        Authorization: "Bearer " + config.ORB_RUNNER_TOKEN,
-        "Content-Type": "application/json",
-      });
-      if (config.ORB_RUNNER_ACCESS_ID && config.ORB_RUNNER_ACCESS_SECRET) {
-        headers.set("CF-Access-Client-Id", config.ORB_RUNNER_ACCESS_ID);
-        headers.set("CF-Access-Client-Secret", config.ORB_RUNNER_ACCESS_SECRET);
-      }
-
-      const response = await fetch(new URL(path, base).toString(), {
-        method: body === undefined ? "GET" : "POST",
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-        redirect: "manual",
-        signal: AbortSignal.timeout(10000),
-      });
+      const response = await requestService({url:config.ORB_RUNNER_URL,token:config.ORB_RUNNER_TOKEN,accessId:config.ORB_RUNNER_ACCESS_ID,accessSecret:config.ORB_RUNNER_ACCESS_SECRET}, path, body, 10000);
+      if (!response) return reply({ error: "Runner not configured" }, true);
       const context = {
         method: body === undefined ? "GET" : "POST",
         endpoint: path,

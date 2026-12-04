@@ -1,3 +1,4 @@
+import { requestService } from "../../../../core/transport/service-http";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   createFileIntelligence as createSharedFileIntelligence,
@@ -16,29 +17,8 @@ export function createFileIntelligence(env: McpEnv) {
       ORB_RUNNER_ACCESS_ID?: string;
       ORB_RUNNER_ACCESS_SECRET?: string;
     };
-    const base = new URL(config.ORB_RUNNER_URL ?? "");
-    if (
-      base.protocol !== "https:" ||
-      base.username ||
-      base.password ||
-      !config.ORB_RUNNER_TOKEN
-    )
-      throw new Error("Runner not configured");
-    const headers = new Headers({
-      Authorization: "Bearer " + config.ORB_RUNNER_TOKEN,
-      "Content-Type": "application/json",
-    });
-    if (config.ORB_RUNNER_ACCESS_ID && config.ORB_RUNNER_ACCESS_SECRET) {
-      headers.set("CF-Access-Client-Id", config.ORB_RUNNER_ACCESS_ID);
-      headers.set("CF-Access-Client-Secret", config.ORB_RUNNER_ACCESS_SECRET);
-    }
-    const response = await fetch(new URL("/v1/files/context", base), {
-      method: "POST",
-      headers,
-      redirect: "manual",
-      signal: AbortSignal.timeout(25000),
-      body: JSON.stringify(input),
-    });
+    const response = await requestService({url:config.ORB_RUNNER_URL,token:config.ORB_RUNNER_TOKEN,accessId:config.ORB_RUNNER_ACCESS_ID,accessSecret:config.ORB_RUNNER_ACCESS_SECRET}, "/v1/files/context", input, 25000);
+    if (!response) throw new Error("Runner not configured");
     if (!response.ok) throw new Error("Runner HTTP " + response.status);
 
     return response.json();
