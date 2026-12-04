@@ -67,6 +67,7 @@ export function preparationDockerfile(plan) {
     "WORKDIR /workspace",
     "COPY --chown=10001:10001 . .",
     "COPY --chown=10001:10001 .orb-trusted-format/format-diff.mjs /opt/orb-tools/format-diff.mjs",
+    "COPY --chown=10001:10001 .orb-trusted-format/autofix-tools.mjs /opt/orb-tools/autofix-tools.mjs",
     ...(plan.profile === "typescript"
       ? [
           "RUN npm install --global pnpm@" + plan.packageManagerVersion,

@@ -34,9 +34,11 @@ export function resolveAutofixTools(root, file) {
     }
     if (dir === root) break;
   }
+  const nearest = (names) => names.map(name => found[name]).filter(Boolean)
+    .sort((a,b) => b.cwd.length - a.cwd.length)[0] ?? null;
   return {
-    lint: found.oxlint ?? found.biome ?? found.eslint ?? null,
-    format: found.oxfmt ?? found.biome ?? found.prettier ?? null,
+    lint: nearest(["oxlint", "biome", "eslint"]),
+    format: nearest(["oxfmt", "biome", "prettier"]),
     available: found,
   };
 }

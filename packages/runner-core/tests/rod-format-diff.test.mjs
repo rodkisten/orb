@@ -24,6 +24,7 @@ async function fixture() {
   await writeFile(filename, "const untouched = 1;\nconst value= 1\n");
   git(cwd, "add", "example.ts");
   git(cwd, "commit", "-qm", "candidate");
+  await writeFile(join(cwd, "package.json"), JSON.stringify({devDependencies:{prettier:"3"}}));
   const binDir = join(cwd, "node_modules", ".bin");
   await mkdir(binDir, {recursive: true});
   const prettier = join(binDir, "prettier");

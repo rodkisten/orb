@@ -3,7 +3,8 @@
 // Installed by the trusted Runner, never loaded from candidate repository files.
 import { execFileSync } from "node:child_process";
 import { writeFileSync, lstatSync, existsSync, mkdtempSync, rmSync } from "node:fs";
-import { join, extname } from "node:path";
+import { join, extname, relative } from "node:path";
+import { resolveAutofixTools } from "./autofix-tools.mjs";
 import { tmpdir } from "node:os";
 
 function git(args) {
@@ -88,21 +89,26 @@ function main() {
     process.stdout.write("[]");
     return;
   }
-  const prettier = "node_modules/.bin/prettier";
-  if (!existsSync(prettier)) throw new Error("Prettier unavailable for changed source files");
+  const root = process.cwd();
   // Capture immutable source and ranges for every file before running any project code.
   const snapshots = selected.map((name) => {
     const before = git(["show", "HEAD:" + name]);
     if (Buffer.byteLength(before, "utf8") > 262144 || before.includes("\0"))
       throw new Error("Formatter source invalid or too large");
     const ranges = changedLineRanges(name);
-    return {name, before, ranges};
+    const tool = resolveAutofixTools(root, name).format;
+    if (!tool) throw new Error("No installed formatter configured for " + name);
+    return {name, before, ranges, tool};
   });
   const changes = [];
-  for (const {name, before, ranges} of snapshots) {
+  for (const {name, before, ranges, tool} of snapshots) {
     if (!ranges.length) continue;
-    const formatted = execFileSync(prettier, ["--stdin-filepath", name, "--ignore-unknown"], {
-      input: before, encoding: "utf8", maxBuffer: 1024 * 1024, timeout: 90000,
+    const filename = relative(tool.cwd, join(root, name));
+    const args = tool.engine === "biome" ? ["format", "--stdin-file-path=" + filename]
+      : tool.engine === "oxfmt" ? ["--stdin-filepath", filename]
+      : ["--stdin-filepath", filename, "--ignore-unknown"];
+    const formatted = execFileSync(tool.binary, args, {
+      cwd: tool.cwd, input: before, encoding: "utf8", maxBuffer: 1024 * 1024, timeout: 90000,
       env: {...process.env, npm_config_offline: "true"},
     });
     const allowed = selectAllowedFormatting(before, formatted, ranges);

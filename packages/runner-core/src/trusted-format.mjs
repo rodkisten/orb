@@ -12,6 +12,7 @@ export async function stageTrustedFormatter(context) {
   await mkdir(dir, {mode: 0o700});
   try {
     await copyFile(new URL("./rod-format-diff.mjs", import.meta.url), join(dir, "format-diff.mjs"));
+    await copyFile(new URL("./autofix-tools.mjs", import.meta.url), join(dir, "autofix-tools.mjs"));
   } catch (error) {
     await rm(dir, {recursive: true, force: true});
     throw error;
