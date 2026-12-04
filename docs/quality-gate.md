@@ -18,7 +18,7 @@ hooks:
 
 Supported presets: `orb:typescript/pnpm`, `orb:typescript/npm`, `orb:rust/cargo`. Only the existing, fixed runner task identifiers are accepted, never shell commands. Checks can be overridden by name. Matching uses repository-relative glob patterns. An edit to `.orb.yml` selects **all** checks. Unmatched checks are reported as skipped. Parsing and schema errors fail closed.
 
-The TS preset selects typecheck and unit tests, including dependency lockfile changes. Whole-tree Prettier task identifiers are rejected in pre-commit policies; it intentionally **does not** invoke the current whole-repository Prettier task. Diff-only formatting and autofix must be added separately before formatting becomes an automatic pre-commit default.
+The TS preset selects typecheck and unit tests, including dependency lockfile changes. Whole-tree Prettier task identifiers are rejected in pre-commit policies; it intentionally **does not** invoke the current whole-repository Prettier task. Diff-only Prettier is enabled by default for TypeScript presets only. Set `hooks.pre-commit.formatter: off` to disable it, or `prettier-diff` to opt in for custom policies with a compatible Node Runner. Rust presets reject Prettier opt-in and retain their native format check.
 
 ## Implementation requirements and remaining deployment conditions
 

@@ -34,6 +34,7 @@ const schema = z.object({
   extends: presetName.optional(),
   hooks: z.object({
     "pre-commit": z.object({
+      formatter: z.enum(["prettier-diff", "off"]).optional(),
       checks: z.record(z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/), check).optional(),
     }).strict().optional(),
   }).strict().optional(),
@@ -49,6 +50,7 @@ export type QualityGatePlan = {
   configured: boolean;
   checks: QualityGateCheck[];
   skipped: string[];
+  formatter?: "prettier-diff";
 };
 
 const presets: Record<z.infer<typeof presetName>, Record<string, z.infer<typeof check>>> = {
@@ -135,5 +137,10 @@ export function planQualityGate(
     }
   }
   // A change that does not match any check is intentional and visible, not a silent failure.
-  return { configured: true, checks: selected, skipped };
+  const formatter = config.hooks?.["pre-commit"]?.formatter ??
+    (config.extends?.startsWith("orb:typescript/") ? "prettier-diff" : "off");
+  if (formatter === "prettier-diff" && config.extends === "orb:rust/cargo")
+    throw new Error("ORB_QUALITY_GATE_INCOMPATIBLE_FORMATTER");
+  return { configured: true, checks: selected, skipped,
+    ...(formatter === "prettier-diff" ? { formatter } : {}) };
 }

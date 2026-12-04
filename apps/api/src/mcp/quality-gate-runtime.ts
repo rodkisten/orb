@@ -127,7 +127,8 @@ export async function candidateFormatGate(input: {
   }
   if (policy === null) return { state: "skipped", changes: [] };
   // Validate config even when the formatter is the only selected task.
-  planQualityGate(policy, input.authorizedPaths);
+  const plan = planQualityGate(policy, input.authorizedPaths);
+  if (plan.formatter !== "prettier-diff") return { state: "skipped", changes: [] };
   const allowed = input.authorizedPaths.filter((path) => isFormatPath(path) && !input.renameTargets?.includes(path));
   if (!allowed.length)
     return { state: "skipped", changes: [] };

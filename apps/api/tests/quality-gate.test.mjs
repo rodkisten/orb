@@ -26,6 +26,23 @@ test("whole-tree Prettier cannot be selected by precommit policy", () => {
     assert.throws(() => planQualityGate("version: 1\nhooks:\n  pre-commit:\n    checks:\n      prettier:\n        task: " + task, ["index.ts"]), /INVALID_CONFIG/);
 });
 
+test("formatter defaults to TypeScript profiles and supports explicit opt-out", () => {
+  for (const preset of ["pnpm", "npm"]) {
+    const config = "version: 1\nextends: orb:typescript/" + preset;
+    assert.equal(planQualityGate(config, ["index.ts"]).formatter, "prettier-diff");
+    assert.equal(planQualityGate(config + "\nhooks:\n  pre-commit:\n    formatter: off", ["index.ts"]).formatter, undefined);
+  }
+  const rust = "version: 1\nextends: orb:rust/cargo";
+  assert.equal(planQualityGate(rust, ["README.md"]).formatter, undefined);
+  assert.throws(() => planQualityGate(rust + "\nhooks:\n  pre-commit:\n    formatter: prettier-diff", ["README.md"]), /INCOMPATIBLE_FORMATTER/);
+});
+
+test("custom checks require explicit formatter opt-in", () => {
+  const config = "version: 1\nhooks:\n  pre-commit:\n    checks:\n      test:\n        task: test";
+  assert.equal(planQualityGate(config, ["index.ts"]).formatter, undefined);
+  assert.equal(planQualityGate(config + "\n    formatter: prettier-diff", ["index.ts"]).formatter, "prettier-diff");
+});
+
 test("unrelated files are explicitly skipped", () => {
   const plan = planQualityGate("version: 1\nextends: orb:typescript/pnpm\n", ["README.md"]);
   assert.deepEqual(plan.checks, []);
