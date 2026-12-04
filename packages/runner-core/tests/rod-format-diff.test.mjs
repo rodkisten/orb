@@ -11,7 +11,8 @@ function git(cwd, ...args) {
   return execFileSync("git", args, {cwd, stdio: "pipe", encoding: "utf8"});
 }
 async function fixture() {
-  const cwd = await mkdtemp(join(tmpdir(), "orb-format-test-"));
+  // Runner /tmp is noexec; fake Prettier must run from the executable workspace.
+  const cwd = await mkdtemp(join(process.cwd(), ".orb-format-test-"));
   git(cwd, "init", "-q");
   git(cwd, "config", "user.email", "dev@example.invalid");
   git(cwd, "config", "user.name", "Dev");

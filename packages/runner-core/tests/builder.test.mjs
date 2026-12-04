@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { prepareCommit } from "../src/builder.mjs";
 import { openPreparedImages } from "../src/prepared-images.mjs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const input = { repository: "rodkisten/orb", sha: "a".repeat(40) };
 test("builder registers verified digest and cleans up checkout", async () => {
@@ -11,16 +14,20 @@ test("builder registers verified digest and cleans up checkout", async () => {
     registry,
     allowedRepositories: [input.repository],
     baseImage: "node@sha256:" + "b".repeat(64),
-    checkout: async () => ({
+    checkout: async () => {
+      const context = await mkdtemp(join(tmpdir(), "orb-builder-"));
+      return {
       ...input,
-      context: "/isolated/context",
+      context,
       profile: "typescript",
       packageManagerVersion: "12.22.0",
       lockfile: Buffer.from("lock"),
       cleanup: async () => {
         cleaned++;
+        await rm(context, {recursive:true,force:true});
       },
-    }),
+    };
+    },
     build: async ({ plan, dockerfile }) => {
       assert.match(dockerfile, /--ignore-scripts/);
       return { ...plan, image: "orb@sha256:" + "c".repeat(64) };
@@ -87,18 +94,22 @@ test("Git tasks are accepted for every supported repository profile", async () =
           rust: "rust@sha256:" + "3".repeat(64),
           python: "python@sha256:" + "4".repeat(64),
         },
-        checkout: async () => ({
+        checkout: async () => {
+          const context = await mkdtemp(join(tmpdir(), "orb-" + profile + "-"));
+          return {
           repository: gitInput.repository,
           sha: gitInput.sha,
-          context: "/isolated/" + profile + "-context",
+          context,
           profile,
           packageManagerVersion:
             profile === "typescript" ? "12.22.0" : undefined,
           lockfile: Buffer.from("lock-" + profile),
           cleanup: async () => {
             cleaned = true;
+            await rm(context, {recursive:true,force:true});
           },
-        }),
+        };
+        },
         build: async ({ plan }) => {
           built = true;
           assert.equal(plan.profile, profile);
