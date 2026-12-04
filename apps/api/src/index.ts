@@ -1296,7 +1296,8 @@ export default {
   async fetch(request: Request, env: Bindings) {
     try {
       const path = new URL(request.url).pathname;
-      if (["/mcp", "/mcp/docs", "/mcp/openapi.json"].includes(path)) {
+      const toolRoute = /^\/mcp\/tools\/([a-zA-Z0-9_-]+)$/.exec(path);
+      if (toolRoute || ["/mcp", "/mcp/docs", "/mcp/openapi.json"].includes(path)) {
         const secret = env.ORB_DISPATCH_TOKEN;
         const configured = !!secret && secret.length >= 32;
         const bearer =
@@ -1345,6 +1346,30 @@ export default {
                 "www-authenticate": "Bearer",
               },
             },
+          );
+        }
+        if (toolRoute) {
+          if (request.method !== "POST") {
+            return new Response(null, { status: 405, headers: { allow: "POST" } });
+          }
+          const args: unknown = await request.json().catch(() => null);
+          if (!args || typeof args !== "object" || Array.isArray(args)) {
+            return Response.json({ error: "Expected a JSON object" }, { status: 400 });
+          }
+          return serveDispatchMcp(
+            new Request(new URL("/mcp", request.url), {
+              method: "POST",
+              headers: {
+                "content-type": "application/json",
+                accept: "application/json, text/event-stream",
+              },
+              body: JSON.stringify({
+                jsonrpc: "2.0", id: 1, method: "tools/call",
+                params: { name: toolRoute[1], arguments: args },
+              }),
+            }),
+            async () => new Response(null, { status: 405 }),
+            env,
           );
         }
         if (path !== "/mcp") {

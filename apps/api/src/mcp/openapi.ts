@@ -4,74 +4,49 @@ type Tool = {
   inputSchema: Record<string, unknown>;
 };
 
+function group(name: string): string {
+  if (name.startsWith("github_")) {
+    const domain = name.split("_")[1] ?? "other";
+    return "GitHub · " + domain.charAt(0).toUpperCase() + domain.slice(1);
+  }
+  if (name.startsWith("host_")) return "Host Agent";
+  const domain = name.split("_")[0] ?? "other";
+  return domain.charAt(0).toUpperCase() + domain.slice(1);
+}
+
 export function mcpOpenApi(tools: Tool[]) {
-  const variants = tools.map((tool) => ({
-    title: tool.name,
-    description: tool.description,
-    type: "object",
-    required: ["jsonrpc", "id", "method", "params"],
-    properties: {
-      jsonrpc: { const: "2.0" },
-      id: { type: "integer", example: 1 },
-      method: { const: "tools/call" },
-      params: {
-        type: "object",
-        required: ["name", "arguments"],
-        properties: {
-          name: { const: tool.name },
-          arguments: tool.inputSchema,
-        },
+  const paths = Object.fromEntries(tools.map((tool) => [
+    "/mcp/tools/" + tool.name,
+    { post: {
+      operationId: tool.name,
+      summary: tool.name,
+      description: tool.description,
+      tags: [group(tool.name)],
+      security: [{ bearer: [] }, {}],
+      requestBody: {
+        required: true,
+        content: { "application/json": { schema: tool.inputSchema } },
       },
-    },
-  }));
+      responses: {
+        "200": { description: "JSON-RPC result or error. Check result.isError." },
+        "400": { description: "Invalid JSON arguments" },
+        "401": { description: "Unauthorized" },
+      },
+    } },
+  ]));
   return {
     openapi: "3.1.0",
     info: {
-      title: "Orb MCP API",
-      version: "0.1.0",
-      description:
-        "Live MCP tool catalog. All tools use POST /mcp (JSON-RPC 2.0). Calls retain their normal authorization, validation and side effects.",
+      title: "Orb API Reference",
+      version: "0.2.0",
+      description: "Live tool catalog. Send tool arguments directly. Calls use the same MCP validation and authorization. Authenticate using your Access session or bearer token.",
     },
     servers: [{ url: "/" }],
+    tags: [...new Set(tools.map((tool) => group(tool.name)))].sort().map((name) => ({ name })),
     components: {
       securitySchemes: { bearer: { type: "http", scheme: "bearer" } },
     },
-    paths: {
-      "/mcp": {
-        post: {
-          operationId: "mcp",
-          summary: "Call an MCP tool",
-          description: tools
-            .map(
-              (tool) => "- **" + tool.name + "** — " + (tool.description ?? ""),
-            )
-            .join("\n"),
-          security: [{ bearer: [] }],
-          parameters: [
-            {
-              name: "Accept",
-              in: "header",
-              required: true,
-              schema: {
-                type: "string",
-                default: "application/json, text/event-stream",
-              },
-            },
-          ],
-          requestBody: {
-            required: true,
-            content: { "application/json": { schema: { oneOf: variants } } },
-          },
-          responses: {
-            "200": {
-              description:
-                "JSON-RPC result or error (tool failures may be returned in result.isError).",
-            },
-            "401": { description: "Unauthorized" },
-          },
-        },
-      },
-    },
+    paths,
   };
 }
 
