@@ -2,6 +2,7 @@ import { readRunner } from "./runner-read";
 import { listPreviews, updatePreview } from "./previews/registry";
 import { serveDispatchMcp } from "./mcp/server";
 import { mcpDocs, mcpOpenApi } from "./mcp/openapi";
+import { restToolResponse } from "./mcp/rest-response";
 import { createFileIntelligence } from "./mcp/file-intelligence";
 import { filePathIndex } from "./file-path-index";
 import { dispatchWorkflow } from "./github-dispatch";
@@ -1356,7 +1357,7 @@ export default {
           if (!args || typeof args !== "object" || Array.isArray(args)) {
             return Response.json({ error: "Expected a JSON object" }, { status: 400 });
           }
-          return serveDispatchMcp(
+          return restToolResponse(await serveDispatchMcp(
             new Request(new URL("/mcp", request.url), {
               method: "POST",
               headers: {
@@ -1370,7 +1371,7 @@ export default {
             }),
             async () => new Response(null, { status: 405 }),
             env,
-          );
+          ));
         }
         if (path !== "/mcp") {
           if (request.method !== "GET") {

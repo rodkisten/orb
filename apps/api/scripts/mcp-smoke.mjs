@@ -115,16 +115,8 @@ try {
     headers: { ...docsHeaders, "content-type": "application/json" },
     body: JSON.stringify({ id: "00000000-0000-4000-8000-000000000000" }),
   });
-  const envelope = await rest.json();
-  const restText = envelope.result?.content?.find(
-    (part) => part.type === "text",
-  )?.text;
-  if (
-    !rest.ok ||
-    !envelope.result?.isError ||
-    !restText ||
-    JSON.parse(restText).status !== 404
-  )
+  const restPayload = await rest.json();
+  if (rest.status !== 404 || restPayload.status !== 404 || "jsonrpc" in restPayload)
     throw new Error("REST tool routing probe failed");
   console.log("REST tool route authorization and routing verified");
 
