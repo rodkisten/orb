@@ -50,7 +50,9 @@ export function RunnerJobs({ id }: { id: string }) {
         if (controller.signal.aborted) return;
         const previousCursor = cursor;
         setEvents((old) =>
-          [...old, ...page.events.filter((e) => e.seq > previousCursor)].slice(-10000),
+          [...old, ...page.events.filter((e) => e.seq > previousCursor)].slice(
+            -10000,
+          ),
         );
         cursor = page.nextCursor;
         setError("");
@@ -136,7 +138,11 @@ export function RunnerJobs({ id }: { id: string }) {
                   {new Date(e.createdAt).toLocaleTimeString()}{" "}
                 </span>
                 <span
-                  className={e.stream === "stderr" ? "text-amber-600 dark:text-amber-400" : undefined}
+                  className={
+                    e.stream === "stderr"
+                      ? "text-amber-600 dark:text-amber-400"
+                      : undefined
+                  }
                 >
                   {e.data}
                 </span>
