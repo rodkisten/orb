@@ -10,7 +10,7 @@ if (task !== "typecheck") throw new Error("Unsupported affected check");
 let args = [offline, "run", task];
 try {
   if (existsSync("pnpm-workspace.yaml")) {
-    args = [offline, "-r", "--if-present", task];
+    args = [offline, "-r", "--workspace-concurrency=1", "--if-present", task];
     const rootManifest = JSON.parse(readFileSync("package.json", "utf8"));
     if (rootManifest.scripts?.[task] && rootManifest.scripts[task] !== "pnpm -r --if-present typecheck") {
       args = [offline, "run", task];
@@ -30,7 +30,7 @@ try {
     });
     const plan = planAffectedWorkspaces(workspaces,paths);
     if (plan.scope === "affected" && plan.names.length && plan.names.every(n => /^(?:@[a-zA-Z0-9_.-]+\/)?[a-zA-Z0-9_.-]+$/.test(n))) {
-      args = [offline,"--fail-if-no-match",...plan.names.flatMap(n => ["--filter",n]),"--if-present",task];
+      args = [offline,"--fail-if-no-match","--workspace-concurrency=1",...plan.names.flatMap(n => ["--filter",n]),"--if-present",task];
       console.error("[orb-check] affected: "+plan.names.join(", "));
     } else console.error("[orb-check] global fallback");
   }
