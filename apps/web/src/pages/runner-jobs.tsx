@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Button } from "../components/ui/button";
 
 type Job = {
   id: string;
@@ -47,8 +48,9 @@ export function RunnerJobs({ id }: { id: string }) {
           controller.signal,
         );
         if (controller.signal.aborted) return;
+        const previousCursor = cursor;
         setEvents((old) =>
-          [...old, ...page.events.filter((e) => e.seq > cursor)].slice(-10000),
+          [...old, ...page.events.filter((e) => e.seq > previousCursor)].slice(-10000),
         );
         cursor = page.nextCursor;
         setError("");
@@ -90,9 +92,9 @@ export function RunnerJobs({ id }: { id: string }) {
           defaultValue={id}
           placeholder="Job UUID"
           required
-          style={{ fontSize: 16 }}
+          className="text-base"
         />
-        <button type="submit">Open job</button>
+        <Button type="submit">Open job</Button>
       </form>
       {job.data && (
         <p>
@@ -109,12 +111,12 @@ export function RunnerJobs({ id }: { id: string }) {
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder="Search logs"
-              style={{ fontSize: 16 }}
+              className="text-base"
             />
-            <button onClick={() => setFollow((v) => !v)} aria-pressed={follow}>
+            <Button onClick={() => setFollow((v) => !v)} aria-pressed={follow}>
               Follow
-            </button>
-            <button
+            </Button>
+            <Button
               onClick={() =>
                 void navigator.clipboard.writeText(
                   visible.map((e) => e.data).join(""),
@@ -122,32 +124,19 @@ export function RunnerJobs({ id }: { id: string }) {
               }
             >
               Copy
-            </button>
+            </Button>
           </div>
           <div
             ref={terminal}
-            style={{
-              background: "#101014",
-              color: "#e4e4e7",
-              borderRadius: 8,
-              padding: 12,
-              height: "55vh",
-              overflow: "auto",
-              fontFamily: "monospace",
-              fontSize: 12,
-              whiteSpace: "pre-wrap",
-              overflowWrap: "anywhere",
-            }}
+            className="h-[55vh] overflow-auto rounded-lg border border-border bg-card p-3 font-mono text-xs whitespace-pre-wrap break-all text-card-foreground"
           >
             {visible.map((e) => (
               <div key={e.seq}>
-                <span style={{ color: "#a1a1aa" }}>
+                <span className="text-muted-foreground">
                   {new Date(e.createdAt).toLocaleTimeString()}{" "}
                 </span>
                 <span
-                  style={{
-                    color: e.stream === "stderr" ? "#fbbf24" : "inherit",
-                  }}
+                  className={e.stream === "stderr" ? "text-amber-600 dark:text-amber-400" : undefined}
                 >
                   {e.data}
                 </span>
