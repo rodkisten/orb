@@ -107,7 +107,7 @@ export async function candidateFormatGate(input: {
   const supported = /\.(?:[cm]?[jt]sx?|jsonc?|ya?ml|css|scss|less|html|vue|mdx?|graphql|gql|svelte|astro)$/i;
   const generatedLocks = new Set(["pnpm-lock.yaml", "package-lock.json", "yarn.lock", "Cargo.lock", "bun.lock", "bun.lockb"]);
   if (!input.authorizedPaths.some((path) => path !== ".orb.yml" &&
-      !generatedLocks.has(path.split("/").at(-1)) && supported.test(path)))
+      !generatedLocks.has(path.split("/").at(-1) ?? "") && supported.test(path)))
     return { state: "skipped", changes: [] };
   if (!input.db || !input.operationKey || !input.digest) fail("OPERATION_ID_REQUIRED");
   const key = input.operationKey + ":format:" + input.sha;
