@@ -1,5 +1,6 @@
 import { classifyRunnerError } from "./diagnostics.mjs";
 import { executePreparedImage } from "./executor.mjs";
+import { resolvePreparedImage } from "./prepared-image.mjs";
 
 export function createWorker({
   queue,
@@ -40,40 +41,8 @@ export function createWorker({
             { repository: job.repository, sha: job.sha, task: job.task },
             {
               allowedRepositories,
-              resolvePreparedImage: async (repo, sha) => {
-                let image;
-                try {
-                  image = images.resolve(repo, sha);
-                } catch (error) {
-                  if (!prepare || error.message !== "Commit image not prepared")
-                    throw error;
-                  stage("preparing_image");
-                  await prepare({ repository: repo, sha }, controller.signal);
-                  image = images.resolve(repo, sha);
-                  stage("image_prepared");
-                }
-                controller.signal.throwIfAborted();
-                stage("ensuring_image");
-                try {
-                  await ensureImage?.(image, controller.signal);
-                } catch (error) {
-                  controller.signal.throwIfAborted();
-                  if (
-                    !prepare ||
-                    !image.startsWith("sha256:") ||
-                    error.message !== "Prepared image unavailable" ||
-                    !images.invalidateLocal
-                  )
-                    throw error;
-                  images.invalidateLocal(repo, sha, image);
-                  stage("rebuilding_local_image");
-                  await prepare({ repository: repo, sha }, controller.signal);
-                  image = images.resolve(repo, sha);
-                  await ensureImage?.(image, controller.signal);
-                }
-                stage("image_ready");
-                return image;
-              },
+              resolvePreparedImage: (repo, sha) =>
+                resolvePreparedImage({ images, prepare, ensureImage, stage, signal: controller.signal }, repo, sha),
               signal: controller.signal,
               onOutput: (stream, chunk, event) =>
                 logs?.append(job.id, stream, chunk, event),
