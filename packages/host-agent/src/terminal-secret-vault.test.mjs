@@ -56,3 +56,25 @@ test("upstream errors never expose credential values", async () => {
   const vault = terminalVault({ projectId: "12345678-1234-1234-1234-123456789abc", clientId: "id", clientSecret: "sensitive", fetcher: async () => { throw new Error("sensitive"); } });
   await assert.rejects(vault.verifyScope(), { message: "Infisical request failed" });
 });
+
+const pairKey = "MANAGE_TERMINAL_ACCESS_CREDENTIALS";
+const idKey = "MANAGE_TERMINAL_ACCESS_CLIENT_ID";
+const secretKey = "MANAGE_TERMINAL_ACCESS_CLIENT_SECRET";
+const pair = { secretKey: pairKey, secretValue: JSON.stringify({ clientId: "id", clientSecret: "secret" }) };
+test("decodes unified pair", async () => {
+  const { vault } = fixture({ entries: [pair] });
+  await vault.verifyScope();
+  assert.deepEqual({ ...await vault.readFixed([idKey, secretKey]) }, { [idKey]: "id", [secretKey]: "secret" });
+});
+for (const [name, entries] of [
+  ["duplicate pair", [pair, pair]],
+  ["malformed JSON", [{ ...pair, secretValue: "invalid" }]],
+  ["incomplete pair", [{ ...pair, secretValue: '{"clientId":"id"}' }]],
+  ["legacy split", [pair, { secretKey: idKey, secretValue: "id" }]],
+]) {
+  test("rejects " + name, async () => {
+    const { vault } = fixture({ entries });
+    await vault.verifyScope();
+    await assert.rejects(vault.readFixed([idKey, secretKey]));
+  });
+}
