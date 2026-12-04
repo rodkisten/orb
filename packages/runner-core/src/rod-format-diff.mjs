@@ -2,7 +2,7 @@
 // Revision: 2921ce0cda2cc3577153799cc4895fdb3c2c3b04
 // Installed by the trusted Runner, never loaded from candidate repository files.
 import { execFileSync } from "node:child_process";
-import { writeFileSync, lstatSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { writeFileSync, readFileSync, lstatSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join, extname, relative } from "node:path";
 import { resolveAutofixTools } from "./autofix-tools.mjs";
 import { tmpdir } from "node:os";
@@ -118,6 +118,24 @@ function main() {
       if (!Array.isArray(result) || result.length !== 1 || result[0].fatalErrorCount || (result[0].output !== undefined && typeof result[0].output !== "string"))
         throw new Error("Invalid ESLint fix result for " + name);
       input = selectAllowedFormatting(before, result[0].output ?? before, ranges).content;
+    }
+    if (lint?.engine === "oxlint" && /\.[cm]?[jt]sx?$/.test(name)) {
+      const path = join(root, name);
+      const original = readFileSync(path);
+      try {
+        writeFileSync(path, before);
+        try {
+          execFileSync(lint.binary, ["--fix", "--", relative(lint.cwd, path)], {
+            cwd: lint.cwd, encoding: "utf8", maxBuffer: 1024 * 1024, timeout: 90000,
+          });
+        } catch (error) {
+          if (error.status !== 1) throw error;
+        }
+        if (!lstatSync(path).isFile()) throw new Error("Oxlint replaced source with non-regular file");
+        input = selectAllowedFormatting(before, readFileSync(path, "utf8"), ranges).content;
+      } finally {
+        if (lstatSync(path).isFile()) writeFileSync(path, original);
+      }
     }
     if (lint?.engine === "biome" && /\.[cm]?[jt]sx?$/.test(name)) {
       const filename = relative(lint.cwd, join(root, name));
