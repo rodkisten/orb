@@ -19,13 +19,25 @@ function exampleFor(schema: Record<string, unknown>, key = ""): unknown {
   if ("default" in schema) return schema.default;
   if ("const" in schema) return schema.const;
   if (Array.isArray(schema.enum)) return schema.enum[0];
-  if (schema.type === "object" && schema.properties && typeof schema.properties === "object") {
+  if (
+    schema.type === "object" &&
+    schema.properties &&
+    typeof schema.properties === "object"
+  ) {
     const required = Array.isArray(schema.required) ? schema.required : [];
-    return Object.fromEntries(Object.entries(schema.properties).filter(([name]) => required.includes(name) || ["repository", "ref", "branch", "path"].includes(name)).flatMap(([name, value]) => {
-      if (!value || typeof value !== "object") return [];
-      const example = exampleFor(value as Record<string, unknown>, name);
-      return example === undefined ? [] : [[name, example]];
-    }));
+    return Object.fromEntries(
+      Object.entries(schema.properties)
+        .filter(
+          ([name]) =>
+            required.includes(name) ||
+            ["repository", "ref", "branch", "path"].includes(name),
+        )
+        .flatMap(([name, value]) => {
+          if (!value || typeof value !== "object") return [];
+          const example = exampleFor(value as Record<string, unknown>, name);
+          return example === undefined ? [] : [[name, example]];
+        }),
+    );
   }
   if (schema.type === "string") {
     if (key === "repository") return "rodkisten/orb";

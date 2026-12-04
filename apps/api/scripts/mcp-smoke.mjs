@@ -116,7 +116,11 @@ try {
     body: JSON.stringify({ id: "00000000-0000-4000-8000-000000000000" }),
   });
   const restPayload = await rest.json();
-  if (rest.status !== 404 || restPayload.status !== 404 || "jsonrpc" in restPayload)
+  if (
+    rest.status !== 404 ||
+    restPayload.status !== 404 ||
+    "jsonrpc" in restPayload
+  )
     throw new Error("REST tool routing probe failed");
   console.log("REST tool route authorization and routing verified");
 
