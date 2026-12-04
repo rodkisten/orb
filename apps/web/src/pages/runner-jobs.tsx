@@ -19,6 +19,13 @@ type Event = {
   jobId?: string;
   repository?: string;
   task?: string;
+  type?: "command.started" | "command.output" | "command.finished";
+  commandId?: string;
+  argv?: string[];
+  cwd?: string;
+  status?: string;
+  exitCode?: number | null;
+  durationMs?: number;
 };
 type Page = { events: Event[]; nextCursor: number; hasMore: boolean };
 async function read<T>(path: string, signal?: AbortSignal): Promise<T> {
@@ -82,8 +89,15 @@ export function RunnerJobs({ id }: { id: string }) {
     if (follow && terminal.current)
       terminal.current.scrollTop = terminal.current.scrollHeight;
   }, [events, follow]);
+  const label = (e: Event) => {
+    if (e.type === "command.started")
+      return `━━━ ${e.argv?.join(" ")} · ${e.cwd} ━━━`;
+    if (e.type === "command.finished")
+      return `━━━ ${e.status} · exit ${e.exitCode ?? "—"} · ${e.durationMs}ms ━━━`;
+    return e.data;
+  };
   const visible = events.filter((e) =>
-    e.data.toLowerCase().includes(filter.toLowerCase()),
+    label(e).toLowerCase().includes(filter.toLowerCase()),
   );
   return (
     <section className="explorer">
@@ -142,7 +156,7 @@ export function RunnerJobs({ id }: { id: string }) {
             <Button
               onClick={() =>
                 void navigator.clipboard.writeText(
-                  visible.map((e) => e.data).join(""),
+                  visible.map(label).join("\n"),
                 )
               }
             >
@@ -154,7 +168,7 @@ export function RunnerJobs({ id }: { id: string }) {
             className="h-[55vh] overflow-auto rounded-lg border border-border bg-card p-3 font-mono text-xs whitespace-pre-wrap break-all text-card-foreground"
           >
             {visible.map((e) => (
-              <div key={e.seq} className="border-b border-border/40 py-1">
+              <div key={e.seq} className={e.type === "command.started" || e.type === "command.finished" ? "my-2 border-y border-border bg-muted px-2 py-2 font-semibold" : "border-b border-border/40 py-1"}>
                 {e.jobId && (
                   <a
                     href={"/jobs/" + e.jobId}
@@ -173,7 +187,8 @@ export function RunnerJobs({ id }: { id: string }) {
                       : undefined
                   }
                 >
-                  {e.data}
+                  {e.commandId && <span className="mr-2 text-muted-foreground">[{e.commandId.slice(0, 8)}]</span>}
+                  {label(e)}
                 </span>
               </div>
             ))}

@@ -40,32 +40,57 @@ case "$command" in
     echo
     ;;
   watch)
-    id=$2
+    id=${2:?Missing job ID or all}
+    format=pretty
+    if [[ ${3:-} == --format && $# == 4 ]]; then
+      format=$4
+    elif [[ $# != 2 ]]; then
+      echo "Usage: watch ID|all [--format pretty|json|raw]" >&2
+      exit 2
+    fi
+    case "$format" in pretty|json|raw) ;; *) echo "Invalid format" >&2; exit 2;; esac
     cursor=0
-    previous_state=
     cursor_file=$(mktemp)
     trap 'rm -f "$cursor_file"' EXIT
     while :; do
-      status=$(request "$base/jobs/$id")
-      state=$(printf '%s' "$status" | "$node" -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>console.log(JSON.parse(s).state))')
-      if [[ "$state" != "$previous_state" ]]; then
-        printf '━━━ %s ━━━\n' "$state"
-        previous_state=$state
+      if [[ "$id" == all ]]; then
+        status='{"state":"running"}'
+        path=/jobs/logs
+      else
+        status=$(request "$base/jobs/$id")
+        path=/jobs/$id/logs
       fi
-      page=$(request "$base/jobs/$id/logs?after=$cursor&limit=64")
+      state=$(printf '%s' "$status" | "$node" -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>console.log(JSON.parse(s).state))')
+      page=$(request "$base$path?after=$cursor&limit=64")
       printf '%s' "$page" | "$node" -e '
         const fs=require("node:fs");
         let s="";
         process.stdin.on("data",c=>s+=c);
         process.stdin.on("end",()=>{
-          const p=JSON.parse(s);
-          for(const e of p.events) process.stdout.write(Buffer.from(e.data,"base64").toString("utf8"));
-          fs.writeFileSync(process.argv[1], String(p.nextCursor));
-        })' "$cursor_file"
-      cursor=$(cat "$cursor_file")
+          const p=JSON.parse(s), format=process.argv[2], global=process.argv[3]==="all";
+          for(const e of p.events) {
+            const tag=e.commandId?.slice(0,8);
+            if(format==="json") console.log(JSON.stringify(e));
+            else if(e.type==="command.started") {
+              if(format==="pretty") console.log("\n━━━ ["+tag+"] "+e.argv.join(" ")+" · "+e.cwd+" ━━━");
+            } else if(e.type==="command.finished") {
+              if(format==="pretty") console.log("\n━━━ ["+tag+"] "+e.status+" · exit "+(e.exitCode??"—")+" · "+e.durationMs+"ms ━━━");
+            } else {
+              const data=Buffer.from(e.data,"base64");
+              if(global && format==="pretty") {
+                const prefix="["+(e.jobId??"").slice(0,8)+(tag?"/"+tag:"")+"] ";
+                process.stdout.write(prefix+data.toString("utf8").replace(/\n(?=.)/g,"\n"+prefix)+(data.at(-1)===10?"":"\n"));
+              } else process.stdout.write(data);
+            }
+          }
+          fs.writeFileSync(process.argv[1], p.nextCursor+" "+p.hasMore+"\n");
+        })' "$cursor_file" "$format" "$id"
+      read -r cursor more < "$cursor_file"
+      if [[ "$more" == true ]]; then continue; fi
       case "$state" in
         succeeded|failed|timed_out|canceled)
-          printf '%s\n' "$status"
+          if [[ "$format" == json ]]; then printf '%s\n' "$status"; fi
+          if [[ "$format" == pretty ]]; then printf '\n━━━ %s ━━━\n' "$state"; fi
           exit 0
           ;;
       esac
@@ -73,7 +98,7 @@ case "$command" in
     done
     ;;
   *)
-    echo "Usage: $0 {info|submit REPO SHA TASK|status ID|logs ID [CURSOR] [LIMIT]|watch ID|cancel ID}" >&2
+    echo "Usage: $0 {info|submit REPO SHA TASK|status ID|logs ID [CURSOR] [LIMIT]|watch ID|all [--format pretty|json|raw]|cancel ID}" >&2
     exit 2
     ;;
 esac

@@ -149,3 +149,13 @@ The workflow `.github/workflows/runner-base-images.yml` publishes Node, Rust and
 The root-owned `refresh-base-images.sh` now only resolves already-published GHCR tags through the existing rootless `orb-runner` Docker credentials, converts them to immutable digest references, pulls/smoke-tests each digest and atomically updates the four protected Runner image bindings. It contains no `docker buildx build` path and never needs the rootless user to traverse the private `/opt/orb-admin` tree.
 
 This reduces the administrative activation boundary to digest consumption, smoke verification and atomic runtime/env switching.
+
+### Watch command events
+
+`sudo /opt/orb/bin/orb-runner watch JOB_ID --format pretty` (default) displays
+command boundaries. Use `watch all` for concurrent jobs with tagged output,
+`--format json` for newline-delimited events (output remains base64), or
+`--format raw` for unchanged output bytes, suitable for other log filters.
+Pretty mode uses plain text and can be piped through `hl`.
+The runner tracks the isolated top-level task, not arbitrary subprocesses
+inside the container. Duration includes container startup and cleanup.
