@@ -91,6 +91,11 @@ function createApp(env: Bindings) {
         },
       }),
     )
+    .get("/jobs/logs", async ({ request, query, set }) => {
+      set.headers["cache-control"] = "no-store";
+      if (!(await accessIdentity(request, env))) { set.status = 401; return { error: "Unauthorized" }; }
+      try { return await readRunner(env, "", query.after ?? 0); } catch { set.status = 502; return { error: "Runner unavailable" }; }
+    }, { query: t.Object({ after: t.Optional(t.Numeric({ minimum: 0, multipleOf: 1 })) }) })
     .get(
       "/jobs/:id",
       async ({ request, params, set }) => {

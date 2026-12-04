@@ -44,6 +44,18 @@ export function openLogs(filename) {
         throw error;
       }
     },
+    tail(after, limit = 64) {
+      if (!Number.isSafeInteger(after) || after < 0 || !Number.isInteger(limit) || limit < 1 || limit > 64)
+        throw new Error("Invalid cursor or limit");
+      const rows = after === 0
+        ? db.prepare("SELECT * FROM log_chunks ORDER BY seq DESC LIMIT ?").all(limit).reverse()
+        : db.prepare("SELECT * FROM log_chunks WHERE seq>? ORDER BY seq LIMIT ?").all(after, limit + 1);
+      const events = rows.slice(0, limit).map(row => ({
+        seq: row.seq, jobId: row.job_id, stream: row.stream, encoding: "base64",
+        data: Buffer.from(row.data).toString("base64"), createdAt: row.created_at,
+      }));
+      return { events, nextCursor: events.at(-1)?.seq ?? after, hasMore: rows.length > limit };
+    },
     read(jobId, after = 0, limit = 32) {
       if (
         !Number.isSafeInteger(after) ||
