@@ -70,3 +70,30 @@ test("CLI falls back for workspace aliases", t => {
   f.change("packages/core/index.ts");
   assert.deepEqual(f.run().args,global);
 });
+
+test("real pnpm executes affected typecheck and test scripts only", t => {
+  const root = mkdtempSync(join(process.cwd(), ".orb-pnpm-real-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, { cwd: root, stdio: "ignore" });
+  git("init", "-q"); git("config", "user.name", "Fixture"); git("config", "user.email", "fixture@example.invalid");
+  writeFileSync(join(root,"package.json"), JSON.stringify({name:"fixture-root",private:true}));
+  writeFileSync(join(root,"pnpm-workspace.yaml"),"packages:\n  - packages/*\n");
+  for (const [name, dependencies] of [["core",{}],["ui",{core:"workspace:*"}],["web",{ui:"workspace:*"}],["other",{}]]) {
+    const path = join(root,"packages",name);
+    mkdirSync(path,{recursive:true});
+    const command = 'node -e "console.log(\'ORB_EXEC_'+name+'\')"';
+    writeFileSync(join(path,"package.json"),JSON.stringify({name,version:"1.0.0",dependencies,scripts:{typecheck:command,test:command}}));
+    writeFileSync(join(path,"index.ts"),"export {};\n");
+  }
+  git("add","."); git("commit","-qm","base");
+  writeFileSync(join(root,"packages/core/index.ts"),"export const changed = true;\n");
+  git("add","."); git("commit","-qm","change");
+  for (const task of ["typecheck","test"]) {
+    const result = spawnSync(process.execPath,[script,task],{cwd:root,encoding:"utf8",timeout:30000});
+    assert.ifError(result.error);
+    assert.equal(result.status,0,result.stderr+"\n"+result.stdout);
+    assert.match(result.stderr,/affected: core, ui, web/);
+    for (const name of ["core","ui","web"]) assert.ok(result.stdout.includes("ORB_EXEC_"+name),result.stdout);
+    assert.ok(!result.stdout.includes("ORB_EXEC_other"),result.stdout);
+  }
+});

@@ -6,13 +6,13 @@ import {planAffectedWorkspaces} from "./affected-workspaces.mjs";
 const offline = "--config.verify-deps-before-run=false";
 const root = process.cwd();
 const task = process.argv[2];
-if (task !== "typecheck") throw new Error("Unsupported affected check");
+if (!["typecheck", "test"].includes(task)) throw new Error("Unsupported affected check");
 let args = [offline, "run", task];
 try {
   if (existsSync("pnpm-workspace.yaml")) {
     args = [offline, "-r", "--workspace-concurrency=1", "--if-present", task];
     const rootManifest = JSON.parse(readFileSync("package.json", "utf8"));
-    if (rootManifest.scripts?.[task] && rootManifest.scripts[task] !== "pnpm -r --if-present typecheck") {
+    if (rootManifest.scripts?.[task] && rootManifest.scripts[task] !== `pnpm -r --if-present ${task}`) {
       args = [offline, "run", task];
       throw new Error("Root aggregate script cannot be scoped safely");
     }

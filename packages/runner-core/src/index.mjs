@@ -18,6 +18,7 @@ const tasks = Object.freeze({
   "npm-typecheck": ["npm", "run", "typecheck"],
   "npm-format": ["npm", "exec", "--offline", "--", "prettier", "--check", "."],
   "affected-typecheck": ["node", "/opt/orb-tools/affected-check.mjs", "typecheck"],
+  "affected-test": ["node", "/opt/orb-tools/affected-check.mjs", "test"],
   typecheck: ["pnpm", pnpmOffline, "-r", "--workspace-concurrency=1", "--if-present", "typecheck"],
   test: ["pnpm", pnpmOffline, "test"],
   build: [
@@ -48,6 +49,7 @@ export function createExecutionPlan(input, allowedRepositories) {
     "typecheck",
     "npm-typecheck",
     "affected-typecheck",
+    "affected-test",
     "test",
     "npm-test",
     "build",
