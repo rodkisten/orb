@@ -28,6 +28,12 @@ jobs:
             echo "::error::Missing ORB_INFISICAL_ACCESS_ID or ORB_INFISICAL_ACCESS_SECRET in production"
             exit 1
           fi
+          case "$ACCESS_ID" in
+            698767efc836345c6cd61d46e09f3cf7.access) echo "Access token identity: orb-bootstrap (expected)" ;;
+            34618e9af81760677f21d241f801dfde.access) echo "::error::Access token identity is orb-ci-smoke, not orb-bootstrap"; exit 1 ;;
+            79404eb34d96aa5ff6e62a16dc971177.access) echo "::error::Access token identity is orb-mcp-local, not orb-bootstrap"; exit 1 ;;
+            *) echo "::error::Access Client ID does not match the authorized orb-bootstrap token"; exit 1 ;;
+          esac
           while IFS= read -r line; do
             [[ -z "$line" ]] || headers+=(-H "$line")
           done <<< "$EXTRA_HEADERS"
