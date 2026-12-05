@@ -19,6 +19,8 @@ export function openQueue(filename, allowedRepositories) {
     CREATE TABLE IF NOT EXISTS runner_admission (id INTEGER PRIMARY KEY CHECK(id=1), draining INTEGER NOT NULL CHECK(draining IN (0,1)));
     INSERT OR IGNORE INTO runner_admission VALUES(1,0);
   `);
+  if (!db.prepare("PRAGMA table_info(jobs)").all().some((c) => c.name === "cli_args"))
+    db.exec("ALTER TABLE jobs ADD COLUMN cli_args TEXT");
   return {
     setDraining(value) {
       db.prepare("UPDATE runner_admission SET draining=? WHERE id=1").run(
@@ -35,6 +37,7 @@ export function openQueue(filename, allowedRepositories) {
     enqueue(input) {
       const plan = createExecutionPlan(input, allowedRepositories);
       const key = input.idempotencyKey;
+      const cliArgs = input.args === undefined ? null : JSON.stringify(input.args);
       if (
         key !== undefined &&
         (typeof key !== "string" || !/^[a-f0-9]{64}$/.test(key))
@@ -47,14 +50,15 @@ export function openQueue(filename, allowedRepositories) {
         if (key !== undefined) {
           const existing = db
             .prepare(
-              "SELECT j.id,j.repository,j.sha,j.task FROM job_idempotency k JOIN jobs j ON j.id=k.job_id WHERE k.key=?",
+              "SELECT j.id,j.repository,j.sha,j.task,j.cli_args FROM job_idempotency k JOIN jobs j ON j.id=k.job_id WHERE k.key=?",
             )
             .get(key);
           if (existing) {
             if (
               existing.repository !== plan.repository ||
               existing.sha !== plan.sha ||
-              existing.task !== plan.task
+              existing.task !== plan.task ||
+              existing.cli_args !== cliArgs
             ) {
               const error = new Error("Idempotency key already used");
               error.code = "IDEMPOTENCY_CONFLICT";
@@ -66,8 +70,8 @@ export function openQueue(filename, allowedRepositories) {
         }
         const id = randomUUID();
         const inserted = db.prepare(
-          "INSERT INTO jobs(id,repository,sha,task,state,created_at) SELECT ?,?,?,?,'queued',? WHERE (SELECT draining FROM runner_admission WHERE id=1)=0",
-        ).run(id, plan.repository, plan.sha, plan.task, Date.now());
+          "INSERT INTO jobs(id,repository,sha,task,state,created_at,cli_args) SELECT ?,?,?,?,'queued',?,? WHERE (SELECT draining FROM runner_admission WHERE id=1)=0",
+        ).run(id, plan.repository, plan.sha, plan.task, Date.now(), cliArgs);
         if (inserted.changes !== 1) {
           const error = new Error("Runner is draining");
           error.code = "RUNNER_DRAINING";

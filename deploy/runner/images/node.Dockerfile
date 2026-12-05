@@ -7,7 +7,7 @@ USER root
 # Node runner jobs. Runtime networking remains disabled by the executor, and
 # no GitHub credential is copied into the prepared image.
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends git ca-certificates \
+  && apt-get install -y --no-install-recommends git gh ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
 ARG PNPM_VERSION

@@ -47,13 +47,21 @@ const tasks = Object.freeze({
 
 export function createExecutionPlan(input, allowedRepositories) {
   if (!input || typeof input !== "object") throw new Error("Invalid input");
-  const { repository, sha, task } = input;
+  const { repository, sha, task, args } = input;
   if (!repositoryInScope(repository, allowedRepositories))
     throw new Error("Repository outside configured owner scope or invalid");
   if (typeof sha !== "string" || !/^[a-f0-9]{40}$/.test(sha))
     throw new Error("Immutable commit SHA required");
-  if (typeof task !== "string" || !Object.hasOwn(tasks, task))
+  const cli = task === "git" || task === "gh";
+  if (typeof task !== "string" || (!cli && !Object.hasOwn(tasks, task)))
     throw new Error("Unsupported task");
+  if (
+    (cli && (!Array.isArray(args) || args.length > 64 ||
+      args.some((a) => typeof a !== "string" || a.includes("\0")) ||
+      new TextEncoder().encode(JSON.stringify(args)).length > 6000)) ||
+    (!cli && args !== undefined)
+  )
+    throw new Error("Invalid CLI arguments");
   const isCompilerTask = [
     "typecheck",
     "npm-typecheck",
@@ -68,7 +76,7 @@ export function createExecutionPlan(input, allowedRepositories) {
     repository: repository.toLowerCase(),
     sha,
     task,
-    argv: [...tasks[task]],
+    argv: cli ? [task, ...args] : [...tasks[task]],
     limits: {
       timeoutSeconds: isCompilerTask ? 600 : 300,
       memoryBytes: isCompilerTask ? 4 * 1073741824 : 1073741824,

@@ -38,7 +38,12 @@ export function createWorker({
         try {
           stage("resolving_image", { task: job.task });
           result = await execute(
-            { repository: job.repository, sha: job.sha, task: job.task },
+            {
+              repository: job.repository,
+              sha: job.sha,
+              task: job.task,
+              ...(job.cli_args != null ? { args: JSON.parse(job.cli_args) } : {}),
+            },
             {
               allowedRepositories,
               resolvePreparedImage: (repo, sha) =>

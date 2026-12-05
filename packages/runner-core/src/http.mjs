@@ -181,6 +181,7 @@ export function createRunnerServer({
             "invalid_repository_scope",
           "Immutable commit SHA required": "invalid_sha",
           "Unsupported task": "unsupported_task",
+          "Invalid CLI arguments": "invalid_cli_arguments",
           "Invalid input": "invalid_input",
         };
         const code =

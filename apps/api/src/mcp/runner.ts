@@ -114,6 +114,8 @@ export function registerRunner(server: McpServer, env: McpEnv) {
     .max(200)
     .regex(/^[A-Za-z0-9_./-]+$/);
   const runnerTask = z.enum([
+    "git",
+    "gh",
     "git-status",
     "git-head",
     "git-log",
@@ -174,6 +176,7 @@ export function registerRunner(server: McpServer, env: McpEnv) {
         repository,
         sha: z.string().regex(/^[a-f0-9]{40}$/),
         task: runnerTask,
+        args: z.array(z.string()).max(64).optional(),
       },
       annotations: writeAnnotations,
     },
@@ -192,15 +195,16 @@ export function registerRunner(server: McpServer, env: McpEnv) {
         repository,
         ref: branchRef.default("main"),
         task: runnerTask,
+        args: z.array(z.string()).max(64).optional(),
       },
       annotations: writeAnnotations,
     },
-    async ({ repository: repo, ref, task }) => {
+    async ({ repository: repo, ref, task, args }) => {
       if (!repositoryAllowed(env, repo))
         return reply({ error: "Repository not allowed" }, true);
       try {
         const sha = await resolveBranchSha(repo, ref);
-        return call("/jobs", { repository: repo, sha, task });
+        return call("/jobs", { repository: repo, sha, task, args });
       } catch (error) {
         return reply(
           {
