@@ -42,7 +42,9 @@ export function createWorker({
               repository: job.repository,
               sha: job.sha,
               task: job.task,
-              ...(job.cli_args != null ? { args: JSON.parse(job.cli_args) } : {}),
+              ...(job.cli_args != null
+                ? { args: JSON.parse(job.cli_args) }
+                : {}),
             },
             {
               allowedRepositories,

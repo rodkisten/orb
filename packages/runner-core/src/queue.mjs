@@ -19,7 +19,12 @@ export function openQueue(filename, allowedRepositories) {
     CREATE TABLE IF NOT EXISTS runner_admission (id INTEGER PRIMARY KEY CHECK(id=1), draining INTEGER NOT NULL CHECK(draining IN (0,1)));
     INSERT OR IGNORE INTO runner_admission VALUES(1,0);
   `);
-  if (!db.prepare("PRAGMA table_info(jobs)").all().some((c) => c.name === "cli_args"))
+  if (
+    !db
+      .prepare("PRAGMA table_info(jobs)")
+      .all()
+      .some((c) => c.name === "cli_args")
+  )
     db.exec("ALTER TABLE jobs ADD COLUMN cli_args TEXT");
   return {
     setDraining(value) {
@@ -37,7 +42,8 @@ export function openQueue(filename, allowedRepositories) {
     enqueue(input) {
       const plan = createExecutionPlan(input, allowedRepositories);
       const key = input.idempotencyKey;
-      const cliArgs = input.args === undefined ? null : JSON.stringify(input.args);
+      const cliArgs =
+        input.args === undefined ? null : JSON.stringify(input.args);
       if (
         key !== undefined &&
         (typeof key !== "string" || !/^[a-f0-9]{64}$/.test(key))

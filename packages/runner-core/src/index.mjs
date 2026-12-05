@@ -56,9 +56,11 @@ export function createExecutionPlan(input, allowedRepositories) {
   if (typeof task !== "string" || (!cli && !Object.hasOwn(tasks, task)))
     throw new Error("Unsupported task");
   if (
-    (cli && (!Array.isArray(args) || args.length > 64 ||
-      args.some((a) => typeof a !== "string" || a.includes("\0")) ||
-      new TextEncoder().encode(JSON.stringify(args)).length > 6000)) ||
+    (cli &&
+      (!Array.isArray(args) ||
+        args.length > 64 ||
+        args.some((a) => typeof a !== "string" || a.includes("\0")) ||
+        new TextEncoder().encode(JSON.stringify(args)).length > 6000)) ||
     (!cli && args !== undefined)
   )
     throw new Error("Invalid CLI arguments");
