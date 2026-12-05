@@ -33,10 +33,10 @@ test("format changes reprepare a distinct SHA before quality checks and publicat
     "const formatting = await candidateFormatGate({",
     source.indexOf("lastPreparedSha = commit.sha"),
   );
-  const reprepare = source.indexOf(
-    "await journal.reprepare(key,digest,commit.sha,formatted.sha)",
-    initial,
-  );
+  const reprepareOffset = source
+    .slice(initial)
+    .search(/await journal\.reprepare\(\s*key,\s*digest,\s*commit\.sha,\s*formatted\.sha,?\s*\)/);
+  const reprepare = reprepareOffset < 0 ? -1 : initial + reprepareOffset;
   const gate = source.indexOf(
     "const gate = await candidateQualityGate({",
     initial,
@@ -45,10 +45,10 @@ test("format changes reprepare a distinct SHA before quality checks and publicat
   const resume = source.indexOf(
     "const formatting = await candidateFormatGate({",
   );
-  const resumption = source.indexOf(
-    "await journal.reprepare(key, digest, existing.commit_sha, formatted.sha)",
-    resume,
-  );
+  const resumptionOffset = source
+    .slice(resume)
+    .search(/await journal\.reprepare\(\s*key,\s*digest,\s*existing\.commit_sha,\s*formatted\.sha,?\s*\)/);
+  const resumption = resumptionOffset < 0 ? -1 : resume + resumptionOffset;
   const resumeGate = source.indexOf(
     "const gate = await candidateQualityGate({",
     resume,
