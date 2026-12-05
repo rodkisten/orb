@@ -1,3 +1,5 @@
+import { repositoryInScope } from "../packages/runner-core/src/repository-policy.mjs";
+
 /** Minimal runtime-independent repository authorization configuration. */
 export interface RepositoryPolicy {
   ORB_CI_REPOSITORIES?: string;
@@ -7,10 +9,7 @@ export function repositoryAllowed(
   env: RepositoryPolicy,
   repo: string,
 ): boolean {
-  return (env.ORB_CI_REPOSITORIES ?? "")
-    .split(",")
-    .map((v) => v.trim().toLowerCase())
-    .includes(repo.toLowerCase());
+  return repositoryInScope(repo, (env.ORB_CI_REPOSITORIES ?? "").split(","));
 }
 export function reply(value: unknown, isError = false) {
   return {

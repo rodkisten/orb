@@ -137,10 +137,7 @@ export function registerWorkflows(server: McpServer, env: McpEnv) {
       isError,
       content: [{ type: "text" as const, text: JSON.stringify(value) }],
     });
-    const allowed = (env.ORB_CI_REPOSITORIES ?? "")
-      .split(",")
-      .map((v) => v.trim().toLowerCase());
-    if (!allowed.includes(repo.toLowerCase()))
+    if (!repositoryAllowed(env, repo))
       return result({ error: "Repository unavailable" }, true);
     const write = action !== "artifacts";
     if (write && githubAuthMode(env) !== "app")

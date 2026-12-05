@@ -1,3 +1,4 @@
+import { repositoryAllowed } from "../../../core/contracts";
 import { githubFetch } from "./mcp/github-client";
 import { githubToken, type GitHubCredentials } from "./github-auth";
 import { GatewayError } from "./repository-read";
@@ -13,13 +14,7 @@ export async function workflowSource(
   path: string,
   ref?: string,
 ) {
-  if (
-    !(env.ORB_CI_REPOSITORIES ?? "")
-      .split(",")
-      .some(
-        (v) => v.trim().toLowerCase() === (owner + "/" + repo).toLowerCase(),
-      )
-  )
+  if (!repositoryAllowed(env, owner + "/" + repo))
     throw new GatewayError(404, "Repository unavailable");
   if (!/^\.github\/workflows\/[A-Za-z0-9_.-]+\.ya?ml$/.test(path))
     throw new GatewayError(404, "Workflow unavailable");

@@ -177,7 +177,8 @@ export function createRunnerServer({
         // Emit only known validation reasons. Never expose stack traces, paths,
         // tokens or unexpected infrastructure exception messages to clients.
         const safeErrors = {
-          "Repository not allowed": "repository_not_allowed",
+          "Repository outside configured owner scope or invalid":
+            "invalid_repository_scope",
           "Immutable commit SHA required": "invalid_sha",
           "Unsupported task": "unsupported_task",
           "Invalid input": "invalid_input",

@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import { mkdtemp, mkdir, rm, readFile, lstat } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { repositoryInScope } from "./repository-policy.mjs";
 
 const exec = promisify(execFile);
 
@@ -60,13 +61,9 @@ export function createGitCheckout({
   token,
   root = tmpdir(),
 }) {
-  const allowed = new Set(
-    allowedRepositories.map((name) => name.toLowerCase()),
-  );
   return async ({ repository, sha, signal, sourceOnly = false }) => {
     if (
-      !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) ||
-      !allowed.has(repository.toLowerCase()) ||
+      !repositoryInScope(repository, allowedRepositories) ||
       !/^[a-f0-9]{40}$/.test(sha)
     )
       throw new Error("Invalid checkout target");

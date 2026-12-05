@@ -34,11 +34,11 @@ test("authenticated job submission, status, logs and cancellation", async () => 
     for (const [input, expectedCode] of [
       [
         {
-          repository: "rodkisten/userscripts-cf",
+          repository: "other/repo",
           sha: "a".repeat(40),
           task: "typecheck",
         },
-        "repository_not_allowed",
+        "invalid_repository_scope",
       ],
       [
         { repository: "rodkisten/orb", sha: "invalid", task: "typecheck" },
@@ -71,7 +71,7 @@ test("authenticated job submission, status, logs and cancellation", async () => 
       method: "POST",
       headers,
       body: JSON.stringify({
-        repository: "rodkisten/orb",
+        repository: "rodkisten/userscripts-cf",
         sha: "a".repeat(40),
         task: "test",
       }),

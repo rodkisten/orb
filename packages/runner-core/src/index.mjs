@@ -1,3 +1,5 @@
+import { repositoryInScope } from "./repository-policy.mjs";
+
 const pnpmOffline = "--config.verify-deps-before-run=false";
 
 const tasks = Object.freeze({
@@ -46,12 +48,8 @@ const tasks = Object.freeze({
 export function createExecutionPlan(input, allowedRepositories) {
   if (!input || typeof input !== "object") throw new Error("Invalid input");
   const { repository, sha, task } = input;
-  if (
-    typeof repository !== "string" ||
-    !/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repository) ||
-    !allowedRepositories.includes(repository.toLowerCase())
-  )
-    throw new Error("Repository not allowed");
+  if (!repositoryInScope(repository, allowedRepositories))
+    throw new Error("Repository outside configured owner scope or invalid");
   if (typeof sha !== "string" || !/^[a-f0-9]{40}$/.test(sha))
     throw new Error("Immutable commit SHA required");
   if (typeof task !== "string" || !Object.hasOwn(tasks, task))

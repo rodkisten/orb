@@ -3,7 +3,7 @@ import { githubFetch } from "./github-client";
 import { redactDiagnostic } from "./redaction";
 import { githubToken } from "../github-auth";
 import { githubHeaders, githubRepositoryUrl } from "./github-client";
-import { reply, type McpEnv } from "./shared";
+import { repositoryAllowed, reply, type McpEnv } from "./shared";
 
 export async function readJobLogs(
   env: McpEnv,
@@ -14,10 +14,7 @@ export async function readJobLogs(
   deadline?: AbortSignal,
   tail = false,
 ) {
-  const allowed = (env.ORB_CI_REPOSITORIES ?? "")
-    .split(",")
-    .map((v) => v.trim().toLowerCase());
-  if (!allowed.includes(repo.toLowerCase()))
+  if (!repositoryAllowed(env, repo))
     return reply({ error: "Repository unavailable" }, true);
   try {
     const token = await githubToken(env);

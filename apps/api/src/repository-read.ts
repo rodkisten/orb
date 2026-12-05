@@ -1,3 +1,4 @@
+import { repositoryAllowed } from "../../../core/contracts";
 import { githubFetch } from "./mcp/github-client";
 import { githubToken, type GitHubCredentials } from "./github-auth";
 
@@ -33,10 +34,7 @@ export async function repositoryRead(
   limit: number,
   options?: { path?: string; ref?: string },
 ) {
-  const allowed = (env.ORB_CI_REPOSITORIES ?? "")
-    .split(",")
-    .map((v) => v.trim().toLowerCase());
-  if (!allowed.includes((owner + "/" + repo).toLowerCase()))
+  if (!repositoryAllowed(env, owner + "/" + repo))
     throw new GatewayError(404, "Repository unavailable");
   const token = await githubToken(env).catch(() => null);
   if (!token) throw new GatewayError(503, "GitHub credentials unavailable");

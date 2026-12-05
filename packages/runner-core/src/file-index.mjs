@@ -1,5 +1,6 @@
 import { readdir, lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { repositoryInScope } from "./repository-policy.mjs";
 import {
   buildCompilerIndex,
   queryCompilerIndex,
@@ -76,14 +77,11 @@ export function createFileIndex({
   maxEntries = 2,
   ttlMs = 300000,
 }) {
-  const allowed = new Set(
-    allowedRepositories.map((repo) => repo.toLowerCase()),
-  );
   const cache = new Map();
   const pending = new Map();
   return async ({ repository, sha, path, depth = 3 }) => {
     if (
-      !allowed.has(repository.toLowerCase()) ||
+      !repositoryInScope(repository, allowedRepositories) ||
       !/^[a-f0-9]{40}$/.test(sha) ||
       !path ||
       path

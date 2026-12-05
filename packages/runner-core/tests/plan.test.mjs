@@ -33,6 +33,25 @@ test("pnpm tasks disable the pre-run install at CLI precedence", () => {
   }
 });
 
+test("accepts new repositories under configured owners", () => {
+  assert.equal(
+    createExecutionPlan(
+      { ...input, repository: "RodKisten/new-project" },
+      allowed,
+    ).repository,
+    "rodkisten/new-project",
+  );
+  for (const repository of [
+    "other/repo",
+    "rodkisten/..",
+    "rodkisten/a/b",
+    "../repo",
+  ]) {
+    assert.throws(() => createExecutionPlan({ ...input, repository }, allowed));
+  }
+  assert.throws(() => createExecutionPlan(input, []));
+});
+
 test("rejects arbitrary commands, branches and unauthorized repositories", () => {
   for (const patch of [
     { task: "test; id" },
