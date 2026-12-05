@@ -19,6 +19,8 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
     bearerToken: string | undefined,
     missingError: string,
   ) {
+    const operation = path.split("?")[0];
+    const method = body === undefined ? "GET" : "POST";
     try {
       const response = await requestService(
         {
@@ -32,14 +34,60 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
         10000,
       );
       if (!response) return reply({ error: missingError }, true);
-      if (!response.ok)
+      if (!response.ok) {
+        const payload: unknown = await response.json().catch(() => null);
+        const data =
+          payload && typeof payload === "object"
+            ? (payload as Record<string, unknown>)
+            : {};
+        // Never forward arbitrary upstream text, which may contain secrets.
+        const known = new Set([
+          "Invalid input",
+          "Project not allowed",
+          "Recipe not allowed",
+          "Invalid checkout mode",
+          "Administrative recipes require synced mode",
+          "Invalid execution request",
+          "Payload too large",
+          "Unauthorized",
+          "Not found",
+          "Method not allowed",
+          "Provisioning unavailable",
+        ]);
+        const detail = [data.message, data.error].find(
+          (value): value is string =>
+            typeof value === "string" && known.has(value),
+        );
         return reply(
-          { error: "Host Agent request failed", status: response.status },
+          {
+            error: detail ?? "Host Agent request failed",
+            status: response.status,
+            operation,
+            method,
+            hint:
+              detail === "Project not allowed" ||
+              detail === "Recipe not allowed"
+                ? "Check registered projects, recipes and runtime SHA using host_info."
+                : "Check Host Agent service logs and connectivity.",
+          },
           true,
         );
+      }
       return reply(await response.json());
-    } catch {
-      return reply({ error: "Host Agent unavailable" }, true);
+    } catch (error) {
+      return reply(
+        {
+          error:
+            error instanceof Error &&
+            ["TimeoutError", "AbortError"].includes(error.name)
+              ? "Host Agent request timed out"
+              : "Host Agent transport or response failure",
+          operation,
+          method,
+          hint: "Check Host Agent health, tunnel connectivity and response format.",
+        },
+        true,
+      );
     }
   }
 
