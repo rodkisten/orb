@@ -1,6 +1,7 @@
 import { requestService } from "../../../../core/transport/service-http";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { hostRecipe } from "./job-schemas";
 import { annotations, writeAnnotations, reply, type McpEnv } from "./shared";
 import { validateHostExecArgv } from "../../../../packages/host-agent/src/exec-policy.mjs";
 
@@ -122,49 +123,7 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
       validateHostExecArgv,
       "Executable or arguments are not allowlisted",
     );
-  const recipe = z.enum([
-    "update",
-    "verify",
-    "build",
-    "typecheck",
-    "prettier",
-    "oxlint",
-    "oxfmt",
-    "oxformat",
-    "cargo",
-    "rust-test",
-    "rust-check",
-    "rust-clippy",
-    "rust-format",
-    "rust-build",
-    "rust-verify",
-    "go-test",
-    "go-check",
-    "go-format",
-    "go-build",
-    "node-test",
-    "node-build",
-    "node-typecheck",
-    "python-test",
-    "python-check",
-    "python-format",
-    "bash-check",
-    "zsh-check",
-    "css-check",
-    "go",
-    "npm",
-    "pnpm",
-    "self-update",
-    "infisical-inspect",
-    "browser-config",
-    "browser-build",
-    "browser-start",
-    "browser-stop",
-    "browser-restart",
-    "browser-health",
-    "browser-logs",
-    "browser-metrics",
-  ]);
+  const recipe = hostRecipe;
 
   server.registerTool(
     "host_info",

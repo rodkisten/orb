@@ -1,6 +1,7 @@
 import { requestService } from "../../../../core/transport/service-http";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { runnerTask as sharedRunnerTask } from "./job-schemas";
 import { githubToken } from "../github-auth";
 import {
   githubFetch,
@@ -113,31 +114,7 @@ export function registerRunner(server: McpServer, env: McpEnv) {
     .min(1)
     .max(200)
     .regex(/^[A-Za-z0-9_./-]+$/);
-  const runnerTask = z.enum([
-    "git",
-    "gh",
-    "git-status",
-    "git-head",
-    "git-log",
-    "git-diff",
-    "test",
-    "build",
-    "typecheck",
-    "format",
-    "rust-check",
-    "rust-test",
-    "rust-build",
-    "rust-format",
-    "python-test",
-    "python-check",
-    "python-format",
-    "npm-test",
-    "npm-build",
-    "npm-typecheck",
-    "npm-format",
-    "affected-typecheck",
-    "affected-test",
-  ]);
+  const runnerTask = sharedRunnerTask;
 
   async function resolveBranchSha(repo: string, ref: string) {
     const token = await githubToken(env);
