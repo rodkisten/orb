@@ -14,12 +14,20 @@ jobs:
         env:
           CLIENT_ID: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
           CLIENT_SECRET: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
-          EXTRA_HEADERS: ${{ secrets.ORB_INFISICAL_EXTRA_HEADERS }}
+          ACCESS_ID: ${{ secrets.ORB_INFISICAL_ACCESS_ID }}
+          ACCESS_SECRET: ${{ secrets.ORB_INFISICAL_ACCESS_SECRET }}
+          EXTRA_HEADERS: |
+            CF-Access-Client-Id: ${{ secrets.ORB_INFISICAL_ACCESS_ID }}
+            CF-Access-Client-Secret: ${{ secrets.ORB_INFISICAL_ACCESS_SECRET }}
         run: |
           set -euo pipefail
           tmp=$(mktemp -d)
           trap 'rm -rf "$tmp"' EXIT
           headers=()
+          if [[ -z "${ACCESS_ID:-}" || -z "${ACCESS_SECRET:-}" ]]; then
+            echo "::error::Missing ORB_INFISICAL_ACCESS_ID or ORB_INFISICAL_ACCESS_SECRET in production"
+            exit 1
+          fi
           while IFS= read -r line; do
             [[ -z "$line" ]] || headers+=(-H "$line")
           done <<< "$EXTRA_HEADERS"
@@ -47,7 +55,9 @@ jobs:
           project-id: ${{ vars.ORB_INFISICAL_PROJECT_ID }}
           environment: prod
           secret-path: /orb
-          extra-headers: ${{ secrets.ORB_INFISICAL_EXTRA_HEADERS }}
+          extra-headers: |
+            CF-Access-Client-Id: ${{ secrets.ORB_INFISICAL_ACCESS_ID }}
+            CF-Access-Client-Secret: ${{ secrets.ORB_INFISICAL_ACCESS_SECRET }}
       - name: 🧪 Compare without exposing values
         shell: bash
         env:
