@@ -82,6 +82,20 @@ function addNodeChecks(steps, context, mode = "all") {
       argv: nodeExec(manager, "tsc", ["--noEmit"]),
     });
 
+  if (
+    packages["@rodkisten/code-standards"] &&
+    ["lint:ox", "format:ox:check", "quality:check"].every(
+      (name) => scripts[name],
+    )
+  ) {
+    for (const name of ["lint:ox", "format:ox:check", "quality:check"]) {
+      steps.push({ name, argv: script(manager, name) });
+    }
+    if (scripts.test)
+      steps.push({ name: manager + ":test", argv: script(manager, "test") });
+    return;
+  }
+
   if (scripts["format:check"])
     steps.push({ name: "prettier", argv: script(manager, "format:check") });
   else if (packages.prettier)
@@ -290,6 +304,20 @@ export function createPlan(context, recipe) {
       name: context.manager + ":install",
       argv: install(context.manager),
     });
+    const centralizedScript = { oxlint: "lint:ox", oxfmt: "format:ox:check" }[
+      tool
+    ];
+    if (
+      context.packages["@rodkisten/code-standards"] &&
+      centralizedScript &&
+      context.scripts[centralizedScript]
+    ) {
+      steps.push({
+        name: tool,
+        argv: script(context.manager, centralizedScript),
+      });
+      return { steps, producesBuild };
+    }
     if (tool === "prettier") {
       if (context.scripts["format:check"])
         steps.push({

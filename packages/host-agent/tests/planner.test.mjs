@@ -142,3 +142,58 @@ test("infisical inspection exposes topology but never container secrets", () => 
   assert.match(command, /compose\.project\.config_files/);
   assert.doesNotMatch(command, /Config\.Env|printenv|docker exec/);
 });
+
+test("verify uses centralized standards without duplicate legacy tools", () => {
+  for (const manager of ["npm", "pnpm"]) {
+    const context = {
+      ...nodeContext,
+      manager,
+      packages: {
+        ...nodeContext.packages,
+        "@rodkisten/code-standards": "0.4.0",
+      },
+      scripts: {
+        ...nodeContext.scripts,
+        "lint:ox": "rod-standards lint .",
+        "format:ox:check": "rod-standards format --check .",
+        "quality:check": "rod-standards . --full",
+      },
+    };
+    const plan = createPlan(context, "verify");
+    assert.deepEqual(
+      plan.steps.map((s) => s.name),
+      [
+        manager + ":install",
+        "typecheck",
+        "lint:ox",
+        "format:ox:check",
+        "quality:check",
+        manager + ":test",
+      ],
+    );
+    assert.deepEqual(createPlan(context, "oxlint").steps[1].argv, [
+      manager,
+      "run",
+      "lint:ox",
+    ]);
+    assert.deepEqual(createPlan(context, "oxfmt").steps[1].argv, [
+      manager,
+      "run",
+      "format:ox:check",
+    ]);
+  }
+});
+
+test("partial standards configuration preserves legacy checks", () => {
+  const context = {
+    ...nodeContext,
+    packages: { ...nodeContext.packages, "@rodkisten/code-standards": "0.4.0" },
+    scripts: {
+      ...nodeContext.scripts,
+      "quality:check": "rod-standards . --full",
+    },
+  };
+  assert.ok(
+    createPlan(context, "verify").steps.some((s) => s.name === "oxlint"),
+  );
+});
