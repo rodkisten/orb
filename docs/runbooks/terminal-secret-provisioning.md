@@ -107,3 +107,48 @@ applying; don't assume past versions can recover rotated credentials. On a
 failed browser smoke, stop cutover, reconcile current Worker deployment
 and restore the reviewed prior version/configuration if viable. Do not
 delete the candidate route or legacy gateway until explicit review.
+
+
+## Guarded edge activation CLI (2026-12-05)
+
+The Manage release at rodverse/rodverse c1f97490 succeeded (Actions run
+47514297775). Cloudflare confirmed deployment
+3d4fb792-9e59-4caa-9306-1547ba29314a, version
+ba2f54bf-8d2e-448a-b68b-f088d04222a4 at 100%. At that time the terminal
+hostname, service token and DNS were still absent, the tunnel was at revision
+3, and the Worker still lacked MANAGE_TERMINAL_GATEWAY_SECRET. These are
+observations only, not fresh authorization or credentials.
+
+After successful credential bootstrap, grant a **separate** scoped
+TERMINAL_EDGE_API_TOKEN with Access Apps and Policies Write, Access Service
+Tokens Read, Cloudflare Tunnel Write (fixed account), and DNS Write (fixed
+zone). Supply the dedicated Infisical read identity through a trusted channel.
+The Node 24 operator CLI verifies the vault HMAC against the local root-owned
+file, checks local gateway health, finds the one named service token matching
+the vault client ID, and rejects overlapping Access scopes (including
+wildcards and paths), existing DNS and unexpected tunnel state.
+
+```sh
+cd /home/rod/code/orb
+/opt/node24/bin/node packages/host-agent/src/terminal-edge-cli.mjs --dry-run
+```
+
+Only after reviewing the dry run, serialize other infrastructure writers and
+run with --apply REVISION (the revision returned by that dry run, not a
+historical revision). It creates the Access application, verifies exactly one
+dedicated service-token policy, inserts the protected tunnel route, verifies
+the entire preserved configuration, and only then creates the DNS record.
+It rechecks the protected route and policy after DNS publication. It does not
+change existing routes, tokens, Worker bindings, or legacy gateway. Local lock
+/run/lock/rod-terminal-edge-cutover blocks concurrent local apply operations;
+if any write is attempted and the result is uncertain, it retains the lock.
+Reconcile via read-only inventory before an authorized operator removes a
+lock or performs recovery; no automatic deletion, overwrite or retry.
+Cloudflare Tunnel has no atomic revision compare-and-swap, so this lock is
+not a substitute for coordination with other operators.
+
+After edge activation, the separate Worker CLI remains responsible for remote
+negative/positive smoke, PTY/SFTP, and the reviewed Worker binding deployment.
+Do not attempt activation until the dedicated token has been safely stored.
+
+Tests: npm --prefix packages/host-agent run test:terminal-provision.
