@@ -7,12 +7,14 @@ const SECRET = "MANAGE_TERMINAL_ACCESS_CLIENT_SECRET";
 export async function provisionTerminal({ vault, cloudflare, readHmac, dryRun = true }) {
   let created;
   let persistenceStarted = false;
-  let stage = "preflight";
+  let stage = "vault-scope";
   try {
     await vault.verifyScope();
+    stage = "gateway-hmac";
     const hmac = await readHmac();
     if (typeof hmac !== "string" || !/^[a-f0-9]{64}$/i.test(hmac))
       throw new Error("Invalid local HMAC");
+    stage = "vault-read";
     const existing = await vault.readFixed([HMAC, ID, SECRET]);
     if (existing[HMAC] !== undefined && existing[HMAC] !== hmac)
       return { ok: false, stage, reason: "hmac-conflict" };

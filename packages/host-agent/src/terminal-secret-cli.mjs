@@ -1,3 +1,4 @@
+import { checkTerminalEnv } from './terminal-cli-env.mjs';
 import { open, mkdir, rmdir } from "node:fs/promises";
 import { constants } from "node:fs";
 import { provisionTerminal } from "./terminal-secret-plan.mjs";
@@ -30,27 +31,34 @@ export async function runTerminalCli(args, env, dependencies = {}) {
   if (Number(process.versions.node.split(".")[0]) !== 24)
     return { ok: false, stage: "node-version" };
   const dryRun = args[0] !== "--apply";
+  const environmentFailure = checkTerminalEnv(env, 'TERMINAL_CLOUDFLARE_API_TOKEN');
+  if (environmentFailure) return environmentFailure;
   let locked = false;
+  let stage = 'vault-configuration';
   try {
     const vault = (dependencies.terminalVault ?? terminalVault)({
       projectId: env.TERMINAL_INFISICAL_PROJECT_ID,
       clientId: env.TERMINAL_INFISICAL_CLIENT_ID,
       clientSecret: env.TERMINAL_INFISICAL_CLIENT_SECRET,
     });
+    stage = 'cloudflare-configuration';
     const cloudflare = (dependencies.terminalCloudflare ?? terminalCloudflare)({ apiToken: env.TERMINAL_CLOUDFLARE_API_TOKEN });
+    stage = 'operator-lock';
     if (!dryRun) {
       await (dependencies.acquire ?? (() => mkdir(lock, { mode: 0o700 })))();
       locked = true;
     }
+    stage = 'provision';
     const result = await provisionTerminal({ vault, cloudflare, readHmac: dependencies.readHmac ?? readHmac, dryRun });
     if (locked && (result.reconciliationRequired || result.cleanupRequired)) return { ...result, lockRetained: true };
+    stage = 'operator-unlock';
     if (locked) {
       await (dependencies.release ?? (() => rmdir(lock)))();
       locked = false;
     }
     return result;
   } catch {
-    return { ok: false, stage: "operator-preflight", ...(locked ? { reconciliationRequired: true } : {}) };
+    return { ok: false, stage, ...(locked ? { reconciliationRequired: true, lockRetained: true } : {}) };
   }
 }
 

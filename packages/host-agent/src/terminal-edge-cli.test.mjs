@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { activateTerminalEdge, runEdgeCli, terminalEdgeApi } from './terminal-edge-cli.mjs';
 import { planAccess, planDns } from './terminal-edge-plan.mjs';
+const mockEnv = { TERMINAL_INFISICAL_PROJECT_ID: '12345678-1234-1234-1234-123456789abc', TERMINAL_INFISICAL_CLIENT_ID: 'test-client', TERMINAL_INFISICAL_CLIENT_SECRET: 'test-secret', TERMINAL_EDGE_API_TOKEN: 'test-token' };
 const id = '12345678-1234-1234-1234-123456789abc';
 const appId = '87654321-4321-4321-4321-abcdef123456';
 const aud = 'a'.repeat(64);
@@ -56,7 +57,7 @@ test('partial application path, additional policy and revision races stop DNS',a
 });
 test('ambiguous mutations are not retried and retain the lock',async()=>{
   const f=fixture();let acquired=0,released=0;f.edge.createApp=async()=>{f.writes.push('app');throw new Error('secret upstream detail');};
-  const r=await runEdgeCli(['--apply','3'],{}, {terminalVault:()=>f.vault,terminalEdgeApi:()=>f.edge,readHmac:f.readSecret,probe:f.probe,acquire:async()=>{acquired++;},release:async()=>{released++;}});
+  const r=await runEdgeCli(['--apply','3'], mockEnv, {terminalVault:()=>f.vault,terminalEdgeApi:()=>f.edge,readHmac:f.readSecret,probe:f.probe,acquire:async()=>{acquired++;},release:async()=>{released++;}});
   assert.deepEqual(r,{ok:false,stage:'access-app',reconciliationRequired:true,lockRetained:true});assert.equal(acquired,1);assert.equal(released,0);assert.deepEqual(f.writes,['app']);
 });
 test('API adapter rejects incomplete inventory without leaking response',async()=>{

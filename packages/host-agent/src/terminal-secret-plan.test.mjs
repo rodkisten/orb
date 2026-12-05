@@ -72,7 +72,7 @@ test("uncertain persistence requires reconciliation without revocation", async (
 test("scope failure prevents writes and sanitizes errors", async () => {
   const { options, calls } = fixture();
   options.vault.verifyScope = async () => { throw new Error("fixture-secret"); };
-  assert.deepEqual(await provisionTerminal(options), { ok: false, stage: "preflight" });
+  assert.deepEqual(await provisionTerminal(options), { ok: false, stage: "vault-scope" });
   assert.deepEqual(calls, []);
 });
 test("dry run rejects inconsistent Cloudflare inventory before writes", async () => {

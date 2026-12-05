@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseHmac, runTerminalCli } from "./terminal-secret-cli.mjs";
+const mockEnv = { TERMINAL_INFISICAL_PROJECT_ID: '12345678-1234-1234-1234-123456789abc', TERMINAL_INFISICAL_CLIENT_ID: 'test-client', TERMINAL_INFISICAL_CLIENT_SECRET: 'test-secret', TERMINAL_CLOUDFLARE_API_TOKEN: 'test-token' };
 
 const value = "a".repeat(64);
 const line = "MANAGE_TERMINAL_GATEWAY_SECRET=";
@@ -22,18 +23,18 @@ function fixture({ fail = false } = {}) {
 test("default and explicit dry-run never write or lock", async () => {
   for (const args of [[], ["--dry-run"]]) {
     const { calls, deps } = fixture();
-    assert.equal((await runTerminalCli(args, {}, deps)).dryRun, true);
+    assert.equal((await runTerminalCli(args, mockEnv, deps)).dryRun, true);
     assert.deepEqual(calls, ["inventory"]);
   }
 });
 test("apply locks and unlocks on success", async () => {
   const { calls, deps } = fixture();
-  assert.equal((await runTerminalCli(["--apply"], {}, deps)).ok, true);
+  assert.equal((await runTerminalCli(["--apply"], mockEnv, deps)).ok, true);
   assert.deepEqual(calls, ["lock", "inventory", "hmac", "create", "persist", "unlock"]);
 });
 test("uncertain apply retains lock and never exposes secrets", async () => {
   const { calls, deps } = fixture({ fail: true });
-  const result = await runTerminalCli(["--apply"], {}, deps);
+  const result = await runTerminalCli(["--apply"], mockEnv, deps);
   assert.equal(result.lockRetained, true);
   assert.equal(result.reconciliationRequired, true);
   assert.ok(!JSON.stringify(result).includes("sensitive"));

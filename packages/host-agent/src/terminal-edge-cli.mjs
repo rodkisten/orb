@@ -1,3 +1,4 @@
+import { checkTerminalEnv } from './terminal-cli-env.mjs';
 import { mkdir, rmdir } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { planAccess, planIngress, planDns, verifyPolicy, edgePaths, TERMINAL_HOST, TERMINAL_TOKEN_NAME } from './terminal-edge-plan.mjs';
@@ -164,16 +165,23 @@ export async function runEdgeCli(args, env, deps = {}) {
   const apply = args.length === 2 && args[0] === '--apply' && /^[1-9][0-9]*$/.test(args[1]) && Number.isSafeInteger(Number(args[1]));
   if (!dryRun && !apply) return { ok: false, stage: 'arguments' };
   if (Number(process.versions.node.split('.')[0]) !== 24) return { ok: false, stage: 'node-version' };
+  const environmentFailure = checkTerminalEnv(env, 'TERMINAL_EDGE_API_TOKEN');
+  if (environmentFailure) return environmentFailure;
   let locked = false;
+  let stage = 'vault-configuration';
   try {
     const vault = (deps.terminalVault ?? terminalVault)({ projectId: env.TERMINAL_INFISICAL_PROJECT_ID, clientId: env.TERMINAL_INFISICAL_CLIENT_ID, clientSecret: env.TERMINAL_INFISICAL_CLIENT_SECRET });
+    stage = 'cloudflare-configuration';
     const edge = (deps.terminalEdgeApi ?? terminalEdgeApi)({ apiToken: env.TERMINAL_EDGE_API_TOKEN });
+    stage = 'operator-lock';
     if (apply) { await (deps.acquire ?? (() => mkdir(lock, { mode: 0o700 })))(); locked = true; }
+    stage = 'activation';
     const result = await activateTerminalEdge({ vault, edge, readSecret: deps.readHmac ?? readHmac, probe: deps.probe, dryRun, expectedVersion: apply ? Number(args[1]) : undefined });
     if (locked && result.reconciliationRequired) return { ...result, lockRetained: true };
+    stage = 'operator-unlock';
     if (locked) { await (deps.release ?? (() => rmdir(lock)))(); locked = false; }
     return result;
-  } catch { return { ok: false, stage: 'operator-preflight', ...(locked ? { reconciliationRequired: true, lockRetained: true } : {}) }; }
+  } catch { return { ok: false, stage, ...(locked ? { reconciliationRequired: true, lockRetained: true } : {}) }; }
 }
 if (import.meta.main) {
   const result = await runEdgeCli(process.argv.slice(2), process.env);

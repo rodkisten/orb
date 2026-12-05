@@ -152,3 +152,14 @@ negative/positive smoke, PTY/SFTP, and the reviewed Worker binding deployment.
 Do not attempt activation until the dedicated token has been safely stored.
 
 Tests: npm --prefix packages/host-agent run test:terminal-provision.
+
+## Operator diagnostics
+
+The three CLIs now report `stage: environment` with only the missing and
+invalid variable **names**, before obtaining any lock or creating adapters.
+The project ID must be the dedicated Infisical UUID, and credential values
+must be single-line, trimmed strings. A sudo preserved variable must first
+be exported in the calling shell. Do not print the values, use shell tracing,
+or copy credentials into chat. The bootstrap distinguishes vault scope,
+local gateway HMAC, vault read, token inventory, and operator lock failures.
+An environment failure is read-only; no resource was created.
