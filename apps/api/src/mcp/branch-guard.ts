@@ -5,9 +5,7 @@ type GitHubApi = <T>(
 ) => Promise<T>;
 
 type BranchGuardCode =
-  | "BRANCH_DELETED"
-  | "BRANCH_UNVERIFIABLE"
-  | "HEAD_MISMATCH";
+  "BRANCH_DELETED" | "BRANCH_UNVERIFIABLE" | "HEAD_MISMATCH";
 
 export class BranchGuardError extends Error {
   readonly code: BranchGuardCode;
@@ -64,11 +62,7 @@ export async function requireBranch(
   }
 
   if (!/^[a-f0-9]{40}$/.test(head?.object?.sha ?? "")) {
-    throw new BranchGuardError(
-      "BRANCH_UNVERIFIABLE",
-      ref,
-      expectedHeadSha,
-    );
+    throw new BranchGuardError("BRANCH_UNVERIFIABLE", ref, expectedHeadSha);
   }
 
   if (expectedHeadSha && head.object.sha !== expectedHeadSha) {

@@ -1,10 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import {
-  requireBranch,
-  BranchGuardError,
-} from "../src/mcp/branch-guard.ts";
+import { requireBranch, BranchGuardError } from "../src/mcp/branch-guard.ts";
 
 const ref = "/git/refs/heads/feature/example";
 const sha = "a".repeat(40);
@@ -44,16 +41,13 @@ test("blocks writes when GitHub is unavailable", async () => {
 });
 
 test("blocks a changed remote HEAD", async () => {
-  await assert.rejects(
-    requireBranch(remote(otherSha), ref, sha),
-    (error) => {
-      assert.ok(error instanceof BranchGuardError);
-      assert.equal(error.code, "HEAD_MISMATCH");
-      assert.equal(error.expectedHeadSha, sha);
-      assert.equal(error.actualHeadSha, otherSha);
-      return true;
-    },
-  );
+  await assert.rejects(requireBranch(remote(otherSha), ref, sha), (error) => {
+    assert.ok(error instanceof BranchGuardError);
+    assert.equal(error.code, "HEAD_MISMATCH");
+    assert.equal(error.expectedHeadSha, sha);
+    assert.equal(error.actualHeadSha, otherSha);
+    return true;
+  });
 });
 
 test("rejects malformed remote references", async () => {
@@ -78,18 +72,13 @@ test("detects deletion during quality gate execution", async () => {
   await requireBranch(api, ref, sha);
   deleted = true;
 
-  await assert.rejects(
-    requireBranch(api, ref, sha),
-    { code: "BRANCH_DELETED" },
-  );
+  await assert.rejects(requireBranch(api, ref, sha), {
+    code: "BRANCH_DELETED",
+  });
 });
 
 test("never recommends automatic branch recreation", () => {
-  const error = new BranchGuardError(
-    "BRANCH_DELETED",
-    ref,
-    sha,
-  ).toJSON();
+  const error = new BranchGuardError("BRANCH_DELETED", ref, sha).toJSON();
 
   assert.equal(error.retryable, false);
   assert.match(error.hint, /Never recreate/);
