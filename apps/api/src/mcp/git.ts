@@ -4,6 +4,7 @@ import {
   readCandidateConfig,
 } from "./quality-gate-runtime";
 import { planRevert } from "./commit-revert";
+import { BranchGuardError, requireBranch } from "./branch-guard";
 import { isBotOnlyAdvance } from "./commit-recovery";
 import { CommitJournal, operationDigest } from "./commit-journal";
 import { applyHunks, replaceUnique } from "./commit-edits";
@@ -306,7 +307,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
         const refPath =
           "/git/refs/heads/" +
           branch.split("/").map(encodeURIComponent).join("/");
-        const head = await api<{ object: { sha: string } }>(refPath);
+        const head = await requireBranch(api, refPath);
         if (recoverCommitSha) {
           const comparison = await api<{ status: string }>(
             "/compare/" + recoverCommitSha + "..." + head.object.sha,
@@ -474,6 +475,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
                     },
                     gate.state === "failed",
                   );
+                await requireBranch(api, refPath, head.object.sha);
                 try {
                   await api(refPath, "PATCH", {
                     sha: existing.commit_sha,
@@ -844,6 +846,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
               },
               gate.state === "failed",
             );
+          await requireBranch(api, refPath, publicationBase);
           let publishError: unknown;
           try {
             await api(refPath, "PATCH", { sha: commit.sha, force: false });
@@ -854,7 +857,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
           }
           // A rejected or timed-out publication may actually have succeeded.
           // Never reapply it unless reachability is checked first.
-          const latest = await api<{ object: { sha: string } }>(refPath);
+          const latest = await requireBranch(api, refPath);
           const reachability = await api<{ status: string }>(
             "/compare/" + commit.sha + "..." + latest.object.sha,
           );
@@ -953,6 +956,9 @@ export function registerGit(server: McpServer, env: McpEnv) {
           url: "https://github.com/" + repo + "/commit/" + commit.sha,
         });
       } catch (error) {
+        if (error instanceof BranchGuardError)
+          return reply(error.toJSON(), true);
+
         if (
           error instanceof Error &&
           error.message.startsWith("ORB_QUALITY_GATE_")
@@ -1113,7 +1119,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
         const ref =
           "/git/refs/heads/" +
           branch.split("/").map(encodeURIComponent).join("/");
-        const head = await api<{ object: { sha: string } }>(ref);
+        const head = await requireBranch(api, ref);
         if (head.object.sha !== expectedHeadSha)
           return reply(
             { error: "Branch head changed", actualHeadSha: head.object.sha },
@@ -1233,12 +1239,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
             coauthorEmail +
             ">",
         });
-        const latest = await api<{ object: { sha: string } }>(ref);
-        if (latest.object.sha !== expectedHeadSha)
-          return reply(
-            { error: "Branch head changed", commitSha: commit.sha },
-            true,
-          );
+        await requireBranch(api, ref, expectedHeadSha);
         try {
           await api(ref, "PATCH", { sha: commit.sha, force: false });
         } catch {
@@ -1252,7 +1253,10 @@ export function registerGit(server: McpServer, env: McpEnv) {
           reverted: targetSha,
           url: "https://github.com/" + repo + "/commit/" + commit.sha,
         });
-      } catch {
+      } catch (error) {
+        if (error instanceof BranchGuardError)
+          return reply(error.toJSON(), true);
+
         return reply(
           { error: "Revert unavailable; inspect branch before retrying" },
           true,
