@@ -1357,7 +1357,7 @@ export default {
           if (!args || typeof args !== "object" || Array.isArray(args)) {
             return Response.json({ error: "Expected a JSON object" }, { status: 400 });
           }
-          return restToolResponse(await serveDispatchMcp(
+          const response = await serveDispatchMcp(
             new Request(new URL("/mcp", request.url), {
               method: "POST",
               headers: {
@@ -1365,13 +1365,16 @@ export default {
                 accept: "application/json, text/event-stream",
               },
               body: JSON.stringify({
-                jsonrpc: "2.0", id: 1, method: "tools/call",
+                jsonrpc: "2.0",
+                id: 1,
+                method: "tools/call",
                 params: { name: toolRoute[1], arguments: args },
               }),
             }),
             async () => new Response(null, { status: 405 }),
             env,
           );
+          return restToolResponse(response);
         }
         if (path !== "/mcp") {
           if (request.method !== "GET") {
