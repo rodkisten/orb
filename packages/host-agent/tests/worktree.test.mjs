@@ -62,6 +62,7 @@ test("real Git worktrees preserve the primary checkout", async () => {
 
   try {
     const engine = createWorktreeEngine({
+      checkFreeSpace: async () => 2n * 1024n * 1024n * 1024n,
       root: sessions,
       store,
       projects: new Map([

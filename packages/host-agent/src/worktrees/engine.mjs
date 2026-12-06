@@ -13,7 +13,13 @@ import { git, assertSha, assertBranch, normalizeOrigin } from "./git.mjs";
 const uuidPattern =
   /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 
-export function createWorktreeEngine({ root, projects, store, runGit = git }) {
+export function createWorktreeEngine({
+  root,
+  projects,
+  store,
+  runGit = git,
+  checkFreeSpace = assertFreeSpace,
+}) {
   const locks = new Set();
 
   function session(id) {
@@ -86,7 +92,7 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
 
       if (operation === "move") await guard.assertAllowed(input.destination);
 
-      if (operation !== "read") await assertFreeSpace(directory);
+      if (operation !== "read") await checkFreeSpace(directory);
 
       const files = createFileEngine(directory);
 
@@ -108,7 +114,7 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
       if (input?.path) await guard.assertAllowed(input.path);
 
       if (operation === "mkdir") {
-        await assertFreeSpace(directory);
+        await checkFreeSpace(directory);
         await guard.assertAllowed(input.path);
       }
 
@@ -151,7 +157,7 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
 
         const directory = await directoryFor(value);
 
-        await assertFreeSpace(directory);
+        await checkFreeSpace(directory);
 
         const snapshot = await createSnapshot(directory, value.base_sha);
 
@@ -231,7 +237,7 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
 
         await verifyOrigin(project);
 
-        await assertFreeSpace(root);
+        await checkFreeSpace(root);
 
         if (store.activeCount() >= resourceLimits.activeSessions)
           throw new Error("WORKTREE_GLOBAL_LIMIT");
@@ -415,7 +421,7 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
         projectFor(value);
         const directory = await directoryFor(value);
 
-        await assertFreeSpace(directory);
+        await checkFreeSpace(directory);
 
         const snapshot = await createSnapshot(directory, value.base_sha);
 

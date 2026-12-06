@@ -153,7 +153,12 @@ test("resolves Rodlog without invoking Mise shims", async () => {
     });
 
     assert.equal(
-      await resolveRodlogBinary([shim, bin].join(delimiter)),
+      await resolveRodlogBinary(
+        [shim, bin].join(delimiter),
+        async (candidate) => {
+          assert.equal(candidate, join(bin, "rodlog"));
+        },
+      ),
       join(bin, "rodlog"),
     );
   } finally {

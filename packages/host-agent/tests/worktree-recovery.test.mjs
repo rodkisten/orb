@@ -66,6 +66,7 @@ async function fixture(action) {
     }
 
     const engine = createWorktreeEngine({
+      checkFreeSpace: async () => 2n * 1024n * 1024n * 1024n,
       root,
       projects,
       store,

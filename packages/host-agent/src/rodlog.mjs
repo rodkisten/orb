@@ -3,7 +3,7 @@ import { access, realpath, stat } from "node:fs/promises";
 import { constants } from "node:fs";
 import { isAbsolute, join, delimiter } from "node:path";
 
-export async function resolveRodlogBinary(path) {
+export async function resolveRodlogBinary(path, checkAccess = access) {
   for (const directory of String(path ?? "").split(delimiter)) {
     if (!isAbsolute(directory)) continue;
 
@@ -18,7 +18,7 @@ export async function resolveRodlogBinary(path) {
       const metadata = await stat(candidate);
       if (!metadata.isFile()) continue;
 
-      await access(candidate, constants.X_OK);
+      await checkAccess(candidate, constants.X_OK);
       return candidate;
     } catch {
       // Continue searching the configured toolchain.
