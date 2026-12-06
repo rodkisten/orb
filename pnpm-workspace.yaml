@@ -1,12 +1,17 @@
 packages:
   - apps/*
   - packages/*
+  - core
+  - mcp
+  - vps
 
 allowBuilds:
   esbuild: true
   workerd: true
 
+minimumReleaseAgeExclude:
+  - "@rodkisten/code-standards"
+  - knip@6.52.0
+
 overrides:
-  react: 19.2.4
-  react-dom: 19.2.4
   "@code/workflow-core": file:vendor/code-workflow-core-0.2.0.tgz

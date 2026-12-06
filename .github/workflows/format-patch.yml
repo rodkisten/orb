@@ -1,0 +1,28 @@
+name: "🪐 ORB · Format patch"
+on:
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: Base commit SHA
+        required: true
+        type: string
+      head_sha:
+        description: Exact commit SHA to format
+        required: true
+        type: string
+permissions:
+  packages: read
+  contents: read
+  pull-requests: write
+  issues: write
+jobs:
+  format:
+    uses: rodkisten/github/.github/workflows/format.yml@main
+    with:
+      scope: diff
+      mode: fix
+      base: ${{ inputs.base_sha }}
+      target-ref: ${{ inputs.head_sha }}
+      publish: artifact
+      artifact-name: orb-format-patch
+    secrets: inherit

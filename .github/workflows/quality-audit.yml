@@ -1,0 +1,24 @@
+name: 🧬 Orb · Quality audit
+on:
+  workflow_dispatch:
+permissions:
+  packages: read
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: rodkisten/github/setup-pnpm@main
+      - name: 🔍 Audit architecture and duplicates
+        id: quality
+        uses: rodkisten/github/check-quality@5cc4586e56414e3a688d1b488a76737714dfd257
+        with:
+          paths: .
+          fail-on-findings: 'false'
+      - name: 📊 Upload quality report
+        if: always() && steps.quality.outputs.report != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: orb-quality-report
+          path: ${{ steps.quality.outputs.report }}

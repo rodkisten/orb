@@ -1,0 +1,29 @@
+name: "🪐 ORB · Format with Rod Actions"
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "Format Git diff only or entire repository"
+        type: choice
+        options: [diff, global]
+        default: diff
+      mode:
+        description: "Format mode"
+        type: choice
+        options: [check, fix]
+        default: fix
+permissions:
+  packages: read
+  contents: read
+  pull-requests: write
+  issues: write
+jobs:
+  format:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    uses: rodkisten/github/.github/workflows/format.yml@main
+    with:
+      scope: ${{ inputs.scope || 'diff' }}
+      mode: ${{ inputs.mode || 'fix' }}
+    secrets: inherit

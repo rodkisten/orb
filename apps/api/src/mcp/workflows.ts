@@ -1,7 +1,9 @@
+import { githubFetch } from "./github-client";
 import { readJobLogs } from "./job-logs";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { repositoryRead, GatewayError } from "../repository-read";
+import { dispatchWorkflow } from "../github-dispatch";
 import { githubAuthMode, githubToken } from "../github-auth";
 import {
   githubHeaders,
@@ -20,12 +22,7 @@ import {
   type McpEnv,
 } from "./shared";
 
-export function registerWorkflows(
-  server: McpServer,
-  request: Request,
-  dispatch: (request: Request) => Promise<Response>,
-  env: McpEnv,
-) {
+export function registerWorkflows(server: McpServer, env: McpEnv) {
   server.registerTool(
     "github_workflow_dispatch",
     {
@@ -50,20 +47,20 @@ export function registerWorkflows(
       },
     },
     async (args) => {
-      const response = await dispatch(
-        new Request(new URL("/v1/github/workflows/dispatch", request.url), {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            authorization: request.headers.get("authorization") ?? "",
-          },
-          body: JSON.stringify(args),
-        }),
+      if (!repositoryAllowed(env, args.repository))
+        return reply({ error: "Repository unavailable" }, true);
+      const [owner, repo] = args.repository.split("/");
+      const path = ".github/workflows/" + args.workflow;
+      const outcome = await dispatchWorkflow(
+        env,
+        { owner: owner!, repo: repo! },
+        {
+          path,
+          ref: args.ref,
+          inputs: args.inputs ?? {},
+        },
       );
-      return {
-        isError: !response.ok,
-        content: [{ type: "text", text: await response.text() }],
-      };
+      return reply(outcome.result, outcome.status >= 400);
     },
   );
   async function read(
@@ -140,10 +137,7 @@ export function registerWorkflows(
       isError,
       content: [{ type: "text" as const, text: JSON.stringify(value) }],
     });
-    const allowed = (env.ORB_CI_REPOSITORIES ?? "")
-      .split(",")
-      .map((v) => v.trim().toLowerCase());
-    if (!allowed.includes(repo.toLowerCase()))
+    if (!repositoryAllowed(env, repo))
       return result({ error: "Repository unavailable" }, true);
     const write = action !== "artifacts";
     if (write && githubAuthMode(env) !== "app")
@@ -157,10 +151,9 @@ export function registerWorkflows(
         url.searchParams.set("page", String(p));
         url.searchParams.set("per_page", String(n));
       }
-      const response = await fetch(url, {
+      const response = await githubFetch(url, {
         method: write ? "POST" : "GET",
         headers: githubHeaders(token, "2026-03-10", false),
-        redirect: "error",
         signal: githubTimeout(15000),
       });
       if (!response.ok)

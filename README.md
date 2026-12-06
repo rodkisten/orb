@@ -8,7 +8,7 @@ Event ingestion, automation, and observability hub for GitHub, Jardim, PhotoInte
 - **Web:** React 19, Vite, TanStack Router, TanStack Query, Tailwind CSS v4, shadcn/ui
 - **API:** Elysia on Cloudflare Workers, OpenAPI
 - **SDK:** @hey-api/openapi-ts
-- **Async:** Cloudflare Queues, Workflows, SSE
+- **Async:** Cloudflare Queues, Workflows, SSE\n- **Execution:** isolated Runner for untrusted jobs + trusted Host Agent for verified VPS checkouts
 - **Integrations:** GitHub App, Spotify, YouTube, TMDB, PhotoIntel, Jardim, Manage, Relay
 
 ## Routing contract

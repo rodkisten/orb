@@ -1,0 +1,27 @@
+[Unit]
+Description=Orb VPS MCP
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Environment=PATH=/opt/orb-mcp-runtime/bin:/usr/local/bin:/usr/bin:/bin
+Type=simple
+User=orb-mcp
+Group=orb-mcp
+WorkingDirectory=/opt/orb-mcp/current
+EnvironmentFile=/etc/orb-mcp.env
+ExecStart=/bin/bash /opt/orb-mcp/current/vps/deploy/start.sh
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+StateDirectory=orb-mcp
+StateDirectoryMode=0700
+Environment=HOME=/var/lib/orb-mcp
+ReadWritePaths=/var/lib/orb-mcp
+
+[Install]
+WantedBy=multi-user.target

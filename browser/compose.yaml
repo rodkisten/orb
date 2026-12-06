@@ -1,0 +1,44 @@
+services:
+  orbrowser:
+    build: .
+    container_name: orbrowser
+    # Mantém o identificador do host constante entre recriações de containers.
+    hostname: orbrowser
+    # Permite que o Chrome salve corretamente o perfil antes do SIGKILL.
+    stop_grace_period: 45s
+    init: true
+    restart: unless-stopped
+    cpus: 2
+    mem_limit: 4g
+    shm_size: 1g
+    security_opt:
+      - no-new-privileges:true
+      - seccomp:./seccomp_profile.json
+    cap_drop:
+      - ALL
+    # O namespace sandbox do Chrome precisa executar chroot após criar seu userns.
+    # Não conceder SYS_ADMIN nem desabilitar o sandbox ou no-new-privileges.
+    cap_add:
+      - SYS_CHROOT
+    ports:
+      - "127.0.0.1:6080:6080"
+    volumes:
+      - profiles:/data/profiles
+      - artifacts:/data/artifacts
+      - type: bind
+        source: ./secrets/vnc.pass
+        target: /run/secrets/vnc.pass
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      DISPLAY: ":99"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/orbrowser-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+volumes:
+  profiles:
+  artifacts:

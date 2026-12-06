@@ -1,0 +1,85 @@
+{
+  "projects": {
+    "orb": {
+      "repository": "rodkisten/orb",
+      "directory": "/home/rod/code/orb",
+      "branch": "main",
+      "env": {
+        "provider": "none"
+      },
+      "artifacts": []
+    },
+    "rodtui": {
+      "repository": "rodkisten/rodtui",
+      "directory": "/home/rod/code/rodtui",
+      "branch": "main",
+      "env": {
+        "provider": "none"
+      },
+      "artifacts": []
+    },
+    "rodlog": {
+      "repository": "rodkisten/rodlog",
+      "directory": "/home/rod/code/rodlog",
+      "branch": "main",
+      "env": {
+        "provider": "none"
+      },
+      "artifacts": []
+    },
+    "jardim": {
+      "repository": "rodkisten/jardim",
+      "directory": "/home/rod/code/jardim",
+      "branch": "main",
+      "env": {
+        "provider": "none"
+      },
+      "artifacts": []
+    },
+    "userscripts-cf": {
+      "repository": "rodkisten/userscripts-cf",
+      "directory": "/home/rod/code/userscripts-cf",
+      "branch": "main",
+      "env": {
+        "provider": "none"
+      },
+      "artifacts": []
+    },
+    "uai": {
+      "repository": "rodkisten/uai",
+      "directory": "/home/rod/code/uai",
+      "branch": "main",
+      "env": {
+        "provider": "none"
+      },
+      "artifacts": []
+    },
+    "shell": {
+      "repository": "rodkisten/shell",
+      "directory": "/home/rod/code/shell",
+      "branch": "main",
+      "env": {
+        "provider": "none"
+      },
+      "artifacts": []
+    },
+    "rodsandbox": {
+      "repository": "rodkisten/rodsandbox",
+      "directory": "/home/rod/code/rodsandbox",
+      "branch": "main",
+      "env": {
+        "provider": "none"
+      },
+      "artifacts": []
+    },
+    "rodverse": {
+      "repository": "rodverse/rodverse",
+      "directory": "/home/rod/code/rodverse",
+      "branch": "main",
+      "env": {
+        "provider": "none"
+      },
+      "artifacts": []
+    }
+  }
+}

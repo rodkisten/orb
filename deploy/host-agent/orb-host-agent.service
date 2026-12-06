@@ -1,0 +1,25 @@
+[Unit]
+Description=Orb trusted host agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/rod/code/orb
+EnvironmentFile=%h/.config/orb-host-agent/env
+ExecStart=/opt/orb/runtime/bin/node %h/.local/share/orb-host-agent/runtime/current/src/main.mjs
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictRealtime=true
+LockPersonality=true
+TimeoutStopSec=60
+
+[Install]
+WantedBy=default.target

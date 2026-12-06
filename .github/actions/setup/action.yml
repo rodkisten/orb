@@ -12,8 +12,12 @@ runs:
         version: 12.22.0
     - uses: actions/setup-node@v4
       with:
-        node-version: "22"
+        node-version: "24"
+        registry-url: https://npm.pkg.github.com
+        scope: "@rodkisten"
         cache: ${{ inputs.install == 'true' && 'pnpm' || '' }}
     - if: inputs.install == 'true'
       shell: bash
+      env:
+        NODE_AUTH_TOKEN: ${{ github.token }}
       run: pnpm install --frozen-lockfile

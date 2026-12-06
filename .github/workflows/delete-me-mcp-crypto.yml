@@ -5,6 +5,7 @@ on:
     branches: [feat/github-operations]
     paths: [.github/workflows/delete-me-mcp-crypto.yml]
 permissions:
+  packages: read
   contents: read
 concurrency:
   group: orb-mcp-crypto

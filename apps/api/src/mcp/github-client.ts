@@ -1,25 +1,22 @@
-/** Shared GitHub REST request primitives. Never forward these headers to signed download URLs. */
-export function githubHeaders(
-  token: string,
-  version = "2022-11-28",
-  json = true,
-): Record<string, string> {
-  return {
-    Authorization: "Bearer " + token,
-    Accept: "application/vnd.github+json",
-    ...(json ? { "Content-Type": "application/json" } : {}),
-    "User-Agent": "orb-api",
-    "X-GitHub-Api-Version": version,
-  };
-}
+import { githubFetch as sharedGithubFetch } from "../../../../core/github/github-client";
+import { pulse } from "../pulse.ts";
 
-export function githubRepositoryUrl(repository: string): string {
-  return (
-    "https://api.github.com/repos/" +
-    repository.split("/").map(encodeURIComponent).join("/")
+export {
+  githubHeaders,
+  githubRepositoryUrl,
+  githubTimeout,
+} from "../../../../core/github/github-client";
+
+export function githubFetch(
+  input: string | URL,
+  init: RequestInit = {},
+): Promise<Response> {
+  return sharedGithubFetch(
+    {
+      fetch: (url, options) => fetch(url as string, options as RequestInit),
+      observe: (started, status) => pulse("github.transport", started, status),
+    },
+    input,
+    init,
   );
-}
-
-export function githubTimeout(milliseconds = 15000): AbortSignal {
-  return AbortSignal.timeout(milliseconds);
 }

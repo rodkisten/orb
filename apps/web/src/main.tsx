@@ -12,9 +12,12 @@ import {
 } from "@tanstack/react-router";
 import { z } from "zod";
 import { EventExplorer } from "./pages/events";
+import { Previews } from "./pages/previews";
 import { Connectors } from "./pages/connectors";
 import { WorkspaceProvider, ContextSelector } from "./workspace/context";
 import { WorkspaceStudio } from "./workspace/studio";
+import { FileIntelligencePage } from "./pages/file-intelligence";
+import { RunnerJobs } from "./pages/runner-jobs";
 import "./styles.css";
 
 const searchSchema = z.object({
@@ -46,6 +49,23 @@ const root = createRootRoute({
           </Link>
           <Link to="/events" search={{}} activeProps={{ className: "active" }}>
             Events
+          </Link>
+          <Link
+            to="/previews"
+            search={{}}
+            activeProps={{ className: "active" }}
+          >
+            Previews
+          </Link>
+          <Link
+            to="/files"
+            search={{ repository: "", path: "", ref: "main", depth: 3 }}
+            activeProps={{ className: "active" }}
+          >
+            Files
+          </Link>
+          <Link to="/jobs" activeProps={{ className: "active" }}>
+            Jobs
           </Link>
           <Link to="/connectors" activeProps={{ className: "active" }}>
             Connectors
@@ -97,7 +117,49 @@ const workspace = createRoute({
   path: "/workspace",
   component: WorkspaceStudio,
 });
-const routeTree = root.addChildren([home, events, connectors, api, workspace]);
+const previews = createRoute({
+  getParentRoute: () => root,
+  path: "/previews",
+  validateSearch: z.object({
+    status: z
+      .enum(["all", "building", "ready", "failed", "removed"])
+      .catch("all"),
+    q: z.string().catch(""),
+  }),
+  component: Previews,
+});
+const files = createRoute({
+  getParentRoute: () => root,
+  path: "/files",
+  validateSearch: z.object({
+    repository: z.string().catch(""),
+    path: z.string().catch(""),
+    ref: z.string().catch("main"),
+    depth: z.coerce.number().int().min(1).max(5).catch(3),
+  }),
+  component: FileIntelligencePage,
+});
+const jobs = createRoute({
+  getParentRoute: () => root,
+  path: "/jobs",
+  component: () => <RunnerJobs id="" />,
+});
+const jobDetail = createRoute({
+  getParentRoute: () => root,
+  path: "/jobs/$id",
+  component: () => <RunnerJobs id={jobDetail.useParams().id} />,
+});
+const routeTree = root.addChildren([
+  jobs,
+  jobDetail,
+  files,
+  home,
+  events,
+  connectors,
+  api,
+  workspace,
+  previews,
+]);
 const router = createRouter({ routeTree, defaultPreload: "intent" });
 declare module "@tanstack/react-router" {
   interface Register {

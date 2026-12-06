@@ -12,6 +12,7 @@
     "logs": { "enabled": true },
     "traces": { "enabled": true, "head_sampling_rate": 0.01 },
   },
+  "vars": { "ORB_PULSE_ENABLED": "false" },
   "d1_databases": [
     {
       "binding": "ORB_DB",

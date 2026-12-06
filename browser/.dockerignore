@@ -1,0 +1,6 @@
+secrets
+.git
+node_modules
+artifacts
+profiles
+*.log

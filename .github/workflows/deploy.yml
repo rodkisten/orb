@@ -1,74 +1,350 @@
 name: 🪐 ORB · Production
+run-name: "🪐 ORB · Production · ${{ github.event_name == 'workflow_dispatch' && format('Manual ({0})', inputs.target) || format('Auto · {0}', github.event.workflow_run.head_commit.message) }}"
+
 on:
+  workflow_run:
+    workflows: ["🪐 ORB · CI"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       target:
         type: choice
-        options: [all, api, web]
+        options: [all, api, web, host]
         default: all
+      host_project:
+        description: Allowed Host Agent project
+        type: string
+        default: orb
+      host_recipe:
+        description: Trusted Host Agent recipe
+        type: choice
+        options:
+          [
+            self-update,
+            update,
+            verify,
+            build,
+            typecheck,
+            prettier,
+            oxlint,
+            oxfmt,
+            cargo,
+            go,
+            npm,
+            pnpm,
+          ]
+        default: build
+
 permissions:
+  packages: read
   contents: read
+  actions: read
+  pull-requests: read
+
 concurrency:
   group: orb-production
   cancel-in-progress: false
+
 jobs:
-  verify:
-    if: github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/ci.yml
-  api:
-    needs: verify
-    if: inputs.target != 'web'
+  gate:
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event.workflow_run.conclusion == 'success' && (contains(github.event.workflow_run.head_commit.message, '[deploy]') || contains(github.event.workflow_run.head_commit.message, '[deploy:api]') || contains(github.event.workflow_run.head_commit.message, '[deploy:web]') || contains(github.event.workflow_run.head_commit.message, '[deploy:host]') || contains(github.event.workflow_run.head_commit.message, '[deploy:all]')))
     runs-on: ubuntu-latest
-    environment: production
-    timeout-minutes: 20
+    outputs:
+      sha: ${{ github.event.workflow_run.head_sha || github.sha }}
+      target: ${{ steps.scope.outputs.target }}
+      api: ${{ steps.scope.outputs.api }}
+      web: ${{ steps.scope.outputs.web }}
+      host: ${{ steps.scope.outputs.host }}
+      ci_run_id: ${{ github.event.workflow_run.id }}
+      ci_targets: ${{ inputs.target == 'all' && 'api,web,workspace,parser' || inputs.target }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve deployment scope
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANUAL_TARGET: ${{ inputs.target }}
+          MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: node scripts/deploy-scope.mjs
+      - name: Check deployment target
+        env:
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          TARGET: ${{ inputs.target || 'auto' }}
+        run: |
+          echo "Deploying SHA $DEPLOY_SHA (targets: $TARGET)"
+
+      - name: 🧬 Generate deployment provenance
+        if: github.event_name == 'workflow_run'
+        env:
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          node scripts/deployment-provenance.mjs "$(git rev-parse HEAD)"
+
+      - name: 📦 Publish deployment provenance
+        if: github.event_name == 'workflow_run'
+        uses: actions/upload-artifact@v4
+        with:
+          name: orb-deploy-provenance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: deployment-provenance.json
+          if-no-files-found: error
+          retention-days: 30
+
+  verify-manual:
+    needs: gate
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target != 'host'
+    uses: ./.github/workflows/ci.yml
+    with:
+      targets: ${{ needs.gate.outputs.ci_targets }}
+
+  api:
+    needs: [gate, verify-manual]
+    if: always() && needs.gate.result == 'success' && (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped') && needs.gate.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      packages: read
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - name: 🔐 Load deployment environment
+        if: vars.ORB_INFISICAL_DEPLOY == 'true'
+        uses: rodkisten/github/use-env@5f9064662946ee4982b770729005461260052e0a
+        with:
+          method: universal
+          client-id: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
+          domain: https://secrets-kvm.migos.club
+          project-id: ${{ vars.ORB_INFISICAL_PROJECT_ID }}
+          environment: prod
+          secret-path: /orb
+          extra-headers: ${{ secrets.ORB_INFISICAL_EXTRA_HEADERS }}
+          required: CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN CF_ACCESS_APP_ID CF_ACCESS_AUD CF_ACCESS_TEAM_DOMAIN CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET ORB_INGEST_TOKEN ORB_WEBHOOK_SECRET ORB_CI_READ_TOKEN ORB_CI_REPOSITORIES ORB_GITHUB_APP_ID ORB_COMMIT_AUTHOR_NAME ORB_COMMIT_AUTHOR_EMAIL ORB_COMMIT_COAUTHOR_EMAIL ORB_GITHUB_APP_INSTALLATION_ID ORB_GITHUB_APP_PRIVATE_KEY ORB_RUNNER_URL ORB_RUNNER_TOKEN ORB_HOST_AGENT_URL ORB_HOST_AGENT_TOKEN ORB_HOST_AGENT_EXEC_TOKEN ORB_DISPATCH_TOKEN ORB_BOOTSTRAP_GITHUB_TOKEN
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
           persist-credentials: false
       - uses: ./.github/actions/setup
       - name: Verify Access, migrate D1, deploy and check health
         env:
           FORCE_COLOR: "1"
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCESS_APP_ID: ${{ vars.CF_ACCESS_APP_ID }}
-          CF_ACCESS_AUD: ${{ vars.CF_ACCESS_AUD }}
-          CF_ACCESS_TEAM_DOMAIN: ${{ vars.CF_ACCESS_TEAM_DOMAIN }}
-          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
-          ORB_INGEST_TOKEN: ${{ secrets.ORB_INGEST_TOKEN }}
-          ORB_WEBHOOK_SECRET: ${{ secrets.ORB_WEBHOOK_SECRET }}
-          ORB_CI_READ_TOKEN: ${{ secrets.ORB_CI_READ_TOKEN }}
-          ORB_CI_REPOSITORIES: ${{ vars.ORB_CI_REPOSITORIES }}
-          ORB_GITHUB_APP_ID: ${{ vars.ORB_GITHUB_APP_ID }}
-          ORB_GITHUB_APP_INSTALLATION_ID: ${{ vars.ORB_GITHUB_APP_INSTALLATION_ID }}
-          ORB_GITHUB_APP_PRIVATE_KEY: ${{ secrets.ORB_GITHUB_APP_PRIVATE_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCESS_APP_ID: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_APP_ID || vars.CF_ACCESS_APP_ID }}
+          CF_ACCESS_AUD: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_AUD || vars.CF_ACCESS_AUD }}
+          CF_ACCESS_TEAM_DOMAIN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_TEAM_DOMAIN || vars.CF_ACCESS_TEAM_DOMAIN }}
+          CF_ACCESS_CLIENT_ID: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_CLIENT_ID || secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_CLIENT_SECRET || secrets.CF_ACCESS_CLIENT_SECRET }}
+          ORB_INGEST_TOKEN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_INGEST_TOKEN || secrets.ORB_INGEST_TOKEN }}
+          ORB_WEBHOOK_SECRET: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_WEBHOOK_SECRET || secrets.ORB_WEBHOOK_SECRET }}
+          ORB_CI_READ_TOKEN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_CI_READ_TOKEN || secrets.ORB_CI_READ_TOKEN }}
+          ORB_CI_REPOSITORIES: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_CI_REPOSITORIES || vars.ORB_CI_REPOSITORIES }}
+          ORB_GITHUB_APP_ID: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_GITHUB_APP_ID || vars.ORB_GITHUB_APP_ID }}
+          ORB_COMMIT_AUTHOR_NAME: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_COMMIT_AUTHOR_NAME || vars.ORB_COMMIT_AUTHOR_NAME }}
+          ORB_COMMIT_AUTHOR_EMAIL: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_COMMIT_AUTHOR_EMAIL || vars.ORB_COMMIT_AUTHOR_EMAIL }}
+          ORB_COMMIT_COAUTHOR_EMAIL: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_COMMIT_COAUTHOR_EMAIL || vars.ORB_COMMIT_COAUTHOR_EMAIL }}
+          ORB_GITHUB_APP_INSTALLATION_ID: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_GITHUB_APP_INSTALLATION_ID || vars.ORB_GITHUB_APP_INSTALLATION_ID }}
+          ORB_GITHUB_APP_PRIVATE_KEY: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_GITHUB_APP_PRIVATE_KEY || secrets.ORB_GITHUB_APP_PRIVATE_KEY }}
+          ORB_RUNNER_URL: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_RUNNER_URL || vars.ORB_RUNNER_URL }}
+          ORB_RUNNER_TOKEN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_RUNNER_TOKEN || secrets.ORB_RUNNER_TOKEN }}
+          ORB_RUNNER_ACCESS_ID: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_CLIENT_ID || secrets.CF_ACCESS_CLIENT_ID }}
+          ORB_RUNNER_ACCESS_SECRET: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_CLIENT_SECRET || secrets.CF_ACCESS_CLIENT_SECRET }}
+          ORB_HOST_AGENT_URL: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_HOST_AGENT_URL || vars.ORB_HOST_AGENT_URL }}
+          ORB_HOST_AGENT_TOKEN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_HOST_AGENT_TOKEN || secrets.ORB_HOST_AGENT_TOKEN }}
+          ORB_HOST_AGENT_EXEC_TOKEN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_HOST_AGENT_EXEC_TOKEN || secrets.ORB_HOST_AGENT_EXEC_TOKEN }}
+          ORB_HOST_AGENT_ACCESS_ID: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_CLIENT_ID || secrets.CF_ACCESS_CLIENT_ID }}
+          ORB_HOST_AGENT_ACCESS_SECRET: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_CLIENT_SECRET || secrets.CF_ACCESS_CLIENT_SECRET }}
+          ORB_DISPATCH_TOKEN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_DISPATCH_TOKEN || secrets.ORB_DISPATCH_TOKEN }}
+          ORB_BOOTSTRAP: "1"
+          GH_TOKEN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_BOOTSTRAP_GITHUB_TOKEN || secrets.ORB_BOOTSTRAP_GITHUB_TOKEN }}
         run: node scripts/api-deploy.mjs
 
-  web:
-    needs: [verify, api]
-    if: always() && needs.verify.result == 'success' && (needs.api.result == 'success' || needs.api.result == 'skipped') && inputs.target != 'api'
+  host:
+    needs: [gate, verify-manual]
+    if: always() && needs.gate.outputs.host == 'true' && needs.gate.result == 'success' && (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      packages: read
+    environment: production
+    timeout-minutes: 45
+    steps:
+      - name: 🔐 Load deployment environment
+        if: vars.ORB_INFISICAL_DEPLOY == 'true'
+        uses: rodkisten/github/use-env@5f9064662946ee4982b770729005461260052e0a
+        with:
+          method: universal
+          client-id: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
+          domain: https://secrets-kvm.migos.club
+          project-id: ${{ vars.ORB_INFISICAL_PROJECT_ID }}
+          environment: prod
+          secret-path: /orb
+          extra-headers: ${{ secrets.ORB_INFISICAL_EXTRA_HEADERS }}
+          required: ORB_HOST_AGENT_URL ORB_HOST_AGENT_TOKEN CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET
+      - name: 🚀 Queue trusted Host Agent job
+        id: queue
+        env:
+          HOST_URL: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_HOST_AGENT_URL || vars.ORB_HOST_AGENT_URL }}
+          HOST_TOKEN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_HOST_AGENT_TOKEN || secrets.ORB_HOST_AGENT_TOKEN }}
+          ACCESS_ID: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_CLIENT_ID || secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_CLIENT_SECRET || secrets.CF_ACCESS_CLIENT_SECRET }}
+          PROJECT: ${{ inputs.host_project || 'orb' }}
+          RECIPE: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'host' && inputs.host_recipe || 'self-update' }}
+        run: |
+          set -euo pipefail
+          body=$(jq -n --arg project "$PROJECT" --arg recipe "$RECIPE" '{project:$project,recipe:$recipe}')
+          response=$(curl --fail --silent --show-error \
+            -H "CF-Access-Client-Id: $ACCESS_ID" \
+            -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
+            -H "Authorization: Bearer $HOST_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "$body" \
+            "$HOST_URL/jobs")
+          id=$(jq -er '.id' <<<"$response")
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "Queued Host Agent job $id"
+
+      - name: 📡 Stream Host Agent logs
+        env:
+          HOST_URL: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_HOST_AGENT_URL || vars.ORB_HOST_AGENT_URL }}
+          HOST_TOKEN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_HOST_AGENT_TOKEN || secrets.ORB_HOST_AGENT_TOKEN }}
+          ACCESS_ID: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_CLIENT_ID || secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_CLIENT_SECRET || secrets.CF_ACCESS_CLIENT_SECRET }}
+          JOB_ID: ${{ steps.queue.outputs.id }}
+        run: |
+          set -euo pipefail
+          cursor=0
+          state=queued
+          for _ in $(seq 1 1800); do
+            status=$(curl --fail --silent --show-error \
+              -H "CF-Access-Client-Id: $ACCESS_ID" \
+              -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
+              -H "Authorization: Bearer $HOST_TOKEN" \
+              "$HOST_URL/jobs/$JOB_ID")
+            page=$(curl --fail --silent --show-error \
+              -H "CF-Access-Client-Id: $ACCESS_ID" \
+              -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
+              -H "Authorization: Bearer $HOST_TOKEN" \
+              "$HOST_URL/jobs/$JOB_ID/logs?after=$cursor&limit=128")
+            jq -r '.events[]? | .data' <<<"$page" | while IFS= read -r encoded; do
+              [[ -n "$encoded" ]] && printf '%s' "$encoded" | base64 --decode
+            done
+            cursor=$(jq -r '.nextCursor // 0' <<<"$page")
+            next_state=$(jq -r '.state' <<<"$status")
+            if [[ "$next_state" != "$state" ]]; then
+              echo
+              echo "━━━ $next_state ━━━"
+              state=$next_state
+            fi
+            case "$state" in
+              succeeded)
+                echo "$status" | jq .
+                exit 0
+                ;;
+              failed|canceled)
+                echo "$status" | jq .
+                exit 1
+                ;;
+            esac
+            sleep 1
+          done
+          echo "Timed out waiting for Host Agent job" >&2
+          exit 1
+
+  web:
+    needs: [gate, verify-manual, api]
+    if: always() && needs.gate.result == 'success' && (needs.verify-manual.result == 'success' || needs.verify-manual.result == 'skipped') && (needs.api.result == 'success' || needs.api.result == 'skipped') && needs.gate.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      packages: read
     environment: production
     timeout-minutes: 15
     steps:
+      - name: 🔐 Load deployment environment
+        if: vars.ORB_INFISICAL_DEPLOY == 'true'
+        uses: rodkisten/github/use-env@5f9064662946ee4982b770729005461260052e0a
+        with:
+          method: universal
+          client-id: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
+          domain: https://secrets-kvm.migos.club
+          project-id: ${{ vars.ORB_INFISICAL_PROJECT_ID }}
+          environment: prod
+          secret-path: /orb
+          extra-headers: ${{ secrets.ORB_INFISICAL_EXTRA_HEADERS }}
+          required: CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET
       - uses: actions/checkout@v7
         with:
+          ref: ${{ needs.gate.outputs.sha }}
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - uses: actions/download-artifact@v4
+
+      - name: Download artifact from CI workflow
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v4
         with:
-          name: orb-web-${{ github.sha }}
+          name: orb-web-${{ needs.gate.outputs.sha }}
           path: apps/web/dist
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ needs.gate.outputs.ci_run_id }}
+
+      - name: Download artifact from manual run
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/download-artifact@v4
+        with:
+          name: orb-web-${{ needs.gate.outputs.sha }}
+          path: apps/web/dist
+
+      - name: Build and package federated module
+        env:
+          MODULE_SHA: ${{ needs.gate.outputs.sha }}
+          MODULE_ORIGIN: https://orb.migos.club
+        run: |
+          pnpm --filter @orb/web add -D --save-exact @module-federation/vite@1.25.1
+          pnpm --filter @orb/web exec vite build --config vite.federation.config.mts
+      - name: Prepare federated module publication
+        uses: rodkisten/github/publish-module@f6336dd4d0cbcd1c34a01d80d22b604cfa558905
+        with:
+          module: orb
+          name: rod_orb
+          origin: https://orb.migos.club
+          sha: ${{ needs.gate.outputs.sha }}
+          lane: main
+          source: apps/web/dist-module
+          destination: apps/web/dist
+          exposes: '["./Previews"]'
+          count: "2"
       - name: Deploy frontend
         env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
         run: pnpm --fail-if-no-match --filter @orb/api exec wrangler deploy --config ../web/wrangler.jsonc
+
       - name: Verify domain
         env:
-          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          CF_ACCESS_CLIENT_ID: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_CLIENT_ID || secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_CLIENT_SECRET || secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
           curl --retry 8 --retry-all-errors --retry-max-time 180 --fail --silent --show-error -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" https://orb.migos.club/ -o /tmp/orb-index.html
           grep -q 'id="root"' /tmp/orb-index.html
+      - name: Verify federated module
+        uses: rodkisten/github/verify-module@886676e564c8a1fb351b02d61b3d7124f299fe6f
+        with:
+          module: orb
+          origin: https://orb.migos.club
+          sha: ${{ needs.gate.outputs.sha }}
+          access-client-id: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_CLIENT_ID || secrets.CF_ACCESS_CLIENT_ID }}
+          access-client-secret: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CF_ACCESS_CLIENT_SECRET || secrets.CF_ACCESS_CLIENT_SECRET }}

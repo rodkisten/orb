@@ -1,38 +1,31 @@
-import { createAppAuth } from "@octokit/auth-app";
+import {
+  githubAppDiagnostics as sharedGithubAppDiagnostics,
+  githubToken as sharedGithubToken,
+  type GitHubCredentials as SharedCredentials,
+} from "../../../core/auth/github-auth";
+import { pulse, type PulseEnvironment } from "./pulse.ts";
 
-export type GitHubCredentials = {
-  ORB_GITHUB_APP_ID?: string;
-  ORB_GITHUB_APP_PRIVATE_KEY?: string;
-  ORB_GITHUB_APP_INSTALLATION_ID?: string;
-  ORB_CI_READ_TOKEN?: string;
-};
+export { githubAuthMode } from "../../../core/auth/github-auth";
+export type GitHubCredentials = SharedCredentials & PulseEnvironment;
 
-export function githubAuthMode(
-  env: GitHubCredentials,
-): "app" | "token" | "unconfigured" {
-  if (
-    env.ORB_GITHUB_APP_ID &&
-    env.ORB_GITHUB_APP_PRIVATE_KEY &&
-    env.ORB_GITHUB_APP_INSTALLATION_ID
-  )
-    return "app";
-  return env.ORB_CI_READ_TOKEN ? "token" : "unconfigured";
+export function githubToken(env: GitHubCredentials): Promise<string> {
+  return sharedGithubToken(env, {
+    transport: {
+      fetch: (url, options) => fetch(url as string, options as RequestInit),
+      observe: (started, status) => pulse("github.transport", started, status),
+    },
+    observe: (started, status, operation) =>
+      pulse("github.auth", started, status, env, operation),
+  });
 }
 
-export async function githubToken(env: GitHubCredentials): Promise<string> {
-  const mode = githubAuthMode(env);
-  if (mode === "app") {
-    const installationId = Number(env.ORB_GITHUB_APP_INSTALLATION_ID);
-    if (!Number.isSafeInteger(installationId) || installationId <= 0)
-      throw Error("Invalid GitHub installation ID");
-    const auth = createAppAuth({
-      appId: env.ORB_GITHUB_APP_ID!,
-      privateKey: env.ORB_GITHUB_APP_PRIVATE_KEY!.replace(/\\n/g, "\n"),
-      installationId,
-    });
-    const result = await auth({ type: "installation" });
-    return result.token;
-  }
-  if (mode === "token") return env.ORB_CI_READ_TOKEN!;
-  throw Error("GitHub credentials unavailable");
+export function githubAppDiagnostics(env: GitHubCredentials) {
+  return sharedGithubAppDiagnostics(env, {
+    transport: {
+      fetch: (url, options) => fetch(url as string, options as RequestInit),
+      observe: (started, status) => pulse("github.transport", started, status),
+    },
+    observe: (started, status, operation) =>
+      pulse("github.auth", started, status, env, operation),
+  });
 }

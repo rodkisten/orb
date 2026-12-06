@@ -53,3 +53,19 @@ signing secret before enabling real deliveries.
 3. Set the GitHub webhook secret in Cloudflare and the matching GitHub App configuration.
 4. Implement per-integration scoped credentials, project-level authorization, rate limits, payload retention/redaction, and replay controls.
 5. Validate Access-protected reads and real signed webhook deliveries before opening public routes.
+
+## GitHub App credential coherence
+
+Production GitHub authentication uses three values that form one indivisible identity:
+
+- `ORB_GITHUB_APP_ID`;
+- `ORB_GITHUB_APP_INSTALLATION_ID`;
+- `ORB_GITHUB_APP_PRIVATE_KEY`.
+
+The App ID and private key must authenticate the same GitHub App, and the Installation ID must be one of that App's installations. A syntactically valid Installation ID from another App returns HTTP 404 when requesting an installation token.
+
+Before changing production credentials, use `scripts/sync-orbot-production.sh`. It validates the PEM against the GitHub App API, verifies the expected Orbot App and the `rodkisten` installation, updates the `production` environment, and then dispatches an API-only production deploy.
+
+The MCP authentication path also returns sanitized App/installation diagnostics when installation-token creation fails with 404. These diagnostics expose only App metadata and installation IDs, never JWTs, access tokens, or private keys.
+
+See [the 2026-12-01 Orbot/Infisical recovery runbook](runbooks/orbot-infisical-recovery-2026-12-01.md) for the verified incident timeline and recovery procedure.

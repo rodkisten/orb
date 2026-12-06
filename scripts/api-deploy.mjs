@@ -4,10 +4,20 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLogger } from "./logger.mjs";
+import { validateGitHubAppCredentials } from "./github-app-preflight.mjs";
 
 const log = createLogger("ORB API DEPLOY");
 
 const host = "api.orb.migos.club";
+
+const releaseSha = execFileSync("git", ["rev-parse", "HEAD"], {
+  encoding: "utf8",
+}).trim();
+
+if (!/^[a-f0-9]{40}$/.test(releaseSha)) {
+  throw Error("Invalid deployment release SHA");
+}
+
 const projectRepositories = [
   "rodverse/rodverse",
   "rodkisten/orb",
@@ -22,6 +32,14 @@ const projectRepositories = [
   "rodkisten/rodlog",
   "rodkisten/zsh",
 ];
+process.env.ORB_RUNNER_URL ||= "https://runner.orb.migos.club";
+process.env.ORB_RUNNER_ACCESS_ID ||= process.env.CF_ACCESS_CLIENT_ID;
+process.env.ORB_RUNNER_ACCESS_SECRET ||= process.env.CF_ACCESS_CLIENT_SECRET;
+process.env.ORB_HOST_AGENT_URL ||= "https://host.orb.migos.club";
+process.env.ORB_HOST_AGENT_ACCESS_ID ||= process.env.CF_ACCESS_CLIENT_ID;
+process.env.ORB_HOST_AGENT_ACCESS_SECRET ||=
+  process.env.CF_ACCESS_CLIENT_SECRET;
+
 process.env.ORB_CI_REPOSITORIES = [
   ...new Set([
     ...projectRepositories,
@@ -33,7 +51,13 @@ process.env.ORB_CI_REPOSITORIES = [
 ]
   .sort()
   .join(",");
+const identityKeys = [
+  "ORB_COMMIT_AUTHOR_NAME",
+  "ORB_COMMIT_AUTHOR_EMAIL",
+  "ORB_COMMIT_COAUTHOR_EMAIL",
+];
 const workerKeys = [
+  ...identityKeys,
   "ORB_GITHUB_APP_ID",
   "ORB_GITHUB_APP_INSTALLATION_ID",
   "ORB_GITHUB_APP_PRIVATE_KEY",
@@ -43,13 +67,29 @@ const workerKeys = [
   "ORB_WEBHOOK_SECRET",
   "ORB_CI_READ_TOKEN",
   "ORB_CI_REPOSITORIES",
+  "ORB_DISPATCH_TOKEN",
+  "ORB_RUNNER_URL",
+  "ORB_RUNNER_TOKEN",
+  "ORB_RUNNER_ACCESS_ID",
+  "ORB_RUNNER_ACCESS_SECRET",
+  "ORB_HOST_AGENT_URL",
+  "ORB_HOST_AGENT_TOKEN",
+  "ORB_HOST_AGENT_EXEC_TOKEN",
+  "ORB_HOST_AGENT_ACCESS_ID",
+  "ORB_HOST_AGENT_ACCESS_SECRET",
 ];
 const githubKeys = [
   "ORB_GITHUB_APP_ID",
   "ORB_GITHUB_APP_INSTALLATION_ID",
   "ORB_GITHUB_APP_PRIVATE_KEY",
 ];
-const optionalKeys = new Set([...githubKeys, "ORB_CI_READ_TOKEN"]);
+const optionalKeys = new Set([
+  ...githubKeys,
+  ...identityKeys,
+  "ORB_CI_READ_TOKEN",
+  "ORB_HOST_AGENT_TOKEN",
+  "ORB_HOST_AGENT_EXEC_TOKEN",
+]);
 const required = [
   "CLOUDFLARE_ACCOUNT_ID",
   "CLOUDFLARE_API_TOKEN",
@@ -180,7 +220,12 @@ async function smoke(ctx) {
       [302, 401, 403].includes(anonymous.status)
     ) {
       const result = await authenticated.json().catch(() => null);
-      if (result?.status === "ok" && result.service === "orb-api") {
+      if (
+        result?.status === "ok" &&
+        result.service === "orb-api" &&
+        result.releaseConfirmed === true &&
+        result.releaseSha === releaseSha
+      ) {
         return;
       }
     }
@@ -203,6 +248,112 @@ async function smoke(ctx) {
   }
 
   throw Error("Protected Orb health check did not pass");
+}
+
+async function smokeRunner(ctx) {
+  const base = process.env.ORB_RUNNER_URL;
+  const id = "00000000-0000-4000-8000-000000000000";
+  let last = "no response";
+  const accessHeaders = {
+    "CF-Access-Client-Id": process.env.ORB_RUNNER_ACCESS_ID,
+    "CF-Access-Client-Secret": process.env.ORB_RUNNER_ACCESS_SECRET,
+  };
+
+  for (let attempt = 0; attempt < 12; attempt++) {
+    ctx.update(`tentativa ${attempt + 1}/12`);
+
+    const accessOnly = await fetch(base + "/jobs/" + id, {
+      headers: accessHeaders,
+      redirect: "manual",
+      signal: AbortSignal.timeout(6000),
+    }).catch(() => null);
+
+    const authenticated = await fetch(base + "/jobs/" + id, {
+      headers: {
+        ...accessHeaders,
+        Authorization: "Bearer " + process.env.ORB_RUNNER_TOKEN,
+      },
+      redirect: "manual",
+      signal: AbortSignal.timeout(6000),
+    }).catch(() => null);
+
+    ctx.update(
+      `tentativa ${attempt + 1}/12 · access-only=${accessOnly?.status ?? "network error"} · full=${authenticated?.status ?? "network error"}`,
+    );
+
+    last = `access-only=${accessOnly?.status ?? "network error"}; full=${authenticated?.status ?? "network error"}`;
+    if (accessOnly?.status === 401 && authenticated?.status === 404) return;
+    if ([302, 401, 403].includes(authenticated?.status)) {
+      throw Error(`Runner authentication rejected (${last})`);
+    }
+    await accessOnly?.body?.cancel().catch(() => {});
+    await authenticated?.body?.cancel().catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+  }
+
+  throw Error(`Protected Orb Runner health check did not pass (${last})`);
+}
+
+async function smokeHostAgent(ctx) {
+  const base = process.env.ORB_HOST_AGENT_URL;
+  const accessHeaders = {
+    "CF-Access-Client-Id": process.env.ORB_HOST_AGENT_ACCESS_ID,
+    "CF-Access-Client-Secret": process.env.ORB_HOST_AGENT_ACCESS_SECRET,
+  };
+
+  for (let attempt = 0; attempt < 12; attempt++) {
+    ctx.update(`tentativa ${attempt + 1}/12`);
+    const accessOnly = await fetch(base + "/info", {
+      headers: accessHeaders,
+      redirect: "manual",
+      signal: AbortSignal.timeout(6000),
+    }).catch(() => null);
+    const authenticated = await fetch(base + "/info", {
+      headers: {
+        ...accessHeaders,
+        Authorization: "Bearer " + process.env.ORB_HOST_AGENT_TOKEN,
+      },
+      redirect: "manual",
+      signal: AbortSignal.timeout(6000),
+    }).catch(() => null);
+
+    ctx.update(
+      `tentativa ${attempt + 1}/12 · access-only=${accessOnly?.status ?? "network error"} · full=${authenticated?.status ?? "network error"}`,
+    );
+    if (accessOnly?.status === 401 && authenticated?.ok) {
+      const info = await authenticated.json().catch(() => null);
+      if (Array.isArray(info?.projects) && Array.isArray(info?.recipes)) return;
+    }
+    await accessOnly?.body?.cancel().catch(() => {});
+    await authenticated?.body?.cancel().catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+  }
+  throw Error("Protected Orb Host Agent health check did not pass");
+}
+
+function runMcpSmoke(ctx) {
+  try {
+    const output = execFileSync(
+      "pnpm",
+      ["--filter", "@orb/api", "exec", "node", "scripts/mcp-smoke.mjs"],
+      {
+        env: process.env,
+        stdio: ["ignore", "pipe", "pipe"],
+        timeout: 30000,
+      },
+    )
+      .toString()
+      .trim();
+    ctx.update(output || "MCP smoke passed");
+  } catch (error) {
+    const output = [error.stderr?.toString(), error.stdout?.toString()]
+      .filter(Boolean)
+      .join("\n")
+      .trim();
+    const failure = new Error("MCP production smoke failed");
+    failure.stderr = output;
+    throw failure;
+  }
 }
 
 function runWrangler(...args) {
@@ -290,6 +441,7 @@ async function bootstrapCredentials() {
   const missing = [
     "ORB_INGEST_TOKEN",
     "ORB_WEBHOOK_SECRET",
+    "ORB_DISPATCH_TOKEN",
     "CF_ACCESS_CLIENT_ID",
     "CF_ACCESS_CLIENT_SECRET",
   ].filter((key) => !process.env[key]);
@@ -334,7 +486,11 @@ async function bootstrapCredentials() {
     );
     process.env[key] = value;
   };
-  for (const key of ["ORB_INGEST_TOKEN", "ORB_WEBHOOK_SECRET"]) {
+  for (const key of [
+    "ORB_INGEST_TOKEN",
+    "ORB_WEBHOOK_SECRET",
+    "ORB_DISPATCH_TOKEN",
+  ]) {
     if (!process.env[key]) save(key, randomBytes(32).toString("hex"));
   }
   if (
@@ -398,6 +554,46 @@ async function deploy() {
     }
   });
 
+  if (githubKeys.every((key) => process.env[key])) {
+    await log.step("Validate GitHub App identity", async (ctx) => {
+      const identity = await validateGitHubAppCredentials(process.env);
+      ctx.update(
+        "app=" +
+          identity.appSlug +
+          " · appId=" +
+          identity.appId +
+          " · installation=" +
+          identity.installationId +
+          " · account=" +
+          identity.account,
+      );
+    });
+  }
+
+  await log.step("Validate commit identities", () => {
+    const configured = identityKeys.filter((key) => process.env[key]);
+    if (configured.length === 0) {
+      console.log(
+        "No commit identity overrides supplied; preserving existing Worker bindings.",
+      );
+      return;
+    }
+    if (configured.length !== identityKeys.length)
+      throw Error(
+        "Missing commit identity variables: " +
+          identityKeys.filter((key) => !process.env[key]).join(", "),
+      );
+    for (const key of identityKeys) {
+      const value = process.env[key];
+      if (
+        !value.trim() ||
+        /[\r\n<>]/.test(value) ||
+        (key.endsWith("_EMAIL") && !/^[^\s@]+@[^\s@]+$/.test(value))
+      )
+        throw Error("Invalid commit identity variable: " + key);
+    }
+  });
+
   await log.step("Inspect Cloudflare Access policies", () => inspectAccess());
 
   if (process.env.ORB_BOOTSTRAP === "1") {
@@ -424,10 +620,30 @@ async function deploy() {
     });
 
     await log.step("Deploy Worker & sync secrets", () => {
-      runWrangler("deploy", "--keep-vars", "--secrets-file", secrets);
+      runWrangler(
+        "deploy",
+        "--keep-vars",
+        "--secrets-file",
+        secrets,
+        "--var",
+        `ORB_RELEASE_SHA:${releaseSha}`,
+      );
     });
 
     await log.step(`Verify health check (${host})`, (ctx) => smoke(ctx));
+    await log.step("Verify protected Orb Runner", (ctx) => smokeRunner(ctx));
+    if (process.env.ORB_HOST_AGENT_TOKEN) {
+      await log.step("Verify protected Orb Host Agent", (ctx) =>
+        smokeHostAgent(ctx),
+      );
+    } else {
+      console.log(
+        "Host Agent bearer not synchronized yet; edge smoke deferred.",
+      );
+    }
+    await log.step("Verify MCP runner and host tool discovery", (ctx) =>
+      runMcpSmoke(ctx),
+    );
 
     log.summary();
   } finally {

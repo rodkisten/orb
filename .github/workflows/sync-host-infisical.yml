@@ -1,0 +1,115 @@
+name: 🔐 ORB · Sync Host Infisical Credentials
+
+on:
+  workflow_dispatch:
+
+permissions:
+  packages: read
+  contents: read
+
+concurrency:
+  group: orb-host-infisical-credentials
+  cancel-in-progress: false
+
+jobs:
+  provision-host:
+    name: 🖥️ Provision Host Agent
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 8
+    steps:
+      - name: Validate production inputs
+        shell: bash
+        env:
+          HOST_URL: ${{ vars.ORB_HOST_AGENT_URL }}
+          HOST_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
+          ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          CLIENT_ID: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
+          INFISICAL_TOKEN: ${{ secrets.ORB_INFISICAL_TOKEN }}
+        run: |
+          # O workflow não fala com o hostname público do Infisical.
+          # A credencial é entregue ao Host Agent, que a valida no loopback
+          # http://127.0.0.1:8093 antes de persistir.
+          set -euo pipefail
+
+          for key in HOST_URL HOST_TOKEN ACCESS_ID ACCESS_SECRET; do
+            [[ -n "${!key:-}" ]] || {
+              echo "::error::Missing $key"
+              exit 1
+            }
+          done
+
+          if [[ -n "${INFISICAL_TOKEN:-}" ]]; then
+            echo "auth_mode=token" >> "$GITHUB_ENV"
+          elif [[ -n "${CLIENT_ID:-}" && -n "${CLIENT_SECRET:-}" ]]; then
+            echo "auth_mode=universal-auth" >> "$GITHUB_ENV"
+          else
+            echo "::error::No usable Infisical credentials in production"
+            exit 1
+          fi
+
+      - name: Provision validated Infisical credentials
+        shell: bash
+        env:
+          HOST_URL: ${{ vars.ORB_HOST_AGENT_URL }}
+          HOST_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
+          ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          CLIENT_ID: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
+          INFISICAL_TOKEN: ${{ secrets.ORB_INFISICAL_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          body=$(mktemp)
+          trap 'rm -f "$body"' EXIT
+
+          if [[ "$auth_mode" == "token" ]]; then
+            jq -n               --arg token "$INFISICAL_TOKEN"               '{token:$token}' > "$body"
+          else
+            jq -n               --arg clientId "$CLIENT_ID"               --arg clientSecret "$CLIENT_SECRET"               '{clientId:$clientId,clientSecret:$clientSecret}' > "$body"
+          fi
+
+          response=$(curl --fail-with-body --silent --show-error             -H "CF-Access-Client-Id: $ACCESS_ID"             -H "CF-Access-Client-Secret: $ACCESS_SECRET"             -H "Authorization: Bearer $HOST_TOKEN"             -H "Content-Type: application/json"             --data-binary @"$body"             "$HOST_URL/admin/infisical-credentials")
+
+          jq -e             --arg mode "$auth_mode"             '
+              .configured == true and
+              .authMode == $mode and
+              .localLogin == "succeeded" and
+              .canReadOrbSecrets == true and
+              .apiUrl == "http://127.0.0.1:8093"
+            ' <<< "$response" >/dev/null
+
+          echo "✓ Host Agent accepted Infisical $auth_mode"
+
+      - name: Verify Host Agent runtime state
+        shell: bash
+        env:
+          HOST_URL: ${{ vars.ORB_HOST_AGENT_URL }}
+          HOST_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
+          ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+
+          for attempt in $(seq 1 12); do
+            info=$(curl --fail --silent --show-error               -H "CF-Access-Client-Id: $ACCESS_ID"               -H "CF-Access-Client-Secret: $ACCESS_SECRET"               -H "Authorization: Bearer $HOST_TOKEN"               "$HOST_URL/info")
+
+            if jq -e               --arg mode "$auth_mode"               '
+                .infisical.machineIdentity.configured == true and
+                .infisical.machineIdentity.authMode == $mode and
+                .infisical.machineIdentity.localLogin == "succeeded" and
+                .infisical.machineIdentity.canReadOrbSecrets == true
+              ' <<< "$info" >/dev/null; then
+              echo "✓ Host Agent Infisical $auth_mode is healthy"
+              exit 0
+            fi
+
+            sleep 1
+          done
+
+          echo "::error::Host Agent did not report healthy Infisical credentials"
+          exit 1

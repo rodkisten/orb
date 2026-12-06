@@ -1,0 +1,220 @@
+name: 🪐 ORB · Host Agent
+
+run-name: "🪐 Host · ${{ inputs.project || 'orb' }} · ${{ inputs.recipe || 'build' }}"
+
+on:
+  push:
+    paths:
+      - .github/host-agent-trigger
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Allowed Host Agent project
+        required: true
+        default: orb
+        type: string
+      mode:
+        description: Checkout mode
+        type: choice
+        default: synced
+        options: [synced, local]
+      recipe:
+        description: Trusted Host Agent recipe
+        required: true
+        default: build
+        type: choice
+        options:
+          - self-update
+          - runner-upgrade-request
+          - infisical-inspect
+          - update
+          - verify
+          - build
+          - typecheck
+          - prettier
+          - oxlint
+          - oxfmt
+          - cargo
+          - rust-test
+          - rust-check
+          - rust-clippy
+          - rust-format
+          - rust-build
+          - rust-verify
+          - go-test
+          - go-check
+          - go-format
+          - go-build
+          - node-test
+          - node-build
+          - node-typecheck
+          - python-test
+          - python-check
+          - python-format
+          - bash-check
+          - zsh-check
+          - css-check
+          - go
+          - npm
+          - pnpm
+
+permissions:
+  packages: read
+  contents: read
+
+concurrency:
+  group: host-agent-${{ inputs.project || 'orb' }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: "Host · ${{ inputs.project || 'orb' }} · ${{ inputs.recipe || 'build' }}"
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+    steps:
+      - name: 🧭 Resolve push recipe
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+          INPUT_PROJECT: ${{ inputs.project }}
+          INPUT_RECIPE: ${{ inputs.recipe }}
+        run: |
+          set -euo pipefail
+          project="${INPUT_PROJECT:-orb}"
+          recipe="${INPUT_RECIPE:-build}"
+          if [[ "$EVENT_NAME" == push ]]; then
+            case "$MESSAGE" in
+              *"[host:self-update]"*) recipe=self-update ;;
+              *"[host:infisical-inspect]"*) recipe=infisical-inspect ;;
+              *"[host:update]"*) recipe=update ;;
+              *"[host:verify]"*) recipe=verify ;;
+              *"[host:typecheck]"*) recipe=typecheck ;;
+              *"[host:build]"*) recipe=build ;;
+            esac
+          fi
+          echo "project=$project" >> "$GITHUB_OUTPUT"
+          echo "recipe=$recipe" >> "$GITHUB_OUTPUT"
+
+      - name: 🚀 Queue trusted Host Agent job
+        id: queue
+        env:
+          HOST_URL: ${{ vars.ORB_HOST_AGENT_URL }}
+          HOST_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
+          ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          PROJECT: ${{ steps.resolve.outputs.project }}
+          RECIPE: ${{ steps.resolve.outputs.recipe }}
+          MODE: ${{ inputs.mode || 'synced' }}
+        run: |
+          set -euo pipefail
+          # Registra o início da solicitação para rejeitar status antigos.
+          echo "requested_at=$(date -u +%FT%TZ)" >> "$GITHUB_OUTPUT"
+          body=$(jq -n --arg project "$PROJECT" --arg recipe "$RECIPE" --arg mode "$MODE" '{project:$project,recipe:$recipe,mode:$mode}')
+          response=$(curl --fail --silent --show-error \
+            -H "CF-Access-Client-Id: $ACCESS_ID" \
+            -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
+            -H "Authorization: Bearer $HOST_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "$body" \
+            "$HOST_URL/jobs")
+          id=$(jq -er '.id' <<<"$response")
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "Queued Host Agent job $id"
+
+      - name: 📡 Stream Host Agent logs
+        env:
+          HOST_URL: ${{ vars.ORB_HOST_AGENT_URL }}
+          HOST_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
+          ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          JOB_ID: ${{ steps.queue.outputs.id }}
+        run: |
+          set -euo pipefail
+          cursor=0
+          state=queued
+          for _ in $(seq 1 1800); do
+            if ! status=$(curl --fail --silent --show-error --max-time 5 \
+              -H "CF-Access-Client-Id: $ACCESS_ID" \
+              -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
+              -H "Authorization: Bearer $HOST_TOKEN" \
+              "$HOST_URL/jobs/$JOB_ID"); then
+              sleep 2
+              continue
+            fi
+
+            if ! page=$(curl --fail --silent --show-error --max-time 5 \
+              -H "CF-Access-Client-Id: $ACCESS_ID" \
+              -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
+              -H "Authorization: Bearer $HOST_TOKEN" \
+              "$HOST_URL/jobs/$JOB_ID/logs?after=$cursor&limit=128"); then
+              sleep 2
+              continue
+            fi
+
+            jq -r '.events[]? | .data' <<<"$page" | while IFS= read -r encoded; do
+              [[ -n "$encoded" ]] && printf '%s' "$encoded" | base64 --decode
+            done
+
+            cursor=$(jq -r '.nextCursor // 0' <<<"$page")
+            next_state=$(jq -r '.state' <<<"$status")
+            if [[ "$next_state" != "$state" ]]; then
+              echo
+              echo "━━━ $next_state ━━━"
+              state=$next_state
+            fi
+
+            case "$state" in
+              succeeded)
+                echo "$status" | jq .
+                exit 0
+                ;;
+              failed|canceled)
+                echo "$status" | jq .
+                exit 1
+                ;;
+            esac
+            sleep 1
+          done
+          echo "Timed out waiting for Host Agent job" >&2
+          exit 1
+
+      - name: 🩺 Confirm supervisor outcome
+        if: steps.resolve.outputs.recipe == 'self-update'
+        env:
+          HOST_URL: ${{ vars.ORB_HOST_AGENT_URL }}
+          HOST_TOKEN: ${{ secrets.ORB_HOST_AGENT_TOKEN }}
+          ACCESS_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          ACCESS_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+          REQUESTED_AT: ${{ steps.queue.outputs.requested_at }}
+          UPDATE_ID: ${{ steps.queue.outputs.id }}
+        run: |
+          set -euo pipefail
+          # Aguarda o restart e rejeita resultados de atualizações anteriores.
+          for _ in $(seq 1 120); do
+            if response=$(curl --fail --silent --show-error --max-time 5 \
+              -H "CF-Access-Client-Id: $ACCESS_ID" \
+              -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
+              -H "Authorization: Bearer $HOST_TOKEN" \
+              "$HOST_URL/info"); then
+              if jq -e --arg since "$REQUESTED_AT" --arg id "$UPDATE_ID" '(.selfUpdate.updateId == $id) or (.selfUpdate.updateId == null and (.selfUpdate.updatedAt // "") >= $since)' <<<"$response" >/dev/null; then
+                state=$(jq -r '.selfUpdate.state' <<<"$response")
+                case "$state" in
+                  healthy)
+                    if jq -e '.runtimeSha != null and .runtimeSha == .selfUpdate.targetSha' <<<"$response" >/dev/null; then
+                      echo "Runtime verified: $(jq -r .runtimeSha <<<"$response")"
+                      exit 0
+                    fi
+                    ;;
+                  rolled_back|rollback_failed)
+                    echo "Supervisor outcome: $state" >&2
+                    exit 1
+                    ;;
+                esac
+              fi
+            fi
+            sleep 2
+          done
+          echo "Supervisor outcome not verified before timeout" >&2
+          exit 1

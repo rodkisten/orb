@@ -1,3 +1,4 @@
+import { githubFetch } from "./github-client";
 import {
   githubHeaders,
   githubRepositoryUrl,
@@ -33,9 +34,21 @@ export function registerSecretSync(
       try {
         const bindings = env as unknown as Record<string, unknown>;
         const raw = bindings.ORB_SECRET_SYNC_MAP;
+        const bootstrapMapping = Object.fromEntries(
+          ["CLIENT_ID", "CLIENT_SECRET", "ACCESS_ID", "ACCESS_SECRET"].map(
+            (suffix) => [
+              "infisical-" + suffix.toLowerCase().replaceAll("_", "-"),
+              {
+                binding: "ORB_SYNC_VALUE_INFISICAL_" + suffix,
+                repository: "rodkisten/orb",
+                name: "ORB_INFISICAL_" + suffix,
+              },
+            ],
+          ),
+        );
         if (
-          typeof raw !== "string" ||
-          raw.length > 32768 ||
+          (raw !== undefined &&
+            (typeof raw !== "string" || raw.length > 32768)) ||
           githubAuthMode(env) !== "app"
         )
           return reply({ error: "Secret synchronization unavailable" }, true);
@@ -48,7 +61,10 @@ export function registerSecretSync(
               name: variableName,
             }),
           )
-          .parse(JSON.parse(raw));
+          .parse({
+            ...(typeof raw === "string" ? JSON.parse(raw) : {}),
+            ...bootstrapMapping,
+          });
         if (!Object.prototype.hasOwnProperty.call(mapping, alias))
           return reply({ error: "Unknown secret alias" }, true);
         const target = mapping[alias]!;
@@ -73,10 +89,9 @@ export function registerSecretSync(
           githubRepositoryUrl(target.repository) + "/actions/secrets";
         const headers = githubHeaders(token, "2022-11-28", true);
         const signal = githubTimeout(15000);
-        const keyResponse = await fetch(endpoint + "/public-key", {
+        const keyResponse = await githubFetch(endpoint + "/public-key", {
           headers,
           signal,
-          redirect: "error",
         });
         if (!keyResponse.ok)
           return reply(
@@ -87,13 +102,12 @@ export function registerSecretSync(
           .object({ key: z.string(), key_id: z.string() })
           .parse(await keyResponse.json());
         const encrypted_value = await sealGitHubSecret(key.key, value);
-        const response = await fetch(
+        const response = await githubFetch(
           endpoint + "/" + encodeURIComponent(target.name),
           {
             method: "PUT",
             headers,
             signal,
-            redirect: "error",
             body: JSON.stringify({ encrypted_value, key_id: key.key_id }),
           },
         );

@@ -1,5 +1,12 @@
 import { handleRuntime, type RuntimeBindings } from "./runtime/api";
+import { releaseIdentity } from "./release-identity";
+import { readRunner } from "./runner-read";
+import { listPreviews, updatePreview } from "./previews/registry";
 import { serveDispatchMcp } from "./mcp/server";
+import { mcpDocs, mcpOpenApi } from "./mcp/openapi";
+import { restToolResponse } from "./mcp/rest-response";
+import { createFileIntelligence } from "./mcp/file-intelligence";
+import { filePathIndex } from "./file-path-index";
 import { dispatchWorkflow } from "./github-dispatch";
 import type { JardimBindings } from "./jardim";
 import { processDelivery, replayDelivery } from "./delivery";
@@ -29,22 +36,26 @@ import {
   recoverOutbox,
 } from "./storage";
 
-type Bindings = JardimBindings &
-  RuntimeBindings & {
-    ORB_INGEST_TOKEN?: string;
-    ORB_DISPATCH_TOKEN?: string;
-    ORB_WEBHOOK_SECRET?: string;
-    ORB_GITHUB_APP_ID?: string;
-    ORB_GITHUB_APP_INSTALLATION_ID?: string;
-    ORB_GITHUB_APP_PRIVATE_KEY?: string;
-    ORB_CI_READ_TOKEN?: string;
-    ORB_CI_REPOSITORIES?: string;
-    CF_ACCESS_TEAM_DOMAIN?: string;
-    CF_ACCESS_AUD?: string;
-    CF_ACCESS_MCP_AUD?: string;
-    ORB_DB: D1Database;
-    ORB_EVENTS: Queue<{ eventId: string }>;
-  };
+type Bindings = RuntimeBindings & JardimBindings & {
+  ORB_RUNNER_URL?: string;
+  ORB_RUNNER_TOKEN?: string;
+  ORB_RUNNER_ACCESS_ID?: string;
+  ORB_RUNNER_ACCESS_SECRET?: string;
+  ORB_INGEST_TOKEN?: string;
+  ORB_DISPATCH_TOKEN?: string;
+  ORB_WEBHOOK_SECRET?: string;
+  ORB_GITHUB_APP_ID?: string;
+  ORB_GITHUB_APP_INSTALLATION_ID?: string;
+  ORB_GITHUB_APP_PRIVATE_KEY?: string;
+  ORB_CI_READ_TOKEN?: string;
+  ORB_CI_REPOSITORIES?: string;
+  CF_ACCESS_TEAM_DOMAIN?: string;
+  CF_ACCESS_AUD?: string;
+  CF_ACCESS_MCP_AUD?: string;
+  ORB_PREVIEW_TOKEN?: string;
+  ORB_DB: D1Database;
+  ORB_EVENTS: Queue<{ eventId: string }>;
+};
 
 const repositoryParams = t.Object({
   owner: t.String({ pattern: "^[A-Za-z0-9-]{1,39}$" }),
@@ -84,8 +95,152 @@ function createApp(env: Bindings) {
         },
       }),
     )
+    .get(
+      "/jobs/logs",
+      async ({ request, query, set }) => {
+        set.headers["cache-control"] = "no-store";
+        if (!(await accessIdentity(request, env))) {
+          set.status = 401;
+          return { error: "Unauthorized" };
+        }
+        try {
+          return await readRunner(env, "", query.after ?? 0);
+        } catch {
+          set.status = 502;
+          return { error: "Runner unavailable" };
+        }
+      },
+      {
+        query: t.Object({
+          after: t.Optional(t.Numeric({ minimum: 0, multipleOf: 1 })),
+        }),
+      },
+    )
+    .get(
+      "/jobs/:id",
+      async ({ request, params, set }) => {
+        set.headers["cache-control"] = "no-store";
+        if (!(await accessIdentity(request, env))) {
+          set.status = 401;
+          return { error: "Unauthorized" };
+        }
+        try {
+          return await readRunner(env, params.id);
+        } catch {
+          set.status = 502;
+          return { error: "Runner unavailable" };
+        }
+      },
+      { params: t.Object({ id: t.String({ format: "uuid" }) }) },
+    )
+    .get(
+      "/jobs/:id/logs",
+      async ({ request, params, query, set }) => {
+        set.headers["cache-control"] = "no-store";
+        if (!(await accessIdentity(request, env))) {
+          set.status = 401;
+          return { error: "Unauthorized" };
+        }
+        try {
+          return await readRunner(env, params.id, query.after ?? 0);
+        } catch {
+          set.status = 502;
+          return { error: "Runner unavailable" };
+        }
+      },
+      {
+        params: t.Object({ id: t.String({ format: "uuid" }) }),
+        query: t.Object({
+          after: t.Optional(t.Numeric({ minimum: 0, multipleOf: 1 })),
+        }),
+      },
+    )
+    .post(
+      "/files/index",
+      async ({ request, body, set }) => {
+        set.headers["cache-control"] = "no-store";
+        if (!(await accessIdentity(request, env))) {
+          set.status = 401;
+          return { error: "Unauthorized" };
+        }
+        try {
+          return await filePathIndex(env, body.repository, body.ref);
+        } catch {
+          set.status = 400;
+          return { error: "File index unavailable" };
+        }
+      },
+      {
+        body: t.Object({
+          repository: t.String({
+            pattern: "^[A-Za-z0-9-]{1,39}/[A-Za-z0-9_.-]{1,100}$",
+          }),
+          ref: t.String({ minLength: 1, maxLength: 256 }),
+        }),
+        detail: { tags: ["File Intelligence"] },
+      },
+    )
+    .post(
+      "/files/:operation",
+      async ({ request, body, params, set }) => {
+        set.headers["cache-control"] = "no-store";
+        if (!(await accessIdentity(request, env))) {
+          set.status = 401;
+          return { error: "Unauthorized" };
+        }
+        const service = createFileIntelligence(env);
+        const input = service.contextSchema.safeParse(body);
+        if (!input.success) {
+          set.status = 400;
+          return { error: "Invalid file query" };
+        }
+        const result = await (params.operation === "history"
+          ? service.history(input.data)
+          : params.operation === "impact"
+            ? service.impact(input.data)
+            : params.operation === "context"
+              ? service.context(input.data)
+              : service.select(input.data, params.operation));
+        if (result.isError) set.status = 400;
+        return JSON.parse(result.content[0].text);
+      },
+      {
+        params: t.Object({
+          operation: t.Union([
+            t.Literal("context"),
+            t.Literal("history"),
+            t.Literal("impact"),
+            t.Literal("dependencies"),
+            t.Literal("dependents"),
+            t.Literal("tests"),
+            t.Literal("related"),
+          ]),
+        }),
+        body: t.Object({
+          repository: t.String(),
+          path: t.String(),
+          ref: t.Optional(t.String()),
+          page: t.Optional(t.Number()),
+          limit: t.Optional(t.Number()),
+          depth: t.Optional(t.Number()),
+        }),
+        detail: { tags: ["File Intelligence"] },
+      },
+    )
     .all("/runtime/*", ({ request }) => handleRuntime(request, env), {
       parse: "none",
+    })
+    .get("/session", async ({ request, set }) => {
+      set.headers["cache-control"] = "no-store";
+      if (!env.CF_ACCESS_TEAM_DOMAIN || !env.CF_ACCESS_AUD) {
+        set.status = 503;
+        return { authenticated: false, reason: "access_configuration_missing" };
+      }
+      if (!(await accessIdentity(request, env))) {
+        set.status = 401;
+        return { authenticated: false, reason: "access_identity_unverified" };
+      }
+      return { authenticated: true };
     })
     .post(
       "/github/workflows/dispatch",
@@ -154,6 +309,74 @@ function createApp(env: Bindings) {
         detail: {
           tags: ["GitHub"],
           summary: "Dispatch workflow using machine credentials",
+        },
+      },
+    )
+    .get(
+      "/previews",
+      async ({ request, set }) => {
+        set.headers["cache-control"] = "no-store";
+        if (!(await accessIdentity(request, env))) {
+          set.status = 401;
+          return { error: "Unauthorized" };
+        }
+        return { previews: await listPreviews(env.ORB_DB) };
+      },
+      {
+        detail: {
+          tags: ["Previews"],
+          summary: "List registered preview deployments",
+        },
+      },
+    )
+    .put(
+      "/previews/:project/:pr",
+      async ({ request, params, body, set }) => {
+        set.headers["cache-control"] = "no-store";
+        const secret = env.ORB_PREVIEW_TOKEN;
+        if (
+          !secret ||
+          secret.length < 32 ||
+          !(await equalDispatchToken(
+            request.headers.get("authorization") ?? "",
+            "Bearer " + secret,
+          ))
+        ) {
+          set.status = 401;
+          return { error: "Unauthorized" };
+        }
+        if (params.project !== "sandbox") {
+          set.status = 400;
+          return { error: "Unsupported project" };
+        }
+        const accepted = await updatePreview(env.ORB_DB, {
+          project: params.project,
+          pr: params.pr,
+          sha: body.sha,
+          runId: body.runId,
+          status: body.status,
+        });
+        if (!accepted) set.status = 409;
+        return { accepted };
+      },
+      {
+        params: t.Object({
+          project: t.String(),
+          pr: t.Numeric({ minimum: 1, maximum: 999999999, multipleOf: 1 }),
+        }),
+        body: t.Object({
+          sha: t.String({ pattern: "^[a-f0-9]{40}$" }),
+          runId: t.String({ pattern: "^[1-9][0-9]{0,17}$" }),
+          status: t.Union([
+            t.Literal("building"),
+            t.Literal("ready"),
+            t.Literal("failed"),
+            t.Literal("removed"),
+          ]),
+        }),
+        detail: {
+          tags: ["Previews"],
+          summary: "Register pilot preview lifecycle from CI",
         },
       },
     )
@@ -288,18 +511,6 @@ function createApp(env: Bindings) {
         detail: { tags: ["GitHub"] },
       },
     )
-    .get("/session", async ({ request, set }) => {
-      set.headers["cache-control"] = "no-store";
-      if (!env.CF_ACCESS_TEAM_DOMAIN || !env.CF_ACCESS_AUD) {
-        set.status = 503;
-        return { authenticated: false, reason: "access_configuration_missing" };
-      }
-      if (!(await accessIdentity(request, env))) {
-        set.status = 401;
-        return { authenticated: false, reason: "access_identity_unverified" };
-      }
-      return { authenticated: true };
-    })
     .get(
       "/github/:owner/:repo/branches",
       async ({ params, query, request, set }) => {
@@ -826,11 +1037,22 @@ function createApp(env: Bindings) {
     )
     .get(
       "/health",
-      () => ({
-        status: "ok" as const,
-        service: "orb-api" as const,
-        version: "0.2.0",
-      }),
+      ({ set }) => {
+        set.headers["cache-control"] = "no-store";
+
+        return {
+          status: "ok" as const,
+          service: "orb-api" as const,
+          version: "0.2.0",
+          ...releaseIdentity(
+            (
+              env as typeof env & {
+                ORB_RELEASE_SHA?: string;
+              }
+            ).ORB_RELEASE_SHA,
+          ),
+        };
+      },
       { detail: { tags: ["System"], summary: "Health check" } },
     )
     .get(
@@ -1102,7 +1324,12 @@ export type OrbApi = ReturnType<typeof createApp>;
 export default {
   async fetch(request: Request, env: Bindings) {
     try {
-      if (new URL(request.url).pathname === "/mcp") {
+      const path = new URL(request.url).pathname;
+      const toolRoute = /^\/mcp\/tools\/([a-zA-Z0-9_-]+)$/.exec(path);
+      if (
+        toolRoute ||
+        ["/mcp", "/mcp/docs", "/mcp/openapi.json"].includes(path)
+      ) {
         const secret = env.ORB_DISPATCH_TOKEN;
         const configured = !!secret && secret.length >= 32;
         const bearer =
@@ -1114,6 +1341,7 @@ export default {
         // Only accept a signed Access assertion for the dedicated MCP audience.
         // Never accept a browser cookie or the Studio application's audience.
         const assertion = request.headers.get("cf-access-jwt-assertion");
+        let authReason = "missing_mcp_audience_or_assertion";
         const identity =
           env.CF_ACCESS_MCP_AUD && assertion
             ? await accessIdentity(
@@ -1124,9 +1352,23 @@ export default {
                   CF_ACCESS_TEAM_DOMAIN: env.CF_ACCESS_TEAM_DOMAIN,
                   CF_ACCESS_AUD: env.CF_ACCESS_MCP_AUD,
                 },
+                (reason) => {
+                  authReason = reason;
+                },
               )
             : null;
         if (!configured || (!bearer && !identity)) {
+          console.warn(
+            JSON.stringify({
+              component: "orb.mcp.auth",
+              reason: !configured
+                ? "dispatch_token_not_configured"
+                : authReason,
+              assertionPresent: !!assertion,
+              audienceConfigured: !!env.CF_ACCESS_MCP_AUD,
+              teamConfigured: !!env.CF_ACCESS_TEAM_DOMAIN,
+            }),
+          );
           return Response.json(
             { error: "Unauthorized" },
             {
@@ -1137,6 +1379,82 @@ export default {
               },
             },
           );
+        }
+        if (toolRoute) {
+          if (request.method !== "POST") {
+            return new Response(null, {
+              status: 405,
+              headers: { allow: "POST" },
+            });
+          }
+          const args: unknown = await request.json().catch(() => null);
+          if (!args || typeof args !== "object" || Array.isArray(args)) {
+            return Response.json(
+              { error: "Expected a JSON object" },
+              { status: 400 },
+            );
+          }
+          const response = await serveDispatchMcp(
+            new Request(new URL("/mcp", request.url), {
+              method: "POST",
+              headers: {
+                "content-type": "application/json",
+                accept: "application/json, text/event-stream",
+              },
+              body: JSON.stringify({
+                jsonrpc: "2.0",
+                id: 1,
+                method: "tools/call",
+                params: { name: toolRoute[1], arguments: args },
+              }),
+            }),
+            async () => new Response(null, { status: 405 }),
+            env,
+          );
+          return restToolResponse(response);
+        }
+        if (path !== "/mcp") {
+          if (request.method !== "GET") {
+            return new Response(null, {
+              status: 405,
+              headers: { allow: "GET" },
+            });
+          }
+          if (path === "/mcp/docs") return mcpDocs();
+          const tools: Parameters<typeof mcpOpenApi>[0] = [];
+          let cursor: string | undefined;
+          do {
+            const response = await serveDispatchMcp(
+              new Request(new URL("/mcp", request.url), {
+                method: "POST",
+                headers: {
+                  "content-type": "application/json",
+                  accept: "application/json, text/event-stream",
+                },
+                body: JSON.stringify({
+                  jsonrpc: "2.0",
+                  id: 1,
+                  method: "tools/list",
+                  params: cursor ? { cursor } : {},
+                }),
+              }),
+              async () => new Response(null, { status: 405 }),
+              env,
+            );
+            if (!response.ok) throw new Error("MCP catalog unavailable");
+            const catalog = (await response.json()) as {
+              result?: {
+                tools: Parameters<typeof mcpOpenApi>[0];
+                nextCursor?: string;
+              };
+            };
+            if (!catalog.result) throw new Error("MCP catalog unavailable");
+            tools.push(...catalog.result.tools);
+            cursor = catalog.result.nextCursor;
+          } while (cursor);
+          return Response.json(mcpOpenApi(tools), {
+            headers: { "cache-control": "no-store" },
+          });
         }
         return await serveDispatchMcp(
           request,

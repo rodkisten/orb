@@ -29,6 +29,8 @@ Only deploy after provisioning and validating the bindings.
 - `POST /v1/events`: bearer-token protected, D1-backed idempotent ingestion
 - `GET /v1/events/:id`: bearer-token protected processing status
 - `GET /v1/openapi`: OpenAPI plugin documentation
+- `GET /mcp/docs`: Scalar reference for the MCP tool catalog (same MCP authentication)
+- `GET /mcp/openapi.json`: live OpenAPI 3.1 schema generated from MCP tools/list; requests use POST /mcp, not synthetic REST routes.
 
 ## Important limitations
 

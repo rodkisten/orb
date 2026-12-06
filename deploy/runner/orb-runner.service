@@ -1,0 +1,22 @@
+[Unit]
+Description=Orb isolated runner
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=orb-runner
+Group=orb-runner
+WorkingDirectory=/opt/orb
+EnvironmentFile=/etc/orb-runner.env
+ExecStart=/opt/orb/runtime/bin/node /opt/orb/packages/runner-core/src/main.mjs
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+TimeoutStopSec=180
+StateDirectory=orb-runner
+
+[Install]
+WantedBy=multi-user.target
