@@ -94,6 +94,7 @@ jobs:
       contents: read
       actions: read
       pull-requests: read
+      packages: read
     environment: production
     timeout-minutes: 20
     steps:
@@ -157,6 +158,7 @@ jobs:
       contents: read
       actions: read
       pull-requests: read
+      packages: read
     environment: production
     timeout-minutes: 45
     steps:
@@ -251,6 +253,7 @@ jobs:
       contents: read
       actions: read
       pull-requests: read
+      packages: read
     environment: production
     timeout-minutes: 15
     steps:
