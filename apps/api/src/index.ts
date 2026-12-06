@@ -1,3 +1,4 @@
+import { releaseIdentity } from "./release-identity";
 import { readRunner } from "./runner-read";
 import { listPreviews, updatePreview } from "./previews/registry";
 import { serveDispatchMcp } from "./mcp/server";
@@ -1020,11 +1021,22 @@ function createApp(env: Bindings) {
     )
     .get(
       "/health",
-      () => ({
-        status: "ok" as const,
-        service: "orb-api" as const,
-        version: "0.2.0",
-      }),
+      ({ set }) => {
+        set.headers["cache-control"] = "no-store";
+
+        return {
+          status: "ok" as const,
+          service: "orb-api" as const,
+          version: "0.2.0",
+          ...releaseIdentity(
+            (
+              env as typeof env & {
+                ORB_RELEASE_SHA?: string;
+              }
+            ).ORB_RELEASE_SHA,
+          ),
+        };
+      },
       { detail: { tags: ["System"], summary: "Health check" } },
     )
     .get(
@@ -1298,7 +1310,10 @@ export default {
     try {
       const path = new URL(request.url).pathname;
       const toolRoute = /^\/mcp\/tools\/([a-zA-Z0-9_-]+)$/.exec(path);
-      if (toolRoute || ["/mcp", "/mcp/docs", "/mcp/openapi.json"].includes(path)) {
+      if (
+        toolRoute ||
+        ["/mcp", "/mcp/docs", "/mcp/openapi.json"].includes(path)
+      ) {
         const secret = env.ORB_DISPATCH_TOKEN;
         const configured = !!secret && secret.length >= 32;
         const bearer =
@@ -1351,11 +1366,17 @@ export default {
         }
         if (toolRoute) {
           if (request.method !== "POST") {
-            return new Response(null, { status: 405, headers: { allow: "POST" } });
+            return new Response(null, {
+              status: 405,
+              headers: { allow: "POST" },
+            });
           }
           const args: unknown = await request.json().catch(() => null);
           if (!args || typeof args !== "object" || Array.isArray(args)) {
-            return Response.json({ error: "Expected a JSON object" }, { status: 400 });
+            return Response.json(
+              { error: "Expected a JSON object" },
+              { status: 400 },
+            );
           }
           const response = await serveDispatchMcp(
             new Request(new URL("/mcp", request.url), {

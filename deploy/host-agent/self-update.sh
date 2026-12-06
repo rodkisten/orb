@@ -65,6 +65,7 @@ trap 'rm -rf -- "$next"; rm -f -- "${link:-$next.link}"' EXIT
 if [[ ! -e "$release" && ! -L "$release" ]]; then
   mkdir -m 0700 "$next"
   git -C "$repo" archive "$head" packages/host-agent/src packages/host-agent/package.json | tar -xf - -C "$next" --strip-components=2
+  /opt/orb/runtime/bin/node --input-type=module -e 'await import(process.argv[1])' "$next/src/service.mjs"
   chmod -R u=rwX,go= "$next"
   mv -T "$next" "$release"
 fi
@@ -76,6 +77,7 @@ fi
 }
 
 # Registra o destino anterior e mantém o lock até concluir o restart.
+/opt/orb/runtime/bin/node --input-type=module -e 'await import(process.argv[1])' "$release/src/service.mjs"
 previous=$(readlink -f "$runtime_root/current")
 [[ -d "$previous" && "$previous" == "$runtime_root/"* ]] || {
   echo "No valid rollback release" >&2

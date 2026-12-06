@@ -50,6 +50,7 @@ if [[ ! -e "$release" && ! -L "$release" ]]; then
   mkdir -m 0700 "$stage/release"
   cp -R "$root/packages/host-agent/src" "$stage/release/"
   cp "$root/packages/host-agent/package.json" "$stage/release/package.json"
+  /opt/orb/runtime/bin/node --input-type=module -e 'await import(process.argv[1])' "$stage/release/src/service.mjs"
   chmod -R u=rwX,go= "$stage/release"
   mv -T "$stage/release" "$release"
 fi
@@ -59,6 +60,7 @@ fi
   echo "Invalid runtime release" >&2
   exit 1
 }
+/opt/orb/runtime/bin/node --input-type=module -e 'await import(process.argv[1])' "$release/src/service.mjs"
 ln -s "$release" "$stage/current"
 mv -Tf "$stage/current" "$runtime/current"
 RELEASE

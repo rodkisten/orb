@@ -1,12 +1,16 @@
+import { createWorktreeHandler } from "./worktrees/http.mjs";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer } from "node:http";
 import { assertJobInput, supportedRecipes } from "./config.mjs";
 import { validateHostExecArgv } from "./exec-policy.mjs";
+import { handleRodlogRequest } from "./rodlog-http.mjs";
 
 const digest = (value) => createHash("sha256").update(value).digest();
 
 export function createHostServer({
+  worktrees,
+  normalizeDiagnostics,
   store,
   worker,
   projects,
@@ -26,6 +30,13 @@ export function createHostServer({
     execToken !== token
       ? digest("Bearer " + execToken)
       : null;
+
+  const handleWorktree = worktrees
+    ? createWorktreeHandler({
+        engine: worktrees,
+        projects,
+      })
+    : null;
 
   return createServer(
     { requestTimeout: 10000, headersTimeout: 5000 },
@@ -137,6 +148,24 @@ export function createHostServer({
             });
           }
           return reply(405, { error: "Method not allowed" });
+        }
+        if (url.pathname.startsWith("/worktrees/")) {
+          if (!handleWorktree) {
+            req.resume();
+
+            return reply(503, {
+              error: "WORKTREES_UNAVAILABLE",
+            });
+          }
+
+          return await handleWorktree(req, reply, url);
+        }
+
+        if (
+          req.method === "POST" &&
+          url.pathname === "/diagnostics/normalize"
+        ) {
+          return await handleRodlogRequest(req, reply, normalizeDiagnostics);
         }
         if (req.method === "GET" && url.pathname === "/info") {
           req.resume();

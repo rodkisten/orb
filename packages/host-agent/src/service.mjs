@@ -1,3 +1,5 @@
+import { openWorktreeStore } from "./worktrees/store.mjs";
+import { createWorktreeEngine } from "./worktrees/engine.mjs";
 import { execFile } from "node:child_process";
 import { mkdir, readFile, realpath } from "node:fs/promises";
 import { promisify } from "node:util";
@@ -8,6 +10,7 @@ import { openHostStore } from "./store.mjs";
 import { createHostWorker } from "./worker.mjs";
 import { createHostServer } from "./http.mjs";
 import { resolveToolchainPath } from "./toolchain-path.mjs";
+import { normalizeWithRodlog } from "./rodlog.mjs";
 import { persistInfisicalCredentials } from "./infisical-provision.mjs";
 import { persistHostExecToken } from "./exec-token.mjs";
 import { probeInfisicalCredentials } from "./infisical-probe.mjs";
@@ -106,6 +109,37 @@ export async function startHostService(env = process.env) {
 
   const store = openHostStore(join(config.data, "jobs.sqlite"), projects);
   store.recoverInterrupted();
+
+  const worktreeStore = openWorktreeStore(
+    join(config.data, "worktrees.sqlite"),
+  );
+
+  const worktrees = createWorktreeEngine({
+    root: join(config.data, "worktrees"),
+    projects,
+    store: worktreeStore,
+  });
+
+  try {
+    const recovered = await worktrees.recover();
+
+    for (const session of recovered) {
+      console.info(
+        JSON.stringify({
+          component: "orb.worktrees",
+          event: "session_recovered",
+          id: session.id,
+          project: session.project,
+          state: session.state,
+        }),
+      );
+    }
+  } catch (error) {
+    worktreeStore.close();
+    store.close();
+    throw error;
+  }
+
   const worker = createHostWorker({
     store,
     projects,
@@ -222,6 +256,9 @@ export async function startHostService(env = process.env) {
   };
 
   const server = createHostServer({
+    worktrees,
+    normalizeDiagnostics: (text) =>
+      normalizeWithRodlog(text, { path: toolchainPath }),
     readUpdateStatus,
     store,
     worker,
@@ -265,6 +302,7 @@ export async function startHostService(env = process.env) {
         await closed;
       }
       await active;
+      worktreeStore.close();
       store.close();
     },
   };
