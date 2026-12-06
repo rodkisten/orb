@@ -45,7 +45,7 @@ while True:
     projects.update({p["slug"]: p for p in result["items"]})
     if page >= result["total_pages"]: break
     page += 1
-desired = {"orb":"Orb", "jardim":"Jardim", "userscripts":"Userscripts", "shell":"Shell", "rodtui":"RodTUI", "manage":"Manage"}
+desired = {"orb":"Orb", "jardim":"Jardim", "userscripts":"Userscripts", "shell":"Shell", "rodtui":"RodTUI", "manage":"Manage", "orb-runner":"Orb Runner", "orb-host-agent":"Orb Host Agent", "orb-mcp":"Orb MCP"}
 output = {}
 for slug, name in desired.items():
     p = projects.get(slug)
