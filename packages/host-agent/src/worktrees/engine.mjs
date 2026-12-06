@@ -142,14 +142,36 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
       return fileOperation(id, "move", input);
     },
 
-    async create({ project: name, branch, baseSha }) {
+    async create({ project: name, branch, baseSha, operationId }) {
       assertSha(baseSha);
       assertBranch(branch);
+
+      if (
+        operationId !== undefined &&
+        (typeof operationId !== "string" ||
+          !/^[A-Za-z0-9_.-]{8,100}$/.test(operationId))
+      )
+        throw new Error("INVALID_OPERATION_ID");
 
       const project = projects.get(name);
       if (!project) throw new Error("PROJECT_NOT_ALLOWED");
 
       return locked("project:" + name, async () => {
+        if (operationId !== undefined) {
+          const previous = store.findOperation(name, operationId);
+
+          if (previous) {
+            if (
+              previous.repository !== project.repository ||
+              previous.branch !== branch ||
+              previous.base_sha !== baseSha
+            )
+              throw new Error("WORKTREE_OPERATION_CONFLICT");
+
+            return previous;
+          }
+        }
+
         await mkdir(root, {
           recursive: true,
           mode: 0o700,
@@ -194,6 +216,7 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
           repository: project.repository,
           branch,
           baseSha,
+          operationId,
         });
 
         try {

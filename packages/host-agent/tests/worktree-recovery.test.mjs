@@ -188,3 +188,130 @@ test("persistent session quota rejects excessive creation", async () => {
     await assert.rejects(create(), /WORKTREE_PROJECT_LIMIT/);
   });
 });
+
+test("retries reuse the original persistent session", async () => {
+  await fixture(async ({ engine, baseSha, calls }) => {
+    const input = {
+      project: "orb",
+      branch: "main",
+      baseSha,
+      operationId: "create-session-001",
+    };
+
+    const first = await engine.create(input);
+    const second = await engine.create(input);
+
+    assert.equal(first.id, second.id);
+    assert.equal(second.state, "ready");
+
+    assert.equal(calls.filter((args) => args[0] === "fetch").length, 1);
+  });
+});
+
+test("operation keys cannot be reused with different revisions", async () => {
+  await fixture(async ({ engine, baseSha }) => {
+    const input = {
+      project: "orb",
+      branch: "main",
+      baseSha,
+      operationId: "create-session-002",
+    };
+
+    await engine.create(input);
+
+    await assert.rejects(
+      engine.create({
+        ...input,
+        baseSha: "f".repeat(40),
+      }),
+      /WORKTREE_OPERATION_CONFLICT/,
+    );
+
+    await assert.rejects(
+      engine.create({
+        ...input,
+        branch: "different",
+      }),
+      /WORKTREE_OPERATION_CONFLICT/,
+    );
+  });
+});
+
+test("invalid operation keys fail before Git operations", async () => {
+  await fixture(async ({ engine, baseSha, calls }) => {
+    await assert.rejects(
+      engine.create({
+        project: "orb",
+        branch: "main",
+        baseSha,
+        operationId: "../bad",
+      }),
+      /INVALID_OPERATION_ID/,
+    );
+
+    assert.equal(calls.length, 0);
+  });
+});
+
+test("discarded operation keys do not create replacement sessions", async () => {
+  await fixture(async ({ engine, baseSha }) => {
+    const input = {
+      project: "orb",
+      branch: "main",
+      baseSha,
+      operationId: "create-session-003",
+    };
+
+    const first = await engine.create(input);
+    await engine.discard(first.id);
+
+    const second = await engine.create(input);
+
+    assert.equal(second.id, first.id);
+    assert.equal(second.state, "discarded");
+  });
+});
+
+test("operation keys survive database reopen", async () => {
+  const temp = await mkdtemp(join(tmpdir(), "orb-idempotency-"));
+
+  const filename = join(temp, "sessions.sqlite");
+
+  const session = {
+    id: randomUUID(),
+    project: "orb",
+    repository: "example/orb",
+    branch: "main",
+    baseSha: "a".repeat(40),
+    operationId: "persistent-session-001",
+  };
+
+  try {
+    const first = openWorktreeStore(filename);
+    first.create(session);
+    first.close();
+
+    const second = openWorktreeStore(filename);
+
+    try {
+      assert.equal(
+        second.findOperation(session.project, session.operationId).id,
+        session.id,
+      );
+
+      assert.throws(() =>
+        second.create({
+          ...session,
+          id: randomUUID(),
+        }),
+      );
+    } finally {
+      second.close();
+    }
+  } finally {
+    await rm(temp, {
+      recursive: true,
+      force: true,
+    });
+  }
+});

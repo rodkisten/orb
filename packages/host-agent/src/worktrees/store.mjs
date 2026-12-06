@@ -22,14 +22,39 @@ export function openWorktreeStore(filename) {
       ON worktrees(project, updated_at);
   `);
 
+  const columns = db.prepare("PRAGMA table_info(worktrees)").all();
+
+  if (!columns.some((column) => column.name === "operation_id")) {
+    db.exec("ALTER TABLE worktrees ADD COLUMN operation_id TEXT");
+  }
+
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS worktrees_operation
+    ON worktrees(project, operation_id)
+    WHERE operation_id IS NOT NULL;
+  `);
+
   return {
+    findOperation(project, operationId) {
+      return (
+        db
+          .prepare(
+            `
+        SELECT * FROM worktrees
+        WHERE project=? AND operation_id=?
+      `,
+          )
+          .get(project, operationId) ?? null
+      );
+    },
+
     create(session) {
       db.prepare(
         `
         INSERT INTO worktrees (
           id, project, repository, branch,
-          base_sha, state, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, 'creating', ?, ?)
+          base_sha, state, created_at, updated_at, operation_id
+        ) VALUES (?, ?, ?, ?, ?, 'creating', ?, ?, ?)
       `,
       ).run(
         session.id,
@@ -39,6 +64,7 @@ export function openWorktreeStore(filename) {
         session.baseSha,
         Date.now(),
         Date.now(),
+        session.operationId ?? null,
       );
 
       return this.get(session.id);
