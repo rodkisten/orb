@@ -102,7 +102,11 @@ jobs:
           pnpm --filter @orb/api exec wrangler deploy --dry-run --outdir ../../.wrangler-dry-run
       - name: Web verification
         if: matrix.target == 'web'
+        env:
+          RUSTRAK_DSN: ${{ vars.RUSTRAK_DSN }}
         run: |
+          pnpm --filter @rodkisten/error-catcher typecheck
+          pnpm --filter @rodkisten/error-catcher test
           pnpm --filter @orb/web build
           pnpm --filter @orb/web exec tsc --noEmit --strict --target ES2022 --lib ES2022,DOM worker.ts --skipLibCheck
 
