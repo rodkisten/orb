@@ -1,3 +1,4 @@
+import { handleRuntime, type RuntimeBindings } from "./runtime/api";
 import { releaseIdentity } from "./release-identity";
 import { readRunner } from "./runner-read";
 import { listPreviews, updatePreview } from "./previews/registry";
@@ -35,7 +36,7 @@ import {
   recoverOutbox,
 } from "./storage";
 
-type Bindings = JardimBindings & {
+type Bindings = RuntimeBindings & JardimBindings & {
   ORB_RUNNER_URL?: string;
   ORB_RUNNER_TOKEN?: string;
   ORB_RUNNER_ACCESS_ID?: string;
@@ -226,6 +227,21 @@ function createApp(env: Bindings) {
         detail: { tags: ["File Intelligence"] },
       },
     )
+    .all("/runtime/*", ({ request }) => handleRuntime(request, env), {
+      parse: "none",
+    })
+    .get("/session", async ({ request, set }) => {
+      set.headers["cache-control"] = "no-store";
+      if (!env.CF_ACCESS_TEAM_DOMAIN || !env.CF_ACCESS_AUD) {
+        set.status = 503;
+        return { authenticated: false, reason: "access_configuration_missing" };
+      }
+      if (!(await accessIdentity(request, env))) {
+        set.status = 401;
+        return { authenticated: false, reason: "access_identity_unverified" };
+      }
+      return { authenticated: true };
+    })
     .post(
       "/github/workflows/dispatch",
       async ({ request, body, set }) => {

@@ -23,4 +23,3 @@ export interface StaticIndexPayload {
   tests: string[];
   warnings: string[];
 }
-
