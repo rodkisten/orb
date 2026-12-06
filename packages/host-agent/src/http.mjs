@@ -8,6 +8,7 @@ import { handleRodlogRequest } from "./rodlog-http.mjs";
 const digest = (value) => createHash("sha256").update(value).digest();
 
 export function createHostServer({
+  normalizeDiagnostics,
   store,
   worker,
   projects,
@@ -143,7 +144,7 @@ export function createHostServer({
           req.method === "POST" &&
           url.pathname === "/diagnostics/normalize"
         ) {
-          return await handleRodlogRequest(req, reply);
+          return await handleRodlogRequest(req, reply, normalizeDiagnostics);
         }
         if (req.method === "GET" && url.pathname === "/info") {
           req.resume();

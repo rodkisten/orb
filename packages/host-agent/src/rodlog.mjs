@@ -1,4 +1,32 @@
 import { spawn } from "node:child_process";
+import { access, realpath, stat } from "node:fs/promises";
+import { constants } from "node:fs";
+import { isAbsolute, join, delimiter } from "node:path";
+
+export async function resolveRodlogBinary(path) {
+  for (const directory of String(path ?? "").split(delimiter)) {
+    if (!isAbsolute(directory)) continue;
+
+    // Mise shims depend on HOME and runtime configuration.
+    if (directory.endsWith("/mise/shims")) continue;
+
+    try {
+      const candidate = await realpath(join(directory, "rodlog"));
+
+      if (candidate.endsWith("/mise/shims/rodlog")) continue;
+
+      const metadata = await stat(candidate);
+      if (!metadata.isFile()) continue;
+
+      await access(candidate, constants.X_OK);
+      return candidate;
+    } catch {
+      // Continue searching the configured toolchain.
+    }
+  }
+
+  return null;
+}
 
 const MAX_INPUT = 1024 * 1024;
 const MAX_OUTPUT = 4 * 1024 * 1024;
@@ -103,6 +131,17 @@ export async function normalizeWithRodlog(
       available: false,
       reason: "input_limit",
     };
+
+  if (binary === "rodlog") {
+    binary = await resolveRodlogBinary(path);
+
+    if (!binary) {
+      return {
+        available: false,
+        reason: "binary_missing",
+      };
+    }
+  }
 
   return new Promise((resolve) => {
     let settled = false;

@@ -128,3 +128,38 @@ test("real Rodlog Go integration", async (t) => {
   assert.equal(result.available, true);
   assert.equal(result.diagnostics[0]?.diagnostic.line, 12);
 });
+
+test("resolves Rodlog without invoking Mise shims", async () => {
+  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join, delimiter } = await import("node:path");
+  const { resolveRodlogBinary } = await import("../src/rodlog.mjs");
+
+  const root = await mkdtemp(join(tmpdir(), "orb-rodlog-path-"));
+
+  try {
+    const shim = join(root, "mise", "shims");
+    const bin = join(root, "bin");
+
+    await mkdir(shim, { recursive: true });
+    await mkdir(bin);
+
+    await writeFile(join(shim, "rodlog"), "#!/bin/sh\nexit 1\n", {
+      mode: 0o755,
+    });
+
+    await writeFile(join(bin, "rodlog"), "#!/bin/sh\nexit 0\n", {
+      mode: 0o755,
+    });
+
+    assert.equal(
+      await resolveRodlogBinary([shim, bin].join(delimiter)),
+      join(bin, "rodlog"),
+    );
+  } finally {
+    await rm(root, {
+      recursive: true,
+      force: true,
+    });
+  }
+});

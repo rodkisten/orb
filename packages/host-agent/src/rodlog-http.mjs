@@ -1,4 +1,4 @@
-import { normalizeWithRodlog } from "../../runner-core/src/rodlog.mjs";
+import { normalizeWithRodlog } from "./rodlog.mjs";
 
 const MAX_BODY = 256 * 1024;
 const MAX_DIAGNOSTICS = 32;
