@@ -1,3 +1,5 @@
+import { advanceDeployment } from "./delivery-deployment-progress";
+import { readDeploymentArtifact } from "./delivery-artifact";
 import {
   DeliveryPlanStore,
   deliveryPlanSchema,
@@ -78,6 +80,15 @@ export function registerDelivery(server: McpServer, env: McpEnv) {
 
       if (!plan) return reply({ error: "DELIVERY_PLAN_NOT_FOUND" }, true);
 
+      if (
+        plan.deployment.mode === "deploy" &&
+        (plan.repository.toLowerCase() !== "rodkisten/orb" ||
+          plan.ci.branch !== "main" ||
+          plan.deployment.workflow !== "deploy.yml")
+      ) {
+        return reply({ error: "DELIVERY_RUNTIME_UNSUPPORTED" }, true);
+      }
+
       const coordinator = new DeliveryCoordinator(
         journal,
         createWorktreeCommitHandler(env, plan.ci.branch),
@@ -119,6 +130,67 @@ export function registerDelivery(server: McpServer, env: McpEnv) {
         ciEvidence = progress.observation;
       }
 
+      let deploymentEvidence: unknown = null;
+
+      if (
+        db &&
+        delivery &&
+        [
+          "ci_succeeded",
+          "deploy_pending",
+          "deploy_running",
+          "verifying",
+        ].includes(delivery.state)
+      ) {
+        let token: string | undefined;
+
+        const progress = await advanceDeployment(db, journal, ci, plan, {
+          github: async (path) => {
+            token ??= await githubToken(env);
+
+            const response = await githubFetch(
+              githubRepositoryUrl(plan.repository) + path,
+              {
+                headers: githubHeaders(token),
+                signal: githubTimeout(8000),
+              },
+            );
+
+            if (!response.ok) {
+              throw new Error("DELIVERY_GITHUB_UNAVAILABLE");
+            }
+
+            return boundedJson(response);
+          },
+          artifact: async (target) => {
+            token ??= await githubToken(env);
+            return readDeploymentArtifact(target, token);
+          },
+          runtime: async () => {
+            const response = await fetch(
+              "https://api.orb.migos.club/v1/health",
+              {
+                redirect: "manual",
+                signal: AbortSignal.timeout(6000),
+                headers: {
+                  accept: "application/json",
+                  "cache-control": "no-cache",
+                },
+              },
+            );
+
+            if (!response.ok) {
+              throw new Error("DELIVERY_RUNTIME_UNAVAILABLE");
+            }
+
+            return boundedJson(response);
+          },
+        });
+
+        delivery = progress.delivery;
+        deploymentEvidence = progress.verification;
+      }
+
       const terminal = delivery ? isDeliveryTerminal(delivery.state) : false;
 
       return reply(
@@ -126,6 +198,7 @@ export function registerDelivery(server: McpServer, env: McpEnv) {
           ...result,
           delivery,
           ci: ciEvidence,
+          deployment: deploymentEvidence,
           terminal,
           resumeRequired: !terminal,
           publicationConfirmed: Boolean(delivery?.commit_sha),
@@ -158,7 +231,7 @@ export function registerDelivery(server: McpServer, env: McpEnv) {
     "delivery_resume",
     {
       description:
-        "Resume publication and CI using the stored immutable plan. Requires only repository and operationId.",
+        "Resume publication, CI and deployment verification using the stored immutable plan. Requires only repository and operationId.",
       inputSchema: deliveryStatusSchema.shape,
       annotations: writeAnnotations,
     },
