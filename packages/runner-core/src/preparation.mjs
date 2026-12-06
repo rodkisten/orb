@@ -34,7 +34,7 @@ export function createPreparationPlan(
     throw new Error("Unsupported profile");
   const cacheKey = digest(
     JSON.stringify([
-      "orb-preparation-v3",
+      "orb-preparation-v4",
       repository,
       baseImage,
       lockDigest,
@@ -75,7 +75,9 @@ export function preparationDockerfile(plan) {
       ? [
           "COPY --chown=10001:10001 pnpm-lock.yaml ./",
           "USER 10001:10001",
-          "RUN --mount=type=cache,id=orb-" + plan.cacheKey + ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked pnpm fetch --ignore-scripts --ignore-pnpmfile --store-dir=/tmp/pnpm-store",
+          "RUN --mount=type=cache,id=orb-" +
+            plan.cacheKey +
+            ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked --mount=type=secret,id=npmrc,target=/workspace/.npmrc,uid=10001,gid=10001,mode=0400 pnpm fetch --ignore-scripts --ignore-pnpmfile --store-dir=/tmp/pnpm-store",
           "USER root",
         ]
       : []),
@@ -96,8 +98,14 @@ export function preparationDockerfile(plan) {
                 plan.cacheKey +
                 ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked --network=none pnpm install --frozen-lockfile --offline --ignore-pnpmfile --ignore-scripts --store-dir=/tmp/pnpm-store",
             ]),
-    ...["format-diff", "autofix-tools", "affected-workspaces", "affected-check"].map(
-      (tool) => `COPY --chown=10001:10001 .orb-trusted-format/${tool}.mjs /opt/orb-tools/${tool}.mjs`,
+    ...[
+      "format-diff",
+      "autofix-tools",
+      "affected-workspaces",
+      "affected-check",
+    ].map(
+      (tool) =>
+        `COPY --chown=10001:10001 .orb-trusted-format/${tool}.mjs /opt/orb-tools/${tool}.mjs`,
     ),
     "",
   ].join("\n");

@@ -26,6 +26,7 @@ export function buildArguments({
   dockerfile,
   metadata,
   context,
+  privateRegistry = false,
   local = false,
 }) {
   return [
@@ -43,6 +44,7 @@ export function buildArguments({
     image,
     local ? "--load" : "--push",
     "--provenance=false",
+    ...(privateRegistry ? ["--secret", "id=npmrc,env=ORB_BUILD_NPMRC"] : []),
     "--",
     context,
   ];
@@ -54,6 +56,7 @@ export function createBuildkitAdapter({
   registryPrefix,
   dockerConfig,
   dockerHost,
+  npmToken,
   local = false,
 }) {
   if (
@@ -87,9 +90,23 @@ export function createBuildkitAdapter({
           metadata,
           context,
           local,
+          privateRegistry: Boolean(
+            npmToken &&
+            plan.profile === "typescript" &&
+            plan.repository.toLowerCase() === "rodkisten/orb",
+          ),
         }),
         {
-          env: dockerEnvironment({ dockerHost, dockerConfig }),
+          env: {
+            ...dockerEnvironment({ dockerHost, dockerConfig }),
+            ...(npmToken &&
+            plan.profile === "typescript" &&
+            plan.repository.toLowerCase() === "rodkisten/orb"
+              ? {
+                  ORB_BUILD_NPMRC: `@rodkisten:registry=https://npm.pkg.github.com/\n//npm.pkg.github.com/:_authToken=${npmToken}\n`,
+                }
+              : {}),
+          },
           signal,
           timeout: 600000,
           maxBuffer: 4 * 1024 * 1024,

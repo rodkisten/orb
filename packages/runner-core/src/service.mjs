@@ -66,6 +66,7 @@ export async function startService(env = process.env) {
     token: env.ORB_RUNNER_GIT_TOKEN,
   });
   const build = createBuildkitAdapter({
+    npmToken: env.ORB_RUNNER_NPM_TOKEN,
     local: env.ORB_RUNNER_IMAGE_MODE === "local",
     builder: env.ORB_RUNNER_BUILDER ?? "",
     registryPrefix: env.ORB_RUNNER_REGISTRY ?? "",
