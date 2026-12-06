@@ -160,22 +160,32 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
 
         await verifyOrigin(project);
 
-        // Fetch the named remote branch without switching
-        // or modifying the user's working tree.
+        if (store.activeCount(name) >= 8)
+          throw new Error("WORKTREE_PROJECT_LIMIT");
+
+        const id = randomUUID();
+        const ref = "refs/orb-host/worktrees/" + id;
+
+        // A private ref prevents another Git operation from
+        // replacing FETCH_HEAD between fetch and verification.
         await runGit(project.directory, [
           "fetch",
           "--no-tags",
+          "--no-write-fetch-head",
           "origin",
-          "refs/heads/" + branch,
+          "refs/heads/" + branch + ":" + ref,
         ]);
 
-        const remoteSha = (
-          await runGit(project.directory, ["rev-parse", "FETCH_HEAD"])
-        ).trim();
+        try {
+          const remoteSha = (
+            await runGit(project.directory, ["rev-parse", ref])
+          ).trim();
 
-        if (remoteSha !== baseSha) throw new Error("REMOTE_HEAD_CHANGED");
+          if (remoteSha !== baseSha) throw new Error("REMOTE_HEAD_CHANGED");
+        } finally {
+          await runGit(project.directory, ["update-ref", "-d", ref]);
+        }
 
-        const id = randomUUID();
         const directory = join(root, id);
 
         store.create({
@@ -197,9 +207,88 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
 
           return store.transition(id, "creating", "ready");
         } catch (error) {
-          store.transition(id, "creating", "failed");
+          store.transition(id, "creating", "recovery_required");
           throw error;
         }
+      });
+    },
+
+    async recover() {
+      return locked("recovery", async () => {
+        const recovered = [];
+
+        for (const value of store.recoverable()) {
+          const result = await locked(value.id, async () => {
+            try {
+              const project = projectFor(value);
+              await verifyOrigin(project);
+
+              const directory = join(root, value.id);
+
+              let exists = true;
+              try {
+                await lstat(directory);
+              } catch (error) {
+                if (error.code !== "ENOENT") throw error;
+                exists = false;
+              }
+
+              const inventory = await runGit(project.directory, [
+                "worktree",
+                "list",
+                "--porcelain",
+                "-z",
+              ]);
+
+              const registeredPaths = inventory
+                .split("\0")
+                .filter((entry) => entry.startsWith("worktree "))
+                .map((entry) => entry.slice("worktree ".length));
+
+              let registered = registeredPaths.includes(directory);
+
+              if (exists && !registered) {
+                const canonical = await realpath(directory);
+
+                for (const candidate of registeredPaths) {
+                  try {
+                    if ((await realpath(candidate)) === canonical) {
+                      registered = true;
+                      break;
+                    }
+                  } catch {
+                    // Ignore inaccessible registry entries.
+                  }
+                }
+              }
+
+              if (value.state === "discarding" && !exists && !registered) {
+                return store.transition(value.id, "discarding", "discarded");
+              }
+
+              if (exists && registered) {
+                await directoryFor(value);
+
+                const head = (
+                  await runGit(directory, ["rev-parse", "HEAD"])
+                ).trim();
+
+                if (head === value.base_sha) {
+                  return store.transition(value.id, value.state, "ready");
+                }
+              }
+            } catch {
+              // Preserve ambiguous or inaccessible worktrees.
+              // Recovery never deletes files.
+            }
+
+            return store.transition(value.id, value.state, "recovery_required");
+          });
+
+          recovered.push(result);
+        }
+
+        return recovered;
       });
     },
 
@@ -288,9 +377,26 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
         if (dirty || head !== value.base_sha)
           throw new Error("WORKTREE_HAS_UNPUBLISHED_CHANGES");
 
-        await runGit(project.directory, ["worktree", "remove", directory]);
+        const ignored = await runGit(directory, [
+          "ls-files",
+          "--others",
+          "--ignored",
+          "--exclude-standard",
+          "-z",
+        ]);
 
-        return store.transition(id, "ready", "discarded");
+        if (ignored.length > 0) throw new Error("WORKTREE_HAS_IGNORED_FILES");
+
+        store.transition(id, "ready", "discarding");
+
+        try {
+          await runGit(project.directory, ["worktree", "remove", directory]);
+
+          return store.transition(id, "discarding", "discarded");
+        } catch (error) {
+          store.transition(id, "discarding", "recovery_required");
+          throw error;
+        }
       });
     },
   };

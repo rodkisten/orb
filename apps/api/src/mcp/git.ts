@@ -757,7 +757,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
           commit = await api<{ sha: string }>("/git/commits", "POST", {
             message:
               message.trimEnd() +
-              "\n\nCo-authored-by: Rodolfo da Costa Clemente <" +
+              "\n\nCo-authored-by: Rod Costa <" +
               coauthorEmail +
               ">",
             tree: tree.sha,
@@ -1235,7 +1235,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
           message:
             "revert: " +
             targetSha +
-            "\n\nCo-authored-by: Rodolfo da Costa Clemente <" +
+            "\n\nCo-authored-by: Rod Costa <" +
             coauthorEmail +
             ">",
         });

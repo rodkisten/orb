@@ -75,6 +75,35 @@ export function openWorktreeStore(filename) {
         .all();
     },
 
+    recoverable() {
+      return db
+        .prepare(
+          `
+        SELECT * FROM worktrees
+        WHERE state IN ('creating', 'discarding')
+        ORDER BY created_at ASC
+      `,
+        )
+        .all();
+    },
+
+    activeCount(project) {
+      return Number(
+        db
+          .prepare(
+            `
+        SELECT COUNT(*) AS count FROM worktrees
+        WHERE project=?
+          AND state IN (
+            'creating', 'ready', 'discarding',
+            'recovery_required', 'failed'
+          )
+      `,
+          )
+          .get(project).count,
+      );
+    },
+
     close() {
       db.close();
     },

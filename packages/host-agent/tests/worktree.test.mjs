@@ -77,7 +77,7 @@ test("real Git worktrees preserve the primary checkout", async () => {
         if (args[0] === "remote")
           return "https://github.com/rodkisten/demo.git";
         if (args[0] === "fetch") return "";
-        if (args[1] === "FETCH_HEAD") return sha;
+        if (args[1]?.startsWith("refs/orb-host/worktrees/")) return sha;
         return git(directory, args);
       },
     });
