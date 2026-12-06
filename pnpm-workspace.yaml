@@ -10,5 +10,5 @@ allowBuilds:
   workerd: true
 
 minimumReleaseAgeExclude:
-  - '@rodkisten/code-standards@0.4.0 || 0.5.0 || 0.6.0'
+  - "@rodkisten/code-standards@0.4.0 || 0.5.0 || 0.6.0"
   - knip@6.52.0
