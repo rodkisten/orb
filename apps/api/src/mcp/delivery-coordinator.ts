@@ -1,3 +1,4 @@
+import { isDeliveryTerminal } from "./delivery-state";
 import { DeliveryJournal, type DeliveryRecord } from "./delivery-journal";
 import {
   worktreeCommitSchema,
@@ -155,7 +156,7 @@ export class DeliveryCoordinator {
       return {
         delivery: row,
         outcome: "already_advanced",
-        resumeRequired: false,
+        resumeRequired: !isDeliveryTerminal(row.state),
       };
     }
 
@@ -229,7 +230,7 @@ export class DeliveryCoordinator {
       return {
         delivery: row,
         outcome,
-        resumeRequired: row.state === "publishing",
+        resumeRequired: !isDeliveryTerminal(row.state),
       };
     } finally {
       await this.journal.releaseLease(row, lease.token);

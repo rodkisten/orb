@@ -337,7 +337,7 @@ test("coordinator resumes pending publication without losing identity", async (t
 
   assert.equal(done.delivery.state, "published");
   assert.equal(done.delivery.commit_sha, sha);
-  assert.equal(done.resumeRequired, false);
+  assert.equal(done.resumeRequired, true);
 });
 
 test("coordinator serializes concurrent publication attempts", async (t) => {

@@ -1,3 +1,17 @@
+import {
+  DeliveryPlanStore,
+  deliveryPlanSchema,
+  publicationInput,
+} from "./delivery-plan";
+import { DeliveryCiJournal } from "./delivery-ci-journal";
+import { advanceDeliveryCi } from "./delivery-progress";
+import { githubToken } from "../github-auth";
+import {
+  githubFetch,
+  githubHeaders,
+  githubRepositoryUrl,
+  githubTimeout,
+} from "./github-client";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { DeliveryJournal } from "./delivery-journal";
@@ -42,8 +56,13 @@ export function registerDelivery(server: McpServer, env: McpEnv) {
     ? new DeliveryCoordinator(journal, createWorktreeCommitHandler(env))
     : null;
 
+  const plans = db ? new DeliveryPlanStore(db) : null;
+  const ci = db ? new DeliveryCiJournal(db) : null;
+
   async function advance(input: unknown, resume: boolean) {
-    const parsed = worktreeCommitSchema.safeParse(input);
+    const parsed = resume
+      ? deliveryStatusSchema.safeParse(input)
+      : deliveryPlanSchema.safeParse(input);
 
     if (!parsed.success)
       return reply({ error: "INVALID_DELIVERY_INPUT" }, true);
@@ -53,24 +72,64 @@ export function registerDelivery(server: McpServer, env: McpEnv) {
     if (!repositoryAllowed(env, body.repository))
       return reply({ error: "REPOSITORY_NOT_ALLOWED" }, true);
 
-    if (!journal || !coordinator)
+    if (!journal || !coordinator || !plans || !ci)
       return reply({ error: "DELIVERY_UNCONFIGURED" }, true);
 
     try {
-      if (resume && !(await journal.get(body.operationId, body.repository))) {
-        return reply({ error: "DELIVERY_NOT_FOUND" }, true);
+      const plan = resume
+        ? await plans.get(body.repository, body.operationId)
+        : await plans.save(deliveryPlanSchema.parse(input));
+
+      if (!plan) return reply({ error: "DELIVERY_PLAN_NOT_FOUND" }, true);
+
+      const result = await coordinator.advance(publicationInput(plan));
+
+      let delivery = result.delivery;
+      let ciEvidence: unknown = null;
+
+      if (
+        delivery &&
+        ["published", "ci_pending", "ci_running"].includes(delivery.state)
+      ) {
+        let token: string | undefined;
+
+        const progress = await advanceDeliveryCi(
+          journal,
+          ci,
+          plan,
+          async (path) => {
+            token ??= await githubToken(env);
+
+            const response = await githubFetch(
+              githubRepositoryUrl(plan.repository) + path,
+              {
+                headers: githubHeaders(token),
+                signal: githubTimeout(8000),
+              },
+            );
+
+            if (!response.ok) throw new Error("DELIVERY_CI_UNAVAILABLE");
+
+            return response.json();
+          },
+        );
+
+        delivery = progress.delivery;
+        ciEvidence = progress.observation;
       }
 
-      const result = await coordinator.advance(body);
+      const terminal = delivery ? isDeliveryTerminal(delivery.state) : false;
 
       return reply(
         {
           ...result,
-          terminal: result.delivery
-            ? isDeliveryTerminal(result.delivery.state)
-            : false,
+          delivery,
+          ci: ciEvidence,
+          terminal,
+          resumeRequired: !terminal,
+          publicationConfirmed: Boolean(delivery?.commit_sha),
         },
-        result.delivery?.state === "failed",
+        delivery?.state === "failed",
       );
     } catch (error) {
       return reply(
@@ -87,8 +146,8 @@ export function registerDelivery(server: McpServer, env: McpEnv) {
     "delivery_start",
     {
       description:
-        "Start persistent delivery from an immutable worktree snapshot. Reuse the same operationId and inputs when retrying. Publication is not CI or deployment success.",
-      inputSchema: worktreeCommitSchema.shape,
+        "Start persistent delivery from an immutable worktree snapshot. Persists the publication inputs and required CI target before publishing. Publication is not CI or deployment success.",
+      inputSchema: deliveryPlanSchema.shape,
       annotations: writeAnnotations,
     },
     async (input: unknown) => advance(input, false),
@@ -98,8 +157,8 @@ export function registerDelivery(server: McpServer, env: McpEnv) {
     "delivery_resume",
     {
       description:
-        "Resume an existing delivery using exactly its original immutable inputs. Never creates a missing delivery.",
-      inputSchema: worktreeCommitSchema.shape,
+        "Resume publication and CI using the stored immutable plan. Requires only repository and operationId.",
+      inputSchema: deliveryStatusSchema.shape,
       annotations: writeAnnotations,
     },
     async (input: unknown) => advance(input, true),

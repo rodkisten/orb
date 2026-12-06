@@ -133,7 +133,8 @@ export class DeliveryJournal {
     const result = await this.db
       .prepare(
         `UPDATE delivery_operations
-       SET state=?,commit_sha=?,revision=revision+1,updated_at=?
+       SET state=?,commit_sha=?,revision=revision+1,updated_at=?,
+           lease_token=NULL,lease_until=NULL
        WHERE id=? AND repository=? AND digest=?
          AND state=? AND revision=?
          AND (
