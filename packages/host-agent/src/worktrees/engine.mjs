@@ -1,3 +1,5 @@
+import { createSnapshot } from "./snapshot.mjs";
+import { createExplorer } from "./explorer.mjs";
 import { createFileEngine } from "./files.mjs";
 import { randomUUID } from "node:crypto";
 import { mkdir, lstat, realpath } from "node:fs/promises";
@@ -80,7 +82,46 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
     });
   }
 
+  async function explorerOperation(id, operation, input) {
+    return locked(id, async () => {
+      const value = session(id);
+
+      if (value.state !== "ready") throw new Error("WORKTREE_NOT_READY");
+
+      projectFor(value);
+
+      const directory = await directoryFor(value);
+      const explorer = createExplorer(directory);
+
+      return explorer[operation](input);
+    });
+  }
+
   return {
+    async snapshot(id) {
+      return locked(id, async () => {
+        const value = session(id);
+
+        if (value.state !== "ready") throw new Error("WORKTREE_NOT_READY");
+
+        projectFor(value);
+
+        return createSnapshot(await directoryFor(value), value.base_sha);
+      });
+    },
+
+    tree(id, input) {
+      return explorerOperation(id, "tree", input);
+    },
+
+    search(id, input) {
+      return explorerOperation(id, "search", input);
+    },
+
+    mkdir(id, input) {
+      return explorerOperation(id, "mkdir", input);
+    },
+
     read(id, input) {
       return fileOperation(id, "read", input);
     },
