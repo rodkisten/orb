@@ -1,3 +1,4 @@
+import { createFileEngine } from "./files.mjs";
 import { randomUUID } from "node:crypto";
 import { mkdir, lstat, realpath } from "node:fs/promises";
 import { join } from "node:path";
@@ -64,7 +65,42 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
       throw new Error("REPOSITORY_ORIGIN_MISMATCH");
   }
 
+  async function fileOperation(id, operation, input) {
+    return locked(id, async () => {
+      const value = session(id);
+
+      if (value.state !== "ready") throw new Error("WORKTREE_NOT_READY");
+
+      projectFor(value);
+
+      const directory = await directoryFor(value);
+      const files = createFileEngine(directory);
+
+      return files[operation](input);
+    });
+  }
+
   return {
+    read(id, input) {
+      return fileOperation(id, "read", input);
+    },
+
+    write(id, input) {
+      return fileOperation(id, "write", input);
+    },
+
+    patch(id, input) {
+      return fileOperation(id, "patch", input);
+    },
+
+    delete(id, input) {
+      return fileOperation(id, "delete", input);
+    },
+
+    move(id, input) {
+      return fileOperation(id, "move", input);
+    },
+
     async create({ project: name, branch, baseSha }) {
       assertSha(baseSha);
       assertBranch(branch);
