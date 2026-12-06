@@ -7,6 +7,7 @@ on:
         options: [validate, pilot]
         default: validate
 permissions:
+  packages: read
   contents: read
 concurrency:
   group: orb-preview-gateway

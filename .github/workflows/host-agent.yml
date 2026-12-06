@@ -59,6 +59,7 @@ on:
           - pnpm
 
 permissions:
+  packages: read
   contents: read
 
 concurrency:

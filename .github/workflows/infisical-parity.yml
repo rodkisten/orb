@@ -2,6 +2,7 @@ name: 🔐 ORB · Infisical parity
 on:
   workflow_dispatch:
 permissions:
+  packages: read
   contents: read
 jobs:
   parity:

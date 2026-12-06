@@ -7,6 +7,7 @@ on:
       - ".github/workflows/orbrowser-automation.yml"
   workflow_dispatch:
 permissions:
+  packages: read
   contents: read
 concurrency:
   group: orbrowser-automation-${{ github.ref }}

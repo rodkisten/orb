@@ -8,6 +8,7 @@ on:
         required: true
         type: string
 permissions:
+  packages: read
   contents: read
   pull-requests: write
   issues: write

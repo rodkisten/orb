@@ -15,6 +15,7 @@ on:
         default: "api,web,workspace,parser"
 
 permissions:
+  packages: read
   contents: read
   pull-requests: read
 
