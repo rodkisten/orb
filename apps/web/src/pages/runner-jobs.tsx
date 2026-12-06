@@ -162,7 +162,8 @@ export function RunnerJobs({ id }: { id: string }) {
             ref={terminal}
             onScroll={(e) => {
               const el = e.currentTarget;
-              if (el.scrollHeight - el.scrollTop - el.clientHeight > 48) setFollow(false);
+              if (el.scrollHeight - el.scrollTop - el.clientHeight > 48)
+                setFollow(false);
             }}
             className="h-[55vh] overflow-auto rounded-lg border border-border bg-card p-3 font-mono text-xs whitespace-pre-wrap text-card-foreground"
           >
