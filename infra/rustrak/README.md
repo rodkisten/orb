@@ -28,3 +28,9 @@ SQLite sidecar files. Test restoration before relying on backups. Never use
 docker compose down -v.
 
 Upstream: https://github.com/rustrak/rustrak
+
+## Provisioning
+
+Run `bash provision.sh` and `bash smoke.sh` from this directory.
+
+TODO: migrate DSN distribution to Infisical once its integration is ready. Until then keep `.env.projects.json` local and ignored; never commit administrative credentials.
