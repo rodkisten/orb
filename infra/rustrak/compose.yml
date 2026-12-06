@@ -9,6 +9,8 @@ services:
       SESSION_SECRET_KEY: ${SESSION_SECRET_KEY:?Required}
       CREATE_SUPERUSER: ${CREATE_SUPERUSER:-}
       RUSTRAK_TELEMETRY: "off"
+      PUBLIC_URL: https://errors.migos.club
+      SSL_PROXY: "true"
     networks:
       default:
       rod-edge:
