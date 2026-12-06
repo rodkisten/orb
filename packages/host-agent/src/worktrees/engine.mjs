@@ -1,3 +1,6 @@
+import { createPathGuard } from "./path-guard.mjs";
+import { pinSnapshot } from "./pins.mjs";
+import { assertFreeSpace, resourceLimits } from "./resource-guard.mjs";
 import { createSnapshot } from "./snapshot.mjs";
 import { createExplorer } from "./explorer.mjs";
 import { createFileEngine } from "./files.mjs";
@@ -76,6 +79,14 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
       projectFor(value);
 
       const directory = await directoryFor(value);
+      const guard = createPathGuard(directory, runGit);
+
+      await guard.assertAllowed(input.path);
+
+      if (operation === "move") await guard.assertAllowed(input.destination);
+
+      if (operation !== "read") await assertFreeSpace(directory);
+
       const files = createFileEngine(directory);
 
       return files[operation](input);
@@ -91,7 +102,18 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
       projectFor(value);
 
       const directory = await directoryFor(value);
-      const explorer = createExplorer(directory);
+      const guard = createPathGuard(directory, runGit);
+
+      if (input?.path) await guard.assertAllowed(input.path);
+
+      if (operation === "mkdir") {
+        await assertFreeSpace(directory);
+        await guard.assertAllowed(input.path + "/");
+      }
+
+      const explorer = createExplorer(directory, {
+        visible: guard.visible,
+      });
 
       return explorer[operation](input);
     });
@@ -106,7 +128,13 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
 
         projectFor(value);
 
-        return createSnapshot(await directoryFor(value), value.base_sha);
+        const directory = await directoryFor(value);
+
+        await assertFreeSpace(directory);
+
+        const snapshot = await createSnapshot(directory, value.base_sha);
+
+        return pinSnapshot(directory, id, snapshot, runGit);
       });
     },
 
@@ -181,6 +209,11 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
           throw new Error("UNSAFE_WORKTREE_ROOT");
 
         await verifyOrigin(project);
+
+        await assertFreeSpace(root);
+
+        if (store.activeCount() >= resourceLimits.activeSessions)
+          throw new Error("WORKTREE_GLOBAL_LIMIT");
 
         if (store.activeCount(name) >= 8)
           throw new Error("WORKTREE_PROJECT_LIMIT");
@@ -356,6 +389,10 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
         projectFor(value);
         const directory = await directoryFor(value);
 
+        await assertFreeSpace(directory);
+
+        const snapshot = await createSnapshot(directory, value.base_sha);
+
         return {
           id,
           baseSha: value.base_sha,
@@ -364,6 +401,7 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
             "--no-ext-diff",
             "--no-textconv",
             value.base_sha,
+            snapshot.treeSha,
             "--",
           ]),
           untracked: (

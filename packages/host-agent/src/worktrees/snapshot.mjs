@@ -1,3 +1,4 @@
+import { resourceLimits } from "./resource-guard.mjs";
 import { lstat, readlink, realpath } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -71,6 +72,11 @@ export async function createSnapshot(directory, baseSha) {
 
     const entries = new Set([...tracked, ...untracked]);
 
+    if (entries.size > resourceLimits.snapshotEntries)
+      throw new Error("SNAPSHOT_ENTRY_LIMIT");
+
+    let scannedBytes = 0;
+
     const original = new Map();
 
     for (const entry of paths(await run(["ls-files", "--stage", "-z"]))) {
@@ -128,6 +134,11 @@ export async function createSnapshot(directory, baseSha) {
         }
 
         if (!metadata.isFile()) throw new Error("SNAPSHOT_UNSUPPORTED_ENTRY");
+
+        scannedBytes += metadata.size;
+
+        if (scannedBytes > resourceLimits.snapshotScanBytes)
+          throw new Error("SNAPSHOT_SCAN_LIMIT");
 
         return {
           mode: metadata.mode & 0o100 ? "100755" : "100644",

@@ -114,20 +114,21 @@ export function openWorktreeStore(filename) {
     },
 
     activeCount(project) {
-      return Number(
-        db
-          .prepare(
-            `
+      const condition = project === undefined ? "" : "AND project=?";
+
+      const statement = db.prepare(`
         SELECT COUNT(*) AS count FROM worktrees
-        WHERE project=?
-          AND state IN (
-            'creating', 'ready', 'discarding',
-            'recovery_required', 'failed'
-          )
-      `,
-          )
-          .get(project).count,
-      );
+        WHERE state IN (
+          'creating', 'ready', 'discarding',
+          'recovery_required', 'failed'
+        )
+        ${condition}
+      `);
+
+      const result =
+        project === undefined ? statement.get() : statement.get(project);
+
+      return Number(result.count);
     },
 
     close() {

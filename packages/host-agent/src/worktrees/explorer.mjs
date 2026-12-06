@@ -58,7 +58,7 @@ async function directory(root, path = "") {
   return current;
 }
 
-async function walk(root, path, depth, limit) {
+async function walk(root, path, depth, limit, visible) {
   const start = await directory(root, path);
   const entries = [];
   let truncated = false;
@@ -88,6 +88,8 @@ async function walk(root, path, depth, limit) {
       }
 
       if (child.isSymbolicLink()) continue;
+
+      if (!(await visible(relative))) continue;
 
       if (!child.isDirectory() && !child.isFile()) continue;
 
@@ -176,13 +178,13 @@ async function readText(root, path) {
   }
 }
 
-export function createExplorer(root) {
+export function createExplorer(root, { visible = async () => true } = {}) {
   return {
     async tree({ path = "", depth = 3, limit = 500 } = {}) {
       integer(depth, 1, 12);
       integer(limit, 1, 2000);
 
-      return walk(root, path, depth, limit);
+      return walk(root, path, depth, limit, visible);
     },
 
     async mkdir({ path }) {
@@ -232,7 +234,7 @@ export function createExplorer(root) {
       integer(limit, 1, 200);
       integer(context, 0, 5);
 
-      const inventory = await walk(root, path, 12, MAX_ENTRIES);
+      const inventory = await walk(root, path, 12, MAX_ENTRIES, visible);
 
       const matches = [];
       let scannedFiles = 0;
@@ -254,6 +256,8 @@ export function createExplorer(root) {
           truncated = true;
           break;
         }
+
+        if (!(await visible(entry.path))) continue;
 
         const file = await readText(root, entry.path);
 
