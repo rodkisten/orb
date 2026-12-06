@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { createServer } from "node:http";
 import { assertJobInput, supportedRecipes } from "./config.mjs";
 import { validateHostExecArgv } from "./exec-policy.mjs";
+import { handleRodlogRequest } from "./rodlog-http.mjs";
 
 const digest = (value) => createHash("sha256").update(value).digest();
 
@@ -137,6 +138,12 @@ export function createHostServer({
             });
           }
           return reply(405, { error: "Method not allowed" });
+        }
+        if (
+          req.method === "POST" &&
+          url.pathname === "/diagnostics/normalize"
+        ) {
+          return await handleRodlogRequest(req, reply);
         }
         if (req.method === "GET" && url.pathname === "/info") {
           req.resume();
