@@ -9,7 +9,8 @@
     "./vite": "./src/vite.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@sentry/browser": "^10.0.0",
