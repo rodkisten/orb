@@ -1,8 +1,10 @@
 import { build } from "esbuild";
+import { createRequire } from "node:module";
 import { validateDsn, type ErrorCatcherOptions } from "./index";
 
 export function errorCatcher(options: ErrorCatcherOptions & { nonce?: string }) {
   const { nonce, ...config } = options;
+  const entry = createRequire(import.meta.url).resolve("@rodkisten/error-catcher/browser");
   validateDsn(config.dsn);
   return {
     name: "orb-error-catcher",
@@ -11,7 +13,7 @@ export function errorCatcher(options: ErrorCatcherOptions & { nonce?: string }) 
       async handler() {
         const result = await build({
           stdin: {
-            contents: `import { installBrowserErrorCatcher } from "./browser.ts"; installBrowserErrorCatcher(${JSON.stringify(config)});`,
+            contents: `import { installBrowserErrorCatcher } from ${JSON.stringify(entry)}; installBrowserErrorCatcher(${JSON.stringify(config)});`,
             resolveDir: new URL(".", import.meta.url).pathname,
             loader: "ts",
           },
