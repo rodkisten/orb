@@ -9,7 +9,20 @@ lock = open(root / ".env", "r")
 fcntl.flock(lock, fcntl.LOCK_EX)
 env = dict(line.rstrip("\n").split("=", 1) for line in lock if "=" in line and not line.startswith("#"))
 base = "http://127.0.0.1:" + env.get("RUSTRAK_PORT", "18080")
-opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+# Aceita cookies Secure somente neste transporte local de loopback.
+class LoopbackCookiePolicy(http.cookiejar.DefaultCookiePolicy):
+    def return_ok_secure(self, cookie, request):
+        if request.host == base.removeprefix("http://"):
+            return True
+        return super().return_ok_secure(cookie, request)
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+opener = urllib.request.build_opener(
+    urllib.request.ProxyHandler({}),
+    NoRedirect(),
+    urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar(policy=LoopbackCookiePolicy())),
+)
 token = os.environ.get("RUSTRAK_API_TOKEN")
 def api(path, data=None):
     headers = {"Accept": "application/json"}
