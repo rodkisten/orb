@@ -28,7 +28,7 @@ test("dependency cache is stable across commits but changes with lockfile", () =
   assert.notEqual(plan().cacheKey, plan(sha, "other").cacheKey);
   assert.match(
     preparationDockerfile(plan()),
-    /--frozen-lockfile --ignore-scripts/,
+    /--network=none pnpm install --frozen-lockfile --offline --ignore-pnpmfile --ignore-scripts/,
   );
   assert.match(
     preparationDockerfile(plan()),

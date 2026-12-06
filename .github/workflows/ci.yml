@@ -53,7 +53,7 @@ jobs:
             if ($wanted - $allowed | length) > 0 then error("Unknown verification target") else
               ($allowed | map(select(. as $t | $wanted | index($t)))) |
               if $filtered == "true" then
-                ($matches | fromjson) as $changed | map(select(. as $t | $changed | index($t)))
+                ($matches | fromjson) as $changed | map(select(. as $t | $t == "workspace" or ($changed | index($t))))
               else . end
             end')
           echo "targets=$targets" >> "$GITHUB_OUTPUT"
@@ -76,6 +76,9 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           install: ${{ matrix.target != 'parser' }}
+      - name: 🧹 Shared lint baseline
+        if: matrix.target == 'workspace'
+        run: pnpm lint:ox
       - name: Workspace typecheck
         if: matrix.target == 'workspace'
         run: pnpm -r --if-present typecheck
@@ -102,7 +105,11 @@ jobs:
           pnpm --filter @orb/api exec wrangler deploy --dry-run --outdir ../../.wrangler-dry-run
       - name: Web verification
         if: matrix.target == 'web'
+        env:
+          RUSTRAK_DSN: ${{ vars.RUSTRAK_DSN }}
         run: |
+          pnpm --filter @rodkisten/error-catcher typecheck
+          pnpm --filter @rodkisten/error-catcher test
           pnpm --filter @orb/web build
           pnpm --filter @orb/web exec tsc --noEmit --strict --target ES2022 --lib ES2022,DOM worker.ts --skipLibCheck
 

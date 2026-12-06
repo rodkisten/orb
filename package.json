@@ -11,12 +11,20 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "node --test packages/runner-core/tests/*.test.mjs packages/host-agent/tests/*.test.mjs packages/file-intelligence/*.test.mjs deploy/runner/supervisor-contract.test.mjs",
-    "test:host": "node --test packages/host-agent/tests/*.test.mjs"
+    "test:host": "node --test packages/host-agent/tests/*.test.mjs",
+    "quality:check": "rod-standards . --full --baseline .rod-baseline.json",
+    "quality:report": "rod-standards . --full --report-only",
+    "quality:baseline": "rod-standards . --full --write-baseline .rod-baseline.json",
+    "quality:tighten": "rod-standards . --full --update-baseline .rod-baseline.json",
+    "lint:ox": "rod-standards lint",
+    "format:ox": "rod-standards format -c .oxfmtrc.json",
+    "format:ox:check": "rod-standards format -c .oxfmtrc.json --check"
   },
   "engines": {
     "node": ">=22"
   },
   "devDependencies": {
+    "@rodkisten/code-standards": "0.6.0",
     "prettier": "^3.6.2"
   }
 }

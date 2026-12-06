@@ -1,0 +1,3437 @@
+{
+  "schemaVersion": 2,
+  "scope": {
+    "paths": [
+      "."
+    ],
+    "scanners": [
+      "ast",
+      "dependency-cruiser",
+      "jscpd",
+      "workflow-policy"
+    ],
+    "policyVersion": 1
+  },
+  "violations": [
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/delivery.ts\",\"function\",\"processDelivery\"]",
+      "magnitude": 69
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/github-ci-log.ts\",\"function\",\"readStepLog\"]",
+      "magnitude": 90
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/github-dispatch.ts\",\"function\",\"dispatchRejection\"]",
+      "magnitude": 67
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/github-dispatch.ts\",\"function\",\"dispatchWorkflow\"]",
+      "magnitude": 131
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/github-dispatch.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 123
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/github-gateway.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 69
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/github-gateway.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 75
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/github-pr-ci.ts\",\"function\",\"readPrFailure\"]",
+      "magnitude": 119
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/github-webhook.ts\",\"function\",\"handleGitHubWebhook\"]",
+      "magnitude": 76
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/index.ts\",\"function\",\"createApp\"]",
+      "magnitude": 1213
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/index.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 69
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/index.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 145
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/jardim.ts\",\"function\",\"deliverJardim\"]",
+      "magnitude": 63
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/ci-diagnosis.ts\",\"function\",\"diagnose\"]",
+      "magnitude": 307
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/ci-diagnosis.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 145
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/git.ts\",\"function\",\"registerGit\"]",
+      "magnitude": 1330
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/git.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 883
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/git.ts\",\"function\",\"createFormattedCandidate\"]",
+      "magnitude": 81
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/git.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 185
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/git.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 81
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/host-agent.ts\",\"function\",\"registerHostAgent\"]",
+      "magnitude": 274
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/host-agent.ts\",\"function\",\"callWithToken\"]",
+      "magnitude": 76
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/jardim.ts\",\"function\",\"registerJardim\"]",
+      "magnitude": 81
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/job-logs.ts\",\"function\",\"readJobLogs\"]",
+      "magnitude": 137
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/quality-gate-runtime.ts\",\"function\",\"candidateFormatGate\"]",
+      "magnitude": 118
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/quality-gate-runtime.ts\",\"function\",\"candidateQualityGate\"]",
+      "magnitude": 117
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/quality-gate-scope.ts\",\"function\",\"verifyFormatChanges\"]",
+      "magnitude": 90
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/quality-gate-scope.ts\",\"function\",\"readPath\"]",
+      "magnitude": 62
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/quality-gate.ts\",\"function\",\"planQualityGate\"]",
+      "magnitude": 63
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/repository-foundation.ts\",\"function\",\"registerRepositoryFoundation\"]",
+      "magnitude": 1001
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/repository-foundation.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 132
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/repository-foundation.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 135
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/repository-foundation.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 99
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/repository-foundation.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 72
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/repository-foundation.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 71
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/repository-foundation.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 65
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/repository-foundation.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 69
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/repository-foundation.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 96
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/runner.ts\",\"function\",\"registerRunner\"]",
+      "magnitude": 218
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/runner.ts\",\"function\",\"call\"]",
+      "magnitude": 80
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/secret-sync.ts\",\"function\",\"registerSecretSync\"]",
+      "magnitude": 102
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/secret-sync.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 88
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/workflows.ts\",\"function\",\"registerWorkflows\"]",
+      "magnitude": 240
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/workflows.ts\",\"function\",\"operation\"]",
+      "magnitude": 74
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/mcp/workspace-memory.ts\",\"function\",\"registerWorkspaceMemory\"]",
+      "magnitude": 315
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/previews/gateway.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 85
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/repository-read.ts\",\"function\",\"repositoryRead\"]",
+      "magnitude": 90
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/src/workflow-builder.ts\",\"function\",\"workflowSource\"]",
+      "magnitude": 67
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/tests/quality-gate-format-runtime.test.mjs\",\"function\",\"<anonymous>\"]",
+      "magnitude": 87
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/api/tests/quality-gate-runtime.test.mjs\",\"function\",\"<anonymous>\"]",
+      "magnitude": 101
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/components/demo.tsx\",\"component\",\"Demo\"]",
+      "magnitude": 253
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/components/design-showcase.tsx\",\"component\",\"NavigationExamples\"]",
+      "magnitude": 158
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/components/design-showcase.tsx\",\"component\",\"RadixExamples\"]",
+      "magnitude": 165
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/components/design-showcase.tsx\",\"component\",\"DesignShowcase\"]",
+      "magnitude": 271
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/accordion.tsx\",\"component-export\",\"AccordionItem\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/accordion.tsx\",\"component-export\",\"AccordionTrigger\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/accordion.tsx\",\"component-export\",\"AccordionContent\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/alert-dialog.tsx\",\"component-export\",\"AlertDialogTrigger\"]",
+      "magnitude": 12
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/alert-dialog.tsx\",\"component-export\",\"AlertDialogPortal\"]",
+      "magnitude": 12
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/alert-dialog.tsx\",\"component-export\",\"AlertDialogOverlay\"]",
+      "magnitude": 12
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/alert-dialog.tsx\",\"component-export\",\"AlertDialogContent\"]",
+      "magnitude": 12
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/alert-dialog.tsx\",\"component-export\",\"AlertDialogHeader\"]",
+      "magnitude": 12
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/alert-dialog.tsx\",\"component-export\",\"AlertDialogFooter\"]",
+      "magnitude": 12
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/alert-dialog.tsx\",\"component-export\",\"AlertDialogMedia\"]",
+      "magnitude": 12
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/alert-dialog.tsx\",\"component-export\",\"AlertDialogTitle\"]",
+      "magnitude": 12
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/alert-dialog.tsx\",\"component-export\",\"AlertDialogDescription\"]",
+      "magnitude": 12
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/alert-dialog.tsx\",\"component-export\",\"AlertDialogAction\"]",
+      "magnitude": 12
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/alert-dialog.tsx\",\"component-export\",\"AlertDialogCancel\"]",
+      "magnitude": 12
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/alert.tsx\",\"component-export\",\"AlertTitle\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/alert.tsx\",\"component-export\",\"AlertDescription\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/alert.tsx\",\"component-export\",\"AlertAction\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/attachment.tsx\",\"component-export\",\"AttachmentMedia\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/attachment.tsx\",\"component-export\",\"AttachmentContent\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/attachment.tsx\",\"component-export\",\"AttachmentTitle\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/attachment.tsx\",\"component-export\",\"AttachmentDescription\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/attachment.tsx\",\"component-export\",\"AttachmentActions\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/attachment.tsx\",\"component-export\",\"AttachmentAction\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/attachment.tsx\",\"component-export\",\"AttachmentGroup\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/avatar.tsx\",\"component-export\",\"AvatarImage\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/avatar.tsx\",\"component-export\",\"AvatarFallback\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/avatar.tsx\",\"component-export\",\"AvatarBadge\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/avatar.tsx\",\"component-export\",\"AvatarGroup\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/avatar.tsx\",\"component-export\",\"AvatarGroupCount\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/breadcrumb.tsx\",\"component-export\",\"BreadcrumbList\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/breadcrumb.tsx\",\"component-export\",\"BreadcrumbItem\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/breadcrumb.tsx\",\"component-export\",\"BreadcrumbPage\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/breadcrumb.tsx\",\"component-export\",\"BreadcrumbSeparator\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/breadcrumb.tsx\",\"component-export\",\"BreadcrumbEllipsis\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/bubble.tsx\",\"component-export\",\"Bubble\"]",
+      "magnitude": 3
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/bubble.tsx\",\"component-export\",\"BubbleReactions\"]",
+      "magnitude": 3
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/button-group.tsx\",\"component-export\",\"ButtonGroupSeparator\"]",
+      "magnitude": 2
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/components/ui/calendar.tsx\",\"component\",\"Calendar\"]",
+      "magnitude": 170
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/calendar.tsx\",\"component-export\",\"CalendarDayButton\"]",
+      "magnitude": 2
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/card.tsx\",\"component-export\",\"CardHeader\"]",
+      "magnitude": 7
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/card.tsx\",\"component-export\",\"CardTitle\"]",
+      "magnitude": 7
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/card.tsx\",\"component-export\",\"CardDescription\"]",
+      "magnitude": 7
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/card.tsx\",\"component-export\",\"CardAction\"]",
+      "magnitude": 7
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/card.tsx\",\"component-export\",\"CardContent\"]",
+      "magnitude": 7
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/card.tsx\",\"component-export\",\"CardFooter\"]",
+      "magnitude": 7
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/carousel.tsx\",\"component-export\",\"CarouselContent\"]",
+      "magnitude": 5
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/carousel.tsx\",\"component-export\",\"CarouselItem\"]",
+      "magnitude": 5
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/carousel.tsx\",\"component-export\",\"CarouselPrevious\"]",
+      "magnitude": 5
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/carousel.tsx\",\"component-export\",\"CarouselNext\"]",
+      "magnitude": 5
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/components/ui/chart.tsx\",\"function\",\"<anonymous>\"]",
+      "magnitude": 65
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/chart.tsx\",\"component-export\",\"ChartStyle\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/chart.tsx\",\"component-export\",\"ChartTooltipContent\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/chart.tsx\",\"component-export\",\"ChartLegendContent\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/code-block.tsx\",\"component-export\",\"CodeBlockHeader\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/code-block.tsx\",\"component-export\",\"CodeBlockTitle\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/code-block.tsx\",\"component-export\",\"CodeBlockActions\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/code-block.tsx\",\"component-export\",\"CodeBlockCopyButton\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/code-block.tsx\",\"component-export\",\"CodeBlockContent\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/code-block.tsx\",\"component-export\",\"CodeBlockLine\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/code-block.tsx\",\"component-export\",\"CodeBlockFooter\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/collapsible.tsx\",\"component-export\",\"CollapsibleTrigger\"]",
+      "magnitude": 3
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/collapsible.tsx\",\"component-export\",\"CollapsibleContent\"]",
+      "magnitude": 3
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/combobox.tsx\",\"component-export\",\"ComboboxTrigger\"]",
+      "magnitude": 14
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/combobox.tsx\",\"component-export\",\"ComboboxInput\"]",
+      "magnitude": 14
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/combobox.tsx\",\"component-export\",\"ComboboxContent\"]",
+      "magnitude": 14
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/combobox.tsx\",\"component-export\",\"ComboboxList\"]",
+      "magnitude": 14
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/combobox.tsx\",\"component-export\",\"ComboboxItem\"]",
+      "magnitude": 14
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/combobox.tsx\",\"component-export\",\"ComboboxGroup\"]",
+      "magnitude": 14
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/combobox.tsx\",\"component-export\",\"ComboboxLabel\"]",
+      "magnitude": 14
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/combobox.tsx\",\"component-export\",\"ComboboxCollection\"]",
+      "magnitude": 14
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/combobox.tsx\",\"component-export\",\"ComboboxEmpty\"]",
+      "magnitude": 14
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/combobox.tsx\",\"component-export\",\"ComboboxSeparator\"]",
+      "magnitude": 14
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/combobox.tsx\",\"component-export\",\"ComboboxChips\"]",
+      "magnitude": 14
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/combobox.tsx\",\"component-export\",\"ComboboxChip\"]",
+      "magnitude": 14
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/combobox.tsx\",\"component-export\",\"ComboboxChipsInput\"]",
+      "magnitude": 14
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/command.tsx\",\"component-export\",\"CommandDialog\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/command.tsx\",\"component-export\",\"CommandInput\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/command.tsx\",\"component-export\",\"CommandList\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/command.tsx\",\"component-export\",\"CommandEmpty\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/command.tsx\",\"component-export\",\"CommandGroup\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/command.tsx\",\"component-export\",\"CommandSeparator\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/command.tsx\",\"component-export\",\"CommandItem\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/command.tsx\",\"component-export\",\"CommandShortcut\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/context-menu.tsx\",\"component-export\",\"ContextMenuPortal\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/context-menu.tsx\",\"component-export\",\"ContextMenuTrigger\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/context-menu.tsx\",\"component-export\",\"ContextMenuContent\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/context-menu.tsx\",\"component-export\",\"ContextMenuGroup\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/context-menu.tsx\",\"component-export\",\"ContextMenuLabel\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/context-menu.tsx\",\"component-export\",\"ContextMenuItem\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/context-menu.tsx\",\"component-export\",\"ContextMenuSub\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/context-menu.tsx\",\"component-export\",\"ContextMenuSubTrigger\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/context-menu.tsx\",\"component-export\",\"ContextMenuSubContent\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/context-menu.tsx\",\"component-export\",\"ContextMenuCheckboxItem\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/context-menu.tsx\",\"component-export\",\"ContextMenuRadioGroup\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/context-menu.tsx\",\"component-export\",\"ContextMenuRadioItem\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/context-menu.tsx\",\"component-export\",\"ContextMenuSeparator\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/context-menu.tsx\",\"component-export\",\"ContextMenuShortcut\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dialog.tsx\",\"component-export\",\"DialogTrigger\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dialog.tsx\",\"component-export\",\"DialogPortal\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dialog.tsx\",\"component-export\",\"DialogClose\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dialog.tsx\",\"component-export\",\"DialogOverlay\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dialog.tsx\",\"component-export\",\"DialogContent\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dialog.tsx\",\"component-export\",\"DialogHeader\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dialog.tsx\",\"component-export\",\"DialogFooter\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dialog.tsx\",\"component-export\",\"DialogTitle\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dialog.tsx\",\"component-export\",\"DialogDescription\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/drawer.tsx\",\"component-export\",\"DrawerTrigger\"]",
+      "magnitude": 11
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/drawer.tsx\",\"component-export\",\"DrawerPortal\"]",
+      "magnitude": 11
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/drawer.tsx\",\"component-export\",\"DrawerClose\"]",
+      "magnitude": 11
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/drawer.tsx\",\"component-export\",\"DrawerOverlay\"]",
+      "magnitude": 11
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/drawer.tsx\",\"component-export\",\"DrawerSwipeHandle\"]",
+      "magnitude": 11
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/drawer.tsx\",\"component-export\",\"DrawerContent\"]",
+      "magnitude": 11
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/drawer.tsx\",\"component-export\",\"DrawerHeader\"]",
+      "magnitude": 11
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/drawer.tsx\",\"component-export\",\"DrawerFooter\"]",
+      "magnitude": 11
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/drawer.tsx\",\"component-export\",\"DrawerTitle\"]",
+      "magnitude": 11
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/drawer.tsx\",\"component-export\",\"DrawerDescription\"]",
+      "magnitude": 11
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dropdown-menu.tsx\",\"component-export\",\"DropdownMenuPortal\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dropdown-menu.tsx\",\"component-export\",\"DropdownMenuTrigger\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dropdown-menu.tsx\",\"component-export\",\"DropdownMenuContent\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dropdown-menu.tsx\",\"component-export\",\"DropdownMenuGroup\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dropdown-menu.tsx\",\"component-export\",\"DropdownMenuLabel\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dropdown-menu.tsx\",\"component-export\",\"DropdownMenuItem\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dropdown-menu.tsx\",\"component-export\",\"DropdownMenuSub\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dropdown-menu.tsx\",\"component-export\",\"DropdownMenuSubTrigger\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dropdown-menu.tsx\",\"component-export\",\"DropdownMenuSubContent\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dropdown-menu.tsx\",\"component-export\",\"DropdownMenuCheckboxItem\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dropdown-menu.tsx\",\"component-export\",\"DropdownMenuRadioGroup\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dropdown-menu.tsx\",\"component-export\",\"DropdownMenuRadioItem\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dropdown-menu.tsx\",\"component-export\",\"DropdownMenuSeparator\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/dropdown-menu.tsx\",\"component-export\",\"DropdownMenuShortcut\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/empty.tsx\",\"component-export\",\"EmptyHeader\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/empty.tsx\",\"component-export\",\"EmptyMedia\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/empty.tsx\",\"component-export\",\"EmptyTitle\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/empty.tsx\",\"component-export\",\"EmptyDescription\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/empty.tsx\",\"component-export\",\"EmptyContent\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/field.tsx\",\"component-export\",\"FieldLegend\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/field.tsx\",\"component-export\",\"FieldGroup\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/field.tsx\",\"component-export\",\"Field\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/field.tsx\",\"component-export\",\"FieldContent\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/field.tsx\",\"component-export\",\"FieldLabel\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/field.tsx\",\"component-export\",\"FieldTitle\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/field.tsx\",\"component-export\",\"FieldDescription\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/field.tsx\",\"component-export\",\"FieldSeparator\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/field.tsx\",\"component-export\",\"FieldError\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/hover-card.tsx\",\"component-export\",\"HoverCardTrigger\"]",
+      "magnitude": 3
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/hover-card.tsx\",\"component-export\",\"HoverCardContent\"]",
+      "magnitude": 3
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/input-group.tsx\",\"component-export\",\"InputGroupAddon\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/input-group.tsx\",\"component-export\",\"InputGroupButton\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/input-group.tsx\",\"component-export\",\"InputGroupText\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/input-group.tsx\",\"component-export\",\"InputGroupInput\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/input-group.tsx\",\"component-export\",\"InputGroupTextarea\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/input-otp.tsx\",\"component-export\",\"InputOTPGroup\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/input-otp.tsx\",\"component-export\",\"InputOTPSlot\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/input-otp.tsx\",\"component-export\",\"InputOTPSeparator\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/item.tsx\",\"component-export\",\"ItemSeparator\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/item.tsx\",\"component-export\",\"ItemMedia\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/item.tsx\",\"component-export\",\"ItemContent\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/item.tsx\",\"component-export\",\"ItemTitle\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/item.tsx\",\"component-export\",\"ItemDescription\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/item.tsx\",\"component-export\",\"ItemActions\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/item.tsx\",\"component-export\",\"ItemHeader\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/item.tsx\",\"component-export\",\"ItemFooter\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/kbd.tsx\",\"component-export\",\"KbdGroup\"]",
+      "magnitude": 2
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/marker.tsx\",\"component-export\",\"MarkerContent\"]",
+      "magnitude": 2
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/menubar.tsx\",\"component-export\",\"MenubarMenu\"]",
+      "magnitude": 16
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/menubar.tsx\",\"component-export\",\"MenubarGroup\"]",
+      "magnitude": 16
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/menubar.tsx\",\"component-export\",\"MenubarPortal\"]",
+      "magnitude": 16
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/menubar.tsx\",\"component-export\",\"MenubarTrigger\"]",
+      "magnitude": 16
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/menubar.tsx\",\"component-export\",\"MenubarContent\"]",
+      "magnitude": 16
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/menubar.tsx\",\"component-export\",\"MenubarItem\"]",
+      "magnitude": 16
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/menubar.tsx\",\"component-export\",\"MenubarCheckboxItem\"]",
+      "magnitude": 16
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/menubar.tsx\",\"component-export\",\"MenubarRadioGroup\"]",
+      "magnitude": 16
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/menubar.tsx\",\"component-export\",\"MenubarRadioItem\"]",
+      "magnitude": 16
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/menubar.tsx\",\"component-export\",\"MenubarLabel\"]",
+      "magnitude": 16
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/menubar.tsx\",\"component-export\",\"MenubarSeparator\"]",
+      "magnitude": 16
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/menubar.tsx\",\"component-export\",\"MenubarShortcut\"]",
+      "magnitude": 16
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/menubar.tsx\",\"component-export\",\"MenubarSub\"]",
+      "magnitude": 16
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/menubar.tsx\",\"component-export\",\"MenubarSubTrigger\"]",
+      "magnitude": 16
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/menubar.tsx\",\"component-export\",\"MenubarSubContent\"]",
+      "magnitude": 16
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/message-scroller.tsx\",\"component-export\",\"MessageScroller\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/message-scroller.tsx\",\"component-export\",\"MessageScrollerViewport\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/message-scroller.tsx\",\"component-export\",\"MessageScrollerContent\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/message-scroller.tsx\",\"component-export\",\"MessageScrollerItem\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/message-scroller.tsx\",\"component-export\",\"MessageScrollerButton\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/message.tsx\",\"component-export\",\"Message\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/message.tsx\",\"component-export\",\"MessageAvatar\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/message.tsx\",\"component-export\",\"MessageContent\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/message.tsx\",\"component-export\",\"MessageHeader\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/message.tsx\",\"component-export\",\"MessageFooter\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/native-select.tsx\",\"component-export\",\"NativeSelectOption\"]",
+      "magnitude": 3
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/native-select.tsx\",\"component-export\",\"NativeSelectOptGroup\"]",
+      "magnitude": 3
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/navigation-menu.tsx\",\"component-export\",\"NavigationMenuList\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/navigation-menu.tsx\",\"component-export\",\"NavigationMenuItem\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/navigation-menu.tsx\",\"component-export\",\"NavigationMenuTrigger\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/navigation-menu.tsx\",\"component-export\",\"NavigationMenuContent\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/navigation-menu.tsx\",\"component-export\",\"NavigationMenuPositioner\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/navigation-menu.tsx\",\"component-export\",\"NavigationMenuLink\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/navigation-menu.tsx\",\"component-export\",\"NavigationMenuIndicator\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/pagination.tsx\",\"component-export\",\"PaginationContent\"]",
+      "magnitude": 7
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/pagination.tsx\",\"component-export\",\"PaginationItem\"]",
+      "magnitude": 7
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/pagination.tsx\",\"component-export\",\"PaginationLink\"]",
+      "magnitude": 7
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/pagination.tsx\",\"component-export\",\"PaginationPrevious\"]",
+      "magnitude": 7
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/pagination.tsx\",\"component-export\",\"PaginationNext\"]",
+      "magnitude": 7
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/pagination.tsx\",\"component-export\",\"PaginationEllipsis\"]",
+      "magnitude": 7
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/popover.tsx\",\"component-export\",\"PopoverTrigger\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/popover.tsx\",\"component-export\",\"PopoverContent\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/popover.tsx\",\"component-export\",\"PopoverHeader\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/popover.tsx\",\"component-export\",\"PopoverTitle\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/popover.tsx\",\"component-export\",\"PopoverDescription\"]",
+      "magnitude": 6
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/progress.tsx\",\"component-export\",\"ProgressTrack\"]",
+      "magnitude": 5
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/progress.tsx\",\"component-export\",\"ProgressIndicator\"]",
+      "magnitude": 5
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/progress.tsx\",\"component-export\",\"ProgressLabel\"]",
+      "magnitude": 5
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/progress.tsx\",\"component-export\",\"ProgressValue\"]",
+      "magnitude": 5
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/questionnaire.tsx\",\"component-export\",\"QuestionnaireProgress\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/questionnaire.tsx\",\"component-export\",\"QuestionnaireItem\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/questionnaire.tsx\",\"component-export\",\"QuestionnaireTitle\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/questionnaire.tsx\",\"component-export\",\"QuestionnaireDescription\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/questionnaire.tsx\",\"component-export\",\"QuestionnaireChoices\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/questionnaire.tsx\",\"component-export\",\"QuestionnaireChoice\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/questionnaire.tsx\",\"component-export\",\"QuestionnaireChoiceDescription\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/questionnaire.tsx\",\"component-export\",\"QuestionnaireInput\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/questionnaire.tsx\",\"component-export\",\"QuestionnaireError\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/questionnaire.tsx\",\"component-export\",\"QuestionnaireActions\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/questionnaire.tsx\",\"component-export\",\"QuestionnairePrevious\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/questionnaire.tsx\",\"component-export\",\"QuestionnaireSkip\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/questionnaire.tsx\",\"component-export\",\"QuestionnaireNext\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/questionnaire.tsx\",\"component-export\",\"QuestionnaireSubmit\"]",
+      "magnitude": 15
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/radio-group.tsx\",\"component-export\",\"RadioGroupItem\"]",
+      "magnitude": 2
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/resizable.tsx\",\"component-export\",\"ResizablePanel\"]",
+      "magnitude": 3
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/resizable.tsx\",\"component-export\",\"ResizableHandle\"]",
+      "magnitude": 3
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/scroll-area.tsx\",\"component-export\",\"ScrollBar\"]",
+      "magnitude": 2
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/select.tsx\",\"component-export\",\"SelectValue\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/select.tsx\",\"component-export\",\"SelectTrigger\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/select.tsx\",\"component-export\",\"SelectContent\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/select.tsx\",\"component-export\",\"SelectLabel\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/select.tsx\",\"component-export\",\"SelectItem\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/select.tsx\",\"component-export\",\"SelectSeparator\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/select.tsx\",\"component-export\",\"SelectScrollUpButton\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/select.tsx\",\"component-export\",\"SelectScrollDownButton\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sheet.tsx\",\"component-export\",\"SheetTrigger\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sheet.tsx\",\"component-export\",\"SheetClose\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sheet.tsx\",\"component-export\",\"SheetContent\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sheet.tsx\",\"component-export\",\"SheetHeader\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sheet.tsx\",\"component-export\",\"SheetFooter\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sheet.tsx\",\"component-export\",\"SheetTitle\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sheet.tsx\",\"component-export\",\"SheetDescription\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"Sidebar\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarTrigger\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarRail\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarInset\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarInput\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarHeader\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarFooter\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarSeparator\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarContent\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarGroup\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarGroupContent\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarMenu\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarMenuItem\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarMenuButton\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarMenuBadge\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarMenuSkeleton\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarMenuSub\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/sidebar.tsx\",\"component-export\",\"SidebarMenuSubItem\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/table.tsx\",\"component-export\",\"TableHeader\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/table.tsx\",\"component-export\",\"TableBody\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/table.tsx\",\"component-export\",\"TableFooter\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/table.tsx\",\"component-export\",\"TableRow\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/table.tsx\",\"component-export\",\"TableHead\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/table.tsx\",\"component-export\",\"TableCell\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/table.tsx\",\"component-export\",\"TableCaption\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/tabs.tsx\",\"component-export\",\"TabsList\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/tabs.tsx\",\"component-export\",\"TabsTrigger\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/tabs.tsx\",\"component-export\",\"TabsContent\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/toast.tsx\",\"component-export\",\"ToastPortal\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/toast.tsx\",\"component-export\",\"ToastViewport\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/toast.tsx\",\"component-export\",\"Toast\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/toast.tsx\",\"component-export\",\"ToastContent\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/toast.tsx\",\"component-export\",\"ToastTitle\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/toast.tsx\",\"component-export\",\"ToastDescription\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/toast.tsx\",\"component-export\",\"ToastAction\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/toast.tsx\",\"component-export\",\"ToastClose\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/toast.tsx\",\"component-export\",\"Toaster\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/toggle-group.tsx\",\"component-export\",\"ToggleGroupItem\"]",
+      "magnitude": 2
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/tooltip.tsx\",\"component-export\",\"Tooltip\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/tooltip.tsx\",\"component-export\",\"TooltipTrigger\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/tooltip.tsx\",\"component-export\",\"TooltipContent\"]",
+      "magnitude": 4
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/trace.tsx\",\"component-export\",\"TraceLine\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/trace.tsx\",\"component-export\",\"TraceIcon\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/trace.tsx\",\"component-export\",\"TraceTitle\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/trace.tsx\",\"component-export\",\"TraceDescription\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/trace.tsx\",\"component-export\",\"TraceCollapsible\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/trace.tsx\",\"component-export\",\"TraceCollapsibleTrigger\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/components/ui/trace.tsx\",\"component-export\",\"TraceCollapsibleContent\"]",
+      "magnitude": 8
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/modules/file-commit-plan.ts\",\"function\",\"prepareCommit\"]",
+      "magnitude": 73
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/modules/file-intelligence.tsx\",\"component\",\"FileIntelligenceExplorer\"]",
+      "magnitude": 293
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/modules/file-navigation.tsx\",\"component\",\"FileNavigation\"]",
+      "magnitude": 162
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/modules/file-preview.tsx\",\"component\",\"FilePreview\"]",
+      "magnitude": 320
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/modules/file-relationship-graph.tsx\",\"function\",\"<anonymous>\"]",
+      "magnitude": 67
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/modules/file-timeline.tsx\",\"function\",\"<anonymous>\"]",
+      "magnitude": 69
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/pages/api-workbench.tsx\",\"component\",\"Lab\"]",
+      "magnitude": 685
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/pages/api-workbench.tsx\",\"function\",\"send\"]",
+      "magnitude": 99
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/pages/builder-form.tsx\",\"component\",\"BuilderForm\"]",
+      "magnitude": 217
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/pages/connectors.tsx\",\"component\",\"Connectors\"]",
+      "magnitude": 158
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/pages/dispatch-editor.tsx\",\"component\",\"DispatchEditor\"]",
+      "magnitude": 232
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/pages/dispatch-editor.tsx\",\"function\",\"<anonymous>\"]",
+      "magnitude": 67
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/pages/dispatch-runner.tsx\",\"component\",\"DispatchRunner\"]",
+      "magnitude": 339
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/pages/dispatch-runner.tsx\",\"function\",\"dispatch\"]",
+      "magnitude": 92
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/pages/events.tsx\",\"component\",\"EventExplorer\"]",
+      "magnitude": 215
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/web/src/pages/expression-fields.tsx\",\"component-export\",\"EnvField\"]",
+      "magnitude": 2
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/pages/runner-jobs.tsx\",\"component\",\"RunnerJobs\"]",
+      "magnitude": 175
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/pages/source-editor.tsx\",\"function\",\"<anonymous>\"]",
+      "magnitude": 87
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/pages/step-editor.tsx\",\"component\",\"StepEditor\"]",
+      "magnitude": 164
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/pages/structured-editor.tsx\",\"component\",\"StructuredEditor\"]",
+      "magnitude": 178
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/pages/structured-editor.tsx\",\"function\",\"<anonymous>\"]",
+      "magnitude": 85
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"apps/web/src/pages/workflow-graph.tsx\",\"component\",\"WorkflowGraph\"]",
+      "magnitude": 206
+    },
+    {
+      "fingerprint": "[\"architecture/component-exports\",\"apps/web/src/workspace/context.tsx\",\"component-export\",\"ContextSelector\"]",
+      "magnitude": 2
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"browser/automation/stdio.mjs\",\"function\",\"serve\"]",
+      "magnitude": 64
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"browser/client/src/remote-desktop.tsx\",\"component\",\"Monitor\"]",
+      "magnitude": 367
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"core/auth/github-auth.ts\",\"function\",\"requestGitHubToken\"]",
+      "magnitude": 112
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"core/auth/github-auth.ts\",\"function\",\"githubAppDiagnostics\"]",
+      "magnitude": 87
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"core/file-intelligence/file-ranking.ts\",\"function\",\"rankFiles\"]",
+      "magnitude": 62
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"core/file-intelligence/service.ts\",\"function\",\"createFileIntelligence\"]",
+      "magnitude": 456
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"core/file-intelligence/service.ts\",\"function\",\"history\"]",
+      "magnitude": 241
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"core/file-intelligence/service.ts\",\"function\",\"context\"]",
+      "magnitude": 131
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"core/github/comments.ts\",\"function\",\"registerComments\"]",
+      "magnitude": 243
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"core/github/comments.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 118
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"core/github/comments.ts\",\"function\",\"<anonymous>\"]",
+      "magnitude": 69
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"core/github/configuration.ts\",\"function\",\"registerConfiguration\"]",
+      "magnitude": 213
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"core/github/configuration.ts\",\"function\",\"configuration\"]",
+      "magnitude": 93
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"core/github/issues.ts\",\"function\",\"registerIssues\"]",
+      "magnitude": 89
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"core/github/pull-requests.ts\",\"function\",\"registerPullRequests\"]",
+      "magnitude": 212
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"core/github/pull-requests.ts\",\"function\",\"pullOperation\"]",
+      "magnitude": 132
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/file-intelligence/compiler-resolution.mjs\",\"function\",\"buildCompilerIndex\"]",
+      "magnitude": 87
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/file-intelligence/dependencies.mjs\",\"function\",\"buildDependencyGraph\"]",
+      "magnitude": 69
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/file-intelligence/index.ts\",\"function\",\"inspectModuleSpecifiers\"]",
+      "magnitude": 85
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/file-intelligence/index.ts\",\"function\",\"visit\"]",
+      "magnitude": 67
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/host-agent/src/config.mjs\",\"function\",\"loadProjects\"]",
+      "magnitude": 61
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/host-agent/src/executor.mjs\",\"function\",\"executeHostJob\"]",
+      "magnitude": 211
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/host-agent/src/git-sync.mjs\",\"function\",\"syncProjectCheckout\"]",
+      "magnitude": 71
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/host-agent/src/http.mjs\",\"function\",\"createHostServer\"]",
+      "magnitude": 252
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/host-agent/src/http.mjs\",\"function\",\"<anonymous>\"]",
+      "magnitude": 228
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/host-agent/src/infisical-probe.mjs\",\"function\",\"probeInfisicalCredentials\"]",
+      "magnitude": 113
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/host-agent/src/planner.mjs\",\"function\",\"createPlan\"]",
+      "magnitude": 241
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/host-agent/src/service.mjs\",\"function\",\"inspectInfisicalContainer\"]",
+      "magnitude": 74
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/host-agent/src/service.mjs\",\"function\",\"startHostService\"]",
+      "magnitude": 164
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/host-agent/src/store.mjs\",\"function\",\"openHostStore\"]",
+      "magnitude": 147
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/host-agent/src/terminal-secret-vault.mjs\",\"function\",\"terminalVault\"]",
+      "magnitude": 92
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/buildkit.mjs\",\"function\",\"createBuildkitAdapter\"]",
+      "magnitude": 66
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/executor.mjs\",\"function\",\"containerArguments\"]",
+      "magnitude": 64
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/executor.mjs\",\"function\",\"executePreparedImage\"]",
+      "magnitude": 126
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/file-index.mjs\",\"function\",\"collectSources\"]",
+      "magnitude": 62
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/file-index.mjs\",\"function\",\"createFileIndex\"]",
+      "magnitude": 80
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/file-index.mjs\",\"function\",\"<anonymous>\"]",
+      "magnitude": 70
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/git-checkout.mjs\",\"function\",\"createGitCheckout\"]",
+      "magnitude": 140
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/git-checkout.mjs\",\"function\",\"<anonymous>\"]",
+      "magnitude": 134
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/http.mjs\",\"function\",\"createRunnerServer\"]",
+      "magnitude": 193
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/http.mjs\",\"function\",\"<anonymous>\"]",
+      "magnitude": 177
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/logs.mjs\",\"function\",\"openLogs\"]",
+      "magnitude": 127
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/queue.mjs\",\"function\",\"openQueue\"]",
+      "magnitude": 145
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/rod-format-diff.mjs\",\"function\",\"main\"]",
+      "magnitude": 175
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/service.mjs\",\"function\",\"startService\"]",
+      "magnitude": 131
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/sse.mjs\",\"function\",\"streamJobLogs\"]",
+      "magnitude": 67
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/worker.mjs\",\"function\",\"createWorker\"]",
+      "magnitude": 95
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/src/worker.mjs\",\"function\",\"<anonymous>\"]",
+      "magnitude": 67
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/tests/affected-check.test.mjs\",\"function\",\"fixture\"]",
+      "magnitude": 78
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/tests/builder.test.mjs\",\"function\",\"<anonymous>\"]",
+      "magnitude": 64
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/tests/git-workspace.test.mjs\",\"function\",\"<anonymous>\"]",
+      "magnitude": 64
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/runner-core/tests/http.test.mjs\",\"function\",\"<anonymous>\"]",
+      "magnitude": 98
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/workflow-core/src/index.ts\",\"function\",\"editWorkflow\"]",
+      "magnitude": 451
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/workflow-core/src/inspect.ts\",\"function\",\"inspectWorkflow\"]",
+      "magnitude": 99
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"packages/workflow-core/src/validate.ts\",\"function\",\"validateWorkflow\"]",
+      "magnitude": 75
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"scripts/api-deploy.mjs\",\"function\",\"bootstrapCredentials\"]",
+      "magnitude": 120
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"scripts/api-deploy.mjs\",\"function\",\"deploy\"]",
+      "magnitude": 105
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"scripts/logger.mjs\",\"function\",\"createLogger\"]",
+      "magnitude": 79
+    },
+    {
+      "fingerprint": "[\"architecture/function-budget\",\"vps/infisical.ts\",\"function\",\"vpsEnvironment\"]",
+      "magnitude": 68
+    },
+    {
+      "fingerprint": "[\"dependency/no-circular\",\"apps/web/src/pages/builder-form.tsx\",\"dependency\",\"apps/web/src/pages/dispatch-editor.tsx\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-circular\",\"apps/web/src/pages/builder-form.tsx\",\"dependency\",\"apps/web/src/pages/job-inspector.tsx\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-circular\",\"apps/web/src/pages/builder-form.tsx\",\"dependency\",\"apps/web/src/pages/step-editor.tsx\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-circular\",\"apps/web/src/pages/builder-form.tsx\",\"dependency\",\"apps/web/src/pages/workflow-inspector.tsx\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-circular\",\"apps/web/src/workspace/explorer.tsx\",\"dependency\",\"apps/web/src/workspace/files.tsx\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/scripts/mcp-smoke.mjs\",\"dependency\",\"@modelcontextprotocol/sdk/client/index.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/scripts/mcp-smoke.mjs\",\"dependency\",\"@modelcontextprotocol/sdk/client/streamableHttp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/github-dispatch.ts\",\"dependency\",\"@orb/workflow-core\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/github-gateway.ts\",\"dependency\",\"@octokit/core\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/index.ts\",\"dependency\",\"@orb/workflow-core\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/mcp/ci-diagnosis.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/mcp/comments.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/mcp/configuration.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/mcp/file-intelligence.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/mcp/git.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/mcp/host-agent.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/mcp/issues.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/mcp/jardim.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/mcp/pull-requests.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/mcp/repository-foundation.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/mcp/runner.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/mcp/secret-sync.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/mcp/server.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/mcp/server.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/mcp/workflows.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/mcp/workspace-memory.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/workflow-builder.ts\",\"dependency\",\"@orb/workflow-core\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/api/src/workflow-inspect.ts\",\"dependency\",\"@orb/workflow-core\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/app/design/page.tsx\",\"dependency\",\"@/components/design-showcase\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/app/design/page.tsx\",\"dependency\",\"next\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/app/layout.tsx\",\"dependency\",\"@/components/theme-provider\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/app/layout.tsx\",\"dependency\",\"next\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/app/layout.tsx\",\"dependency\",\"next/font/google\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/app/page.tsx\",\"dependency\",\"@/components/demo\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/demo.tsx\",\"dependency\",\"@/components/ui/alert-dialog\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/demo.tsx\",\"dependency\",\"@/components/ui/badge\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/demo.tsx\",\"dependency\",\"@/components/ui/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/demo.tsx\",\"dependency\",\"@/components/ui/button-group\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/demo.tsx\",\"dependency\",\"@/components/ui/card\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/demo.tsx\",\"dependency\",\"@/components/ui/checkbox\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/demo.tsx\",\"dependency\",\"@/components/ui/dropdown-menu\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/demo.tsx\",\"dependency\",\"@/components/ui/field\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/demo.tsx\",\"dependency\",\"@/components/ui/input-group\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/demo.tsx\",\"dependency\",\"@/components/ui/item\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/demo.tsx\",\"dependency\",\"@/components/ui/radio-group\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/demo.tsx\",\"dependency\",\"@/components/ui/slider\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/demo.tsx\",\"dependency\",\"@/components/ui/switch\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/demo.tsx\",\"dependency\",\"@/components/ui/textarea\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/demo.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/demo.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/accordion\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/alert\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/alert-dialog\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/avatar\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/badge\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/breadcrumb\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/button-group\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/card\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/checkbox\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/collapsible\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/dialog\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/field\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/input\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/input-group\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/input-otp\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/item\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/kbd\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/label\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/pagination\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/progress\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/radio-group\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/scroll-area\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/select\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/separator\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/sheet\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/skeleton\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/slider\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/switch\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/table\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/tabs\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/textarea\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/toggle\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/toggle-group\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"@/components/ui/tooltip\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"radix-ui\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/design-showcase.tsx\",\"dependency\",\"sonner\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/theme-provider.tsx\",\"dependency\",\"next-themes\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/theme-provider.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/accordion.tsx\",\"dependency\",\"@base-ui/react/accordion\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/accordion.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/accordion.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/alert-dialog.tsx\",\"dependency\",\"@/components/ui/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/alert-dialog.tsx\",\"dependency\",\"@base-ui/react/alert-dialog\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/alert-dialog.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/alert-dialog.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/alert.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/alert.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/alert.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/aspect-ratio.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/attachment.tsx\",\"dependency\",\"@/components/ui/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/attachment.tsx\",\"dependency\",\"@base-ui/react/merge-props\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/attachment.tsx\",\"dependency\",\"@base-ui/react/use-render\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/attachment.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/attachment.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/attachment.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/avatar.tsx\",\"dependency\",\"@base-ui/react/avatar\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/avatar.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/avatar.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/badge.tsx\",\"dependency\",\"@base-ui/react/merge-props\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/badge.tsx\",\"dependency\",\"@base-ui/react/use-render\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/badge.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/badge.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/breadcrumb.tsx\",\"dependency\",\"@base-ui/react/merge-props\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/breadcrumb.tsx\",\"dependency\",\"@base-ui/react/use-render\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/breadcrumb.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/breadcrumb.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/breadcrumb.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/bubble.tsx\",\"dependency\",\"@base-ui/react/merge-props\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/bubble.tsx\",\"dependency\",\"@base-ui/react/use-render\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/bubble.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/bubble.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/bubble.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/button-group.tsx\",\"dependency\",\"@/components/ui/separator\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/button-group.tsx\",\"dependency\",\"@base-ui/react/merge-props\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/button-group.tsx\",\"dependency\",\"@base-ui/react/use-render\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/button-group.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/button-group.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/button.tsx\",\"dependency\",\"@base-ui/react/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/button.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/button.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/calendar.tsx\",\"dependency\",\"@/components/ui/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/calendar.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/calendar.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/calendar.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/calendar.tsx\",\"dependency\",\"react-day-picker\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/card.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/card.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/carousel.tsx\",\"dependency\",\"@/components/ui/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/carousel.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/carousel.tsx\",\"dependency\",\"embla-carousel-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/carousel.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/carousel.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/chart.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/chart.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/chart.tsx\",\"dependency\",\"recharts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/checkbox.tsx\",\"dependency\",\"@base-ui/react/checkbox\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/checkbox.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/checkbox.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/code-block.tsx\",\"dependency\",\"@/components/ui/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/code-block.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/code-block.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/code-block.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/code-block.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/collapsible.tsx\",\"dependency\",\"@base-ui/react/collapsible\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/combobox.tsx\",\"dependency\",\"@/components/ui/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/combobox.tsx\",\"dependency\",\"@/components/ui/input-group\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/combobox.tsx\",\"dependency\",\"@base-ui/react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/combobox.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/combobox.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/combobox.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/command.tsx\",\"dependency\",\"@/components/ui/dialog\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/command.tsx\",\"dependency\",\"@/components/ui/input-group\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/command.tsx\",\"dependency\",\"cmdk\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/command.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/command.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/command.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/context-menu.tsx\",\"dependency\",\"@base-ui/react/context-menu\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/context-menu.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/context-menu.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/context-menu.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/dialog.tsx\",\"dependency\",\"@/components/ui/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/dialog.tsx\",\"dependency\",\"@base-ui/react/dialog\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/dialog.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/dialog.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/dialog.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/direction.tsx\",\"dependency\",\"@base-ui/react/direction-provider\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/drawer.tsx\",\"dependency\",\"@base-ui/react/drawer\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/drawer.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/drawer.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/dropdown-menu.tsx\",\"dependency\",\"@base-ui/react/menu\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/dropdown-menu.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/dropdown-menu.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/dropdown-menu.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/empty.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/empty.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/field.tsx\",\"dependency\",\"@/components/ui/label\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/field.tsx\",\"dependency\",\"@/components/ui/separator\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/field.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/field.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/field.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/hover-card.tsx\",\"dependency\",\"@base-ui/react/preview-card\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/hover-card.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/input-group.tsx\",\"dependency\",\"@/components/ui/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/input-group.tsx\",\"dependency\",\"@/components/ui/input\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/input-group.tsx\",\"dependency\",\"@/components/ui/textarea\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/input-group.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/input-group.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/input-group.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/input-otp.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/input-otp.tsx\",\"dependency\",\"input-otp\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/input-otp.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/input-otp.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/input.tsx\",\"dependency\",\"@base-ui/react/input\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/input.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/input.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/item.tsx\",\"dependency\",\"@/components/ui/separator\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/item.tsx\",\"dependency\",\"@base-ui/react/merge-props\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/item.tsx\",\"dependency\",\"@base-ui/react/use-render\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/item.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/item.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/item.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/kbd.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/label.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/label.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/marker.tsx\",\"dependency\",\"@base-ui/react/merge-props\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/marker.tsx\",\"dependency\",\"@base-ui/react/use-render\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/marker.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/marker.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/marker.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/menubar.tsx\",\"dependency\",\"@/components/ui/dropdown-menu\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/menubar.tsx\",\"dependency\",\"@base-ui/react/menu\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/menubar.tsx\",\"dependency\",\"@base-ui/react/menubar\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/menubar.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/menubar.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/menubar.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/message-scroller.tsx\",\"dependency\",\"@/components/ui/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/message-scroller.tsx\",\"dependency\",\"@shadcn/react/message-scroller\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/message-scroller.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/message-scroller.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/message-scroller.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/message.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/message.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/native-select.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/native-select.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/native-select.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/navigation-menu.tsx\",\"dependency\",\"@base-ui/react/navigation-menu\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/navigation-menu.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/navigation-menu.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/navigation-menu.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/pagination.tsx\",\"dependency\",\"@/components/ui/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/pagination.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/pagination.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/pagination.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/popover.tsx\",\"dependency\",\"@base-ui/react/popover\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/popover.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/popover.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/progress.tsx\",\"dependency\",\"@base-ui/react/progress\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/progress.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/questionnaire.tsx\",\"dependency\",\"@/components/ui/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/questionnaire.tsx\",\"dependency\",\"@shadcn/react/questionnaire\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/questionnaire.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/questionnaire.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/questionnaire.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/radio-group.tsx\",\"dependency\",\"@base-ui/react/radio\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/radio-group.tsx\",\"dependency\",\"@base-ui/react/radio-group\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/radio-group.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/resizable.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/resizable.tsx\",\"dependency\",\"react-resizable-panels\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/scroll-area.tsx\",\"dependency\",\"@base-ui/react/scroll-area\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/scroll-area.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/scroll-area.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/select.tsx\",\"dependency\",\"@base-ui/react/select\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/select.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/select.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/select.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/separator.tsx\",\"dependency\",\"@base-ui/react/separator\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/separator.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sheet.tsx\",\"dependency\",\"@/components/ui/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sheet.tsx\",\"dependency\",\"@base-ui/react/dialog\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sheet.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sheet.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sheet.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sidebar.tsx\",\"dependency\",\"@/components/ui/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sidebar.tsx\",\"dependency\",\"@/components/ui/input\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sidebar.tsx\",\"dependency\",\"@/components/ui/separator\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sidebar.tsx\",\"dependency\",\"@/components/ui/sheet\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sidebar.tsx\",\"dependency\",\"@/components/ui/skeleton\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sidebar.tsx\",\"dependency\",\"@/components/ui/tooltip\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sidebar.tsx\",\"dependency\",\"@/hooks/use-mobile\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sidebar.tsx\",\"dependency\",\"@base-ui/react/merge-props\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sidebar.tsx\",\"dependency\",\"@base-ui/react/use-render\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sidebar.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sidebar.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sidebar.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sidebar.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/skeleton.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/slider.tsx\",\"dependency\",\"@base-ui/react/slider\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/slider.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sonner.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sonner.tsx\",\"dependency\",\"next-themes\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/sonner.tsx\",\"dependency\",\"sonner\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/spinner.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/spinner.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/switch.tsx\",\"dependency\",\"@base-ui/react/switch\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/switch.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/table.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/table.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/tabs.tsx\",\"dependency\",\"@base-ui/react/tabs\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/tabs.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/tabs.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/textarea.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/textarea.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/toast.tsx\",\"dependency\",\"@/components/ui/button\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/toast.tsx\",\"dependency\",\"@base-ui/react/toast\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/toast.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/toast.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/toast.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/toggle-group.tsx\",\"dependency\",\"@/components/ui/toggle\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/toggle-group.tsx\",\"dependency\",\"@base-ui/react/toggle\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/toggle-group.tsx\",\"dependency\",\"@base-ui/react/toggle-group\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/toggle-group.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/toggle-group.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/toggle-group.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/toggle.tsx\",\"dependency\",\"@base-ui/react/toggle\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/toggle.tsx\",\"dependency\",\"class-variance-authority\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/toggle.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/tooltip.tsx\",\"dependency\",\"@base-ui/react/tooltip\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/tooltip.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/trace.tsx\",\"dependency\",\"@/components/ui/collapsible\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/trace.tsx\",\"dependency\",\"cn\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/trace.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/components/ui/trace.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/lib/utils.ts\",\"dependency\",\"clsx\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/lib/utils.ts\",\"dependency\",\"tailwind-merge\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/web/src/pages/api-workbench.tsx\",\"dependency\",\"@orb/workflow-core\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/web/src/pages/dispatch-runner.tsx\",\"dependency\",\"@orb/workflow-core\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/web/src/pages/live-parser.ts\",\"dependency\",\"@orb/workflow-core\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/web/vite.config.ts\",\"dependency\",\"@tailwindcss/vite\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/web/vite.federation.config.mts\",\"dependency\",\"@module-federation/vite\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"apps/web/vite.federation.config.mts\",\"dependency\",\"@tailwindcss/vite\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"browser/automation/controller.mjs\",\"dependency\",\"playwright\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"browser/client/src/main.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"browser/client/src/main.tsx\",\"dependency\",\"react-dom/client\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"browser/client/src/remote-desktop.tsx\",\"dependency\",\"@novnc/novnc\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"browser/client/src/remote-desktop.tsx\",\"dependency\",\"lucide-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"browser/client/src/remote-desktop.tsx\",\"dependency\",\"react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"browser/client/vite.config.ts\",\"dependency\",\"@tailwindcss/vite\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"browser/client/vite.config.ts\",\"dependency\",\"@vitejs/plugin-react\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"browser/client/vite.config.ts\",\"dependency\",\"vite\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"core/file-intelligence/tools.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"core/github/comments.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"core/github/configuration.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"core/github/issues.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"core/github/pull-requests.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"packages/file-intelligence/compiler-cache.test.mjs\",\"dependency\",\"typescript\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"packages/file-intelligence/index.ts\",\"dependency\",\"typescript\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"packages/file-intelligence/typescript.test.mjs\",\"dependency\",\"typescript\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"packages/host-agent/src/exec-policy.test.mjs\",\"dependency\",\"vitest\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"packages/runner-core/src/service.mjs\",\"dependency\",\"typescript\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"scripts/workflow-parser-probe.mjs\",\"dependency\",\"@actions/workflow-parser\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"scripts/workflow-parser-probe.mjs\",\"dependency\",\"web-tree-sitter\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"vps/mcp-handler.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/mcp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-unresolved\",\"vps/mcp-handler.ts\",\"dependency\",\"@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/github-auth.ts\",\"dependency\",\"core/auth/github-auth.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/pulse.ts\",\"dependency\",\"core/telemetry/pulse.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/pulse.ts\",\"dependency\",\"mcp/pulse-sink.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"mcp/pulse-sink.ts\",\"dependency\",\"core/telemetry/pulse.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/github-client.ts\",\"dependency\",\"core/github/github-client.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/shared.ts\",\"dependency\",\"core/contracts.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/shared.ts\",\"dependency\",\"core/schemas.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"core/contracts.ts\",\"dependency\",\"packages/runner-core/src/repository-policy.mjs\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/repository-read.ts\",\"dependency\",\"core/contracts.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/workflow-builder.ts\",\"dependency\",\"core/contracts.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/file-intelligence.ts\",\"dependency\",\"core/file-intelligence/service.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/file-intelligence.ts\",\"dependency\",\"core/file-intelligence/tools.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/file-intelligence.ts\",\"dependency\",\"core/transport/service-http.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/server.ts\",\"dependency\",\"core/tool-registry.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/failure-evidence.ts\",\"dependency\",\"core/github/failure-evidence.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/redaction.ts\",\"dependency\",\"core/redaction.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/comments.ts\",\"dependency\",\"core/github/comments.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/mutation-dependencies.ts\",\"dependency\",\"core/github/mutations.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/configuration.ts\",\"dependency\",\"core/github/configuration.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/commit-edits.ts\",\"dependency\",\"core/github/commit-edits.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/commit-journal.ts\",\"dependency\",\"core/github/operation-digest.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/commit-revert.ts\",\"dependency\",\"core/github/commit-revert.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/host-agent.ts\",\"dependency\",\"core/transport/service-http.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/host-agent.ts\",\"dependency\",\"packages/host-agent/src/exec-policy.mjs\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/issues.ts\",\"dependency\",\"core/github/issues.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/pull-requests.ts\",\"dependency\",\"core/github/pull-requests.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/code-search.ts\",\"dependency\",\"core/github/code-search.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/merge-policy.ts\",\"dependency\",\"core/merge-policy.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/runner.ts\",\"dependency\",\"core/transport/service-http.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/src/mcp/mutations.ts\",\"dependency\",\"core/github/mutations.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"apps/api/tests/github-dispatch.test.mjs\",\"dependency\",\"core/auth/github-auth.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"mcp/runtime.ts\",\"dependency\",\"core/auth/github-auth.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"mcp/runtime.ts\",\"dependency\",\"core/contracts.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"mcp/runtime.ts\",\"dependency\",\"core/file-intelligence/service.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"mcp/runtime.ts\",\"dependency\",\"core/telemetry/pulse.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"vps/commit-journal.ts\",\"dependency\",\"core/github/commit-journal-contract.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"vps/file-tools.ts\",\"dependency\",\"core/file-intelligence/tools.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"vps/local-index.d.mts\",\"dependency\",\"core/file-intelligence/service.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"vps/local-index.mjs\",\"dependency\",\"packages/runner-core/src/file-index.mjs\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"vps/local-index.mjs\",\"dependency\",\"packages/runner-core/src/git-checkout.mjs\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"vps/runtime.ts\",\"dependency\",\"core/auth/credentials-provider.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"vps/runtime.ts\",\"dependency\",\"core/auth/github-auth.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"vps/runtime.ts\",\"dependency\",\"core/contracts.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"vps/runtime.ts\",\"dependency\",\"core/file-intelligence/service.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"dependency/no-relative-cross-workspace\",\"vps/runtime.ts\",\"dependency\",\"core/telemetry/pulse.ts\"]",
+      "magnitude": 1
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"apps/web/src/pages/source-editor.tsx\",\"duplication\",\"apps/web/src/pages/structured-editor.tsx\"]",
+      "magnitude": 18
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"packages/workflow-core/src/index.ts\",\"duplication\",\"packages/workflow-core/src/index.ts\"]",
+      "magnitude": 18
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"packages/runner-core/tests/rod-format-diff.test.mjs\",\"duplication\",\"packages/runner-core/tests/rod-format-diff.test.mjs\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"packages/runner-core/tests/rod-format-diff.test.mjs\",\"duplication\",\"packages/runner-core/tests/rod-format-diff.test.mjs\"]",
+      "magnitude": 19
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"packages/runner-core/tests/rod-format-diff.test.mjs\",\"duplication\",\"packages/runner-core/tests/rod-format-diff.test.mjs\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"packages/runner-core/tests/auto-prepare.test.mjs\",\"duplication\",\"packages/runner-core/tests/auto-prepare.test.mjs\"]",
+      "magnitude": 12
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"packages/runner-core/src/logs.mjs\",\"duplication\",\"packages/runner-core/src/logs.mjs\"]",
+      "magnitude": 17
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"packages/runner-core/src/http.mjs\",\"duplication\",\"packages/runner-core/src/http.mjs\"]",
+      "magnitude": 12
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"packages/host-agent/tests/http-provision.test.mjs\",\"duplication\",\"packages/host-agent/tests/http-provision.test.mjs\"]",
+      "magnitude": 13
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"packages/host-agent/src/terminal-secret-cli.mjs\",\"duplication\",\"packages/host-agent/src/terminal-worker-cli.mjs\"]",
+      "magnitude": 11
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"packages/host-agent/src/terminal-edge-cli.mjs\",\"duplication\",\"packages/host-agent/src/terminal-worker-cli.mjs\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"packages/host-agent/src/http.mjs\",\"duplication\",\"packages/runner-core/src/http.mjs\"]",
+      "magnitude": 13
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"packages/host-agent/src/http.mjs\",\"duplication\",\"packages/host-agent/src/http.mjs\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"packages/host-agent/src/http.mjs\",\"duplication\",\"packages/runner-core/src/http.mjs\"]",
+      "magnitude": 12
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"apps/components/ui/dialog.tsx\",\"duplication\",\"apps/components/ui/sheet.tsx\"]",
+      "magnitude": 31
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"apps/components/ui/button.tsx\",\"duplication\",\"apps/web/src/components/ui/button.tsx\"]",
+      "magnitude": 43
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"apps/api/src/github-auth.ts\",\"duplication\",\"apps/api/src/github-auth.ts\"]",
+      "magnitude": 9
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"core/github/comments.ts\",\"duplication\",\"core/github/pull-requests.ts\"]",
+      "magnitude": 14
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"core/github/comments.ts\",\"duplication\",\"core/github/comments.ts\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"core/auth/github-auth.ts\",\"duplication\",\"core/auth/github-auth.ts\"]",
+      "magnitude": 10
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\".github/workflows/sync-host-infisical.yml\",\"duplication\",\".github/workflows/sync-host-infisical.yml\"]",
+      "magnitude": 12
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\".github/workflows/deploy.yml\",\"duplication\",\".github/workflows/deploy.yml\"]",
+      "magnitude": 14
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\".github/workflows/deploy.yml\",\"duplication\",\".github/workflows/deploy.yml\"]",
+      "magnitude": 14
+    },
+    {
+      "fingerprint": "[\"architecture/duplicate-code\",\"scripts/api-deploy.mjs\",\"duplication\",\"scripts/api-deploy.mjs\"]",
+      "magnitude": 10
+    }
+  ]
+}

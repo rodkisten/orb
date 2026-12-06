@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { RunnerLogRow, runnerLabel } from "./runner-log-row";
 import { Button } from "../components/ui/button";
 
 type Job = {
@@ -11,7 +12,7 @@ type Job = {
   started_at: number | null;
   finished_at: number | null;
 };
-type Event = {
+export type Event = {
   seq: number;
   stream: string;
   data: string;
@@ -89,13 +90,7 @@ export function RunnerJobs({ id }: { id: string }) {
     if (follow && terminal.current)
       terminal.current.scrollTop = terminal.current.scrollHeight;
   }, [events, follow]);
-  const label = (e: Event) => {
-    if (e.type === "command.started")
-      return `━━━ ${e.argv?.join(" ")} · ${e.cwd} ━━━`;
-    if (e.type === "command.finished")
-      return `━━━ ${e.status} · exit ${e.exitCode ?? "—"} · ${e.durationMs}ms ━━━`;
-    return e.data;
-  };
+  const label = runnerLabel;
   const visible = events.filter((e) =>
     label(e).toLowerCase().includes(filter.toLowerCase()),
   );
@@ -143,12 +138,12 @@ export function RunnerJobs({ id }: { id: string }) {
       {error && <p role="alert">Reconnecting: {error}</p>}
       {(!id || valid) && (
         <>
-          <div className="toolbar">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               placeholder="Search logs"
-              className="text-base"
+              className="min-w-0 flex-1 text-base"
             />
             <Button onClick={() => setFollow((v) => !v)} aria-pressed={follow}>
               Follow
@@ -165,43 +160,15 @@ export function RunnerJobs({ id }: { id: string }) {
           </div>
           <div
             ref={terminal}
-            className="h-[55vh] overflow-auto rounded-lg border border-border bg-card p-3 font-mono text-xs whitespace-pre-wrap break-all text-card-foreground"
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              if (el.scrollHeight - el.scrollTop - el.clientHeight > 48)
+                setFollow(false);
+            }}
+            className="h-[55vh] overflow-auto rounded-lg border border-border bg-card p-3 font-mono text-xs whitespace-pre-wrap text-card-foreground"
           >
             {visible.map((e) => (
-              <div
-                key={e.seq}
-                className={
-                  e.type === "command.started" || e.type === "command.finished"
-                    ? "my-2 border-y border-border bg-muted px-2 py-2 font-semibold"
-                    : "border-b border-border/40 py-1"
-                }
-              >
-                {e.jobId && (
-                  <a
-                    href={"/jobs/" + e.jobId}
-                    className="mr-2 text-xs text-muted-foreground hover:underline"
-                  >
-                    {e.repository} · {e.task} · {e.jobId.slice(0, 8)}
-                  </a>
-                )}
-                <span className="text-muted-foreground">
-                  {new Date(e.createdAt).toLocaleTimeString()}{" "}
-                </span>
-                <span
-                  className={
-                    e.stream === "stderr"
-                      ? "text-amber-600 dark:text-amber-400"
-                      : undefined
-                  }
-                >
-                  {e.commandId && (
-                    <span className="mr-2 text-muted-foreground">
-                      [{e.commandId.slice(0, 8)}]
-                    </span>
-                  )}
-                  {label(e)}
-                </span>
-              </div>
+              <RunnerLogRow key={e.seq} event={e} showJob={!id} />
             ))}
             {!events.length && "Waiting for logs…"}
           </div>

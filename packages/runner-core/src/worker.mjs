@@ -1,3 +1,4 @@
+import { reportRunnerError } from "./report-error.mjs";
 import { classifyRunnerError } from "./diagnostics.mjs";
 import { executePreparedImage } from "./executor.mjs";
 import { resolvePreparedImage } from "./prepared-image.mjs";
@@ -74,8 +75,11 @@ export function createWorker({
             result = { status: "failed", reason: diagnostic.code };
           }
         }
-        if (!queue.finish(job.id, result))
+        if (!queue.finish(job.id, result)) {
+          reportRunnerError(job, "completion_conflict");
           throw new Error("Job completion conflict");
+        }
+        if (result.status === "failed") reportRunnerError(job, result.reason ?? "task_failed");
         return true;
       } finally {
         active = null;
