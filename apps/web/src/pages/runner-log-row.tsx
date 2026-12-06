@@ -5,7 +5,7 @@ function stage(event: Event): Record<string, unknown> | null {
   if (!match) return null;
   try {
     const value = JSON.parse(match[1]);
-    return value && typeof value.stage === "string" ? value : null;
+    return value && (typeof value.stage === "string" || typeof value.code === "string") ? value : null;
   } catch {
     return null;
   }
@@ -21,9 +21,9 @@ export function RunnerLogRow({ event, showJob }: { event: Event; showJob: boolea
   const meta = stage(event);
   const started = event.type === "command.started";
   const finished = event.type === "command.finished";
-  const failed = finished && (event.status === "failed" || (event.exitCode != null && event.exitCode !== 0));
+  const failed = typeof meta?.code === "string" || finished && (event.status === "failed" || (event.exitCode != null && event.exitCode !== 0));
   const success = finished && !failed && event.status === "succeeded";
-  const title = meta ? String(meta.stage).replaceAll("_", " ") : runnerLabel(event);
+  const title = meta ? String(meta.stage ?? meta.code).replaceAll("_", " ") : runnerLabel(event);
   return (
     <div className={`min-w-0 border-b border-border/40 px-2 py-2 ${started || finished ? "my-1 rounded-md bg-muted" : ""}`}>
       <div className="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
@@ -37,6 +37,8 @@ export function RunnerLogRow({ event, showJob }: { event: Event; showJob: boolea
       <div className={`overflow-x-auto whitespace-pre ${failed ? "text-red-500" : success ? "text-emerald-500" : meta ? "text-muted-foreground" : "text-foreground"} ${started || finished ? "font-semibold" : ""}`}>
         {started ? "$ " : success ? "✓ " : failed ? "✕ " : ""}{title}
       </div>
+      {typeof meta?.message === "string" && <div className="whitespace-pre-wrap break-words text-muted-foreground">{meta.message}</div>}
+      {typeof meta?.exitCode === "number" && <div className="text-muted-foreground">Exit code: {meta.exitCode}</div>}
       {started && event.cwd && <div className="text-muted-foreground">{event.cwd}</div>}
       {meta && <details className="mt-1 text-muted-foreground"><summary className="cursor-pointer text-[10px]">Metadata</summary><pre className="overflow-x-auto whitespace-pre">{JSON.stringify(meta, null, 2)}</pre></details>}
     </div>
