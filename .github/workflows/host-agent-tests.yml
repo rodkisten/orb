@@ -16,6 +16,7 @@ on:
       ]
   workflow_dispatch:
 permissions:
+  packages: read
   contents: read
 concurrency:
   group: host-agent-tests-${{ github.ref }}

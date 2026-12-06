@@ -2,6 +2,7 @@ name: 🧬 Orb · Quality audit
 on:
   workflow_dispatch:
 permissions:
+  packages: read
   contents: read
 jobs:
   audit:

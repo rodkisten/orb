@@ -28,6 +28,7 @@ on:
         type: boolean
         default: true
 permissions:
+  packages: read
   contents: write
   pull-requests: write
   issues: write
