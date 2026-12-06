@@ -19,6 +19,7 @@ import { registerSecretSync } from "./secret-sync";
 import { registerJardim } from "./jardim";
 import { registerJobEngine } from "./job-engine";
 import { registerWorktrees } from "./worktrees";
+import { registerDelivery } from "./delivery";
 
 export async function serveDispatchMcp(
   request: Request,
@@ -68,6 +69,7 @@ async function serveMcp(request: Request, env: McpEnv): Promise<Response> {
   registerJardim(server, env);
   registerJobEngine(server, env);
   registerWorktrees(server, env);
+  registerDelivery(server, env);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
