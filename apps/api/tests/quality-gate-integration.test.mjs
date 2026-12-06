@@ -63,6 +63,6 @@ test("format changes reprepare a distinct SHA before quality checks and publicat
 test("a successful Quality Gate result cannot be reused after advancing HEAD", () => {
   assert.match(
     source,
-    /if \(gatedCandidate\)[\s\S]*?ORB_QUALITY_GATE_REPREPARE_REQUIRED/,
+    /if \(snapshot \|\| gatedCandidate\)[\s\S]*?ORB_QUALITY_GATE_REPREPARE_REQUIRED/,
   );
 });

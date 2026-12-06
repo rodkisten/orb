@@ -1,5 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
+import { createCommitBatchHandler } from "./git";
+import {
+  worktreeCommitSchema,
+  prepareWorktreePublication,
+} from "./worktree-publication";
+
 import {
   requestService,
   type ServiceCredentials,
@@ -105,6 +111,84 @@ export function registerWorktrees(server: McpServer, env: McpEnv) {
     accessId: config.ORB_HOST_AGENT_ACCESS_ID,
     accessSecret: config.ORB_HOST_AGENT_ACCESS_SECRET,
   };
+
+  server.registerTool(
+    "worktree_commit",
+    {
+      description:
+        "Publish an immutable worktree snapshot through the existing commit journal and Quality Gate. Retry with exactly the same fingerprint, message and operationId until publication is confirmed. Never rebases automatically.",
+      inputSchema: worktreeCommitSchema.shape,
+      annotations: writeAnnotations,
+    },
+    async (input: unknown) => {
+      const parsed = worktreeCommitSchema.safeParse(input);
+
+      if (!parsed.success)
+        return reply({ error: "INVALID_WORKTREE_INPUT" }, true);
+
+      const body = parsed.data;
+
+      if (!repositoryAllowed(env, body.repository))
+        return reply({ error: "REPOSITORY_NOT_ALLOWED" }, true);
+
+      if (!credentials.url || !credentials.token)
+        return reply({ error: "WORKTREES_UNCONFIGURED" }, true);
+
+      let prepared: Awaited<ReturnType<typeof prepareWorktreePublication>>;
+
+      try {
+        const response = await requestService(
+          credentials,
+          "/worktrees/changeset",
+          {
+            repository: body.repository,
+            id: body.id,
+            fingerprint: body.fingerprint,
+          },
+          30000,
+        );
+
+        if (!response) return reply({ error: "WORKTREES_UNCONFIGURED" }, true);
+
+        const value = await boundedJson(response);
+
+        if (!response.ok) {
+          const error =
+            typeof value.error === "string" &&
+            /^[A-Z0-9_]{1,100}$/.test(value.error)
+              ? value.error
+              : `WORKTREE_HTTP_${response.status}`;
+
+          return reply(
+            {
+              error,
+              status: response.status,
+              publicationAttempted: false,
+            },
+            true,
+          );
+        }
+
+        prepared = await prepareWorktreePublication(body, value);
+      } catch (error) {
+        const code =
+          error instanceof Error &&
+          /^WORKTREE_PUBLICATION_[A-Z0-9_]+$/.test(error.message)
+            ? error.message
+            : "WORKTREE_PUBLICATION_PREPARATION_FAILED";
+
+        return reply(
+          {
+            error: code,
+            publicationAttempted: false,
+          },
+          true,
+        );
+      }
+
+      return createCommitBatchHandler(env, prepared.snapshot)(prepared.commit);
+    },
+  );
 
   for (const operation of Object.keys(worktreeSchemas) as WorktreeOperation[]) {
     const schema = worktreeSchemas[operation];

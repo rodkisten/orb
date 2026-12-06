@@ -254,6 +254,12 @@ export function createWorktreeHandler({ engine, projects }) {
           result = await engine[operation](id);
         } else {
           result = await engine[operation](id, args);
+          if (operation === "changeset") {
+            result = {
+              ...result,
+              branch: session.branch,
+            };
+          }
         }
       }
 

@@ -30,7 +30,10 @@ import {
   reply,
   type McpEnv,
 } from "./shared";
-export function createCommitBatchHandler(env: McpEnv) {
+export function createCommitBatchHandler(
+  env: McpEnv,
+  snapshot?: { treeSha: string; fingerprint: string },
+) {
   return async ({
     repository: repo,
     branch,
@@ -272,6 +275,14 @@ export function createCommitBatchHandler(env: McpEnv) {
         return reply({ error: "Commit journal unavailable" }, true);
       const journal =
         operationId && !dryRun && db ? new CommitJournal(db) : undefined;
+      if (snapshot && !journal)
+        return reply(
+          {
+            error: "WORKTREE_JOURNAL_REQUIRED",
+          },
+          true,
+        );
+
       const key = repo.toLowerCase() + ":" + branch + ":" + operationId;
       const digest = journal
         ? await operationDigest([
@@ -281,6 +292,7 @@ export function createCommitBatchHandler(env: McpEnv) {
             message,
             files,
             Boolean(allowSafeRebase),
+            ...(snapshot ? [snapshot.treeSha, snapshot.fingerprint] : []),
           ])
         : "";
       if (journal) {
@@ -324,7 +336,8 @@ export function createCommitBatchHandler(env: McpEnv) {
               );
               if (
                 prepared.parents.length !== 1 ||
-                prepared.parents[0]?.sha !== head.object.sha
+                prepared.parents[0]?.sha !== head.object.sha ||
+                (snapshot && prepared.parents[0]?.sha !== expectedHeadSha)
               )
                 return reply(
                   { error: "Prepared commit parent mismatch", operationId },
@@ -455,6 +468,16 @@ export function createCommitBatchHandler(env: McpEnv) {
       }
       const effectiveHeadSha = head.object.sha;
       const rebased = effectiveHeadSha !== expectedHeadSha;
+
+      if (snapshot && rebased)
+        return reply(
+          {
+            error: "WORKTREE_REMOTE_HEAD_CHANGED",
+            expectedHeadSha,
+            actualHeadSha: effectiveHeadSha,
+          },
+          true,
+        );
       if (
         rebased &&
         !allowSafeRebase &&
@@ -685,6 +708,17 @@ export function createCommitBatchHandler(env: McpEnv) {
           base_tree: currentParent.tree.sha,
           tree: changes,
         });
+
+        if (snapshot && tree.sha !== snapshot.treeSha)
+          return reply(
+            {
+              error: "WORKTREE_CANDIDATE_TREE_MISMATCH",
+              expectedTreeSha: snapshot.treeSha,
+              actualTreeSha: tree.sha,
+            },
+            true,
+          );
+
         commit = await api<{ sha: string }>("/git/commits", "POST", {
           message:
             message.trimEnd() +
@@ -811,7 +845,7 @@ export function createCommitBatchHandler(env: McpEnv) {
           );
         // A different parent produces a different candidate. Never reuse
         // a successful Quality Gate proof for a new tree after rebase.
-        if (gatedCandidate)
+        if (snapshot || gatedCandidate)
           return reply(
             {
               code: "ORB_QUALITY_GATE_REPREPARE_REQUIRED",
