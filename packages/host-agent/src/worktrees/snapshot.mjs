@@ -1,3 +1,4 @@
+import { lstat, readlink, realpath } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -82,22 +83,83 @@ export async function createSnapshot(directory, baseSha) {
       });
     }
 
+    async function rawEntry(path) {
+      let current = directory;
+      const parts = path.split("/");
+
+      if ((await realpath(directory)) !== directory)
+        throw new Error("UNSAFE_WORKTREE_ROOT");
+
+      for (let index = 0; index < parts.length; index++) {
+        current = join(current, parts[index]);
+
+        let metadata;
+
+        try {
+          metadata = await lstat(current);
+        } catch (error) {
+          if (error.code === "ENOENT") return null;
+          throw error;
+        }
+
+        if (index < parts.length - 1) {
+          if (!metadata.isDirectory() || metadata.isSymbolicLink())
+            throw new Error("SNAPSHOT_UNSAFE_PARENT");
+
+          continue;
+        }
+
+        if (metadata.isSymbolicLink()) {
+          const blob = join(temporary, "symlink");
+
+          await writeFile(
+            blob,
+            await readlink(current, {
+              encoding: "buffer",
+            }),
+          );
+
+          return {
+            mode: "120000",
+            sha: (
+              await run(["hash-object", "--no-filters", "--", blob])
+            ).trim(),
+          };
+        }
+
+        if (!metadata.isFile()) throw new Error("SNAPSHOT_UNSUPPORTED_ENTRY");
+
+        return {
+          mode: metadata.mode & 0o100 ? "100755" : "100644",
+          sha: (
+            await run(["hash-object", "--no-filters", "--", current])
+          ).trim(),
+        };
+      }
+
+      return null;
+    }
+
     let changedFiles = 0;
     let changedBytes = 0;
 
     for (const path of entries) {
       const before = original.get(path);
 
-      // Existing unsupported paths remain in the base tree.
-      // They are never read or staged by this snapshot.
-      if (before && !["100644", "100755"].includes(before.mode)) continue;
+      const actual = await rawEntry(path);
 
-      try {
-        assertSnapshotPath(path);
-      } catch (error) {
-        if (before) continue;
-        throw error;
-      }
+      if (
+        before &&
+        actual &&
+        before.sha === actual.sha &&
+        before.mode === actual.mode
+      )
+        continue;
+
+      if (before && !["100644", "100755"].includes(before.mode))
+        throw new Error("SNAPSHOT_UNSUPPORTED_CHANGE");
+
+      assertSnapshotPath(path);
 
       const file = await readSnapshotFile(directory, path);
 
@@ -138,6 +200,9 @@ export async function createSnapshot(directory, baseSha) {
       const storedSha = (
         await run(["hash-object", "-w", "--no-filters", "--", blob])
       ).trim();
+
+      if (!actual || actual.sha !== sha || actual.mode !== file.mode)
+        throw new Error("SNAPSHOT_CONCURRENT_CHANGE");
 
       if (storedSha !== sha) throw new Error("SNAPSHOT_BLOB_MISMATCH");
 
