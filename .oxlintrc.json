@@ -1,0 +1,5 @@
+{
+  "extends": [
+    "./node_modules/@rodkisten/code-standards/oxlint/base.json"
+  ]
+}
