@@ -58,7 +58,10 @@ export async function boundedJson(response: Response) {
   }
 }
 
-export function createWorktreeCommitHandler(env: McpEnv) {
+export function createWorktreeCommitHandler(
+  env: McpEnv,
+  expectedBranch?: string,
+) {
   const config = env as Config;
   const credentials: ServiceCredentials = {
     url: config.ORB_HOST_AGENT_URL,
@@ -127,6 +130,19 @@ export function createWorktreeCommitHandler(env: McpEnv) {
       return reply(
         {
           error: code,
+          publicationAttempted: false,
+        },
+        true,
+      );
+    }
+
+    if (
+      expectedBranch !== undefined &&
+      prepared.commit.branch !== expectedBranch
+    ) {
+      return reply(
+        {
+          error: "DELIVERY_BRANCH_MISMATCH",
           publicationAttempted: false,
         },
         true,

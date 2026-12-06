@@ -17,7 +17,7 @@ import { z } from "zod";
 import { DeliveryJournal } from "./delivery-journal";
 import { DeliveryCoordinator } from "./delivery-coordinator";
 import { isDeliveryTerminal } from "./delivery-state";
-import { createWorktreeCommitHandler } from "./worktree-commit";
+import { boundedJson, createWorktreeCommitHandler } from "./worktree-commit";
 import { worktreeCommitSchema } from "./worktree-publication";
 import {
   annotations,
@@ -52,10 +52,6 @@ export function registerDelivery(server: McpServer, env: McpEnv) {
 
   const journal = db ? new DeliveryJournal(db) : null;
 
-  const coordinator = journal
-    ? new DeliveryCoordinator(journal, createWorktreeCommitHandler(env))
-    : null;
-
   const plans = db ? new DeliveryPlanStore(db) : null;
   const ci = db ? new DeliveryCiJournal(db) : null;
 
@@ -72,7 +68,7 @@ export function registerDelivery(server: McpServer, env: McpEnv) {
     if (!repositoryAllowed(env, body.repository))
       return reply({ error: "REPOSITORY_NOT_ALLOWED" }, true);
 
-    if (!journal || !coordinator || !plans || !ci)
+    if (!journal || !plans || !ci)
       return reply({ error: "DELIVERY_UNCONFIGURED" }, true);
 
     try {
@@ -81,6 +77,11 @@ export function registerDelivery(server: McpServer, env: McpEnv) {
         : await plans.save(deliveryPlanSchema.parse(input));
 
       if (!plan) return reply({ error: "DELIVERY_PLAN_NOT_FOUND" }, true);
+
+      const coordinator = new DeliveryCoordinator(
+        journal,
+        createWorktreeCommitHandler(env, plan.ci.branch),
+      );
 
       const result = await coordinator.advance(publicationInput(plan));
 
@@ -110,7 +111,7 @@ export function registerDelivery(server: McpServer, env: McpEnv) {
 
             if (!response.ok) throw new Error("DELIVERY_CI_UNAVAILABLE");
 
-            return response.json();
+            return boundedJson(response);
           },
         );
 
