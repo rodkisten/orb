@@ -79,6 +79,22 @@ jobs:
         run: |
           echo "Deploying SHA $DEPLOY_SHA (targets: $TARGET)"
 
+      - name: 🧬 Generate deployment provenance
+        if: github.event_name == 'workflow_run'
+        env:
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          node scripts/deployment-provenance.mjs "$(git rev-parse HEAD)"
+
+      - name: 📦 Publish deployment provenance
+        if: github.event_name == 'workflow_run'
+        uses: actions/upload-artifact@v4
+        with:
+          name: orb-deploy-provenance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: deployment-provenance.json
+          if-no-files-found: error
+          retention-days: 30
+
   verify-manual:
     needs: gate
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target != 'host'
