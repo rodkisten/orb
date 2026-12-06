@@ -12,6 +12,9 @@ export function classifyRunnerError(error) {
   const message = error instanceof Error ? error.message : "";
   return {
     code: known.get(message) ?? "execution_unconfirmed",
+    ...(message === "BuildKit preparation failed"
+      ? (error.buildDiagnostic ?? {})
+      : {}),
     type: error instanceof Error ? error.name : "UnknownError",
   };
 }
