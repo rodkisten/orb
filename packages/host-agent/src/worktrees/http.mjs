@@ -20,6 +20,7 @@ const operations = Object.freeze({
   delete: ["path", "expectedHash"],
   diff: [],
   snapshot: [],
+  changeset: ["fingerprint"],
   discard: [],
 });
 
@@ -27,6 +28,19 @@ const noInput = new Set(["status", "diff", "snapshot", "discard"]);
 
 const publicErrors = new Set([
   "INVALID_WORKTREE_ID",
+  "INVALID_SNAPSHOT_FINGERPRINT",
+  "SNAPSHOT_FINGERPRINT_MISMATCH",
+  "INVALID_SNAPSHOT_OBJECT",
+  "CHANGESET_INVALID_DIFF",
+  "CHANGESET_FILE_LIMIT",
+  "CHANGESET_DUPLICATE_PATH",
+  "CHANGESET_UNSUPPORTED_CHANGE",
+  "CHANGESET_UNSUPPORTED_MODE",
+  "CHANGESET_INVALID_BLOB",
+  "CHANGESET_BLOB_LIMIT",
+  "CHANGESET_INVALID_CONTENT",
+  "CHANGESET_BLOB_MISMATCH",
+  "CHANGESET_PAYLOAD_LIMIT",
   "INVALID_OPERATION_ID",
   "WORKTREE_NOT_FOUND",
   "WORKTREE_NOT_READY",
@@ -171,6 +185,15 @@ export function createWorktreeHandler({ engine, projects }) {
       if (!matchingProjects.length)
         return reply(403, {
           error: "PROJECT_NOT_ALLOWED",
+        });
+
+      if (
+        operation === "changeset" &&
+        (typeof args.fingerprint !== "string" ||
+          !/^[a-f0-9]{64}$/.test(args.fingerprint))
+      )
+        return reply(400, {
+          error: "INVALID_SNAPSHOT_FINGERPRINT",
         });
 
       let result;
