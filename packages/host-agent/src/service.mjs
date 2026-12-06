@@ -256,6 +256,7 @@ export async function startHostService(env = process.env) {
   };
 
   const server = createHostServer({
+    worktrees,
     normalizeDiagnostics: (text) =>
       normalizeWithRodlog(text, { path: toolchainPath }),
     readUpdateStatus,

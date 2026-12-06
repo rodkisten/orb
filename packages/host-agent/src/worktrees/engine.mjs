@@ -108,7 +108,7 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
 
       if (operation === "mkdir") {
         await assertFreeSpace(directory);
-        await guard.assertAllowed(input.path + "/");
+        await guard.assertAllowed(input.path);
       }
 
       const explorer = createExplorer(directory, {
@@ -346,6 +346,11 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
 
         return recovered;
       });
+    },
+
+    lookup(id) {
+      if (!uuidPattern.test(id)) return null;
+      return store.get(id);
     },
 
     list() {
