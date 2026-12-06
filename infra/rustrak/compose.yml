@@ -9,6 +9,15 @@ services:
       SESSION_SECRET_KEY: ${SESSION_SECRET_KEY:?Required}
       CREATE_SUPERUSER: ${CREATE_SUPERUSER:-}
       RUSTRAK_TELEMETRY: "off"
+    networks:
+      default:
+      rod-edge:
+        aliases:
+          - rustrak
     restart: unless-stopped
 volumes:
   rustrak_data:
+
+networks:
+  rod-edge:
+    external: true
