@@ -1,6 +1,6 @@
 import { build } from "esbuild";
 import { createRequire } from "node:module";
-import { validateDsn, type ErrorCatcherOptions } from "./index";
+import { validateDsn, type ErrorCatcherOptions } from "./index.ts";
 
 export function errorCatcher(options: ErrorCatcherOptions & { nonce?: string }) {
   const { nonce, ...config } = options;
