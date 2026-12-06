@@ -115,6 +115,7 @@ test("persists the plan before publication", async (t) => {
   assert.deepEqual(await plans.get(plan.repository, plan.operationId), {
     ...plan,
     allowDefaultBranch: false,
+    deployment: { mode: "ci-only" },
   });
 });
 
