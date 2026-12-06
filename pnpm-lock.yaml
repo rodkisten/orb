@@ -176,8 +176,8 @@ importers:
   .:
     devDependencies:
       '@rodkisten/code-standards':
-        specifier: 0.5.0
-        version: 0.5.0
+        specifier: 0.6.0
+        version: 0.6.0
       prettier:
         specifier: ^3.6.2
         version: 3.10.1
@@ -2108,8 +2108,8 @@ packages:
       '@types/react':
         optional: true
 
-  '@rodkisten/code-standards@0.5.0':
-    resolution: {integrity: sha512-ENY2HgM6bCZpWpmSxiw2Dq7xmtp2uGloetVs80scLyar7AJjzAfHs8KpoB1YlPkmaXGZcQewTYI5m3FFeU76hg==, tarball: https://npm.pkg.github.com/download/@rodkisten/code-standards/0.5.0/ab5f9753a9e3267059a408278815fa048c9d7ce8}
+  '@rodkisten/code-standards@0.6.0':
+    resolution: {integrity: sha512-D1bHZ2VYzd0XryIHYO6nnJRfz+istmHGzyHC1P9b5E77yYOdEc9U3KObGCJO0VWWi2OM5xLwGO6GEFO7YrVSzg==, tarball: https://npm.pkg.github.com/download/@rodkisten/code-standards/0.6.0/53cdb6d29071551c7704076391720104b30472b6}
     engines: {node: '>=24'}
     hasBin: true
 
@@ -5625,7 +5625,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
-  '@rodkisten/code-standards@0.5.0':
+  '@rodkisten/code-standards@0.6.0':
     dependencies:
       jscpd: 4.0.5
       knip: 6.52.0

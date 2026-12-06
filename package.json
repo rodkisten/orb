@@ -24,7 +24,7 @@
     "node": ">=22"
   },
   "devDependencies": {
-    "@rodkisten/code-standards": "0.5.0",
+    "@rodkisten/code-standards": "0.6.0",
     "prettier": "^3.6.2"
   }
 }
