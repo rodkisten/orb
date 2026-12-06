@@ -1,22 +1,31 @@
-import { createErrorCatcher, type ErrorCatcherOptions } from "./index";
-import { installBrowserErrorCatcher } from "./browser";
+import { build } from "esbuild";
+import { validateDsn, type ErrorCatcherOptions } from "./index";
 
-export function errorCatcher(options: Omit<ErrorCatcherOptions, "transport"> & { nonce?: string }) {
+export function errorCatcher(options: ErrorCatcherOptions & { nonce?: string }) {
   const { nonce, ...config } = options;
-  // Validate configuration at build time without sending events.
-  createErrorCatcher(config);
-  const serialize = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
+  validateDsn(config.dsn);
   return {
     name: "orb-error-catcher",
     transformIndexHtml: {
       order: "pre" as const,
-      handler() {
-        // Keep the inline bootstrap self-contained and independent of the application bundle.
-        const source = `(()=>{const createErrorCatcher=${createErrorCatcher.toString()};const installed=new WeakMap();const installBrowserErrorCatcher=${installBrowserErrorCatcher.toString()};installBrowserErrorCatcher(${serialize(config)});})();`;
+      async handler() {
+        const result = await build({
+          stdin: {
+            contents: `import { installBrowserErrorCatcher } from "./browser.ts"; installBrowserErrorCatcher(${JSON.stringify(config)});`,
+            resolveDir: new URL(".", import.meta.url).pathname,
+            loader: "ts",
+          },
+          bundle: true,
+          write: false,
+          format: "iife",
+          platform: "browser",
+          minify: true,
+          target: "es2022",
+        });
         return [{
           tag: "script",
           attrs: { "data-orb-error-catcher": "true", ...(nonce ? { nonce } : {}) },
-          children: source.replace(/<\/script/gi, "<\\/script"),
+          children: result.outputFiles[0].text.replace(/<\/script/gi, "<\\/script"),
           injectTo: "head-prepend" as const,
         }];
       },
