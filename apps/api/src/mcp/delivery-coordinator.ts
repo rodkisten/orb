@@ -159,57 +159,80 @@ export class DeliveryCoordinator {
       };
     }
 
-    let outcome: ReturnType<typeof classifyPublication>;
+    const lease = await this.journal.acquireLease(row);
 
-    try {
-      outcome = classifyPublication(await this.publish(body), body.operationId);
-    } catch {
-      outcome = { state: "unconfirmed" };
+    if (!lease) {
+      return {
+        delivery: await this.journal.get(row.id, row.repository),
+        outcome: "publication_busy",
+        resumeRequired: true,
+      };
     }
 
     try {
-      if (outcome.state === "published") {
-        const next = await this.journal.transition(
-          row,
-          "published",
-          outcome.sha,
+      let outcome: ReturnType<typeof classifyPublication>;
+
+      try {
+        outcome = classifyPublication(
+          await this.publish(body),
+          body.operationId,
         );
+      } catch {
+        outcome = { state: "unconfirmed" };
+      }
 
-        if (!next) {
-          throw new Error("DELIVERY_JOURNAL_UNAVAILABLE");
+      try {
+        if (outcome.state === "published") {
+          const next = await this.journal.transition(
+            row,
+            "published",
+            outcome.sha,
+            lease.token,
+          );
+
+          if (!next) {
+            throw new Error("DELIVERY_JOURNAL_UNAVAILABLE");
+          }
+
+          row = next;
         }
 
-        row = next;
-      }
+        if (outcome.state === "failed") {
+          const next = await this.journal.transition(
+            row,
+            "failed",
+            undefined,
+            lease.token,
+          );
 
-      if (outcome.state === "failed") {
-        const next = await this.journal.transition(row, "failed");
+          if (!next) {
+            throw new Error("DELIVERY_JOURNAL_UNAVAILABLE");
+          }
 
-        if (!next) {
-          throw new Error("DELIVERY_JOURNAL_UNAVAILABLE");
+          row = next;
+        }
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message === "DELIVERY_CONCURRENT_UPDATE"
+        ) {
+          return {
+            delivery: await this.journal.get(row.id, row.repository),
+            outcome: "concurrent_update",
+            resumeRequired: true,
+          };
         }
 
-        row = next;
-      }
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        error.message === "DELIVERY_CONCURRENT_UPDATE"
-      ) {
-        return {
-          delivery: await this.journal.get(row.id, row.repository),
-          outcome: "concurrent_update",
-          resumeRequired: true,
-        };
+        throw error;
       }
 
-      throw error;
+      return {
+        delivery: row,
+        outcome,
+        resumeRequired: row.state === "publishing",
+      };
+    } finally {
+      await this.journal.releaseLease(row, lease.token);
     }
-
-    return {
-      delivery: row,
-      outcome,
-      resumeRequired: row.state === "publishing",
-    };
   }
 }
