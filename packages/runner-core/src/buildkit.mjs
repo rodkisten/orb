@@ -43,6 +43,7 @@ export function buildArguments({
     image,
     local ? "--load" : "--push",
     "--provenance=false",
+    "--progress=plain",
     "--",
     context,
   ];
@@ -110,6 +111,17 @@ export function createBuildkitAdapter({
       };
     } catch (error) {
       const output = String(error.stderr ?? "");
+      const lines = output.split(/\r?\n/);
+      // Only publish recognized diagnostic categories, never arbitrary build output.
+      const hints = [
+        [/no space left|ENOSPC/i, "Insufficient disk space"],
+        [/unauthorized|authentication required|ERR_PNPM_FETCH_40[13]/i, "Registry authentication failed"],
+        [/ETIMEDOUT|ECONNRESET|ENOTFOUND/i, "Network connection failed"],
+        [/ERR_PNPM_OUTDATED_LOCKFILE/i, "pnpm lockfile is outdated"],
+        [/ERR_PNPM_LOCKFILE_CONFIG_MISMATCH/i, "pnpm lockfile configuration mismatch"],
+        [/failed to solve/i, "BuildKit failed to solve build graph"],
+        [/exit code: [1-9][0-9]*/i, "Build step exited unsuccessfully"],
+      ].filter(([pattern]) => lines.some((line) => pattern.test(line))).map(([, hint]) => hint);
       const category =
         /401|403|unauthorized|authentication|ERR_PNPM_FETCH_40[13]/i.test(
           output,
@@ -128,6 +140,10 @@ export function createBuildkitAdapter({
           stage: "preparing_image",
           category,
           exitCode: Number.isInteger(error.code) ? error.code : null,
+          signal: typeof error.signal === "string" && /^SIG[A-Z0-9]+$/.test(error.signal) ? error.signal : null,
+          stderrBytes: Buffer.byteLength(output),
+          hints,
+          message: hints.join("; ") || "BuildKit preparation failed; inspect trusted builder logs",
         },
       });
     } finally {
