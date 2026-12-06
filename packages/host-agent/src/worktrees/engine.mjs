@@ -1,3 +1,4 @@
+import { exportChangeSet } from "./changeset.mjs";
 import { createPathGuard } from "./path-guard.mjs";
 import { pinSnapshot } from "./pins.mjs";
 import { assertFreeSpace, resourceLimits } from "./resource-guard.mjs";
@@ -120,6 +121,26 @@ export function createWorktreeEngine({ root, projects, store, runGit = git }) {
   }
 
   return {
+    async changeset(id, { fingerprint }) {
+      return locked(id, async () => {
+        const value = session(id);
+
+        if (value.state !== "ready") throw new Error("WORKTREE_NOT_READY");
+
+        projectFor(value);
+
+        const directory = await directoryFor(value);
+
+        return exportChangeSet(
+          directory,
+          id,
+          value.base_sha,
+          fingerprint,
+          runGit,
+        );
+      });
+    },
+
     async snapshot(id) {
       return locked(id, async () => {
         const value = session(id);
