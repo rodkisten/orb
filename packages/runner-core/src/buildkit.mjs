@@ -108,8 +108,28 @@ export function createBuildkitAdapter({
         lockDigest: plan.lockDigest,
         image: local ? digest : repository + "@" + digest,
       };
-    } catch {
-      throw new Error("BuildKit preparation failed");
+    } catch (error) {
+      const output = String(error.stderr ?? "");
+      const category =
+        /401|403|unauthorized|authentication|ERR_PNPM_FETCH_40[13]/i.test(
+          output,
+        )
+          ? "registry_auth"
+          : /ENOSPC|no space left/i.test(output)
+            ? "disk_full"
+            : /ETIMEDOUT|ECONNRESET|ENOTFOUND/i.test(output)
+              ? "network"
+              : error.killed
+                ? "timeout_or_canceled"
+                : "unknown";
+
+      throw Object.assign(new Error("BuildKit preparation failed"), {
+        buildDiagnostic: {
+          stage: "preparing_image",
+          category,
+          exitCode: Number.isInteger(error.code) ? error.code : null,
+        },
+      });
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
