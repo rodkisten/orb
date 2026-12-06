@@ -9,6 +9,15 @@ import { validateGitHubAppCredentials } from "./github-app-preflight.mjs";
 const log = createLogger("ORB API DEPLOY");
 
 const host = "api.orb.migos.club";
+
+const releaseSha = execFileSync("git", ["rev-parse", "HEAD"], {
+  encoding: "utf8",
+}).trim();
+
+if (!/^[a-f0-9]{40}$/.test(releaseSha)) {
+  throw Error("Invalid deployment release SHA");
+}
+
 const projectRepositories = [
   "rodverse/rodverse",
   "rodkisten/orb",
@@ -211,7 +220,12 @@ async function smoke(ctx) {
       [302, 401, 403].includes(anonymous.status)
     ) {
       const result = await authenticated.json().catch(() => null);
-      if (result?.status === "ok" && result.service === "orb-api") {
+      if (
+        result?.status === "ok" &&
+        result.service === "orb-api" &&
+        result.releaseConfirmed === true &&
+        result.releaseSha === releaseSha
+      ) {
         return;
       }
     }
@@ -606,7 +620,14 @@ async function deploy() {
     });
 
     await log.step("Deploy Worker & sync secrets", () => {
-      runWrangler("deploy", "--keep-vars", "--secrets-file", secrets);
+      runWrangler(
+        "deploy",
+        "--keep-vars",
+        "--secrets-file",
+        secrets,
+        "--var",
+        `ORB_RELEASE_SHA:${releaseSha}`,
+      );
     });
 
     await log.step(`Verify health check (${host})`, (ctx) => smoke(ctx));
