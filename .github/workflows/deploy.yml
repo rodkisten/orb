@@ -101,6 +101,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       targets: ${{ needs.gate.outputs.ci_targets }}
+      lint-advisory: true
 
   api:
     needs: [gate, verify-manual]
