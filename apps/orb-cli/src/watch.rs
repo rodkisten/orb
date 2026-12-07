@@ -9,7 +9,7 @@ use std::{
 };
 use crossterm::event::{self, Event, KeyCode, KeyModifiers, MouseEventKind};
 use ratatui::{style::{Color, Style}, text::Line, widgets::{Block, Borders, Paragraph, Wrap}};
-use rodtui::terminal_session::TerminalSession;
+use rodtui::{terminal_session::TerminalSession, style::ColorSupport};
 
 /// Own both children so leaving the viewer also stops its local readers.
 /// Killing the watcher does not cancel the remote job.
@@ -157,6 +157,15 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
             };
             let body = visible.iter().map(|line| {
                 let color = if line.contains("failed") || line.contains("error") { Color::Red } else if line.contains("succeeded") { Color::Green } else { Color::Reset };
+                if let Some((id, message)) = line.strip_prefix('[').and_then(|s| s.split_once("] ")) {
+                    if id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
+                        let (r,g,b) = job_color(id);
+                        return Line::from(vec![
+                            ratatui::text::Span::styled(format!("[{id}] "), Style::default().fg(ColorSupport::detect().adapt(Color::Rgb(r,g,b)))),
+                            ratatui::text::Span::styled(message, Style::default().fg(color)),
+                        ]);
+                    }
+                }
                 Line::styled(line.as_str(), Style::default().fg(color))
             }).collect::<Vec<_>>();
             let body = if body.is_empty() { vec![Line::from("Waiting for job logs...")] } else { body };
@@ -447,9 +456,11 @@ fn render_job_cards(
             "succeeded" => "success",
             _ => "info",
         };
+        let (r,g,b) = job_color(&short);
+        let tint = format!("#{r:02x}{g:02x}{b:02x}");
         let node: ComponentSpec = serde_json::from_value(json!({
             "type":"block", "props":{"title": if selected == Some(id.as_str()) { format!("> {short}") } else { short }},
-            "style":{"border":"rounded"},
+            "style":{"border":"rounded","fg":tint},
             "children":[{"type":"status","props":{"label":state,"state":semantic}}]
         })).unwrap_or_else(|_| ComponentSpec::new("status").with_prop("label", json!(state)).with_prop("state", json!(semantic)));
         render_component(
@@ -482,4 +493,14 @@ fn normalize_event(mut event: serde_json::Value) -> serde_json::Value {
         }
     }
     event
+}
+
+/// Keep job identity independent from semantic success and error colors.
+fn job_color(id: &str) -> (u8, u8, u8) {
+    const PALETTE: [(u8,u8,u8); 8] = [
+        (196,181,253), (103,232,249), (249,168,212), (147,197,253),
+        (253,186,116), (165,180,252), (216,180,254), (94,234,212),
+    ];
+    let hash = id.bytes().fold(0usize, |hash, byte| hash.wrapping_mul(31).wrapping_add(byte as usize));
+    PALETTE[hash % PALETTE.len()]
 }
