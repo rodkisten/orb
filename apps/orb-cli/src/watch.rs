@@ -701,7 +701,9 @@ fn render_log_lines<'a>(
         // Render workspace boundaries separately from the job identity.
         if let Some(package) = message.strip_prefix("▸ ") {
             result.push(rodtui::log_view::centered_label(
-                width, package, ColorSupport::detect().adapt(Color::Rgb(125, 211, 252)),
+                width,
+                package,
+                ColorSupport::detect().adapt(Color::Rgb(125, 211, 252)),
             ));
             continue;
         }
