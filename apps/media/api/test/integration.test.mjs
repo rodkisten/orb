@@ -60,7 +60,7 @@ test('tenant API -> private gateway -> signed Imagor URL -> private R2 bytes', a
   const segments = imagor.pathname.slice(1).split('/');
   const signature = segments.shift();
   const path = segments.join('/');
-  assert.equal(signature, createHmac('sha256', imagorSecret).update(path).digest('base64url'));
+  assert.equal(signature, createHmac('sha256', imagorSecret).update(path).digest('base64url') + '=');
   const encodedSource = path.split('/b64:')[1];
   assert.ok(encodedSource);
   const sourceUrl = Buffer.from(encodedSource, 'base64url').toString('utf8');

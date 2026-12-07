@@ -76,7 +76,7 @@ test('generates SHA256-signed Imagor transform URL with expiring private source'
   assert.ok(path.includes('/b64:'));
   const expected = createHash('sha256');
   const { createHmac } = await import('node:crypto');
-  const digest = createHmac('sha256', transformEnv.MEDIA_IMAGOR_SECRET).update(path).digest('base64url');
+  const digest = createHmac('sha256', transformEnv.MEDIA_IMAGOR_SECRET).update(path).digest('base64url') + '=';
   assert.equal(signature, digest);
   assert.equal(result.expires, expires);
 });
