@@ -910,7 +910,11 @@ fn render_log_lines<'a>(
                 // Keep consecutive summary rows under one tool heading.
                 if previous_tool != fields[0] {
                     result.push(Line::from(""));
-                    result.push(rodtui::log_view::centered_label(width, &fields[0].to_uppercase(), Color::LightCyan));
+                    result.push(rodtui::log_view::centered_label(
+                        width,
+                        &fields[0].to_uppercase(),
+                        Color::LightCyan,
+                    ));
                     previous_tool = fields[0].to_owned();
                 }
                 result.push(Line::from(vec![
