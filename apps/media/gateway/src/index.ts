@@ -8,6 +8,7 @@ interface Env {
 }
 
 const allowedFormats = new Set(['avif', 'webp', 'jpeg', 'png', 'mp4']);
+const sourceTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif", "video/mp4"]);
 const allowedMethods = new Set(['GET', 'HEAD']);
 const enc = new TextEncoder();
 
@@ -50,7 +51,7 @@ function authorizedPrefix(env: Env): string | null {
   const prefix = env.MEDIA_PREFIX;
   // Explicit, directory-scoped R2 prefixes prevent cross-tenant key traversal.
   if (!prefix || !prefix.startsWith('derived/') || !prefix.endsWith('/') ||
-      prefix.includes('\\\\') || prefix.includes('%') ||
+      prefix.includes('\\') || prefix.includes('%') ||
       prefix.split('/').some((segment, i, parts) =>
         i < parts.length - 1 && (!segment || segment === '.' || segment === '..'))) {
     return null;
@@ -94,7 +95,7 @@ export default {
       }
       const { key } = payload as Record<string, unknown>;
       if (typeof key !== 'string' || key.length > 500 || key.includes('%') ||
-          key.includes('\\\\') || key.startsWith('/') ||
+          key.includes('\\') || key.startsWith('/') ||
           key.split('/').some(part => !part || part === '.' || part === '..') ||
           !withinPrefix(key, prefix)) return new Response('Forbidden', { status: 403 });
       if (!env.MEDIA_SIGNING_KEY || env.MEDIA_SIGNING_KEY.length < 32) {
@@ -116,7 +117,7 @@ export default {
       const token = env.MEDIA_SOURCE_TOKEN;
       const prefix = env.MEDIA_SOURCE_PREFIX;
       if (!token || token.length < 32 || !prefix || !prefix.startsWith('originals/') ||
-          !prefix.endsWith('/') || prefix.includes('%') || prefix.includes('\\\\') ||
+          !prefix.endsWith('/') || prefix.includes('%') || prefix.includes('\\') ||
           prefix.split('/').some((part, index, parts) =>
             index < parts.length - 1 && (!part || part === '.' || part === '..'))) {
         return new Response('Not Found', { status: 404 });
@@ -125,7 +126,7 @@ export default {
       try { key = decodeURIComponent(url.pathname.slice('/v1/source/'.length)); }
       catch { return new Response('Not Found', { status: 404 }); }
       if (url.pathname.length > 700 || key.startsWith('/') ||
-          key.includes('%') || key.includes('\\\\') ||
+          key.includes('%') || key.includes('\\') ||
           key.split('/').some(part => !part || part === '.' || part === '..') ||
           !withinPrefix(key, prefix)) {
         return new Response('Not Found', { status: 404 });
@@ -152,8 +153,13 @@ export default {
       }
       const object = await env.MEDIA_BUCKET.get(key);
       if (!object) return new Response('Not Found', { status: 404 });
+      const type = object.httpMetadata?.contentType || "";
+      if (!sourceTypes.has(type)) {
+        await object.body.cancel();
+        return new Response("Unsupported media type", { status: 415 });
+      }
       const headers = new Headers({
-        'Content-Type': object.httpMetadata?.contentType || 'application/octet-stream',
+        'Content-Type': type,
         'Cache-Control': 'private, no-store',
         'X-Content-Type-Options': 'nosniff',
       });
@@ -245,7 +251,7 @@ export default {
     const object = await env.MEDIA_BUCKET.get(parsed.key, range ? { range } : undefined);
     if (!object) return new Response('Not Found', { status: 404 });
     const headers = new Headers({
-      'Content-Type': object.httpMetadata?.contentType || contentType(parsed.key),
+      'Content-Type': contentType(parsed.key),
       'Cache-Control': 'private, max-age=60',
       'X-Content-Type-Options': 'nosniff',
       'Content-Disposition': 'inline',
