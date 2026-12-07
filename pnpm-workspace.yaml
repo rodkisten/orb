@@ -10,7 +10,7 @@ allowBuilds:
   workerd: true
 
 minimumReleaseAgeExclude:
-  - '@rodkisten/code-standards'
+  - "@rodkisten/code-standards"
   - knip@6.52.0
 
 overrides:
