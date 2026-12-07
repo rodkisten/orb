@@ -456,7 +456,7 @@ fn render_job_cards(
             "succeeded" => "success",
             _ => "info",
         };
-        let (r,g,b) = job_color(&short);
+        let (r, g, b) = job_color(&short);
         let tint = format!("#{r:02x}{g:02x}{b:02x}");
         let node: ComponentSpec = serde_json::from_value(json!({
             "type":"block", "props":{"title": if selected == Some(id.as_str()) { format!("> {short}") } else { short }},
@@ -497,10 +497,18 @@ fn normalize_event(mut event: serde_json::Value) -> serde_json::Value {
 
 /// Keep job identity independent from semantic success and error colors.
 fn job_color(id: &str) -> (u8, u8, u8) {
-    const PALETTE: [(u8,u8,u8); 8] = [
-        (196,181,253), (103,232,249), (249,168,212), (147,197,253),
-        (253,186,116), (165,180,252), (216,180,254), (94,234,212),
+    const PALETTE: [(u8, u8, u8); 8] = [
+        (196, 181, 253),
+        (103, 232, 249),
+        (249, 168, 212),
+        (147, 197, 253),
+        (253, 186, 116),
+        (165, 180, 252),
+        (216, 180, 254),
+        (94, 234, 212),
     ];
-    let hash = id.bytes().fold(0usize, |hash, byte| hash.wrapping_mul(31).wrapping_add(byte as usize));
+    let hash = id.bytes().fold(0usize, |hash, byte| {
+        hash.wrapping_mul(31).wrapping_add(byte as usize)
+    });
     PALETTE[hash % PALETTE.len()]
 }
