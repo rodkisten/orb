@@ -1,12 +1,12 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, stat, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { createWriteStream } from 'node:fs';
+import { createReadStream, createWriteStream } from 'node:fs';
 
 const keyPattern = /^[a-zA-Z0-9][a-zA-Z0-9/_ .-]{0,500}$/;
 export function validateKey(key: string): string {
@@ -43,6 +43,13 @@ async function main(): Promise<void> {
   }
   const parsed = new URL(endpoint);
   if (parsed.protocol !== 'https:') throw new Error('R2 endpoint must use HTTPS');
+  const mode = process.env.MEDIA_MODE || "story";
+  if (!["story", "thumbnail"].includes(mode)) throw new Error("Invalid media mode");
+  const seconds = Number(process.env.MEDIA_FRAME_SECONDS ?? "0");
+  if (!Number.isFinite(seconds) || seconds < 0 || seconds > 3600) {
+    throw new Error("Invalid frame timestamp");
+  }
+  const thumbnail = mode === "thumbnail";
   const watermark = (process.env.MEDIA_WATERMARK || '').slice(0, 120);
   const client = new S3Client({
     region: 'auto', endpoint, forcePathStyle: true,
@@ -51,7 +58,7 @@ async function main(): Promise<void> {
   const directory = await mkdtemp(join(tmpdir(), 'orb-media-'));
   try {
     const source = join(directory, 'source');
-    const target = join(directory, 'story.mp4');
+    const target = join(directory, thumbnail ? "thumbnail.jpg" : "story.mp4");
     const response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: inputKey }));
     if (!response.Body) throw new Error('Source object is empty');
     const limit = 200 * 1024 * 1024;
@@ -73,7 +80,14 @@ async function main(): Promise<void> {
       vf += ",drawtext=textfile=" + label + ":fontcolor=white:fontsize=26:" +
         "box=1:boxcolor=black@0.45:boxborderw=10:x=24:y=h-th-40";
     }
-    await runFFmpeg([
+    if (thumbnail) {
+      await runFFmpeg([
+        "-protocol_whitelist", "file,pipe", "-ss", String(seconds),
+        "-i", source, "-map", "0:v:0", "-frames:v", "1", "-an",
+        "-vf", "scale=640:360:force_original_aspect_ratio=decrease:force_divisible_by=2",
+        "-q:v", "3", target,
+      ]);
+    } else await runFFmpeg([
       '-protocol_whitelist', 'file,pipe', '-i', source, '-map', '0:v:0', '-map', '0:a:0?',
       '-vf', vf, '-c:v', 'libx264', '-preset', 'medium', '-crf', '22',
       '-pix_fmt', 'yuv420p', '-r', '30',
@@ -81,10 +95,15 @@ async function main(): Promise<void> {
       '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
       '-movflags', '+faststart', target,
     ]);
+    const output = await stat(target);
+    const outputLimit = thumbnail ? 2 * 1024 * 1024 : limit;
+    if (!output.size || output.size > outputLimit) throw new Error("Invalid output size");
     await client.send(new PutObjectCommand({
-      Bucket: bucket, Key: outputKey, ContentType: 'video/mp4',
-      Body: await readFile(target),
-    }));
+      Bucket: bucket, Key: outputKey,
+      ContentType: thumbnail ? "image/jpeg" : "video/mp4",
+      ContentLength: output.size,
+      Body: createReadStream(target),
+    }), { abortSignal: AbortSignal.timeout(120000) });
     process.stdout.write(JSON.stringify({ status: 'ok', outputKey }) + '\n');
   } finally {
     await rm(directory, { recursive: true, force: true });
