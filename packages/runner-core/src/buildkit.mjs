@@ -27,6 +27,7 @@ export function buildArguments({
   metadata,
   context,
   local = false,
+  npmrcSecretFile,
 }) {
   return [
     "buildx",
@@ -44,6 +45,7 @@ export function buildArguments({
     local ? "--load" : "--push",
     "--provenance=false",
     "--progress=plain",
+    ...(npmrcSecretFile ? ["--secret", "id=orb_npmrc,src=" + npmrcSecretFile] : []),
     "--",
     context,
   ];
@@ -56,11 +58,13 @@ export function createBuildkitAdapter({
   dockerConfig,
   dockerHost,
   local = false,
+  npmrcSecretFile,
 }) {
   if (
     !/^[a-zA-Z0-9_-]+$/.test(builder) ||
     !/^[a-z0-9][a-z0-9./:_-]*$/.test(registryPrefix) ||
-    !dockerConfig?.startsWith("/")
+    !dockerConfig?.startsWith("/") ||
+    (npmrcSecretFile !== undefined && (!npmrcSecretFile.startsWith("/") || /[,\r\n]/.test(npmrcSecretFile)))
   )
     throw new Error("Invalid builder configuration");
   return async ({ plan, context, dockerfile, signal }) => {
@@ -88,6 +92,7 @@ export function createBuildkitAdapter({
           metadata,
           context,
           local,
+          npmrcSecretFile: ["typescript", "npm"].includes(plan.profile) ? npmrcSecretFile : undefined,
         }),
         {
           env: dockerEnvironment({ dockerHost, dockerConfig }),
