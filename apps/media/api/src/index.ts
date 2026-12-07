@@ -158,7 +158,10 @@ const handler = {
       } catch {
         return json({ error: 'Source unavailable' }, 502);
       }
-      if (!response.ok) return json({ error: 'Source unavailable' }, 502);
+      if (!response.ok) {
+        await response.body?.cancel();
+        return json({ error: "Source unavailable", gatewayStatus: response.status }, 502);
+      }
       let result: unknown;
       try { result = await response.json(); }
       catch { return json({ error: 'Invalid source response' }, 502); }
@@ -217,7 +220,11 @@ const handler = {
         async () => {
           stage = "source-sign";
           const prepared = await prepareRender();
-          if (prepared instanceof Response) throw new Error("Source signing HTTP " + prepared.status);
+          if (prepared instanceof Response) {
+            const detail = await prepared.json() as { error?: string; gatewayStatus?: number };
+            console.error("media_source_failed", { reason: detail.error, gatewayStatus: detail.gatewayStatus });
+            throw new Error("Source detail: " + JSON.stringify({ reason: detail.error, gatewayStatus: detail.gatewayStatus }));
+          }
           if (!env.MEDIA_ACCESS_CLIENT_ID || !env.MEDIA_ACCESS_CLIENT_SECRET) {
             throw new Error("Imagor Access credentials unavailable");
           }
@@ -267,7 +274,8 @@ const handler = {
       const message = error instanceof Error ? error.message : "";
       const upstreamStatus = /^(?:Imagor|Source signing) HTTP (\d{3})$/.exec(message)?.[1];
       console.error("media_variant_failed", { stage, upstreamStatus });
-      return json({ error: "Variant unavailable", stage, upstreamStatus }, 502);
+      const sourceDetail = message.startsWith("Source detail: ") ? JSON.parse(message.slice(15)) : undefined;
+      return json({ error: "Variant unavailable", stage, upstreamStatus, sourceDetail }, 502);
     }
   },
 };
