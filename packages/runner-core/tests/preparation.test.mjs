@@ -112,5 +112,8 @@ test("pnpm credentials are mounted only for the networked fetch", () => {
   assert.equal(secretLines.length, 1);
   assert.match(secretLines[0], /type=secret/);
   assert.match(secretLines[0], /mode=0400 pnpm fetch/);
-  assert.match(lines.find((line) => line.includes("pnpm install --frozen-lockfile")), /--network=none/);
+  assert.match(
+    lines.find((line) => line.includes("pnpm install --frozen-lockfile")),
+    /--network=none/,
+  );
 });
