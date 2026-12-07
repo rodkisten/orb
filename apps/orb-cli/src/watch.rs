@@ -80,6 +80,8 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
     let mut session = TerminalSession::new(true, 0, "orb watch requires a terminal")?;
     let mut lines = VecDeque::new();
     let mut jobs = BTreeMap::<String, String>::new();
+    let mut selected: Option<String> = None;
+    let mut job_lines = VecDeque::<(String, String)>::new();
     let mut failed = false;
     let mut exited = [false; 2];
     // None follows the live tail; Some stores a stable visual row offset.
@@ -108,7 +110,14 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                 Ok(line) => {
                     let line = line?;
                     observe_job(&mut jobs, &line);
-                    lines.push_back(readable(&line));
+                    let rendered = readable(&line);
+                    if let Ok(event) = serde_json::from_str::<serde_json::Value>(&line) {
+                        if let Some(id) = event["jobId"].as_str() {
+                            job_lines.push_back((id.to_owned(), rendered.clone()));
+                            if job_lines.len() > 2000 { job_lines.pop_front(); }
+                        }
+                    }
+                    lines.push_back(rendered);
                     if lines.len() > 2000 {
                         lines.pop_front();
                     }
@@ -129,8 +138,17 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
             ])
             .areas(area);
             render_dashboard(frame, header, footer, &jobs, position.is_some());
+            let [cards, area] = ratatui::layout::Layout::vertical([
+                ratatui::layout::Constraint::Length(if jobs.is_empty() { 0 } else { 3 }),
+                ratatui::layout::Constraint::Min(1),
+            ]).areas(area);
+            render_job_cards(frame, cards, &jobs, selected.as_deref());
             page = area.height.saturating_sub(2).max(1) as usize;
-            let body = lines.iter().map(|line| {
+            let visible: Vec<&String> = match &selected {
+                Some(id) => job_lines.iter().filter(|(job, _)| job == id).map(|(_, line)| line).collect(),
+                None => lines.iter().collect(),
+            };
+            let body = visible.iter().map(|line| {
                 let color = if line.contains("failed") || line.contains("error") { Color::Red } else if line.contains("succeeded") { Color::Green } else { Color::Reset };
                 Line::styled(line.as_str(), Style::default().fg(color))
             }).collect::<Vec<_>>();
@@ -145,7 +163,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
             };
             let block = Block::default()
                 .borders(Borders::ALL)
-                .title(format!(" Orb | {target} | {state} "))
+                .title(format!(" Orb | {} | {state} ", selected.as_deref().unwrap_or(target)))
                 .title_bottom(" ↑↓ scroll | End live | q quit ");
             let paragraph = Paragraph::new(body).wrap(Wrap { trim: false });
             // Ratatui measures wrapped rows, including wide Unicode characters.
@@ -173,6 +191,15 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                     KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                         return Ok(())
                     }
+                    KeyCode::Tab => {
+                        let keys: Vec<_> = jobs.keys().collect();
+                        selected = match selected.as_ref().and_then(|id| keys.iter().position(|key| *key == id)) {
+                            Some(i) => keys.get(i + 1).map(|id| (*id).clone()),
+                            None => keys.first().map(|id| (*id).clone()),
+                        };
+                        position = None;
+                    }
+                    KeyCode::Esc => { selected = None; position = None; }
                     KeyCode::Up => position = Some(top.saturating_sub(1)),
                     KeyCode::Down => position = Some(top.saturating_add(1).min(bottom)),
                     KeyCode::PageUp => position = Some(top.saturating_sub(page)),
@@ -350,7 +377,7 @@ fn render_dashboard(
         );
     }
     let bar = ComponentSpec::new("statusbar")
-        .with_prop("left", json!("↑↓ Scroll"))
+        .with_prop("left", json!("Tab Job"))
         .with_prop("center", json!("End Live"))
         .with_prop("right", json!("q Quit"));
     render_component(
@@ -363,4 +390,25 @@ fn render_dashboard(
         &mut runtime,
         &mut cursor,
     );
+}
+
+/// Render a compact window of job cards using RodTUI's block and status widgets.
+fn render_job_cards(frame: &mut ratatui::Frame<'_>, area: ratatui::layout::Rect, jobs: &BTreeMap<String, String>, selected: Option<&str>) {
+    use rodtui::{ir::ComponentSpec, layout_engine::{render_component, UiRuntimeState}, style::{ThemeName, ColorSupport}};
+    use ratatui::layout::{Constraint, Layout};
+    use serde_json::json;
+    if area.height == 0 || jobs.is_empty() { return; }
+    let count = (area.width / 18).max(1).min(3) as usize;
+    let start = selected.and_then(|id| jobs.keys().position(|key| key == id)).unwrap_or(0);
+    let cells = Layout::horizontal(vec![Constraint::Fill(1); count]).split(area);
+    for ((id, state), cell) in jobs.iter().skip(start).take(count).zip(cells.iter()) {
+        let short: String = id.chars().take(8).collect();
+        let semantic = match state.as_str() { "failed" => "error", "succeeded" => "success", _ => "info" };
+        let node: ComponentSpec = serde_json::from_value(json!({
+            "type":"block", "props":{"title": if selected == Some(id.as_str()) { format!("> {short}") } else { short }},
+            "style":{"border":"rounded"},
+            "children":[{"type":"status","props":{"label":state,"state":semantic}}]
+        })).unwrap_or_else(|_| ComponentSpec::new("status").with_prop("label", json!(state)).with_prop("state", json!(semantic)));
+        render_component(frame, *cell, &node, Style::default(), ThemeName::Graphite, ColorSupport::detect(), &mut UiRuntimeState::default(), &mut 0);
+    }
 }
