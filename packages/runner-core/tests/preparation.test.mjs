@@ -28,7 +28,7 @@ test("dependency cache is stable across commits but changes with lockfile", () =
   assert.notEqual(plan().cacheKey, plan(sha, "other").cacheKey);
   assert.match(
     preparationDockerfile(plan()),
-    /--network=none pnpm install --frozen-lockfile --offline --ignore-pnpmfile --ignore-scripts/,
+    /pnpm install --frozen-lockfile --prefer-offline --ignore-pnpmfile --ignore-scripts/,
   );
   assert.match(
     preparationDockerfile(plan()),
@@ -80,14 +80,7 @@ test("typescript preparation pins the exact pnpm version into the image", () => 
   assert.match(dockerfile, /npm install --global pnpm@12\.22\.0/);
   assert.ok(dockerfile.indexOf("RUN npm install --global pnpm@") < dockerfile.indexOf("COPY --chown=10001:10001 . ."));
   assert.match(dockerfile, /PNPM_CONFIG_CACHE_DIR=\/opt\/pnpm-cache/);
-  assert.ok(
-    dockerfile.indexOf("pnpm fetch") >
-      dockerfile.indexOf("COPY --chown=10001:10001 . ."),
-  );
-  assert.ok(
-    dockerfile.indexOf("pnpm install --frozen-lockfile") >
-      dockerfile.indexOf("pnpm fetch"),
-  );
+  assert.ok(dockerfile.indexOf("pnpm install --frozen-lockfile") > dockerfile.indexOf("COPY --chown=10001:10001 . ."));
   assert.match(
     dockerfile,
     /mkdir -p \/workspace \/opt\/cargo \/opt\/pnpm-cache/,
@@ -106,14 +99,21 @@ test("typescript preparation pins the exact pnpm version into the image", () => 
   );
 });
 
-test("pnpm credentials are mounted only for the networked fetch", () => {
+test("pnpm credentials are mounted only for trusted dependency preparation", () => {
   const lines = preparationDockerfile(plan()).split("\n");
   const secretLines = lines.filter((line) => line.includes("id=orb_npmrc"));
   assert.equal(secretLines.length, 1);
   assert.match(secretLines[0], /type=secret/);
-  assert.match(secretLines[0], /mode=0400 pnpm fetch/);
+  assert.match(secretLines[0], /mode=0400 pnpm install --frozen-lockfile --prefer-offline/);
   assert.match(
     lines.find((line) => line.includes("pnpm install --frozen-lockfile")),
-    /--network=none/,
+    /--ignore-pnpmfile --ignore-scripts/,
   );
+});
+
+test("preparation persists both package and metadata caches", () => {
+  const dockerfile = preparationDockerfile(plan());
+  assert.match(dockerfile, /id=orb-meta-[a-f0-9]{64},target=\/opt\/pnpm-cache/);
+  assert.match(dockerfile, /--cache-dir=\/opt\/pnpm-cache/);
+  assert.doesNotMatch(dockerfile, /pnpm install[^\n]* --offline\b/);
 });
