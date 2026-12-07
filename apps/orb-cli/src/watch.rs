@@ -126,21 +126,43 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
             }).collect::<Vec<_>>();
             let body = if body.is_empty() { vec![Line::from("Waiting for job logs...")] } else { body };
             let mode = if position.is_some() { "paused" } else { "live" };
-            let state = if failed { "failed" } else if finished { "finished" } else { mode };
-            let block = Block::default().borders(Borders::ALL)
+            let state = if failed {
+                "failed"
+            } else if finished {
+                "finished"
+            } else {
+                mode
+            };
+            let block = Block::default()
+                .borders(Borders::ALL)
                 .title(format!(" Orb | {target} | {state} "))
                 .title_bottom(" ↑↓ scroll | End live | q quit ");
             let paragraph = Paragraph::new(body).wrap(Wrap { trim: false });
             // Ratatui measures wrapped rows, including wide Unicode characters.
-            bottom = paragraph.line_count(area.width.saturating_sub(2).max(1)).saturating_sub(page);
+            bottom = paragraph
+                .line_count(area.width.saturating_sub(2).max(1))
+                .saturating_sub(page);
             top = position.unwrap_or(bottom).min(bottom);
-            frame.render_widget(paragraph.scroll((top.min(u16::MAX as usize) as u16, 0)).block(block), area);
+            frame.render_widget(
+                paragraph
+                    .scroll((top.min(u16::MAX as usize) as u16, 0))
+                    .block(block),
+                area,
+            );
         })?;
         if event::poll(Duration::from_millis(100))? {
             match event::read()? {
                 Event::Key(key) => match key.code {
-                    KeyCode::Char('q') => return if failed { Err(io::Error::other("watch pipeline failed")) } else { Ok(()) },
-                    KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => return Ok(()),
+                    KeyCode::Char('q') => {
+                        return if failed {
+                            Err(io::Error::other("watch pipeline failed"))
+                        } else {
+                            Ok(())
+                        }
+                    }
+                    KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        return Ok(())
+                    }
                     KeyCode::Up => position = Some(top.saturating_sub(1)),
                     KeyCode::Down => position = Some(top.saturating_add(1).min(bottom)),
                     KeyCode::PageUp => position = Some(top.saturating_sub(page)),
@@ -151,7 +173,9 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                 },
                 Event::Mouse(mouse) => match mouse.kind {
                     MouseEventKind::ScrollUp => position = Some(top.saturating_sub(3)),
-                    MouseEventKind::ScrollDown => position = Some(top.saturating_add(3).min(bottom)),
+                    MouseEventKind::ScrollDown => {
+                        position = Some(top.saturating_add(3).min(bottom))
+                    }
                     _ => {}
                 },
                 _ => {}
