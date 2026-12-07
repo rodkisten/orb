@@ -69,6 +69,7 @@ export async function startService(env = process.env) {
     local: env.ORB_RUNNER_IMAGE_MODE === "local",
     builder: env.ORB_RUNNER_BUILDER ?? "",
     registryPrefix: env.ORB_RUNNER_REGISTRY ?? "",
+    npmrcSecretFile: env.ORB_RUNNER_NPMRC_SECRET_FILE,
     dockerConfig,
     dockerHost,
   });
