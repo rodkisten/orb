@@ -173,7 +173,22 @@ const handler = {
                 ? 'signal'
                 : 'other',
         });
-        return json({ error: 'Source unavailable' }, 502);
+        return json({
+          error: "Source unavailable",
+          diagnostic: {
+            phase,
+            transport: env.MEDIA_GATEWAY ? "binding" : "https",
+            timeoutSupported: typeof AbortSignal.timeout === "function",
+            kind: error instanceof TypeError ? "TypeError" : "Other",
+            category: error instanceof Error && /AbortSignal\.timeout/.test(error.message)
+              ? "timeout-api"
+              : error instanceof Error && /redirect/i.test(error.message)
+                ? "redirect"
+                : error instanceof Error && /signal/i.test(error.message)
+                  ? "signal"
+                  : "other",
+          },
+        }, 502);
       }
       if (!response.ok) {
         await response.body?.cancel();
