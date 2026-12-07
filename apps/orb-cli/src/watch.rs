@@ -207,18 +207,40 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                     // Preserve first appearance order and chronological order inside each job.
                     let mut groups: Vec<(&str, Vec<&String>)> = Vec::new();
                     for line in &lines {
-                        let id = line.strip_prefix('[')
+                        let id = line
+                            .strip_prefix('[')
                             .and_then(|s| s.split_once("] "))
-                            .filter(|(id, _)| id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit()))
-                            .map(|(id, _)| id).unwrap_or("");
+                            .filter(|(id, _)| {
+                                id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit())
+                            })
+                            .map(|(id, _)| id)
+                            .unwrap_or("");
                         if let Some((_, entries)) = groups.iter_mut().find(|(key, _)| *key == id) {
                             entries.push(line);
                         } else {
                             groups.push((id, vec![line]));
                         }
                     }
-                    groups.into_iter().flat_map(|(_, entries)| entries).collect()
-                },
+                    groups
+                        .into_iter()
+                        .flat_map(|(_, entries)| entries)
+                        .collect()
+                }
+            };
+            let visible: Vec<_> = visible
+                .into_iter()
+                .filter(|line| rodtui::log_view::matches(line, &query))
+                .collect();
+            let body =
+                render_log_lines(&visible, expanded, &metadata, area.width.saturating_sub(2));
+            let body: Vec<_> = body
+                .into_iter()
+                .map(|line| rodtui::log_view::highlight(line, &query))
+                .collect();
+            let body = if body.is_empty() {
+                vec![Line::from("Waiting for job logs...")]
+            } else {
+                body
             };
             let visible: Vec<_> = visible.into_iter().filter(|line| rodtui::log_view::matches(line, &query)).collect();
             let body = render_log_lines(&visible, expanded, &metadata, area.width.saturating_sub(2));
