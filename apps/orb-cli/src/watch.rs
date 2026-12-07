@@ -138,14 +138,26 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
 
 /// Decode only Orb's structured records; keep ordinary Rodlog output intact.
 fn readable(line: &str) -> String {
-    let Some((prefix, json)) = line.split_once("[orb-runner] ") else { return line.to_owned(); };
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(json) else { return line.to_owned(); };
-    let stage = value.get("stage").and_then(|v| v.as_str()).unwrap_or("event");
+    let Some((prefix, json)) = line.split_once("[orb-runner] ") else {
+        return line.to_owned();
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(json) else {
+        return line.to_owned();
+    };
+    let stage = value
+        .get("stage")
+        .and_then(|v| v.as_str())
+        .unwrap_or("event");
     let mut parts = vec![format!("{}{}", prefix, stage.replace('_', " "))];
     if let Some(fields) = value.as_object() {
         for (key, field) in fields {
-            if key == "stage" { continue; }
-            let rendered = field.as_str().map(str::to_owned).unwrap_or_else(|| field.to_string());
+            if key == "stage" {
+                continue;
+            }
+            let rendered = field
+                .as_str()
+                .map(str::to_owned)
+                .unwrap_or_else(|| field.to_string());
             parts.push(format!("{key}: {rendered}"));
         }
     }
