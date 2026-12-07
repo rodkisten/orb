@@ -34,7 +34,7 @@ export function createPreparationPlan(
     throw new Error("Unsupported profile");
   const cacheKey = digest(
     JSON.stringify([
-      "orb-preparation-v4",
+      "orb-preparation-v5",
       repository,
       baseImage,
       lockDigest,
@@ -73,13 +73,6 @@ export function preparationDockerfile(plan) {
       : []),
     "COPY --chown=10001:10001 . .",
     "ENV HOME=/tmp",
-    ...(plan.profile === "typescript"
-      ? [
-          "USER 10001:10001",
-          "RUN --mount=type=cache,id=orb-" + plan.cacheKey + ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 pnpm fetch --ignore-scripts --ignore-pnpmfile --store-dir=/tmp/pnpm-store",
-          "USER root",
-        ]
-      : []),
     "USER 10001:10001",
     ...(plan.profile === "npm"
       ? ["RUN --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 npm ci --ignore-scripts"]
@@ -93,7 +86,7 @@ export function preparationDockerfile(plan) {
           : [
               "RUN --mount=type=cache,id=orb-" +
                 plan.cacheKey +
-                ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked --network=none pnpm install --frozen-lockfile --offline --ignore-pnpmfile --ignore-scripts --store-dir=/tmp/pnpm-store",
+                ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked --mount=type=cache,id=orb-meta-" + plan.cacheKey + ",target=/opt/pnpm-cache,uid=10001,gid=10001,sharing=locked --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 pnpm install --frozen-lockfile --prefer-offline --ignore-pnpmfile --ignore-scripts --store-dir=/tmp/pnpm-store --cache-dir=/opt/pnpm-cache",
             ]),
     ...["format-diff", "autofix-tools", "affected-workspaces", "affected-check"].map(
       (tool) => `COPY --chown=10001:10001 .orb-trusted-format/${tool}.mjs /opt/orb-tools/${tool}.mjs`,
