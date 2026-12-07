@@ -211,15 +211,18 @@ const handler = {
     }
     const format = /:format\((webp|avif|jpeg|png)\)/.exec(options!)?.[1] as
       "webp" | "avif" | "jpeg" | "png";
+    let stage = "cache";
     try {
       const variant = await resolveVariant(env.MEDIA_BUCKET, tenant.id, key, options!, format,
         async () => {
+          stage = "source-sign";
           const prepared = await prepareRender();
-          if (prepared instanceof Response) return prepared;
+          if (prepared instanceof Response) throw new Error("Source signing HTTP " + prepared.status);
           if (!env.MEDIA_ACCESS_CLIENT_ID || !env.MEDIA_ACCESS_CLIENT_SECRET) {
             throw new Error("Imagor Access credentials unavailable");
           }
-          return fetch(prepared.renderUrl, {
+          stage = "imagor";
+          const rendered = await fetch(prepared.renderUrl, {
             headers: {
               "CF-Access-Client-Id": env.MEDIA_ACCESS_CLIENT_ID,
               "CF-Access-Client-Secret": env.MEDIA_ACCESS_CLIENT_SECRET,
@@ -227,7 +230,14 @@ const handler = {
             redirect: "error",
             signal: AbortSignal.timeout(30000),
           });
+          if (!rendered.ok) {
+            await rendered.body?.cancel();
+            throw new Error("Imagor HTTP " + rendered.status);
+          }
+          stage = "variant-storage";
+          return rendered;
         });
+      stage = "delivery-sign";
       const delivery = await fetch(new URL("/v1/sign", origin), {
         method: "POST",
         headers: {
@@ -253,8 +263,11 @@ const handler = {
         return json({ error: "Invalid delivery response" }, 502);
       }
       return json({ url: target.toString(), expires: result.expires, cached: variant.cached });
-    } catch {
-      return json({ error: "Variant unavailable" }, 502);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      const upstreamStatus = /^(?:Imagor|Source signing) HTTP (\d{3})$/.exec(message)?.[1];
+      console.error("media_variant_failed", { stage, upstreamStatus });
+      return json({ error: "Variant unavailable", stage, upstreamStatus }, 502);
     }
   },
 };
