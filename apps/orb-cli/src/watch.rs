@@ -82,7 +82,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
     let mut jobs = BTreeMap::<String, String>::new();
     let mut selected: Option<String> = None;
     let mut metadata = BTreeMap::<String, serde_json::Value>::new();
-    let (status_tx, status_rx) = mpsc::sync_channel::<Vec<(String, serde_json::Value)>>(1);
+    let (status_tx, status_rx) = mpsc::sync_channel(1);
     let mut last_poll = std::time::Instant::now() - Duration::from_secs(10);
     let mut polling = false;
     let mut expanded = false;
@@ -296,7 +296,9 @@ fn readable(line: &str) -> String {
     let job = event["jobId"].as_str().unwrap_or("");
     let short: String = job.chars().take(8).collect();
     let message = match kind {
-        "semantic.output" if event["diagnostic"].is_object() => format_diagnostic(&event["diagnostic"]),
+        "semantic.output" if event["diagnostic"].is_object() => {
+            format_diagnostic(&event["diagnostic"])
+        }
         "semantic.output" => event["text"].as_str().unwrap_or("").trim_end().to_owned(),
         "runner.stage" => {
             let fields = &event["fields"];
@@ -611,7 +613,10 @@ fn render_log_lines<'a>(visible: &[&'a String], expanded: bool) -> Vec<Line<'a>>
             .filter(|(id, _)| id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit()))
         {
             if id != previous_id && !previous_id.is_empty() {
-                result.push(Line::from(Span::styled("────────────", Style::default().fg(Color::DarkGray))));
+                result.push(Line::from(Span::styled(
+                    "────────────",
+                    Style::default().fg(Color::DarkGray),
+                )));
             }
             if expanded || id != previous_id {
                 let (r, g, b) = job_color(id);
@@ -636,18 +641,26 @@ fn render_log_lines<'a>(visible: &[&'a String], expanded: bool) -> Vec<Line<'a>>
             message
         };
         let mut parts = message.lines();
-        spans.push(Span::styled(format!(" {}", parts.next().unwrap_or("")), Style::default().fg(color)));
+        spans.push(Span::styled(
+            format!(" {}", parts.next().unwrap_or("")),
+            Style::default().fg(color),
+        ));
         let details: Vec<_> = parts.collect();
         if count > 1 {
-            spans.push(Span::styled(format!(" ×{count}"), Style::default().fg(Color::DarkGray)));
+            spans.push(Span::styled(
+                format!(" ×{count}"),
+                Style::default().fg(Color::DarkGray),
+            ));
         }
         result.push(Line::from(spans));
         for detail in details {
             if expanded || !detail.starts_with("  |") {
-                result.push(Line::from(Span::styled(format!("  {detail}"), Style::default().fg(color))));
+                result.push(Line::from(Span::styled(
+                    format!("  {detail}"),
+                    Style::default().fg(color),
+                )));
             }
         }
-
     }
     result
 }
@@ -669,13 +682,21 @@ fn format_diagnostic(d: &serde_json::Value) -> String {
     if let Some(file) = d["display_file"].as_str().or_else(|| d["file"].as_str()) {
         let mut location = file.to_owned();
         for key in ["line", "column"] {
-            if let Some(n) = d[key].as_u64().filter(|n| *n > 0) { location.push_str(&format!(":{n}")); }
+            if let Some(n) = d[key].as_u64().filter(|n| *n > 0) {
+                location.push_str(&format!(":{n}"));
+            }
         }
         lines.push(format!("→ {location}"));
     }
-    for (key, prefix) in [("source_lines", "  |"), ("notes", "note:"), ("help", "help:")] {
+    for (key, prefix) in [
+        ("source_lines", "  |"),
+        ("notes", "note:"),
+        ("help", "help:"),
+    ] {
         for item in d[key].as_array().into_iter().flatten() {
-            if let Some(text) = item.as_str() { lines.push(format!("{prefix} {text}")); }
+            if let Some(text) = item.as_str() {
+                lines.push(format!("{prefix} {text}"));
+            }
         }
     }
     lines.join("\n")
