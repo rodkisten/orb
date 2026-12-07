@@ -499,7 +499,7 @@ fn normalize_event(mut event: serde_json::Value) -> serde_json::Value {
                 serde_json::from_str::<serde_json::Value>(payload.trim()).ok()
             });
         if let Some(fields) = fields {
-            if fields["stage"].is_string() {
+            if fields["stage"].is_string() || fields["code"].is_string() {
                 event["type"] = serde_json::json!("runner.stage");
                 event["fields"] = fields;
             }
