@@ -81,6 +81,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
     let mut lines = VecDeque::new();
     let mut jobs = BTreeMap::<String, String>::new();
     let mut selected: Option<String> = None;
+    let mut expanded = false;
     let mut job_lines = VecDeque::<(String, String)>::new();
     let mut failed = false;
     let mut exited = [false; 2];
@@ -155,19 +156,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                     .collect(),
                 None => lines.iter().collect(),
             };
-            let body = visible.iter().map(|line| {
-                let color = if line.contains("failed") || line.contains("error") { Color::Red } else if line.contains("succeeded") { Color::LightGreen } else { Color::Reset };
-                if let Some((id, message)) = line.strip_prefix('[').and_then(|s| s.split_once("] ")) {
-                    if id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
-                        let (r,g,b) = job_color(id);
-                        return Line::from(vec![
-                            ratatui::text::Span::styled(format!(" {id} "), Style::default().fg(Color::Black).bg(ColorSupport::detect().adapt(Color::Rgb(r,g,b))).add_modifier(ratatui::style::Modifier::BOLD)),
-                            ratatui::text::Span::styled(format!(" {message}"), Style::default().fg(color)),
-                        ]);
-                    }
-                }
-                Line::styled(line.as_str(), Style::default().fg(color))
-            }).collect::<Vec<_>>();
+            let body = render_log_lines(&visible, expanded);
             let body = if body.is_empty() { vec![Line::from("Waiting for job logs...")] } else { body };
             let mode = if position.is_some() { "paused" } else { "live" };
             let state = if failed {
@@ -210,6 +199,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                     KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                         return Ok(())
                     }
+                    KeyCode::Char('v') => { expanded = !expanded; position = None; }
                     KeyCode::Tab => {
                         let keys: Vec<_> = jobs.keys().collect();
                         selected = match selected
@@ -433,7 +423,7 @@ fn render_dashboard(
     }
     let bar = ComponentSpec::new("statusbar")
         .with_prop("left", json!("Tab Job"))
-        .with_prop("center", json!("End Live"))
+        .with_prop("center", json!("v Detail"))
         .with_prop("right", json!("q Quit"));
     render_component(
         frame,
@@ -531,4 +521,37 @@ fn job_color(id: &str) -> (u8, u8, u8) {
         hash.wrapping_mul(31).wrapping_add(byte as usize)
     });
     PALETTE[hash % PALETTE.len()]
+}
+
+/// Collapse adjacent identical records only in the view; keep the original buffer.
+fn render_log_lines<'a>(visible: &[&'a String], expanded: bool) -> Vec<Line<'a>> {
+    use ratatui::text::Span;
+    let mut result = Vec::new();
+    let mut previous_id = "";
+    let mut index = 0;
+    while index < visible.len() {
+        let line = visible[index].as_str();
+        let mut count = 1;
+        while !expanded && index + count < visible.len() && visible[index + count].as_str() == line { count += 1; }
+        index += count;
+        let color = if line.contains("failed") || line.contains("error") { Color::LightRed } else if line.contains("succeeded") { Color::LightGreen } else { Color::Reset };
+        let mut spans = Vec::new();
+        let message = if let Some((id, message)) = line.strip_prefix('[').and_then(|s| s.split_once("] ")).filter(|(id, _)| id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit())) {
+            if expanded || id != previous_id {
+                let (r,g,b) = job_color(id);
+                spans.push(Span::styled(format!(" {id} "), Style::default().fg(Color::Rgb(18,18,22)).bg(ColorSupport::detect().adapt(Color::Rgb(r,g,b)))));
+            } else {
+                spans.push(Span::raw("           "));
+            }
+            previous_id = id;
+            message
+        } else { previous_id = ""; line };
+        let message = if !expanded && message.starts_with("Build failed") {
+            message.split(';').next().unwrap_or(message)
+        } else { message };
+        spans.push(Span::styled(format!(" {}", message.replace('\n', " · ")), Style::default().fg(color)));
+        if count > 1 { spans.push(Span::styled(format!(" ×{count}"), Style::default().fg(Color::DarkGray))); }
+        result.push(Line::from(spans));
+    }
+    result
 }
