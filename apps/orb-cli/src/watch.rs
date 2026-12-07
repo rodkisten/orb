@@ -530,7 +530,10 @@ fn render_job_cards(
             .and_then(|v| v["task"].as_str())
             .unwrap_or("task unknown");
         let tint = format!("#{r:02x}{g:02x}{b:02x}");
-        let task = match info.and_then(job_time) { Some(time) => format!("{task} · {time}"), None => task.to_owned() };
+        let task = match info.and_then(job_time) {
+            Some(time) => format!("{task} · {time}"),
+            None => task.to_owned(),
+        };
         let node: ComponentSpec = serde_json::from_value(json!({
             "type":"block", "props":{"title": if selected == Some(id.as_str()) { format!("> {short}") } else { short }},
             "style":{"border":"rounded","fg":tint},
@@ -587,7 +590,11 @@ fn job_color(id: &str) -> (u8, u8, u8) {
 }
 
 /// Collapse adjacent identical records only in the view; keep the original buffer.
-fn render_log_lines<'a>(visible: &[&'a String], expanded: bool, metadata: &BTreeMap<String, serde_json::Value>) -> Vec<Line<'a>> {
+fn render_log_lines<'a>(
+    visible: &[&'a String],
+    expanded: bool,
+    metadata: &BTreeMap<String, serde_json::Value>,
+) -> Vec<Line<'a>> {
     use ratatui::text::Span;
     let mut result = Vec::new();
     let mut previous_id = "";
@@ -622,7 +629,12 @@ fn render_log_lines<'a>(visible: &[&'a String], expanded: bool, metadata: &BTree
             if expanded || id != previous_id {
                 let (r, g, b) = job_color(id);
                 if let Some((_, info)) = metadata.iter().find(|(key, _)| key.starts_with(id)) {
-                    if let Some(time) = job_time(info) { spans.push(Span::styled(format!("{time} "), Style::default().fg(Color::DarkGray))); }
+                    if let Some(time) = job_time(info) {
+                        spans.push(Span::styled(
+                            format!("{time} "),
+                            Style::default().fg(Color::DarkGray),
+                        ));
+                    }
                 }
                 spans.push(Span::styled(
                     format!(" {id} "),
@@ -708,8 +720,17 @@ fn format_diagnostic(d: &serde_json::Value) -> String {
 
 /// Show the recorded job start in UTC, never the viewer's arrival time.
 fn job_time(info: &serde_json::Value) -> Option<String> {
-    let ms = ["startedAt", "started_at"].iter().find_map(|key| info[*key].as_i64())?;
-    if ms <= 0 { return None; }
+    let ms = ["startedAt", "started_at"]
+        .iter()
+        .find_map(|key| info[*key].as_i64())?;
+    if ms <= 0 {
+        return None;
+    }
     let seconds = ms / 1000 % 86400;
-    Some(format!("{:02}:{:02}:{:02}Z", seconds / 3600, seconds / 60 % 60, seconds % 60))
+    Some(format!(
+        "{:02}:{:02}:{:02}Z",
+        seconds / 3600,
+        seconds / 60 % 60,
+        seconds % 60
+    ))
 }
