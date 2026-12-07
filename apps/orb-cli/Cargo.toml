@@ -9,7 +9,7 @@ path = "src/main.rs"
 
 [dependencies]
 clap = { version = "4.5", features = ["derive"] }
-rodtui = { git = "https://github.com/rodkisten/rodtui.git", rev = "a9fc805992d351f5efbfcf8feb45926a7f4c9ba4" }
+rodtui = { git = "https://github.com/rodkisten/rodtui.git", rev = "9d8fdaa2ee66b05a1bbfaf8c12babb218b47ec24" }
 ratatui = { version = "=0.30.2", features = ["unstable-rendered-line-info"] }
 crossterm = "0.29"
 serde_json = "1"
