@@ -1,0 +1,7 @@
+packages:
+  - api
+  - gateway
+
+allowBuilds:
+  esbuild: true
+  workerd: true

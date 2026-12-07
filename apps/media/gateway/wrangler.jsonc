@@ -1,0 +1,20 @@
+{
+  "name": "orb-media-gateway",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true
+  },
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "orb-media"
+    }
+  ],
+  "vars": {
+    "MEDIA_PREFIX": "derived/",
+    "MEDIA_SOURCE_PREFIX": "originals/tenants/"
+  }
+}
