@@ -95,5 +95,8 @@ test("BuildKit diagnostics classify known failures without leaking output", () =
     assert.equal(result.category, category);
     assert.ok(!JSON.stringify(result).includes("private-token-example"));
   }
-  assert.equal(classifyBuildFailure("arbitrary private output").category, "unknown");
+  assert.equal(
+    classifyBuildFailure("arbitrary private output").category,
+    "unknown",
+  );
 });
