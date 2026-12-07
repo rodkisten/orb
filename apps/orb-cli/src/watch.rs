@@ -698,6 +698,21 @@ fn render_log_lines<'a>(
         } else {
             message
         };
+        // Render workspace boundaries separately from the job identity.
+        if let Some(package) = message.strip_prefix("▸ ") {
+            result.push(rodtui::log_view::centered_label(
+                width, package, ColorSupport::detect().adapt(Color::Rgb(125, 211, 252)),
+            ));
+            continue;
+        }
+        // Test results and warnings have independent semantic colors.
+        let color = if message.trim_start().starts_with('✓') {
+            Color::LightGreen
+        } else if message.trim_start().starts_with("[warn]") {
+            Color::Yellow
+        } else {
+            color
+        };
         let mut parts = message.lines();
         spans.extend(
             rodtui::log_view::ansi_line(parts.next().unwrap_or(""), Style::default().fg(color))
