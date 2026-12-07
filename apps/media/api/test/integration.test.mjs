@@ -48,11 +48,14 @@ function transformRequest(requestedKey = key, token = tenantToken) {
   });
 }
 test('tenant API -> private gateway -> signed Imagor URL -> private R2 bytes', async () => {
-  globalThis.fetch = async (url, init) => {
-    assert.equal(String(url), 'https://media.example/v1/source/sign');
-    return gateway.fetch(new Request(String(url), init), gatewayEnv);
-  };
-  const response = await api.fetch(transformRequest(), apiEnv);
+  globalThis.fetch = async () => { throw Error('Unexpected public fetch'); };
+  const response = await api.fetch(transformRequest(), {
+    ...apiEnv,
+    MEDIA_GATEWAY: { async fetch(request) {
+      assert.equal(request.url, 'https://media.example/v1/source/sign');
+      return gateway.fetch(request, gatewayEnv);
+    } },
+  });
   assert.equal(response.status, 200);
   const { url, expires } = await response.json();
   const imagor = new URL(url);

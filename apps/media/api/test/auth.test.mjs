@@ -37,10 +37,10 @@ test('rejects path traversal and encoded separators', async () => {
   }
 });
 test('mints source URL through authenticated private gateway', async () => {
-  globalThis.fetch = async (url, init) => {
-    assert.equal(String(url), 'https://media.example/v1/source/sign');
-    assert.equal(init.headers.Authorization, 'Bearer ' + env.MEDIA_SOURCE_TOKEN);
-    assert.equal(JSON.parse(init.body).key, 'originals/tenants/tenant-a/a.jpg');
+  globalThis.fetch = async (request) => {
+    assert.equal(request.url, 'https://media.example/v1/source/sign');
+    assert.equal(request.headers.get('Authorization'), 'Bearer ' + env.MEDIA_SOURCE_TOKEN);
+    assert.equal((await request.json()).key, 'originals/tenants/tenant-a/a.jpg');
     return Response.json({ url: 'https://media.example/v1/source/originals/tenants/tenant-a/a.jpg?exp=1234567890&sig=' + 'a'.repeat(64), expires: 1234567890 });
   };
   const response = await api.fetch(request('originals/tenants/tenant-a/a.jpg'), env);
