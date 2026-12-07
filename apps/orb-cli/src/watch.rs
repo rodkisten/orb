@@ -24,7 +24,34 @@ impl Drop for Pipeline {
     }
 }
 
-pub fn run(job_id: Option<&str>) -> io::Result<()> {
+#[derive(Default)]
+pub struct Filters {
+    pub repo: Option<String>,
+    pub task: Option<String>,
+    pub state: Option<String>,
+}
+
+impl Filters {
+    fn matches(&self, state: &str, info: Option<&serde_json::Value>) -> bool {
+        let repo = info.and_then(|v| v["repository"].as_str().or_else(|| v["project"].as_str()));
+        let task = info.and_then(|v| v["task"].as_str());
+        self.repo.as_deref().is_none_or(|wanted| repo.is_some_and(|name| name == wanted || name.rsplit('/').next() == Some(wanted)))
+            && self.task.as_deref().is_none_or(|wanted| task == Some(wanted))
+            && self.state.as_deref().is_none_or(|wanted| state == wanted)
+    }
+    fn active(&self) -> bool { self.repo.is_some() || self.task.is_some() || self.state.is_some() }
+}
+
+/// Cycle through observed values, returning to the unfiltered view.
+fn cycle_filter(current: &mut Option<String>, values: impl Iterator<Item = String>) {
+    let values: std::collections::BTreeSet<_> = values.collect();
+    *current = match current.as_ref() {
+        Some(value) => values.range((std::ops::Bound::Excluded(value.clone()), std::ops::Bound::Unbounded)).next().cloned(),
+        None => values.first().cloned(),
+    };
+}
+
+pub fn run(job_id: Option<&str>, mut filters: Filters) -> io::Result<()> {
     let target = job_id.unwrap_or("all");
     let mut pipeline = Pipeline(Vec::new());
     // Pass arguments directly, not through a shell.
@@ -181,6 +208,8 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                 });
             }
         }
+        let filtered_jobs: BTreeMap<_, _> = jobs.iter().filter(|(id, state)| filters.matches(state, metadata.get(*id))).map(|(id, state)| (id.clone(), state.clone())).collect();
+        if selected.as_ref().is_some_and(|id| !filtered_jobs.contains_key(id)) { selected = None; }
         session.terminal.draw(|frame| {
             let area = frame.area();
             let [header, area, footer] = ratatui::layout::Layout::vertical([
@@ -189,13 +218,13 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                 ratatui::layout::Constraint::Length(1),
             ])
             .areas(area);
-            render_dashboard(frame, header, footer, &jobs, position.is_some());
+            render_dashboard(frame, header, footer, &filtered_jobs, position.is_some());
             let [cards, area] = ratatui::layout::Layout::vertical([
-                ratatui::layout::Constraint::Length(if jobs.is_empty() { 0 } else { 5 }),
+                ratatui::layout::Constraint::Length(if filtered_jobs.is_empty() { 0 } else { 5 }),
                 ratatui::layout::Constraint::Min(1),
             ])
             .areas(area);
-            render_job_cards(frame, cards, &jobs, &metadata, selected.as_deref());
+            render_job_cards(frame, cards, &filtered_jobs, &metadata, selected.as_deref());
             page = area.height.saturating_sub(3).max(1) as usize;
             let visible: Vec<&String> = match &selected {
                 Some(id) => job_lines
@@ -215,6 +244,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                             })
                             .map(|(id, _)| id)
                             .unwrap_or("");
+                        if filters.active() && !id.is_empty() && !filtered_jobs.keys().any(|key| key.starts_with(id)) { continue; }
                         if let Some((_, entries)) = groups.iter_mut().find(|(key, _)| *key == id) {
                             entries.push(line);
                         } else {
@@ -256,7 +286,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                     " Orb | {} | {state} ",
                     selected.as_deref().unwrap_or(target)
                 ))
-                .title_bottom(format!(" / {} ", query))
+                .title_bottom(format!(" r:{} t:{} s:{} / {} ", filters.repo.as_deref().unwrap_or("*"), filters.task.as_deref().unwrap_or("*"), filters.state.as_deref().unwrap_or("*"), query))
                 ;
             let paragraph = Paragraph::new(body.clone()).wrap(Wrap { trim: false });
             // Ratatui measures wrapped rows, including wide Unicode characters.
@@ -333,8 +363,21 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                         expanded = !expanded;
                         position = None;
                     }
+                    KeyCode::Char('r') => {
+                        cycle_filter(&mut filters.repo, metadata.values().filter_map(|v| v["repository"].as_str().or_else(|| v["project"].as_str()).map(str::to_owned)));
+                        position = None;
+                    }
+                    KeyCode::Char('t') => {
+                        cycle_filter(&mut filters.task, metadata.values().filter_map(|v| v["task"].as_str().map(str::to_owned)));
+                        position = None;
+                    }
+                    KeyCode::Char('s') => {
+                        cycle_filter(&mut filters.state, jobs.values().cloned());
+                        position = None;
+                    }
+                    KeyCode::Char('0') => { filters = Filters::default(); position = None; }
                     KeyCode::Tab => {
-                        let keys: Vec<_> = jobs.keys().collect();
+                        let keys: Vec<_> = filtered_jobs.keys().collect();
                         selected = match selected
                             .as_ref()
                             .and_then(|id| keys.iter().position(|key| *key == id))
@@ -570,7 +613,7 @@ fn render_dashboard(
     }
     let bar = ComponentSpec::new("statusbar")
         .with_prop("left", json!("Tab Job"))
-        .with_prop("center", json!("v Detail"))
+        .with_prop("center", json!("r Repo t Task s State 0 Reset"))
         .with_prop("right", json!("q Quit"));
     render_component(
         frame,
