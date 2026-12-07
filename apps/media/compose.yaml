@@ -4,7 +4,7 @@ services:
       context: .
       dockerfile: imagor.Dockerfile
       args:
-        IMAGOR_BASE_IMAGE: ${IMAGOR_BASE_IMAGE:?Set verified image digest}
+        IMAGOR_BASE_IMAGE: ${IMAGOR_BASE_IMAGE:-shumc/imagor@sha256:ba4f0c7f3e7ed6090a601a94d27a54ab92d87ba2f28285985b3aebf31c535d66}
     restart: unless-stopped
     ports:
       - "127.0.0.1:8008:8000"
