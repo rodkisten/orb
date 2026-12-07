@@ -128,64 +128,70 @@ export default {
       if (origin.protocol !== 'https:' || origin.username || origin.password ||
           origin.search || origin.hash || origin.pathname !== '/') throw Error('Invalid gateway');
     } catch { return json({ error: 'Unavailable' }, 503); }
-    let response: Response;
-    try {
-      response = await fetch(new URL('/v1/source/sign', origin), {
-        method: 'POST',
-        headers: {
-          'Authorization': 'Bearer ' + env.MEDIA_SOURCE_TOKEN,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ key }),
-        redirect: 'error',
-        signal: AbortSignal.timeout(5000),
-      });
-    } catch {
-      return json({ error: 'Source unavailable' }, 502);
+    const prepareRender = async (): Promise<Response | { renderUrl: URL; expires: number }> => {
+      let response: Response;
+      try {
+        response = await fetch(new URL('/v1/source/sign', origin), {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + env.MEDIA_SOURCE_TOKEN,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ key }),
+          redirect: 'error',
+          signal: AbortSignal.timeout(5000),
+        });
+      } catch {
+        return json({ error: 'Source unavailable' }, 502);
+      }
+      if (!response.ok) return json({ error: 'Source unavailable' }, 502);
+      let result: unknown;
+      try { result = await response.json(); }
+      catch { return json({ error: 'Invalid source response' }, 502); }
+      if (!result || typeof result !== 'object' ||
+          typeof (result as Record<string, unknown>).url !== 'string' ||
+          typeof (result as Record<string, unknown>).expires !== 'number') {
+        return json({ error: 'Invalid source response' }, 502);
+      }
+      let signed: URL;
+      try { signed = new URL((result as { url: string }).url); }
+      catch { return json({ error: 'Invalid source response' }, 502); }
+      const expectedPath = '/v1/source/' + key.split('/').map(encodeURIComponent).join('/');
+      const sourceExpiry = Number(signed.searchParams.get('exp'));
+      if (signed.origin !== origin.origin || signed.username || signed.password ||
+          signed.hash || signed.pathname !== expectedPath ||
+          signed.searchParams.size !== 2 || !signed.searchParams.has('sig') ||
+          !/^[a-f0-9]{64}$/.test(signed.searchParams.get('sig') || '') ||
+          !/^\d{10}$/.test(signed.searchParams.get('exp') || '') ||
+          sourceExpiry !== (result as { expires: number }).expires) {
+        return json({ error: 'Invalid source response' }, 502);
+      }
+      if (!transform) return json(result);
+      if (!env.MEDIA_IMAGOR_SECRET || env.MEDIA_IMAGOR_SECRET.length < 32) {
+        return json({ error: 'Imagor unavailable' }, 503);
+      }
+      let imagor: URL;
+      try {
+        imagor = new URL(env.MEDIA_IMAGOR_URL || '');
+        if (imagor.protocol !== 'https:' || imagor.username || imagor.password ||
+            imagor.search || imagor.hash || imagor.pathname !== '/') throw Error('Invalid Imagor');
+      } catch { return json({ error: 'Imagor unavailable' }, 503); }
+      const imageSource = 'b64:' + base64Url(encoder.encode(signed.toString()));
+      const expires = (result as { expires: number }).expires;
+      const now = Math.floor(Date.now() / 1000);
+      if (!Number.isSafeInteger(expires) || expires < now || expires > now + 60) {
+        return json({ error: 'Invalid source expiration' }, 502);
+      }
+      // Imagor expire() uses milliseconds; never exceed the source URL's lifetime.
+      const path = options + ':expire(' + expires * 1000 + ')/' + imageSource;
+      const signature = await signImagor(path, env.MEDIA_IMAGOR_SECRET);
+      const renderUrl = new URL('/' + signature + '/' + path, imagor);
+      return { renderUrl, expires };
+    };
+    if (!transform || !env.MEDIA_BUCKET) {
+      const prepared = await prepareRender();
+      return prepared instanceof Response ? prepared : json({ url: prepared.renderUrl.toString(), expires: prepared.expires });
     }
-    if (!response.ok) return json({ error: 'Source unavailable' }, 502);
-    let result: unknown;
-    try { result = await response.json(); }
-    catch { return json({ error: 'Invalid source response' }, 502); }
-    if (!result || typeof result !== 'object' ||
-        typeof (result as Record<string, unknown>).url !== 'string' ||
-        typeof (result as Record<string, unknown>).expires !== 'number') {
-      return json({ error: 'Invalid source response' }, 502);
-    }
-    let signed: URL;
-    try { signed = new URL((result as { url: string }).url); }
-    catch { return json({ error: 'Invalid source response' }, 502); }
-    const expectedPath = '/v1/source/' + key.split('/').map(encodeURIComponent).join('/');
-    const sourceExpiry = Number(signed.searchParams.get('exp'));
-    if (signed.origin !== origin.origin || signed.username || signed.password ||
-        signed.hash || signed.pathname !== expectedPath ||
-        signed.searchParams.size !== 2 || !signed.searchParams.has('sig') ||
-        !/^[a-f0-9]{64}$/.test(signed.searchParams.get('sig') || '') ||
-        !/^\d{10}$/.test(signed.searchParams.get('exp') || '') ||
-        sourceExpiry !== (result as { expires: number }).expires) {
-      return json({ error: 'Invalid source response' }, 502);
-    }
-    if (!transform) return json(result);
-    if (!env.MEDIA_IMAGOR_SECRET || env.MEDIA_IMAGOR_SECRET.length < 32) {
-      return json({ error: 'Imagor unavailable' }, 503);
-    }
-    let imagor: URL;
-    try {
-      imagor = new URL(env.MEDIA_IMAGOR_URL || '');
-      if (imagor.protocol !== 'https:' || imagor.username || imagor.password ||
-          imagor.search || imagor.hash || imagor.pathname !== '/') throw Error('Invalid Imagor');
-    } catch { return json({ error: 'Imagor unavailable' }, 503); }
-    const imageSource = 'b64:' + base64Url(encoder.encode(signed.toString()));
-    const expires = (result as { expires: number }).expires;
-    const now = Math.floor(Date.now() / 1000);
-    if (!Number.isSafeInteger(expires) || expires < now || expires > now + 60) {
-      return json({ error: 'Invalid source expiration' }, 502);
-    }
-    // Imagor expire() uses milliseconds; never exceed the source URL's lifetime.
-    const path = options + ':expire(' + expires * 1000 + ')/' + imageSource;
-    const signature = await signImagor(path, env.MEDIA_IMAGOR_SECRET);
-    const renderUrl = new URL('/' + signature + '/' + path, imagor);
-    if (!env.MEDIA_BUCKET) return json({ url: renderUrl.toString(), expires });
     if (!env.MEDIA_ISSUER_TOKEN || env.MEDIA_ISSUER_TOKEN.length < 32) {
       return json({ error: "Delivery unavailable" }, 503);
     }
@@ -193,7 +199,11 @@ export default {
       "webp" | "avif" | "jpeg" | "png";
     try {
       const variant = await resolveVariant(env.MEDIA_BUCKET, tenant.id, key, options!, format,
-        () => fetch(renderUrl, { redirect: "error", signal: AbortSignal.timeout(30000) }));
+        async () => {
+          const prepared = await prepareRender();
+          if (prepared instanceof Response) return prepared;
+          return fetch(prepared.renderUrl, { redirect: "error", signal: AbortSignal.timeout(30000) });
+        });
       const delivery = await fetch(new URL("/v1/sign", origin), {
         method: "POST",
         headers: {
