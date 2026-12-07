@@ -312,7 +312,14 @@ fn observe_job(jobs: &mut BTreeMap<String, String>, line: &str) {
     let kind = event["type"].as_str().unwrap_or("");
     let state = match kind {
         "command.started" => "running",
-        "runner.stage" if event["fields"]["stage"].as_str() == Some("execution_finished") => match event["fields"]["status"].as_str() { Some("succeeded") => "succeeded", Some("failed") => "failed", Some("cancelled") => "cancelled", _ => "unknown" },
+        "runner.stage" if event["fields"]["stage"].as_str() == Some("execution_finished") => {
+            match event["fields"]["status"].as_str() {
+                Some("succeeded") => "succeeded",
+                Some("failed") => "failed",
+                Some("cancelled") => "cancelled",
+                _ => "unknown",
+            }
+        }
         "runner.stage" if event["fields"]["stage"].as_str() == Some("build_failed") => "failed",
         "runner.stage" => "running",
         "command.finished" => match event["status"].as_str() {
@@ -461,9 +468,12 @@ fn render_job_cards(
 /// Accept lifecycle records embedded in older Rodlog semantic output as well.
 fn normalize_event(mut event: serde_json::Value) -> serde_json::Value {
     if event["type"].as_str() == Some("semantic.output") {
-        let fields = event["text"].as_str()
+        let fields = event["text"]
+            .as_str()
             .and_then(|text| text.split_once("[orb-runner]"))
-            .and_then(|(_, payload)| serde_json::from_str::<serde_json::Value>(payload.trim()).ok());
+            .and_then(|(_, payload)| {
+                serde_json::from_str::<serde_json::Value>(payload.trim()).ok()
+            });
         if let Some(fields) = fields {
             if fields["stage"].is_string() {
                 event["type"] = serde_json::json!("runner.stage");
