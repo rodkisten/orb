@@ -7,6 +7,7 @@ export interface Tenant {
 }
 export interface Env {
   MEDIA_BUCKET?: R2Bucket;
+  MEDIA_COORDINATOR?: DurableObjectNamespace;
   MEDIA_ISSUER_TOKEN?: string;
   MEDIA_TENANTS_JSON: string;
   MEDIA_SOURCE_GATEWAY_URL: string;
@@ -78,7 +79,7 @@ async function signImagor(path: string, secret: string): Promise<string> {
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
-export default {
+const handler = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/healthz') return json({ ok: true });
@@ -128,6 +129,17 @@ export default {
       if (origin.protocol !== 'https:' || origin.username || origin.password ||
           origin.search || origin.hash || origin.pathname !== '/') throw Error('Invalid gateway');
     } catch { return json({ error: 'Unavailable' }, 503); }
+    if (transform && env.MEDIA_COORDINATOR && env.MEDIA_BUCKET) {
+      const original = await env.MEDIA_BUCKET.head(key);
+      if (!original) return json({ error: "Source not found" }, 404);
+      const identity = JSON.stringify([tenant.id, key, original.etag, options]);
+      const id = env.MEDIA_COORDINATOR.idFromName(identity);
+      return env.MEDIA_COORDINATOR.get(id).fetch(new Request(request.url, {
+        method: "POST",
+        headers: { Authorization: auth, "Content-Type": "application/json" },
+        body: raw,
+      }));
+    }
     const prepareRender = async (): Promise<Response | { renderUrl: URL; expires: number }> => {
       let response: Response;
       try {
@@ -228,3 +240,27 @@ export default {
     }
   },
 };
+
+export default handler;
+
+// Each object serializes requests for one variant. Recheck R2 inside the
+// handler after acquiring the queue; failed requests must release the queue.
+export class MediaCoordinator {
+  private tail: Promise<void> = Promise.resolve();
+  constructor(private state: DurableObjectState, private env: Env) {}
+
+  async fetch(request: Request): Promise<Response> {
+    const previous = this.tail;
+    let release!: () => void;
+    this.tail = new Promise<void>(resolve => { release = resolve; });
+    await previous;
+    try {
+      return await handler.fetch(request, {
+        ...this.env,
+        MEDIA_COORDINATOR: undefined,
+      });
+    } finally {
+      release();
+    }
+  }
+}

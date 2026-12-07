@@ -12,5 +12,21 @@
       "binding": "MEDIA_BUCKET",
       "bucket_name": "orb-media"
     }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "MEDIA_COORDINATOR",
+        "class_name": "MediaCoordinator"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "MediaCoordinator"
+      ]
+    }
   ]
 }
