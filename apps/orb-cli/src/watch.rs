@@ -812,6 +812,7 @@ fn render_log_lines<'a>(
     use ratatui::text::Span;
     let mut result = Vec::new();
     let mut previous_id = "";
+    let mut previous_tool = String::new();
     let mut index = 0;
     while index < visible.len() {
         let line = visible[index].as_str();
@@ -835,6 +836,7 @@ fn render_log_lines<'a>(
             .filter(|(id, _)| id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit()))
         {
             if id != previous_id {
+                previous_tool.clear();
                 let (r, g, b) = job_color(id);
                 let time = metadata
                     .iter()
@@ -905,20 +907,24 @@ fn render_log_lines<'a>(
                     } else {
                         Color::Reset
                     };
+                // Keep consecutive summary rows under one tool heading.
+                if previous_tool != fields[0] {
+                    result.push(Line::from(""));
+                    result.push(rodtui::log_view::centered_label(width, &fields[0].to_uppercase(), Color::LightCyan));
+                    previous_tool = fields[0].to_owned();
+                }
                 result.push(Line::from(vec![
-                    Span::styled(
-                        format!("{} ", fields[0].to_uppercase()),
-                        Style::default().fg(Color::Cyan),
-                    ),
+                    Span::raw("  "),
                     Span::styled(
                         format!("{}: ", fields[1]),
-                        Style::default().fg(Color::DarkGray),
+                        Style::default().fg(Color::Gray),
                     ),
                     Span::styled(fields[2].to_owned(), Style::default().fg(value_color)),
                 ]));
                 continue;
             }
         }
+        previous_tool.clear();
         // Render workspace boundaries separately from the job identity.
         if let Some(package) = message.strip_prefix("▸ ") {
             result.push(rodtui::log_view::centered_label(
@@ -950,7 +956,7 @@ fn render_log_lines<'a>(
                 spans.push(Span::raw(name.to_owned()));
                 spans.push(Span::styled(
                     format!(" {duration}"),
-                    Style::default().fg(Color::DarkGray),
+                    Style::default().fg(Color::Gray),
                 ));
             } else {
                 spans.push(Span::raw(test.to_owned()));
@@ -962,7 +968,7 @@ fn render_log_lines<'a>(
         if count > 1 {
             spans.push(Span::styled(
                 format!(" ×{count}"),
-                Style::default().fg(Color::DarkGray),
+                Style::default().fg(Color::Gray),
             ));
         }
         result.push(Line::from(spans));
