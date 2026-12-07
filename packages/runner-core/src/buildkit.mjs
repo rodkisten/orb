@@ -131,7 +131,9 @@ export function createBuildkitAdapter({
         .filter(([pattern]) => lines.some((line) => pattern.test(line)))
         .map(([, hint]) => hint);
       const category =
-        /ERR_PNPM_LOCKFILE_CONFIG_MISMATCH|ERR_PNPM_OUTDATED_LOCKFILE/i.test(output)
+        /ERR_PNPM_LOCKFILE_CONFIG_MISMATCH|ERR_PNPM_OUTDATED_LOCKFILE/i.test(
+          output,
+        )
           ? "lockfile"
           : /unauthorized|authentication required|ERR_PNPM_FETCH_40[13]|(?:HTTP|status(?: code)?)\s*[:=]?\s*40[13]\b/i.test(output)
           ? "registry_auth"
