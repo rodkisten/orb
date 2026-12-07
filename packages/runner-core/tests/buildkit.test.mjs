@@ -69,3 +69,13 @@ test("prepared image repository does not duplicate the GitHub owner", () => {
     "registry.example/cache/rodkisten/orb",
   );
 });
+
+test("registry secret is optional and passed by file reference", () => {
+  const input = { builder: "isolated", image: "orb:local", dockerfile: "/tmp/Dockerfile", metadata: "/tmp/meta", context: "/tmp/context" };
+  assert.ok(!buildArguments(input).includes("--secret"));
+  const args = buildArguments({ ...input, npmrcSecretFile: "/run/credentials/npmrc" });
+  assert.equal(args[args.indexOf("--secret") + 1], "id=orb_npmrc,src=/run/credentials/npmrc");
+  for (const npmrcSecretFile of ["relative", "/tmp/file,id=other", "/tmp/file\nother"]) {
+    assert.throws(() => createBuildkitAdapter({ builder: "isolated", registryPrefix: "registry.example", dockerConfig: "/tmp/config", npmrcSecretFile }), /Invalid builder configuration/);
+  }
+});
