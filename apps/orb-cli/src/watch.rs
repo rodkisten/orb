@@ -51,38 +51,15 @@ fn cycle_filter(current: &mut Option<String>, values: impl Iterator<Item = Strin
     };
 }
 
-fn filter_choices(
-    kind: usize,
-    query: &str,
-    metadata: &BTreeMap<String, serde_json::Value>,
-    jobs: &BTreeMap<String, String>,
-) -> Vec<Option<String>> {
+fn filter_choices(kind: usize, query: &str, metadata: &BTreeMap<String, serde_json::Value>, jobs: &BTreeMap<String, String>) -> Vec<Option<String>> {
     let values: std::collections::BTreeSet<String> = match kind {
-        0 => metadata
-            .values()
-            .filter_map(|v| {
-                v["repository"]
-                    .as_str()
-                    .or_else(|| v["project"].as_str())
-                    .map(str::to_owned)
-            })
-            .collect(),
-        1 => metadata
-            .values()
-            .filter_map(|v| v["task"].as_str().map(str::to_owned))
-            .collect(),
+        0 => metadata.values().filter_map(|v| v["repository"].as_str().or_else(|| v["project"].as_str()).map(str::to_owned)).collect(),
+        1 => metadata.values().filter_map(|v| v["task"].as_str().map(str::to_owned)).collect(),
         _ => jobs.values().cloned().collect(),
     };
     let mut choices = Vec::new();
-    if query.is_empty() {
-        choices.push(None);
-    }
-    choices.extend(
-        values
-            .into_iter()
-            .filter(|v| rodtui::log_view::fuzzy_matches(v, query))
-            .map(Some),
-    );
+    if query.is_empty() { choices.push(None); }
+    choices.extend(values.into_iter().filter(|v| rodtui::log_view::fuzzy_matches(v, query)).map(Some));
     choices
 }
 
@@ -273,14 +250,7 @@ pub fn run(job_id: Option<&str>, mut filters: Filters) -> io::Result<()> {
                 ratatui::layout::Constraint::Length(1),
             ])
             .areas(header);
-            render_dashboard(
-                frame,
-                dashboard,
-                footer,
-                &filtered_jobs,
-                position.is_some(),
-                animation_start.elapsed(),
-            );
+            render_dashboard(frame, dashboard, footer, &filtered_jobs, position.is_some(), animation_start.elapsed());
             let repo = filters
                 .repo
                 .as_deref()
@@ -334,6 +304,13 @@ pub fn run(job_id: Option<&str>, mut filters: Filters) -> io::Result<()> {
                         .flat_map(|(_, entries)| entries)
                         .collect()
                 }
+            };
+            // Group only contiguous package runs within the same job; keep lifecycle
+            // boundaries and original chronological output available in detail mode.
+            let visible = if expanded || !query.is_empty() {
+                visible
+            } else {
+                group_packages(visible)
             };
             let visible: Vec<_> = visible
                 .into_iter()
@@ -419,30 +396,11 @@ pub fn run(job_id: Option<&str>, mut filters: Filters) -> io::Result<()> {
                 frame.render_widget(Clear, popup);
                 frame.render_widget(
                     Paragraph::new({
-                        let mut rows = vec![
-                            Line::from("Tab: Repo / Task / State"),
-                            Line::from(format!(
-                                "{} / {}",
-                                ["Repo", "Task", "State"][filter_kind],
-                                filter_query
-                            )),
-                        ];
+                        let mut rows = vec![Line::from("Tab: Repo / Task / State"), Line::from(format!("{} / {}", ["Repo","Task","State"][filter_kind], filter_query))];
                         let capacity = height.saturating_sub(5) as usize;
                         let start = filter_index.saturating_sub(capacity.saturating_sub(1));
-                        for (index, value) in choices.iter().enumerate().skip(start).take(capacity)
-                        {
-                            rows.push(Line::styled(
-                                format!(
-                                    " {} {}",
-                                    if index == filter_index { "›" } else { " " },
-                                    value.as_deref().unwrap_or("All")
-                                ),
-                                Style::default().fg(if index == filter_index {
-                                    Color::LightCyan
-                                } else {
-                                    Color::Reset
-                                }),
-                            ));
+                        for (index, value) in choices.iter().enumerate().skip(start).take(capacity) {
+                            rows.push(Line::styled(format!(" {} {}", if index == filter_index { "›" } else { " " }, value.as_deref().unwrap_or("All")), Style::default().fg(if index == filter_index { Color::LightCyan } else { Color::Reset })));
                         }
                         rows.push(Line::from("Enter Apply · Esc Close"));
                         rows
@@ -463,41 +421,25 @@ pub fn run(job_id: Option<&str>, mut filters: Filters) -> io::Result<()> {
             33
         }))? {
             match event::read()? {
-                Event::Key(key) if filter_menu.is_some() => match key.code {
-                    KeyCode::Esc => filter_menu = None,
-                    KeyCode::Tab => {
-                        filter_kind = (filter_kind + 1) % 3;
-                        filter_query.clear();
-                        filter_index = 0;
-                    }
-                    KeyCode::Up => filter_index = filter_index.saturating_sub(1),
-                    KeyCode::Down => {
-                        filter_index = (filter_index + 1).min(choices.len().saturating_sub(1))
-                    }
-                    KeyCode::Backspace => {
-                        filter_query.pop();
-                        filter_index = 0;
-                    }
-                    KeyCode::Enter => {
-                        if let Some(value) = choices.get(filter_index) {
-                            match filter_kind {
-                                0 => filters.repo = value.clone(),
-                                1 => filters.task = value.clone(),
-                                _ => filters.state = value.clone(),
+                Event::Key(key) if filter_menu.is_some() => {
+                    match key.code {
+                        KeyCode::Esc => filter_menu = None,
+                        KeyCode::Tab => { filter_kind = (filter_kind + 1) % 3; filter_query.clear(); filter_index = 0; }
+                        KeyCode::Up => filter_index = filter_index.saturating_sub(1),
+                        KeyCode::Down => filter_index = (filter_index + 1).min(choices.len().saturating_sub(1)),
+                        KeyCode::Backspace => { filter_query.pop(); filter_index = 0; }
+                        KeyCode::Enter => {
+                            if let Some(value) = choices.get(filter_index) {
+                                match filter_kind { 0 => filters.repo = value.clone(), 1 => filters.task = value.clone(), _ => filters.state = value.clone() }
+                                position = None;
                             }
-                            position = None;
+                            filter_menu = None;
                         }
-                        filter_menu = None;
+                        KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => return Ok(()),
+                        KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => { filter_query.push(c); filter_index = 0; }
+                        _ => {}
                     }
-                    KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                        return Ok(())
-                    }
-                    KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
-                        filter_query.push(c);
-                        filter_index = 0;
-                    }
-                    _ => {}
-                },
+                }
                 Event::Key(key) if searching => {
                     match key.code {
                         KeyCode::Esc => {
@@ -790,20 +732,7 @@ fn render_dashboard(
     {
         let count = jobs.values().filter(|v| v.as_str() == state).count();
         let node = ComponentSpec::new("status")
-            .with_prop(
-                "label",
-                json!(if state == "running" && count > 0 {
-                    format!(
-                        "{} {label} {count}",
-                        rodtui::log_view::activity_spinner(
-                            elapsed,
-                            std::env::var_os("REDUCE_MOTION").is_some()
-                        )
-                    )
-                } else {
-                    format!("{label} {count}")
-                }),
-            )
+            .with_prop("label", json!(if state == "running" && count > 0 { format!("{} {label} {count}", rodtui::log_view::activity_spinner(elapsed, std::env::var_os("REDUCE_MOTION").is_some())) } else { format!("{label} {count}") }))
             .with_prop("state", json!(semantic));
         render_component(
             frame,
@@ -928,6 +857,51 @@ fn job_color(id: &str) -> (u8, u8, u8) {
         hash.wrapping_mul(31).wrapping_add(byte as usize)
     });
     PALETTE[hash % PALETTE.len()]
+}
+
+/// Coalesce interleaved package sections without crossing a job or summary boundary.
+fn group_packages(lines: Vec<&String>) -> Vec<&String> {
+    fn flush<'a>(groups: &mut Vec<(&'a str, Vec<&'a String>)>, out: &mut Vec<&'a String>) {
+        for (_, entries) in groups.drain(..) {
+            out.extend(entries);
+        }
+    }
+    let mut out = Vec::new();
+    let mut groups: Vec<(&str, Vec<&String>)> = Vec::new();
+    let mut current: Option<usize> = None;
+    let mut job = "";
+    for line in lines {
+        let (id, message) = line
+            .strip_prefix('[')
+            .and_then(|s| s.split_once("] "))
+            .unwrap_or(("", line.as_str()));
+        if id != job
+            || message.starts_with("◆")
+            || message.starts_with("▶")
+            || message.starts_with("execution finished")
+            || message.starts_with("succeeded")
+            || message.starts_with("failed")
+        {
+            flush(&mut groups, &mut out);
+            current = None;
+            job = id;
+        }
+        if let Some(package) = message.strip_prefix("▸ ") {
+            current = Some(match groups.iter().position(|(name, _)| *name == package) {
+                Some(index) => index,
+                None => {
+                    groups.push((package, vec![line]));
+                    groups.len() - 1
+                }
+            });
+        } else if let Some(index) = current {
+            groups[index].1.push(line);
+        } else {
+            out.push(line);
+        }
+    }
+    flush(&mut groups, &mut out);
+    out
 }
 
 /// Collapse adjacent identical records only in the view; keep the original buffer.
@@ -1065,24 +1039,9 @@ fn render_log_lines<'a>(
             let mut parts = diagnostic.lines();
             let first = parts.next().unwrap_or("");
             let details: Vec<_> = parts.collect();
-            result.push(Line::from(vec![
-                Span::styled(first.to_owned(), Style::default().fg(color)),
-                Span::styled(
-                    if !expanded && !details.is_empty() {
-                        format!("  ▸ {} details [v]", details.len())
-                    } else {
-                        String::new()
-                    },
-                    Style::default().fg(Color::Gray),
-                ),
-            ]));
+            result.push(Line::from(vec![Span::styled(first.to_owned(), Style::default().fg(color)), Span::styled(if !expanded && !details.is_empty() { format!("  ▸ {} details [v]", details.len()) } else { String::new() }, Style::default().fg(Color::Gray))]));
             if expanded {
-                for detail in details {
-                    result.push(rodtui::log_view::ansi_line(
-                        detail,
-                        Style::default().fg(color),
-                    ));
-                }
+                for detail in details { result.push(rodtui::log_view::ansi_line(detail, Style::default().fg(color))); }
             }
             continue;
         }
