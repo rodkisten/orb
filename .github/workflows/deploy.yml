@@ -57,7 +57,7 @@ jobs:
       web: ${{ steps.scope.outputs.web }}
       host: ${{ steps.scope.outputs.host }}
       ci_run_id: ${{ github.event.workflow_run.id }}
-      ci_targets: ${{ inputs.target == 'all' && 'api,web,workspace,parser' || inputs.target }}
+      ci_targets: ${{ inputs.target == 'all' && 'api,web,workspace,parser' || inputs.target == 'host' && 'workspace' || inputs.target }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -97,7 +97,7 @@ jobs:
 
   verify-manual:
     needs: gate
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.target != 'host'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/ci.yml
     with:
       targets: ${{ needs.gate.outputs.ci_targets }}

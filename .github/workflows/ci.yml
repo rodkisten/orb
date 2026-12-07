@@ -63,6 +63,34 @@ jobs:
           echo "targets=$targets" >> "$GITHUB_OUTPUT"
           echo "any=$(jq -r 'length > 0' <<< "$targets")" >> "$GITHUB_OUTPUT"
 
+  lint:
+    needs: plan
+    if: inputs.lint-advisory == true || contains(fromJSON(needs.plan.outputs.targets), 'workspace')
+    name: 🧹 Shared lint baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          install: true
+      - name: Run Oxlint
+        id: lint
+        continue-on-error: ${{ inputs.lint-advisory == true }}
+        run: pnpm lint:ox
+      - name: Report lint result
+        if: always()
+        env:
+          OUTCOME: ${{ steps.lint.outcome }}
+          ADVISORY: ${{ inputs.lint-advisory }}
+        run: |
+          printf "### 🧹 Oxlint\n\nResult: %s\n\nAdvisory: %s\n" "$OUTCOME" "$ADVISORY" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$OUTCOME" = "failure" ] && [ "$ADVISORY" = "true" ]; then
+            echo "::warning::Lint failed; manual deployment continues."
+          fi
+
   verify:
     needs: plan
     if: needs.plan.outputs.any == 'true'
@@ -80,16 +108,6 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           install: ${{ matrix.target != 'parser' }}
-      - name: 🧹 Shared lint baseline
-        id: lint
-        if: matrix.target == 'workspace'
-        continue-on-error: ${{ inputs.lint-advisory == true }}
-        run: pnpm lint:ox
-      - name: ⚠️ Report advisory lint failure
-        if: steps.lint.outcome == 'failure' && inputs.lint-advisory == true
-        run: |
-          echo '::warning::Lint failed; manual deployment continues.'
-          echo '⚠️ Lint failed (advisory).' >> "$GITHUB_STEP_SUMMARY"
       - name: Workspace typecheck
         if: matrix.target == 'workspace'
         run: pnpm -r --if-present typecheck
