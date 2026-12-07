@@ -247,19 +247,40 @@ export default handler;
 // handler after acquiring the queue; failed requests must release the queue.
 export class MediaCoordinator {
   private tail: Promise<void> = Promise.resolve();
+  private pending = 0;
   constructor(private state: DurableObjectState, private env: Env) {}
 
   async fetch(request: Request): Promise<Response> {
+    if (this.pending >= 16) {
+      return Response.json({ error: "Variant queue full" }, {
+        status: 429,
+        headers: { "Retry-After": "5", "Cache-Control": "no-store" },
+      });
+    }
+    this.pending++;
     const previous = this.tail;
     let release!: () => void;
-    this.tail = new Promise<void>(resolve => { release = resolve; });
-    await previous;
+    const slot = new Promise<void>(resolve => { release = resolve; });
+    this.tail = previous.then(() => slot);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
+      const ready = await Promise.race([
+        previous.then(() => true),
+        new Promise<boolean>(resolve => {
+          timer = setTimeout(() => resolve(false), 40000);
+        }),
+      ]);
+      if (!ready) return Response.json({ error: "Variant queue timeout" }, {
+        status: 503,
+        headers: { "Retry-After": "5", "Cache-Control": "no-store" },
+      });
       return await handler.fetch(request, {
         ...this.env,
         MEDIA_COORDINATOR: undefined,
       });
     } finally {
+      if (timer !== undefined) clearTimeout(timer);
+      this.pending--;
       release();
     }
   }

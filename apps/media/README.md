@@ -13,7 +13,7 @@ Shared media infrastructure for Orb, Jardim and future tenants. Imported from ro
 | API | Implemented on feat/media-engine, not deployed |
 | Variant cache | Implemented, CI passed before latest documentation |
 | Conditional writes | Implemented, CI passed |
-| Durable Object singleflight | Planned, not implemented |
+| Durable Object singleflight | Implemented on branch; runtime validation pending |
 | Video renderer | Imported, thumbnail mode implemented, not deployed |
 | Jardim integration | Pending |
 
@@ -62,7 +62,7 @@ Example API request: {"key":"originals/tenants/jardim/photo.png","preset":"thumb
 
 ## Cache
 
-Identity includes version, tenant, source key, source ETag, normalized transform and format. Keys: derived/{tenant}/v1/{sha256}.{format}. HIT skips source signing and Imagor. MISS signs source, fetches Imagor with redirect:error and timeout, checks MIME and bounds output to 16 MiB, rechecks original ETag and conditionally writes (etagDoesNotMatch "*"). Conditional writes prevent overwrite, not duplicate processing. Old variants are not automatically garbage-collected. MIME validation is not full byte validation. A Durable Object per variant is planned for distributed coordination; no binding or migration exists yet.
+Identity includes version, tenant, source key, source ETag, normalized transform and format. Keys: derived/{tenant}/v1/{sha256}.{format}. HIT skips source signing and Imagor. MISS signs source, fetches Imagor with redirect:error and timeout, checks MIME and bounds output to 16 MiB, rechecks original ETag and conditionally writes (etagDoesNotMatch "*"). Conditional writes prevent overwrite, not duplicate processing. Old variants are not automatically garbage-collected. MIME validation is not full byte validation. A Durable Object per variant serializes requests, rechecks R2, and releases the queue on failure. The Wrangler binding and SQLite migration are configured. Admission is capped at 16 active/waiting requests per object; waiting requests time out after 40 seconds. Runtime concurrency validation is pending.
 
 ## Security and deployment
 
