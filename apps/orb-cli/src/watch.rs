@@ -503,7 +503,10 @@ fn readable(line: &str) -> String {
             format_diagnostic(&event["diagnostic"])
         }
         "semantic.output" if event["semantic"]["kind"].as_str() == Some("summary.block") => {
-            format!("◆summary {}", serde_json::json!({"tool":event["tool"],"rows":event["semantic"]["rows"]}))
+            format!(
+                "◆summary {}",
+                serde_json::json!({"tool":event["tool"],"rows":event["semantic"]["rows"]})
+            )
         }
         "semantic.output" if event["semantic"]["kind"].as_str() == Some("summary.row") => {
             let label = event["semantic"]["label"].as_str().unwrap_or("");
@@ -900,9 +903,27 @@ fn render_log_lines<'a>(
         };
         if let Some(payload) = message.strip_prefix("◆summary ") {
             if let Ok(summary) = serde_json::from_str::<serde_json::Value>(payload) {
-                let rows = ["Test Files", "Tests", "Start at", "Duration", "Tasks", "Cached", "Time"]
-                    .iter().filter_map(|label| summary["rows"][*label].as_str().map(|value| (label.to_string(), value.to_owned()))).collect::<Vec<_>>();
-                result.extend(rodtui::log_view::test_summary(summary["tool"].as_str().unwrap_or("summary"), &rows, width));
+                let rows = [
+                    "Test Files",
+                    "Tests",
+                    "Start at",
+                    "Duration",
+                    "Tasks",
+                    "Cached",
+                    "Time",
+                ]
+                .iter()
+                .filter_map(|label| {
+                    summary["rows"][*label]
+                        .as_str()
+                        .map(|value| (label.to_string(), value.to_owned()))
+                })
+                .collect::<Vec<_>>();
+                result.extend(rodtui::log_view::test_summary(
+                    summary["tool"].as_str().unwrap_or("summary"),
+                    &rows,
+                    width,
+                ));
                 continue;
             }
         }
