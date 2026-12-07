@@ -61,7 +61,7 @@ export function createExecutionPlan(input, allowedRepositories) {
         args.length > 64 ||
         args.some((a) => typeof a !== "string" || a.includes("\0")) ||
         new TextEncoder().encode(JSON.stringify(args)).length > 6000)) ||
-    (!cli && args !== undefined)
+    (!cli && args !== undefined && (!Array.isArray(args) || args.length !== 0))
   )
     throw new Error("Invalid CLI arguments");
   const isCompilerTask = [
