@@ -649,10 +649,20 @@ fn render_log_lines<'a>(
             .filter(|(id, _)| id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit()))
         {
             if id != previous_id {
-                let (r,g,b) = job_color(id);
-                let time = metadata.iter().find(|(key, _)| key.starts_with(id)).and_then(|(_, info)| job_time(info));
-                let label = match time { Some(time) => format!("{id} / {time}"), None => id.to_owned() };
-                result.push(rodtui::log_view::centered_label(width, &label, ColorSupport::detect().adapt(Color::Rgb(r,g,b))));
+                let (r, g, b) = job_color(id);
+                let time = metadata
+                    .iter()
+                    .find(|(key, _)| key.starts_with(id))
+                    .and_then(|(_, info)| job_time(info));
+                let label = match time {
+                    Some(time) => format!("{id} / {time}"),
+                    None => id.to_owned(),
+                };
+                result.push(rodtui::log_view::centered_label(
+                    width,
+                    &label,
+                    ColorSupport::detect().adapt(Color::Rgb(r, g, b)),
+                ));
             }
             previous_id = id;
             message
@@ -746,5 +756,10 @@ fn job_time(info: &serde_json::Value) -> Option<String> {
     let mp = (5 * doy + 2) / 153;
     let day = doy - (153 * mp + 2) / 5 + 1;
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    Some(format!("{day:02}/{month:02} {:02}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60))
+    Some(format!(
+        "{day:02}/{month:02} {:02}:{:02}:{:02}",
+        seconds / 3600,
+        seconds / 60 % 60,
+        seconds % 60
+    ))
 }
