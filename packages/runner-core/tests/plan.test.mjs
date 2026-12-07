@@ -92,3 +92,13 @@ test("exposes only bounded local Git tasks", () => {
     assert.equal(plan.isolation.network, "none");
   }
 });
+
+test("fixed tasks accept empty arguments but reject command overrides", () => {
+  for (const task of ["test", "typecheck", "build", "format"]) {
+    const fixed = { ...input, task };
+    assert.deepEqual(createExecutionPlan({ ...fixed, args: [] }, allowed), createExecutionPlan(fixed, allowed));
+    for (const args of [["--help"], null, "", {}]) {
+      assert.throws(() => createExecutionPlan({ ...fixed, args }, allowed), /Invalid CLI arguments/);
+    }
+  }
+});
