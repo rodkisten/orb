@@ -7,7 +7,7 @@ use std::{
     thread,
     time::Duration,
 };
-use crossterm::event::{self, Event, KeyCode, KeyModifiers};
+use crossterm::event::{self, Event, KeyCode, KeyModifiers, MouseEventKind};
 use ratatui::{style::{Color, Style}, text::Line, widgets::{Block, Borders, Paragraph, Wrap}};
 use rodtui::terminal_session::TerminalSession;
 
@@ -81,6 +81,11 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
     let mut lines = VecDeque::new();
     let mut failed = false;
     let mut exited = [false; 2];
+    // None follows the live tail; Some stores a stable visual row offset.
+    let mut position: Option<usize> = None;
+    let mut top = 0usize;
+    let mut bottom = 0usize;
+    let mut page = 1usize;
     loop {
         let mut finished = false;
         for (index, child) in pipeline.0.iter_mut().enumerate() {
@@ -114,23 +119,42 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
         }
         session.terminal.draw(|frame| {
             let area = frame.area();
-            let height = area.height.saturating_sub(2) as usize;
-            let body = lines.iter().rev().scan(0usize, |used, line| {
-                *used += line.chars().count().max(1).div_ceil(area.width.saturating_sub(2).max(1) as usize);
-                (*used <= height).then_some(line)
-            }).collect::<Vec<_>>().into_iter().rev().map(|line| {
+            page = area.height.saturating_sub(2).max(1) as usize;
+            let body = lines.iter().map(|line| {
                 let color = if line.contains("failed") || line.contains("error") { Color::Red } else if line.contains("succeeded") { Color::Green } else { Color::Reset };
                 Line::styled(line.as_str(), Style::default().fg(color))
             }).collect::<Vec<_>>();
             let body = if body.is_empty() { vec![Line::from("Waiting for job logs...")] } else { body };
-            let title = format!(" Orb | {target} | {} | q: quit ", if failed { "failed" } else if finished { "finished" } else { "watching" });
-            frame.render_widget(Paragraph::new(body).wrap(Wrap { trim: false }).block(Block::default().borders(Borders::ALL).title(title)), area);
+            let mode = if position.is_some() { "paused" } else { "live" };
+            let state = if failed { "failed" } else if finished { "finished" } else { mode };
+            let block = Block::default().borders(Borders::ALL)
+                .title(format!(" Orb | {target} | {state} "))
+                .title_bottom(" ↑↓ scroll | End live | q quit ");
+            let paragraph = Paragraph::new(body).wrap(Wrap { trim: false });
+            // Ratatui measures wrapped rows, including wide Unicode characters.
+            bottom = paragraph.line_count(area.width.saturating_sub(2).max(1)).saturating_sub(page);
+            top = position.unwrap_or(bottom).min(bottom);
+            frame.render_widget(paragraph.scroll((top.min(u16::MAX as usize) as u16, 0)).block(block), area);
         })?;
         if event::poll(Duration::from_millis(100))? {
-            if let Event::Key(key) = event::read()? {
-                if key.code == KeyCode::Char('q') || (key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL)) {
-                    return if failed { Err(io::Error::other("watch pipeline failed")) } else { Ok(()) };
-                }
+            match event::read()? {
+                Event::Key(key) => match key.code {
+                    KeyCode::Char('q') => return if failed { Err(io::Error::other("watch pipeline failed")) } else { Ok(()) },
+                    KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => return Ok(()),
+                    KeyCode::Up => position = Some(top.saturating_sub(1)),
+                    KeyCode::Down => position = Some(top.saturating_add(1).min(bottom)),
+                    KeyCode::PageUp => position = Some(top.saturating_sub(page)),
+                    KeyCode::PageDown => position = Some(top.saturating_add(page).min(bottom)),
+                    KeyCode::Home => position = Some(0),
+                    KeyCode::End => position = None,
+                    _ => {}
+                },
+                Event::Mouse(mouse) => match mouse.kind {
+                    MouseEventKind::ScrollUp => position = Some(top.saturating_sub(3)),
+                    MouseEventKind::ScrollDown => position = Some(top.saturating_add(3).min(bottom)),
+                    _ => {}
+                },
+                _ => {}
             }
         }
     }
