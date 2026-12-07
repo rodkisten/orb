@@ -86,6 +86,8 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
     let mut last_poll = std::time::Instant::now() - Duration::from_secs(10);
     let mut polling = false;
     let mut expanded = false;
+    let mut query = String::new();
+    let mut searching = false;
     let mut job_lines = VecDeque::<(String, String)>::new();
     let mut failed = false;
     let mut exited = [false; 2];
@@ -203,7 +205,9 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                     .collect(),
                 None => lines.iter().collect(),
             };
-            let body = render_log_lines(&visible, expanded, &metadata);
+            let visible: Vec<_> = visible.into_iter().filter(|line| rodtui::log_view::matches(line, &query)).collect();
+            let body = render_log_lines(&visible, expanded, &metadata, area.width.saturating_sub(2));
+            let body: Vec<_> = body.into_iter().map(|line| rodtui::log_view::highlight(line, &query)).collect();
             let body = if body.is_empty() { vec![Line::from("Waiting for job logs...")] } else { body };
             let mode = if position.is_some() { "paused" } else { "live" };
             let state = if failed {
@@ -219,6 +223,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                     " Orb | {} | {state} ",
                     selected.as_deref().unwrap_or(target)
                 ))
+                .title_bottom(format!(" / {} ", query))
                 ;
             let paragraph = Paragraph::new(body).wrap(Wrap { trim: false });
             // Ratatui measures wrapped rows, including wide Unicode characters.
@@ -235,7 +240,20 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
         })?;
         if event::poll(Duration::from_millis(100))? {
             match event::read()? {
+                Event::Key(key) if searching => {
+                    match key.code {
+                        KeyCode::Esc => { query.clear(); searching = false; }
+                        KeyCode::Enter => searching = false,
+                        KeyCode::Backspace => { query.pop(); }
+                        KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => query.push(c),
+                        _ => {}
+                    }
+                    position = None;
+                }
                 Event::Key(key) => match key.code {
+                    KeyCode::Char('/') => { searching = true; }
+                    KeyCode::Char('n') => position = Some(top.saturating_add(page).min(bottom)),
+                    KeyCode::Char('N') => position = Some(top.saturating_sub(page)),
                     KeyCode::Char('q') => {
                         return if failed {
                             Err(io::Error::other("watch pipeline failed"))
@@ -594,6 +612,7 @@ fn render_log_lines<'a>(
     visible: &[&'a String],
     expanded: bool,
     metadata: &BTreeMap<String, serde_json::Value>,
+    width: u16,
 ) -> Vec<Line<'a>> {
     use ratatui::text::Span;
     let mut result = Vec::new();
@@ -621,10 +640,7 @@ fn render_log_lines<'a>(
             .filter(|(id, _)| id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit()))
         {
             if id != previous_id && !previous_id.is_empty() {
-                result.push(Line::from(Span::styled(
-                    "────────────",
-                    Style::default().fg(Color::DarkGray),
-                )));
+                result.push(rodtui::log_view::separator(width));
             }
             if expanded || id != previous_id {
                 let (r, g, b) = job_color(id);
