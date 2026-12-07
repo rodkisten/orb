@@ -54,18 +54,27 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
     let (sender, receiver) = mpsc::sync_channel(256);
     // Each pipe has its own reader so stderr cannot block the pipeline.
     for (index, child) in pipeline.0.iter_mut().enumerate() {
-        let stderr = child.stderr.take().ok_or_else(|| io::Error::other("missing stderr"))?;
+        let stderr = child
+            .stderr
+            .take()
+            .ok_or_else(|| io::Error::other("missing stderr"))?;
         let tx = sender.clone();
         thread::spawn(move || {
             for line in BufReader::new(stderr).lines() {
-                let line = line.map(|line| format!("[{}] {line}", if index == 0 { "runner" } else { "rodlog" }));
-                if tx.send(line).is_err() { break; }
+                let line = line.map(|line| {
+                    format!("[{}] {line}", if index == 0 { "runner" } else { "rodlog" })
+                });
+                if tx.send(line).is_err() {
+                    break;
+                }
             }
         });
     }
     thread::spawn(move || {
         for line in BufReader::new(output).lines() {
-            if sender.send(line).is_err() { break; }
+            if sender.send(line).is_err() {
+                break;
+            }
         }
     });
     let mut session = TerminalSession::new(true, 0, "orb watch requires a terminal")?;
@@ -80,7 +89,10 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                     exited[index] = true;
                     if !status.success() || (index == 0 && target == "all") {
                         failed = true;
-                        lines.push_back(format!("{} stopped: {status}", if index == 0 { "runner" } else { "rodlog" }));
+                        lines.push_back(format!(
+                            "{} stopped: {status}",
+                            if index == 0 { "runner" } else { "rodlog" }
+                        ));
                     }
                 }
             }
