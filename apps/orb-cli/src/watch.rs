@@ -81,6 +81,10 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
     let mut lines = VecDeque::new();
     let mut jobs = BTreeMap::<String, String>::new();
     let mut selected: Option<String> = None;
+    let mut metadata = BTreeMap::<String, serde_json::Value>::new();
+    let (status_tx, status_rx) = mpsc::sync_channel(1);
+    let mut last_poll = std::time::Instant::now() - Duration::from_secs(10);
+    let mut polling = false;
     let mut expanded = false;
     let mut job_lines = VecDeque::<(String, String)>::new();
     let mut failed = false;
@@ -132,6 +136,33 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                 }
             }
         }
+        // Fetch authoritative metadata off the UI thread, with a bounded request batch.
+        if let Ok(batch) = status_rx.try_recv() {
+            polling = false;
+            for (id, value) in batch {
+                if let Some(state) = value["state"].as_str() { jobs.insert(id.clone(), state.to_owned()); }
+                metadata.insert(id, value);
+            }
+        }
+        if !polling && last_poll.elapsed() >= Duration::from_secs(5) && !jobs.is_empty() {
+            let ids: Vec<String> = jobs.keys().filter(|id| !metadata.contains_key(*id) || jobs[*id] == "running" || jobs[*id] == "queued").take(32).cloned().collect();
+            if !ids.is_empty() {
+                polling = true;
+                last_poll = std::time::Instant::now();
+                let tx = status_tx.clone();
+                thread::spawn(move || {
+                    let mut batch = Vec::new();
+                    for id in ids {
+                        if let Ok(output) = Command::new("timeout").args(["3", "sudo", "-n", "/opt/orb/bin/orb-runner", "status", &id]).output() {
+                            if output.status.success() {
+                                if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&output.stdout) { batch.push((id, value)); }
+                            }
+                        }
+                    }
+                    let _ = tx.send(batch);
+                });
+            }
+        }
         session.terminal.draw(|frame| {
             let area = frame.area();
             let [header, area, footer] = ratatui::layout::Layout::vertical([
@@ -142,11 +173,11 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
             .areas(area);
             render_dashboard(frame, header, footer, &jobs, position.is_some());
             let [cards, area] = ratatui::layout::Layout::vertical([
-                ratatui::layout::Constraint::Length(if jobs.is_empty() { 0 } else { 3 }),
+                ratatui::layout::Constraint::Length(if jobs.is_empty() { 0 } else { 5 }),
                 ratatui::layout::Constraint::Min(1),
             ])
             .areas(area);
-            render_job_cards(frame, cards, &jobs, selected.as_deref());
+            render_job_cards(frame, cards, &jobs, &metadata, selected.as_deref());
             page = area.height.saturating_sub(2).max(1) as usize;
             let visible: Vec<&String> = match &selected {
                 Some(id) => job_lines
@@ -269,6 +300,7 @@ fn readable(line: &str) -> String {
                 .flatten()
                 .filter(|(key, _)| matches!(key.as_str(), "task" | "status" | "cacheHit" | "durationMs"))
                 .map(|(key, value)| {
+                    if key == "durationMs" { return format_duration(value.as_i64().unwrap_or(0)); }
                     format!(
                         "{key}: {}",
                         value
@@ -297,9 +329,9 @@ fn readable(line: &str) -> String {
                 .join(" ")
         ),
         "command.finished" => format!(
-            "{} · {}ms",
+            "{} · {}",
             event["status"].as_str().unwrap_or("finished"),
-            event["durationMs"].as_i64().unwrap_or(0)
+            format_duration(event["durationMs"].as_i64().unwrap_or(0))
         ),
         _ => format!("{kind} · {}", event["status"].as_str().unwrap_or("")),
     };
@@ -445,6 +477,7 @@ fn render_job_cards(
     frame: &mut ratatui::Frame<'_>,
     area: ratatui::layout::Rect,
     jobs: &BTreeMap<String, String>,
+    metadata: &BTreeMap<String, serde_json::Value>,
     selected: Option<&str>,
 ) {
     use ratatui::layout::{Constraint, Layout};
@@ -457,7 +490,7 @@ fn render_job_cards(
     if area.height == 0 || jobs.is_empty() {
         return;
     }
-    let count = (area.width / 18).max(1).min(3) as usize;
+    let count = (area.width / 26).max(1).min(3) as usize;
     let start = selected
         .and_then(|id| jobs.keys().position(|key| key == id))
         .unwrap_or(0);
@@ -470,11 +503,14 @@ fn render_job_cards(
             _ => "info",
         };
         let (r, g, b) = job_color(&short);
+        let info = metadata.get(id);
+        let repo = info.and_then(|v| v["repository"].as_str()).unwrap_or("repository unknown");
+        let task = info.and_then(|v| v["task"].as_str()).unwrap_or("task unknown");
         let tint = format!("#{r:02x}{g:02x}{b:02x}");
         let node: ComponentSpec = serde_json::from_value(json!({
             "type":"block", "props":{"title": if selected == Some(id.as_str()) { format!("> {short}") } else { short }},
             "style":{"border":"rounded","fg":tint},
-            "children":[{"type":"status","props":{"label":state,"state":semantic}}]
+            "children":[{"type":"text","props":{"text":repo.rsplit('/').next().unwrap_or(repo)}},{"type":"text","props":{"text":task}},{"type":"status","props":{"label":state,"state":semantic}}]
         })).unwrap_or_else(|_| ComponentSpec::new("status").with_prop("label", json!(state)).with_prop("state", json!(semantic)));
         render_component(
             frame,
@@ -588,4 +624,8 @@ fn render_log_lines<'a>(visible: &[&'a String], expanded: bool) -> Vec<Line<'a>>
         result.push(Line::from(spans));
     }
     result
+}
+
+fn format_duration(ms: i64) -> String {
+    if ms >= 60000 { format!("{}m {:02}s", ms / 60000, ms / 1000 % 60) } else { format!("{:.2}s", ms as f64 / 1000.0) }
 }
