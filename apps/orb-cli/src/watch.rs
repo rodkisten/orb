@@ -648,27 +648,11 @@ fn render_log_lines<'a>(
             .and_then(|s| s.split_once("] "))
             .filter(|(id, _)| id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit()))
         {
-            if id != previous_id && !previous_id.is_empty() {
-                result.push(rodtui::log_view::separator(width));
-            }
-            if expanded || id != previous_id {
-                let (r, g, b) = job_color(id);
-                if let Some((_, info)) = metadata.iter().find(|(key, _)| key.starts_with(id)) {
-                    if let Some(time) = job_time(info) {
-                        spans.push(Span::styled(
-                            format!("{time} "),
-                            Style::default().fg(Color::DarkGray),
-                        ));
-                    }
-                }
-                spans.push(Span::styled(
-                    format!(" {id} "),
-                    Style::default()
-                        .fg(Color::Rgb(18, 18, 22))
-                        .bg(ColorSupport::detect().adapt(Color::Rgb(r, g, b))),
-                ));
-            } else {
-                spans.push(Span::raw("           "));
+            if id != previous_id {
+                let (r,g,b) = job_color(id);
+                let time = metadata.iter().find(|(key, _)| key.starts_with(id)).and_then(|(_, info)| job_time(info));
+                let label = match time { Some(time) => format!("{id} / {time}"), None => id.to_owned() };
+                result.push(rodtui::log_view::centered_label(width, &label, ColorSupport::detect().adapt(Color::Rgb(r,g,b))));
             }
             previous_id = id;
             message
@@ -683,7 +667,7 @@ fn render_log_lines<'a>(
         };
         let mut parts = message.lines();
         spans.push(Span::styled(
-            format!(" {}", parts.next().unwrap_or("")),
+            parts.next().unwrap_or("").to_owned(),
             Style::default().fg(color),
         ));
         let details: Vec<_> = parts.collect();
@@ -751,11 +735,16 @@ fn job_time(info: &serde_json::Value) -> Option<String> {
     if ms <= 0 {
         return None;
     }
-    let seconds = ms / 1000 % 86400;
-    Some(format!(
-        "{:02}:{:02}:{:02}Z",
-        seconds / 3600,
-        seconds / 60 % 60,
-        seconds % 60
-    ))
+    // Convert the recorded instant to a fixed UTC-03:00 offset, including date rollover.
+    let local = ms / 1000 - 10800;
+    let seconds = local.rem_euclid(86400);
+    let z = local.div_euclid(86400) + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    Some(format!("{day:02}/{month:02} {:02}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60))
 }
