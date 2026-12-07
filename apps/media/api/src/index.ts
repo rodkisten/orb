@@ -83,7 +83,7 @@ function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 const handler = {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, coordinated = false): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/healthz') return json({ ok: true });
     const transform = url.pathname === '/v1/image/transform';
@@ -132,7 +132,7 @@ const handler = {
       if (origin.protocol !== 'https:' || origin.username || origin.password ||
           origin.search || origin.hash || origin.pathname !== '/') throw Error('Invalid gateway');
     } catch { return json({ error: 'Unavailable' }, 503); }
-    if (transform && env.MEDIA_COORDINATOR && env.MEDIA_BUCKET) {
+    if (!coordinated && transform && env.MEDIA_COORDINATOR && env.MEDIA_BUCKET) {
       const original = await env.MEDIA_BUCKET.head(key);
       if (!original) return json({ error: "Source not found" }, 404);
       const identity = JSON.stringify([tenant.id, key, options]);
@@ -157,7 +157,11 @@ const handler = {
           signal: AbortSignal.timeout(5000),
         });
         response = env.MEDIA_GATEWAY ? await env.MEDIA_GATEWAY.fetch(sourceRequest) : await fetch(sourceRequest);
-      } catch {
+      } catch (error) {
+        console.error('media_gateway_transport_failed', {
+          transport: env.MEDIA_GATEWAY ? 'binding' : 'https',
+          kind: error instanceof Error ? error.name : 'unknown',
+        });
         return json({ error: 'Source unavailable' }, 502);
       }
       if (!response.ok) {
@@ -319,10 +323,7 @@ export class MediaCoordinator {
         status: 503,
         headers: { "Retry-After": "5", "Cache-Control": "no-store" },
       });
-      return await handler.fetch(request, {
-        ...this.env,
-        MEDIA_COORDINATOR: undefined,
-      });
+      return await handler.fetch(request, this.env, true);
     } finally {
       if (timer !== undefined) clearTimeout(timer);
       this.pending--;
