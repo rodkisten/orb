@@ -699,7 +699,10 @@ fn render_log_lines<'a>(
             message
         };
         let mut parts = message.lines();
-        spans.extend(rodtui::log_view::ansi_line(parts.next().unwrap_or(""), Style::default().fg(color)).spans);
+        spans.extend(
+            rodtui::log_view::ansi_line(parts.next().unwrap_or(""), Style::default().fg(color))
+                .spans,
+        );
         let details: Vec<_> = parts.collect();
         if count > 1 {
             spans.push(Span::styled(
@@ -710,7 +713,10 @@ fn render_log_lines<'a>(
         result.push(Line::from(spans));
         for detail in details {
             if expanded || !detail.starts_with("  |") {
-                result.push(rodtui::log_view::ansi_line(&format!("  {detail}"), Style::default().fg(color)));
+                result.push(rodtui::log_view::ansi_line(
+                    &format!("  {detail}"),
+                    Style::default().fg(color),
+                ));
             }
         }
     }
