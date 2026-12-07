@@ -1,3 +1,4 @@
+import { mediaPresets } from "./presets";
 export interface Tenant {
   id: string;
   tokenHash: string;
@@ -101,7 +102,15 @@ export default {
     }
     const input = payload as Record<string, unknown>;
     const key = input.key;
-    const options = transform ? transformOptions(input.transform) : null;
+    const preset = typeof input.preset === "string" &&
+      Object.hasOwn(mediaPresets, input.preset)
+      ? mediaPresets[input.preset as keyof typeof mediaPresets]
+      : undefined;
+    if (transform && input.preset !== undefined &&
+        (!preset || input.transform !== undefined)) {
+      return json({ error: "Invalid preset" }, 400);
+    }
+    const options = transform ? transformOptions(preset ?? input.transform) : null;
     if (transform && !options) return json({ error: 'Invalid transform' }, 400);
     if (!validKey(key, tenant.sourcePrefix)) return json({ error: 'Forbidden' }, 403);
     if (!env.MEDIA_SOURCE_TOKEN || env.MEDIA_SOURCE_TOKEN.length < 32) {
