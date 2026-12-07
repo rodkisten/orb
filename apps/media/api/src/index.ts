@@ -145,6 +145,7 @@ const handler = {
     }
     const prepareRender = async (): Promise<Response | { renderUrl: URL; expires: number }> => {
       let response: Response;
+      let phase = 'request-construction';
       try {
         const sourceRequest = new Request(new URL('/v1/source/sign', origin), {
           method: 'POST',
@@ -156,11 +157,21 @@ const handler = {
           redirect: 'error',
           signal: AbortSignal.timeout(5000),
         });
+        phase = 'gateway-fetch';
         response = env.MEDIA_GATEWAY ? await env.MEDIA_GATEWAY.fetch(sourceRequest) : await fetch(sourceRequest);
       } catch (error) {
         console.error('media_gateway_transport_failed', {
           transport: env.MEDIA_GATEWAY ? 'binding' : 'https',
           kind: error instanceof Error ? error.name : 'unknown',
+          phase,
+          timeoutSupported: typeof AbortSignal.timeout === 'function',
+          category: error instanceof Error && /AbortSignal\.timeout/.test(error.message)
+            ? 'timeout-api'
+            : error instanceof Error && /redirect/i.test(error.message)
+              ? 'redirect'
+              : error instanceof Error && /signal/i.test(error.message)
+                ? 'signal'
+                : 'other',
         });
         return json({ error: 'Source unavailable' }, 502);
       }
@@ -287,7 +298,11 @@ const handler = {
   },
 };
 
-export default handler;
+export default {
+  fetch(request: Request, env: Env): Promise<Response> {
+    return handler.fetch(request, env, false);
+  },
+};
 
 // Each object serializes requests for one variant. Recheck R2 inside the
 // handler after acquiring the queue; failed requests must release the queue.
