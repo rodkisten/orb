@@ -35,7 +35,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
     }
     let runner = Command::new("sudo")
         .args(["-n", "/opt/orb/bin/orb-runner"])
-        .args(["watch", target, "--format", "pretty"])
+        .args(["watch", target, "--format", "json"])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
@@ -43,7 +43,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
     // take() transfers ownership of the pipe into Rodlog's stdin.
     let input = pipeline.0[0].stdout.take().ok_or_else(|| io::Error::other("missing runner pipe"))?;
     let mut rodlog = Command::new("rodlog")
-        .args(["--mode=transform", "--tool=auto", "--color=never"])
+        .args(["orb", "--output", "jsonl"])
         .stdin(Stdio::from(input))
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -184,30 +184,28 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
     }
 }
 
-/// Decode only Orb's structured records; keep ordinary Rodlog output intact.
+/// Render the structured Rodlog protocol without leaking JSON into the terminal.
 fn readable(line: &str) -> String {
-    let Some((prefix, json)) = line.split_once("[orb-runner] ") else {
+    let Ok(event) = serde_json::from_str::<serde_json::Value>(line) else {
         return line.to_owned();
     };
-    let Ok(value) = serde_json::from_str::<serde_json::Value>(json) else {
-        return line.to_owned();
-    };
-    let stage = value
-        .get("stage")
-        .and_then(|v| v.as_str())
-        .unwrap_or("event");
-    let mut parts = vec![format!("{}{}", prefix, stage.replace('_', " "))];
-    if let Some(fields) = value.as_object() {
-        for (key, field) in fields {
-            if key == "stage" {
-                continue;
-            }
-            let rendered = field
-                .as_str()
-                .map(str::to_owned)
-                .unwrap_or_else(|| field.to_string());
-            parts.push(format!("{key}: {rendered}"));
+    let kind = event["type"].as_str().unwrap_or("event");
+    let job = event["jobId"].as_str().unwrap_or("");
+    let short: String = job.chars().take(8).collect();
+    let message = match kind {
+        "semantic.output" => event["text"].as_str().unwrap_or("").trim_end().to_owned(),
+        "runner.stage" => {
+            let fields = &event["fields"];
+            let stage = fields["stage"].as_str().unwrap_or("event").replace('_', " ");
+            let detail = fields.as_object().into_iter().flatten()
+                .filter(|(key, _)| key.as_str() != "stage")
+                .map(|(key, value)| format!("{key}: {}", value.as_str().map(str::to_owned).unwrap_or_else(|| value.to_string())))
+                .collect::<Vec<_>>().join(" · ");
+            if detail.is_empty() { stage } else { format!("{stage} · {detail}") }
         }
-    }
-    parts.join(" · ")
+        "command.started" => format!("▶ {}", event["argv"].as_array().into_iter().flatten().filter_map(|v| v.as_str()).collect::<Vec<_>>().join(" ")),
+        "command.finished" => format!("{} · {}ms", event["status"].as_str().unwrap_or("finished"), event["durationMs"].as_i64().unwrap_or(0)),
+        _ => format!("{kind} · {}", event["status"].as_str().unwrap_or("")),
+    };
+    if short.is_empty() { message } else { format!("[{short}] {message}") }
 }
