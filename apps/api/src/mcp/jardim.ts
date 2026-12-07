@@ -12,11 +12,7 @@ export function registerJardim(server: McpServer, env: McpEnv) {
         "Publish a private faith study to Jardim Cloud. Identical retries are safe.",
       annotations: writeAnnotations,
       inputSchema: {
-        section: z.enum([
-          "fides-et-ratio",
-          "sacra-scriptura",
-          "bibliotheca",
-        ]),
+        section: z.enum(["fides-et-ratio", "sacra-scriptura", "bibliotheca"]),
         key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,79}$/),
         title: z.string().min(1).max(160),
         markdown: z.string().min(1).max(100000),
@@ -51,12 +47,14 @@ export function registerJardim(server: McpServer, env: McpEnv) {
             true,
           );
 
-        const receipt = z.object({
-          id: z.string().uuid(),
-          section: z.literal(entry.section),
-          key: z.literal(entry.key),
-          created: z.boolean(),
-        }).safeParse(await response.json());
+        const receipt = z
+          .object({
+            id: z.string().uuid(),
+            section: z.literal(entry.section),
+            key: z.literal(entry.key),
+            created: z.boolean(),
+          })
+          .safeParse(await response.json());
 
         if (!receipt.success)
           return reply({ error: "Publication receipt invalid" }, true);
