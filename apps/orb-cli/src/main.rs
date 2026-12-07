@@ -30,9 +30,26 @@ enum Commands {
 
 fn main() -> ExitCode {
     let result: io::Result<()> = match Cli::parse().command {
-        Commands::Watch { job_id, repo, task, failed, running } => watch::run(job_id.as_deref(), watch::Filters {
-            repo, task, state: if failed { Some("failed".into()) } else if running { Some("running".into()) } else { None },
-        }),
+        Commands::Watch {
+            job_id,
+            repo,
+            task,
+            failed,
+            running,
+        } => watch::run(
+            job_id.as_deref(),
+            watch::Filters {
+                repo,
+                task,
+                state: if failed {
+                    Some("failed".into())
+                } else if running {
+                    Some("running".into())
+                } else {
+                    None
+                },
+            },
+        ),
     };
     // ExitCode lets Rust unwind normally and release owned resources.
     match result {
