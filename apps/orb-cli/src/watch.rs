@@ -28,9 +28,16 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
     let target = job_id.unwrap_or("all");
     let mut pipeline = Pipeline(Vec::new());
     // Pass arguments directly, not through a shell.
-    let runner = Command::new("/opt/orb/bin/orb-runner")
+    // Authenticate before entering raw terminal mode; never hide a sudo prompt.
+    let status = Command::new("sudo").arg("-v").status()?;
+    if !status.success() {
+        return Err(io::Error::other("sudo authentication failed"));
+    }
+    let runner = Command::new("sudo")
+        .args(["-n", "/opt/orb/bin/orb-runner"])
         .args(["watch", target, "--format", "pretty"])
         .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .spawn()?;
     pipeline.0.push(runner);
     // take() transfers ownership of the pipe into Rodlog's stdin.
@@ -39,22 +46,45 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
         .args(["--mode=transform", "--tool=auto", "--color=never"])
         .stdin(Stdio::from(input))
         .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .spawn()?;
     let output = rodlog.stdout.take().ok_or_else(|| io::Error::other("missing Rodlog pipe"))?;
     pipeline.0.push(rodlog);
     // A bounded channel applies backpressure instead of growing memory forever.
     let (sender, receiver) = mpsc::sync_channel(256);
+    // Each pipe has its own reader so stderr cannot block the pipeline.
+    for (index, child) in pipeline.0.iter_mut().enumerate() {
+        let stderr = child.stderr.take().ok_or_else(|| io::Error::other("missing stderr"))?;
+        let tx = sender.clone();
+        thread::spawn(move || {
+            for line in BufReader::new(stderr).lines() {
+                let line = line.map(|line| format!("[{}] {line}", if index == 0 { "runner" } else { "rodlog" }));
+                if tx.send(line).is_err() { break; }
+            }
+        });
+    }
     thread::spawn(move || {
         for line in BufReader::new(output).lines() {
-            if sender.send(line).is_err() {
-                break;
-            }
+            if sender.send(line).is_err() { break; }
         }
     });
     let mut session = TerminalSession::new(true, 0, "orb watch requires a terminal")?;
     let mut lines = VecDeque::new();
+    let mut failed = false;
+    let mut exited = [false; 2];
     loop {
         let mut finished = false;
+        for (index, child) in pipeline.0.iter_mut().enumerate() {
+            if !exited[index] {
+                if let Some(status) = child.try_wait()? {
+                    exited[index] = true;
+                    if !status.success() || (index == 0 && target == "all") {
+                        failed = true;
+                        lines.push_back(format!("{} stopped: {status}", if index == 0 { "runner" } else { "rodlog" }));
+                    }
+                }
+            }
+        }
         for _ in 0..256 {
             match receiver.try_recv() {
                 Ok(line) => {
@@ -75,13 +105,14 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
             let height = area.height.saturating_sub(2) as usize;
             let body = lines.iter().skip(lines.len().saturating_sub(height))
                 .map(String::as_str).collect::<Vec<_>>().join("\n");
-            let title = format!(" Orb | {target} | {} | q: quit ", if finished { "finished" } else { "watching" });
+            let body = if body.is_empty() { "Waiting for job logs...".to_owned() } else { body };
+            let title = format!(" Orb | {target} | {} | q: quit ", if failed { "failed" } else if finished { "finished" } else { "watching" });
             frame.render_widget(Paragraph::new(body).block(Block::default().borders(Borders::ALL).title(title)), area);
         })?;
         if event::poll(Duration::from_millis(100))? {
             if let Event::Key(key) = event::read()? {
                 if key.code == KeyCode::Char('q') || (key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL)) {
-                    return Ok(());
+                    return if failed { Err(io::Error::other("watch pipeline failed")) } else { Ok(()) };
                 }
             }
         }
