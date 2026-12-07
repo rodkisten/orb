@@ -76,13 +76,13 @@ export function preparationDockerfile(plan) {
     ...(plan.profile === "typescript"
       ? [
           "USER 10001:10001",
-          "RUN --mount=type=cache,id=orb-" + plan.cacheKey + ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked pnpm fetch --ignore-scripts --ignore-pnpmfile --store-dir=/tmp/pnpm-store",
+          "RUN --mount=type=cache,id=orb-" + plan.cacheKey + ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 pnpm fetch --ignore-scripts --ignore-pnpmfile --store-dir=/tmp/pnpm-store",
           "USER root",
         ]
       : []),
     "USER 10001:10001",
     ...(plan.profile === "npm"
-      ? ["RUN npm ci --ignore-scripts"]
+      ? ["RUN --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 npm ci --ignore-scripts"]
       : plan.profile === "rust"
         ? ["ENV CARGO_HOME=/opt/cargo", "RUN cargo fetch --locked"]
         : plan.profile === "python"
