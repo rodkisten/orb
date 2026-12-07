@@ -242,16 +242,25 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
             match event::read()? {
                 Event::Key(key) if searching => {
                     match key.code {
-                        KeyCode::Esc => { query.clear(); searching = false; }
+                        KeyCode::Esc => {
+                            query.clear();
+                            searching = false;
+                        }
                         KeyCode::Enter => searching = false,
-                        KeyCode::Backspace => { query.pop(); }
-                        KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => query.push(c),
+                        KeyCode::Backspace => {
+                            query.pop();
+                        }
+                        KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+                            query.push(c)
+                        }
                         _ => {}
                     }
                     position = None;
                 }
                 Event::Key(key) => match key.code {
-                    KeyCode::Char('/') => { searching = true; }
+                    KeyCode::Char('/') => {
+                        searching = true;
+                    }
                     KeyCode::Char('n') => position = Some(top.saturating_add(page).min(bottom)),
                     KeyCode::Char('N') => position = Some(top.saturating_sub(page)),
                     KeyCode::Char('q') => {
