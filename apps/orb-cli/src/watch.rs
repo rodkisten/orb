@@ -242,6 +242,7 @@ fn readable(line: &str) -> String {
     let Ok(event) = serde_json::from_str::<serde_json::Value>(line) else {
         return line.to_owned();
     };
+    let event = normalize_event(event);
     let kind = event["type"].as_str().unwrap_or("event");
     let job = event["jobId"].as_str().unwrap_or("");
     let short: String = job.chars().take(8).collect();
@@ -304,12 +305,14 @@ fn observe_job(jobs: &mut BTreeMap<String, String>, line: &str) {
     let Ok(event) = serde_json::from_str::<serde_json::Value>(line) else {
         return;
     };
+    let event = normalize_event(event);
     let Some(id) = event["jobId"].as_str() else {
         return;
     };
     let kind = event["type"].as_str().unwrap_or("");
     let state = match kind {
         "command.started" => "running",
+        "runner.stage" if event["fields"]["stage"].as_str() == Some("execution_finished") => match event["fields"]["status"].as_str() { Some("succeeded") => "succeeded", Some("failed") => "failed", Some("cancelled") => "cancelled", _ => "unknown" },
         "runner.stage" if event["fields"]["stage"].as_str() == Some("build_failed") => "failed",
         "runner.stage" => "running",
         "command.finished" => match event["status"].as_str() {
@@ -349,8 +352,8 @@ fn render_dashboard(
     let mut cursor = 0;
     let [title, counts] =
         Layout::vertical([Constraint::Length(1), Constraint::Length(2)]).areas(header);
-    let badge = ComponentSpec::new("badge").with_prop(
-        "text",
+    let badge = ComponentSpec::new("status").with_prop(
+        "label",
         json!(if paused { "ORB / PAUSED" } else { "ORB / LIVE" }),
     );
     render_component(
@@ -453,4 +456,20 @@ fn render_job_cards(
             &mut 0,
         );
     }
+}
+
+/// Accept lifecycle records embedded in older Rodlog semantic output as well.
+fn normalize_event(mut event: serde_json::Value) -> serde_json::Value {
+    if event["type"].as_str() == Some("semantic.output") {
+        let fields = event["text"].as_str()
+            .and_then(|text| text.split_once("[orb-runner]"))
+            .and_then(|(_, payload)| serde_json::from_str::<serde_json::Value>(payload.trim()).ok());
+        if let Some(fields) = fields {
+            if fields["stage"].is_string() {
+                event["type"] = serde_json::json!("runner.stage");
+                event["fields"] = fields;
+            }
+        }
+    }
+    event
 }
