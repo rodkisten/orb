@@ -105,3 +105,12 @@ test("typescript preparation pins the exact pnpm version into the image", () => 
     ),
   );
 });
+
+test("pnpm credentials are mounted only for the networked fetch", () => {
+  const lines = preparationDockerfile(plan()).split("\n");
+  const secretLines = lines.filter((line) => line.includes("id=orb_npmrc"));
+  assert.equal(secretLines.length, 1);
+  assert.match(secretLines[0], /type=secret/);
+  assert.match(secretLines[0], /mode=0400 pnpm fetch/);
+  assert.match(lines.find((line) => line.includes("pnpm install --frozen-lockfile")), /--network=none/);
+});
