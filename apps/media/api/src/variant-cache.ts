@@ -46,6 +46,9 @@ export async function resolveVariant(
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  await bucket.put(key, bytes, { httpMetadata: { contentType: type } });
-  return { key, cached: false };
+  const stored = await bucket.put(key, bytes, {
+    onlyIf: { etagDoesNotMatch: "*" },
+    httpMetadata: { contentType: type },
+  });
+  return { key, cached: stored === null };
 }
