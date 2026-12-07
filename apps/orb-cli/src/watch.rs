@@ -242,10 +242,6 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
             } else {
                 body
             };
-            let visible: Vec<_> = visible.into_iter().filter(|line| rodtui::log_view::matches(line, &query)).collect();
-            let body = render_log_lines(&visible, expanded, &metadata, area.width.saturating_sub(2));
-            let body: Vec<_> = body.into_iter().map(|line| rodtui::log_view::highlight(line, &query)).collect();
-            let body = if body.is_empty() { vec![Line::from("Waiting for job logs...")] } else { body };
             let mode = if position.is_some() { "paused" } else { "live" };
             let state = if failed {
                 "failed"
@@ -748,6 +744,17 @@ fn render_log_lines<'a>(
                 if let Some(time) = time {
                     label.push_str(" / ");
                     label.push_str(&time);
+                }
+                // Prefer repository identity on narrow terminals; retain the ID when it fits.
+                let budget = width.saturating_sub(6) as usize;
+                if label.chars().count() > budget {
+                    label = match repo {
+                        Some(name) => format!("{} / {id}", name.rsplit('/').next().unwrap_or(name)),
+                        None => id.to_owned(),
+                    };
+                }
+                if label.chars().count() > budget {
+                    label = label.chars().take(budget).collect();
                 }
                 result.push(rodtui::log_view::centered_label(
                     width,
