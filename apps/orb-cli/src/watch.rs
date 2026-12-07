@@ -82,7 +82,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
     let mut jobs = BTreeMap::<String, String>::new();
     let mut selected: Option<String> = None;
     let mut metadata = BTreeMap::<String, serde_json::Value>::new();
-    let (status_tx, status_rx) = mpsc::sync_channel(1);
+    let (status_tx, status_rx) = mpsc::sync_channel::<Vec<(String, serde_json::Value)>>(1);
     let mut last_poll = std::time::Instant::now() - Duration::from_secs(10);
     let mut polling = false;
     let mut expanded = false;
@@ -203,7 +203,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                     .collect(),
                 None => lines.iter().collect(),
             };
-            let body = render_log_lines(&visible, expanded);
+            let body = render_log_lines(&visible, expanded, &metadata);
             let body = if body.is_empty() { vec![Line::from("Waiting for job logs...")] } else { body };
             let mode = if position.is_some() { "paused" } else { "live" };
             let state = if failed {
@@ -530,6 +530,7 @@ fn render_job_cards(
             .and_then(|v| v["task"].as_str())
             .unwrap_or("task unknown");
         let tint = format!("#{r:02x}{g:02x}{b:02x}");
+        let task = match info.and_then(job_time) { Some(time) => format!("{task} · {time}"), None => task.to_owned() };
         let node: ComponentSpec = serde_json::from_value(json!({
             "type":"block", "props":{"title": if selected == Some(id.as_str()) { format!("> {short}") } else { short }},
             "style":{"border":"rounded","fg":tint},
@@ -586,7 +587,7 @@ fn job_color(id: &str) -> (u8, u8, u8) {
 }
 
 /// Collapse adjacent identical records only in the view; keep the original buffer.
-fn render_log_lines<'a>(visible: &[&'a String], expanded: bool) -> Vec<Line<'a>> {
+fn render_log_lines<'a>(visible: &[&'a String], expanded: bool, metadata: &BTreeMap<String, serde_json::Value>) -> Vec<Line<'a>> {
     use ratatui::text::Span;
     let mut result = Vec::new();
     let mut previous_id = "";
@@ -620,6 +621,9 @@ fn render_log_lines<'a>(visible: &[&'a String], expanded: bool) -> Vec<Line<'a>>
             }
             if expanded || id != previous_id {
                 let (r, g, b) = job_color(id);
+                if let Some((_, info)) = metadata.iter().find(|(key, _)| key.starts_with(id)) {
+                    if let Some(time) = job_time(info) { spans.push(Span::styled(format!("{time} "), Style::default().fg(Color::DarkGray))); }
+                }
                 spans.push(Span::styled(
                     format!(" {id} "),
                     Style::default()
@@ -700,4 +704,12 @@ fn format_diagnostic(d: &serde_json::Value) -> String {
         }
     }
     lines.join("\n")
+}
+
+/// Show the recorded job start in UTC, never the viewer's arrival time.
+fn job_time(info: &serde_json::Value) -> Option<String> {
+    let ms = ["startedAt", "started_at"].iter().find_map(|key| info[*key].as_i64())?;
+    if ms <= 0 { return None; }
+    let seconds = ms / 1000 % 86400;
+    Some(format!("{:02}:{:02}:{:02}Z", seconds / 3600, seconds / 60 % 60, seconds % 60))
 }
