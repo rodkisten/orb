@@ -108,3 +108,39 @@ test('malformed gateway JSON returns a controlled error', async () => {
   assert.equal(response.status, 502);
   assert.deepEqual(await response.json(), { error: 'Invalid source response' });
 });
+
+test("rejects unknown presets and mixed transform options", async () => {
+  globalThis.fetch = () => { throw Error("Unexpected network request"); };
+  for (const options of [
+    { preset: "unknown" },
+    { preset: "__proto__" },
+    { preset: "blur", transform: { width: 64, height: 64 } },
+  ]) {
+    const req = new Request("https://api.example/v1/image/transform", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token },
+      body: JSON.stringify({ key: "originals/tenants/tenant-a/a.jpg", ...options }),
+    });
+    assert.equal((await api.fetch(req, env)).status, 400);
+  }
+});
+
+test("signs the blur preset with bounded dimensions", async () => {
+  const expires = Math.floor(Date.now() / 1000) + 50;
+  globalThis.fetch = async () => Response.json({
+    url: "https://media.example/v1/source/originals/tenants/tenant-a/a.jpg?exp=" + expires + "&sig=" + "a".repeat(64),
+    expires,
+  });
+  const req = new Request("https://api.example/v1/image/transform", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token },
+    body: JSON.stringify({ key: "originals/tenants/tenant-a/a.jpg", preset: "blur" }),
+  });
+  const response = await api.fetch(req, {
+    ...env,
+    MEDIA_IMAGOR_URL: "https://imagor.example/",
+    MEDIA_IMAGOR_SECRET: "secret".repeat(8),
+  });
+  assert.equal(response.status, 200);
+  assert.match((await response.json()).url, /64x64\/filters:quality\(55\):format\(webp\):blur\(8\)/);
+});
