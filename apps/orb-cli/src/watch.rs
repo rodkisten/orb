@@ -386,6 +386,11 @@ fn readable(line: &str) -> String {
         "semantic.output" if event["diagnostic"].is_object() => {
             format_diagnostic(&event["diagnostic"])
         }
+        "semantic.output" if event["semantic"]["kind"].as_str() == Some("summary.row") => {
+            let label = event["semantic"]["label"].as_str().unwrap_or("");
+            let value = event["semantic"]["value"].as_str().unwrap_or("");
+            format!("◆ {} | {} | {}", event["tool"].as_str().unwrap_or("summary"), label, value)
+        }
         "semantic.output" => event["text"].as_str().unwrap_or("").trim_end().to_owned(),
         "runner.stage" => {
             let fields = &event["fields"];
@@ -735,6 +740,23 @@ fn render_log_lines<'a>(
         } else {
             message
         };
+        // Render structured tool summaries with a compact label and value.
+        if let Some(summary) = message.strip_prefix("◆ ") {
+            let fields: Vec<_> = summary.splitn(3, " | ").collect();
+            if fields.len() == 3 {
+                let value_color = if fields[2].contains("failed") && !fields[2].starts_with("0 failed") {
+                    Color::LightRed
+                } else if fields[2].contains("passed") || fields[2].contains("successful") {
+                    Color::LightGreen
+                } else { Color::Reset };
+                result.push(Line::from(vec![
+                    Span::styled(format!("{} ", fields[0].to_uppercase()), Style::default().fg(Color::Cyan)),
+                    Span::styled(format!("{}: ", fields[1]), Style::default().fg(Color::DarkGray)),
+                    Span::styled(fields[2].to_owned(), Style::default().fg(value_color)),
+                ]));
+                continue;
+            }
+        }
         // Render workspace boundaries separately from the job identity.
         if let Some(package) = message.strip_prefix("▸ ") {
             result.push(rodtui::log_view::centered_label(
