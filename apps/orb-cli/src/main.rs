@@ -15,12 +15,24 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     /// Follow one job or all jobs in real time.
-    Watch { job_id: Option<String> },
+    Watch {
+        job_id: Option<String>,
+        #[arg(long)]
+        repo: Option<String>,
+        #[arg(long)]
+        task: Option<String>,
+        #[arg(long, conflicts_with = "running")]
+        failed: bool,
+        #[arg(long)]
+        running: bool,
+    },
 }
 
 fn main() -> ExitCode {
     let result: io::Result<()> = match Cli::parse().command {
-        Commands::Watch { job_id } => watch::run(job_id.as_deref()),
+        Commands::Watch { job_id, repo, task, failed, running } => watch::run(job_id.as_deref(), watch::Filters {
+            repo, task, state: if failed { Some("failed".into()) } else if running { Some("running".into()) } else { None },
+        }),
     };
     // ExitCode lets Rust unwind normally and release owned resources.
     match result {
