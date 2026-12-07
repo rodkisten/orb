@@ -725,14 +725,30 @@ fn render_log_lines<'a>(
                     .find(|(key, _)| key.starts_with(id))
                     .and_then(|(_, info)| job_time(info));
                 // Use runner metadata rather than guessing the repository from output.
-                let info = metadata.iter().find(|(key, _)| key.starts_with(id)).map(|(_, value)| value);
-                let repo = info.and_then(|v| v["repository"].as_str().or_else(|| v["project"].as_str()));
+                let info = metadata
+                    .iter()
+                    .find(|(key, _)| key.starts_with(id))
+                    .map(|(_, value)| value);
+                let repo =
+                    info.and_then(|v| v["repository"].as_str().or_else(|| v["project"].as_str()));
                 let task = info.and_then(|v| v["task"].as_str());
-                let mut label = repo.map(|name| name.rsplit('/').next().unwrap_or(name).to_owned()).unwrap_or_default();
-                if let Some(task) = task { if !label.is_empty() { label.push(' '); } label.push_str(task); }
-                if !label.is_empty() { label.push_str(" / "); }
+                let mut label = repo
+                    .map(|name| name.rsplit('/').next().unwrap_or(name).to_owned())
+                    .unwrap_or_default();
+                if let Some(task) = task {
+                    if !label.is_empty() {
+                        label.push(' ');
+                    }
+                    label.push_str(task);
+                }
+                if !label.is_empty() {
+                    label.push_str(" / ");
+                }
                 label.push_str(id);
-                if let Some(time) = time { label.push_str(" / "); label.push_str(&time); }
+                if let Some(time) = time {
+                    label.push_str(" / ");
+                    label.push_str(&time);
+                }
                 result.push(rodtui::log_view::centered_label(
                     width,
                     &label,
