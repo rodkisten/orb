@@ -18,3 +18,5 @@ coverage/
 .wrangler-dry-run/
 
 .parser-probe/
+
+/apps/orb-cli/target/
