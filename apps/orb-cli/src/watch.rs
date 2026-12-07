@@ -305,6 +305,9 @@ pub fn run(job_id: Option<&str>, mut filters: Filters) -> io::Result<()> {
                         .collect()
                 }
             };
+            // Group only contiguous package runs within the same job; keep lifecycle
+            // boundaries and original chronological output available in detail mode.
+            let visible = if expanded || !query.is_empty() { visible } else { group_packages(visible) };
             let visible: Vec<_> = visible
                 .into_iter()
                 .filter(|line| rodtui::log_view::matches(line, &query))
@@ -850,6 +853,35 @@ fn job_color(id: &str) -> (u8, u8, u8) {
         hash.wrapping_mul(31).wrapping_add(byte as usize)
     });
     PALETTE[hash % PALETTE.len()]
+}
+
+/// Coalesce interleaved package sections without crossing a job or summary boundary.
+fn group_packages(lines: Vec<&String>) -> Vec<&String> {
+    fn flush<'a>(groups: &mut Vec<(&'a str, Vec<&'a String>)>, out: &mut Vec<&'a String>) {
+        for (_, entries) in groups.drain(..) { out.extend(entries); }
+    }
+    let mut out = Vec::new();
+    let mut groups: Vec<(&str, Vec<&String>)> = Vec::new();
+    let mut current: Option<usize> = None;
+    let mut job = "";
+    for line in lines {
+        let (id, message) = line.strip_prefix('[').and_then(|s| s.split_once("] ")).unwrap_or(("", line.as_str()));
+        if id != job || message.starts_with("◆") || message.starts_with("▶") || message.starts_with("execution finished") || message.starts_with("succeeded") || message.starts_with("failed") {
+            flush(&mut groups, &mut out);
+            current = None;
+            job = id;
+        }
+        if let Some(package) = message.strip_prefix("▸ ") {
+            current = Some(match groups.iter().position(|(name, _)| *name == package) {
+                Some(index) => index,
+                None => { groups.push((package, vec![line])); groups.len() - 1 }
+            });
+        } else if let Some(index) = current {
+            groups[index].1.push(line);
+        } else { out.push(line); }
+    }
+    flush(&mut groups, &mut out);
+    out
 }
 
 /// Collapse adjacent identical records only in the view; keep the original buffer.
