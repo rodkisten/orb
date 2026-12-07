@@ -1,4 +1,4 @@
-import { mediaPresets } from "./presets";
+import { mediaPresets } from "./presets.ts";
 export interface Tenant {
   id: string;
   tokenHash: string;
