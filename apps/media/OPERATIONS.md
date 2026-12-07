@@ -45,3 +45,7 @@ Check docker compose ps and docker compose logs --tail=50 imagor. Check Gateway 
 ## Release gates
 
 VPS typecheck and tests; protected tunnel; redirect/SSRF verification; real API HIT/MISS; concurrent request coordination; bounded source uploads and content validation; credential management; monitoring and rate limits. Video dispatch, retention policy and Jardim migration remain pending.
+
+## Access provisioning (2026-12-07)
+
+The private API Worker, R2 and SQLite coordinator are provisioned. The renderer hostname `media-imagor.migos.club` is routed through `orb-host-kvm4` to localhost:8008 with mandatory Access JWT validation. The sole service-auth policy uses `orb-media-renderer`. Access client bindings are installed. Keep API domain unpublished until anonymous denial, authenticated rendering, signed delivery and cache reuse are verified. Remaining API bindings must use the existing VPS gateway and Imagor credentials, not regenerated values. Coordinator identity excludes the source ETag to serialize requests across source replacement; cache keys still include ETag.

@@ -134,7 +134,7 @@ const handler = {
     if (transform && env.MEDIA_COORDINATOR && env.MEDIA_BUCKET) {
       const original = await env.MEDIA_BUCKET.head(key);
       if (!original) return json({ error: "Source not found" }, 404);
-      const identity = JSON.stringify([tenant.id, key, original.etag, options]);
+      const identity = JSON.stringify([tenant.id, key, options]);
       const id = env.MEDIA_COORDINATOR.idFromName(identity);
       return env.MEDIA_COORDINATOR.get(id).fetch(new Request(request.url, {
         method: "POST",
@@ -243,7 +243,13 @@ const handler = {
       const target = new URL(result.url);
       if (target.origin !== origin.origin ||
           target.pathname !== "/v1/media/" + variant.key ||
-          !Number.isSafeInteger(result.expires)) {
+          target.username || target.password || target.hash ||
+          target.searchParams.size !== 2 ||
+          !/^[a-f0-9]{64}$/.test(target.searchParams.get("sig") || "") ||
+          target.searchParams.get("exp") !== String(result.expires) ||
+          !Number.isSafeInteger(result.expires) ||
+          result.expires < Math.floor(Date.now() / 1000) ||
+          result.expires > Math.floor(Date.now() / 1000) + 300) {
         return json({ error: "Invalid delivery response" }, 502);
       }
       return json({ url: target.toString(), expires: result.expires, cached: variant.cached });
