@@ -1,7 +1,4 @@
-import {
-  requireFormatCheckout,
-  publishFormatting,
-} from "./format-publish.mjs";
+import { requireFormatCheckout, publishFormatting } from "./format-publish.mjs";
 
 import { spawn } from "node:child_process";
 import { mkdir, rename, writeFile } from "node:fs/promises";
@@ -248,11 +245,7 @@ export async function executeHostJob(
       await runProject(step.argv, { name: step.name });
 
     if (publishesFormat) {
-      sha = await publishFormatting(
-        project,
-        runGit,
-        formatBase,
-      );
+      sha = await publishFormatting(project, runGit, formatBase);
     }
 
     let release = null;

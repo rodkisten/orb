@@ -3,10 +3,7 @@ export async function requireFormatCheckout(project, run) {
     throw new Error("Formatting requires a clean checkout");
   }
 
-  const branch = await run(
-    ["git", "symbolic-ref", "--short", "HEAD"],
-    true,
-  );
+  const branch = await run(["git", "symbolic-ref", "--short", "HEAD"], true);
 
   if (branch !== project.branch) {
     throw new Error("Formatting branch mismatch");
@@ -16,10 +13,7 @@ export async function requireFormatCheckout(project, run) {
 
   await run(["git", "fetch", "origin", project.branch]);
 
-  const remote = await run(
-    ["git", "rev-parse", "FETCH_HEAD"],
-    true,
-  );
+  const remote = await run(["git", "rev-parse", "FETCH_HEAD"], true);
 
   if (sha !== remote) {
     throw new Error("Formatting requires remote HEAD");
@@ -30,10 +24,7 @@ export async function requireFormatCheckout(project, run) {
 
 export async function publishFormatting(project, run, sha) {
   const head = await run(["git", "rev-parse", "HEAD"], true);
-  const branch = await run(
-    ["git", "symbolic-ref", "--short", "HEAD"],
-    true,
-  );
+  const branch = await run(["git", "symbolic-ref", "--short", "HEAD"], true);
 
   if (head !== sha || branch !== project.branch) {
     throw new Error("Checkout changed during formatting");
@@ -64,17 +55,9 @@ export async function publishFormatting(project, run, sha) {
     "style: apply automatic formatting [deploy]",
   ]);
 
-  const commit = await run(
-    ["git", "rev-parse", "HEAD"],
-    true,
-  );
+  const commit = await run(["git", "rev-parse", "HEAD"], true);
 
-  await run([
-    "git",
-    "push",
-    "origin",
-    "HEAD:refs/heads/" + project.branch,
-  ]);
+  await run(["git", "push", "origin", "HEAD:refs/heads/" + project.branch]);
 
   if (await run(["git", "status", "--porcelain"], true)) {
     throw new Error("Checkout remains dirty after publication");
