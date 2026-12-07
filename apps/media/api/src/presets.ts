@@ -34,6 +34,13 @@ export const mediaPresets = {
     "format": "webp",
     "fit": "cover"
   },
+  "blur": {
+    "width": 64,
+    "height": 64,
+    "quality": 55,
+    "format": "webp",
+    "fit": "cover"
+  },
   "placeholder": {
     "width": 16,
     "height": 16,
