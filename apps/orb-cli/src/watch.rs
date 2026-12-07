@@ -716,10 +716,22 @@ fn render_log_lines<'a>(
             color
         };
         let mut parts = message.lines();
-        spans.extend(
-            rodtui::log_view::ansi_line(parts.next().unwrap_or(""), Style::default().fg(color))
-                .spans,
-        );
+        let first = parts.next().unwrap_or("");
+        // Keep successful test output readable without flooding the terminal with green.
+        if let Some(test) = first.trim_start().strip_prefix('✓') {
+            spans.push(Span::styled("✓", Style::default().fg(Color::LightGreen)));
+            if let Some((name, duration)) = test.rsplit_once(' ').filter(|(_, value)| {
+                value.strip_suffix("ms").or_else(|| value.strip_suffix('s'))
+                    .is_some_and(|n| n.parse::<f64>().is_ok())
+            }) {
+                spans.push(Span::raw(name.to_owned()));
+                spans.push(Span::styled(format!(" {duration}"), Style::default().fg(Color::DarkGray)));
+            } else {
+                spans.push(Span::raw(test.to_owned()));
+            }
+        } else {
+            spans.extend(rodtui::log_view::ansi_line(first, Style::default().fg(color)).spans);
+        }
         let details: Vec<_> = parts.collect();
         if count > 1 {
             spans.push(Span::styled(
