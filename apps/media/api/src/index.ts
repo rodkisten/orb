@@ -248,7 +248,10 @@ export default handler;
 export class MediaCoordinator {
   private tail: Promise<void> = Promise.resolve();
   private pending = 0;
-  constructor(private state: DurableObjectState, private env: Env) {}
+  private env: Env;
+  constructor(_state: DurableObjectState, env: Env) {
+    this.env = env;
+  }
 
   async fetch(request: Request): Promise<Response> {
     if (this.pending >= 16) {
