@@ -154,7 +154,7 @@ const handler = {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({ key }),
-          redirect: 'error',
+          redirect: 'manual',
           signal: AbortSignal.timeout(5000),
         });
         phase = 'gateway-fetch';
@@ -266,7 +266,7 @@ const handler = {
               "CF-Access-Client-Id": env.MEDIA_ACCESS_CLIENT_ID,
               "CF-Access-Client-Secret": env.MEDIA_ACCESS_CLIENT_SECRET,
             },
-            redirect: "error",
+            redirect: "manual",
             signal: AbortSignal.timeout(30000),
           });
           if (!rendered.ok) {
@@ -284,7 +284,7 @@ const handler = {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ key: variant.key, ttl: 300 }),
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(5000),
       });
       const delivery = env.MEDIA_GATEWAY ? await env.MEDIA_GATEWAY.fetch(deliveryRequest) : await fetch(deliveryRequest);
