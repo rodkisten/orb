@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildArguments,
+  classifyBuildFailure,
   createBuildkitAdapter,
   preparedImageRepository,
 } from "../src/buildkit.mjs";
@@ -78,4 +79,21 @@ test("registry secret is optional and passed by file reference", () => {
   for (const npmrcSecretFile of ["relative", "/tmp/file,id=other", "/tmp/file\nother"]) {
     assert.throws(() => createBuildkitAdapter({ builder: "isolated", registryPrefix: "registry.example", dockerConfig: "/tmp/config", npmrcSecretFile }), /Invalid builder configuration/);
   }
+});
+
+test("BuildKit diagnostics classify known failures without leaking output", () => {
+  for (const [output, category] of [
+    ["ERR_PNPM_NO_OFFLINE_TARBALL", "offline_cache"],
+    ["ERR_PNPM_IGNORED_BUILDS", "dependency_policy"],
+    ["ERR_PNPM_FETCH_404", "dependency_resolution"],
+    ["ERR_PNPM_FETCH_403", "registry_auth"],
+    ["ERR_PNPM_LOCKFILE_CONFIG_MISMATCH 403", "lockfile"],
+    ["EACCES", "permissions"],
+    ["ENOSPC", "disk_full"],
+  ]) {
+    const result = classifyBuildFailure(output + " private-token-example");
+    assert.equal(result.category, category);
+    assert.ok(!JSON.stringify(result).includes("private-token-example"));
+  }
+  assert.equal(classifyBuildFailure("arbitrary private output").category, "unknown");
 });
