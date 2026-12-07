@@ -241,8 +241,19 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
             if let Some(header) = rodtui::log_view::sticky_header(&body, inner.width, top) {
                 frame.render_widget(Paragraph::new(header), sticky);
             }
+            // The pinned header already represents a group boundary at the top.
+            let mut row = 0usize;
+            let mut skip = 0usize;
+            for line in &body {
+                if row == top && line.spans.iter().any(|span| span.content.contains("")) {
+                    skip = 1;
+                    break;
+                }
+                if row > top { break; }
+                row += Paragraph::new(line.clone()).wrap(Wrap { trim: false }).line_count(inner.width.max(1));
+            }
             frame.render_widget(
-                paragraph.scroll((top.min(u16::MAX as usize) as u16, 0)),
+                paragraph.scroll((top.saturating_add(skip).min(u16::MAX as usize) as u16, 0)),
                 viewport,
             );
         })?;
