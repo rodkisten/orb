@@ -156,13 +156,13 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                 None => lines.iter().collect(),
             };
             let body = visible.iter().map(|line| {
-                let color = if line.contains("failed") || line.contains("error") { Color::Red } else if line.contains("succeeded") { Color::Green } else { Color::Reset };
+                let color = if line.contains("failed") || line.contains("error") { Color::Red } else if line.contains("succeeded") { Color::LightGreen } else { Color::Reset };
                 if let Some((id, message)) = line.strip_prefix('[').and_then(|s| s.split_once("] ")) {
                     if id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
                         let (r,g,b) = job_color(id);
                         return Line::from(vec![
-                            ratatui::text::Span::styled(format!("[{id}] "), Style::default().fg(ColorSupport::detect().adapt(Color::Rgb(r,g,b)))),
-                            ratatui::text::Span::styled(message, Style::default().fg(color)),
+                            ratatui::text::Span::styled(format!(" {id} "), Style::default().fg(Color::Black).bg(ColorSupport::detect().adapt(Color::Rgb(r,g,b))).add_modifier(ratatui::style::Modifier::BOLD)),
+                            ratatui::text::Span::styled(format!(" {message}"), Style::default().fg(color)),
                         ]);
                     }
                 }
@@ -183,7 +183,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                     " Orb | {} | {state} ",
                     selected.as_deref().unwrap_or(target)
                 ))
-                .title_bottom(" ↑↓ scroll | End live | q quit ");
+                ;
             let paragraph = Paragraph::new(body).wrap(Wrap { trim: false });
             // Ratatui measures wrapped rows, including wide Unicode characters.
             bottom = paragraph
@@ -259,6 +259,11 @@ fn readable(line: &str) -> String {
         "semantic.output" => event["text"].as_str().unwrap_or("").trim_end().to_owned(),
         "runner.stage" => {
             let fields = &event["fields"];
+            if fields["code"].as_str() == Some("build_failed") || fields["stage"].as_str() == Some("build_failed") {
+                let message = fields["message"].as_str().unwrap_or("Build step failed");
+                let category = fields["category"].as_str().unwrap_or("unknown");
+                format!("Build failed · {category}\n  {message}")
+            } else {
             let stage = fields["stage"]
                 .as_str()
                 .unwrap_or("event")
@@ -267,7 +272,7 @@ fn readable(line: &str) -> String {
                 .as_object()
                 .into_iter()
                 .flatten()
-                .filter(|(key, _)| key.as_str() != "stage")
+                .filter(|(key, _)| matches!(key.as_str(), "task" | "status" | "cacheHit" | "durationMs"))
                 .map(|(key, value)| {
                     format!(
                         "{key}: {}",
@@ -283,6 +288,7 @@ fn readable(line: &str) -> String {
                 stage
             } else {
                 format!("{stage} · {detail}")
+            }
             }
         }
         "command.started" => format!(
@@ -329,7 +335,7 @@ fn observe_job(jobs: &mut BTreeMap<String, String>, line: &str) {
                 _ => "unknown",
             }
         }
-        "runner.stage" if event["fields"]["stage"].as_str() == Some("build_failed") => "failed",
+        "runner.stage" if event["fields"]["stage"].as_str() == Some("build_failed") || event["fields"]["code"].as_str() == Some("build_failed") => "failed",
         "runner.stage" => "running",
         "command.finished" => match event["status"].as_str() {
             Some("failed") => "failed",
@@ -342,6 +348,7 @@ fn observe_job(jobs: &mut BTreeMap<String, String>, line: &str) {
             _ => return,
         },
     };
+    if state == "running" && jobs.get(id).is_some_and(|old| matches!(old.as_str(), "failed" | "succeeded" | "cancelled")) { return; }
     if jobs.len() < 2000 || jobs.contains_key(id) {
         jobs.insert(id.to_owned(), state.to_owned());
     }
