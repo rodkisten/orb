@@ -259,7 +259,9 @@ fn readable(line: &str) -> String {
         "semantic.output" => event["text"].as_str().unwrap_or("").trim_end().to_owned(),
         "runner.stage" => {
             let fields = &event["fields"];
-            if fields["code"].as_str() == Some("build_failed") || fields["stage"].as_str() == Some("build_failed") {
+            if fields["code"].as_str() == Some("build_failed")
+                || fields["stage"].as_str() == Some("build_failed")
+            {
                 let message = fields["message"].as_str().unwrap_or("Build step failed");
                 let category = fields["category"].as_str().unwrap_or("unknown");
                 format!("Build failed · {category}\n  {message}")
@@ -335,7 +337,12 @@ fn observe_job(jobs: &mut BTreeMap<String, String>, line: &str) {
                 _ => "unknown",
             }
         }
-        "runner.stage" if event["fields"]["stage"].as_str() == Some("build_failed") || event["fields"]["code"].as_str() == Some("build_failed") => "failed",
+        "runner.stage"
+            if event["fields"]["stage"].as_str() == Some("build_failed")
+                || event["fields"]["code"].as_str() == Some("build_failed") =>
+        {
+            "failed"
+        }
         "runner.stage" => "running",
         "command.finished" => match event["status"].as_str() {
             Some("failed") => "failed",
@@ -348,7 +355,13 @@ fn observe_job(jobs: &mut BTreeMap<String, String>, line: &str) {
             _ => return,
         },
     };
-    if state == "running" && jobs.get(id).is_some_and(|old| matches!(old.as_str(), "failed" | "succeeded" | "cancelled")) { return; }
+    if state == "running"
+        && jobs
+            .get(id)
+            .is_some_and(|old| matches!(old.as_str(), "failed" | "succeeded" | "cancelled"))
+    {
+        return;
+    }
     if jobs.len() < 2000 || jobs.contains_key(id) {
         jobs.insert(id.to_owned(), state.to_owned());
     }
