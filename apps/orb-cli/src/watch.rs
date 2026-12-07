@@ -82,7 +82,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
     let mut jobs = BTreeMap::<String, String>::new();
     let mut selected: Option<String> = None;
     let mut metadata = BTreeMap::<String, serde_json::Value>::new();
-    let (status_tx, status_rx) = mpsc::sync_channel(1);
+    let (status_tx, status_rx) = mpsc::sync_channel::<Vec<(String, serde_json::Value)>>(1);
     let mut last_poll = std::time::Instant::now() - Duration::from_secs(10);
     let mut polling = false;
     let mut expanded = false;
