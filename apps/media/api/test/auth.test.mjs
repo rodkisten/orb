@@ -98,7 +98,18 @@ test('gateway network errors are handled without leaking credentials', async () 
   globalThis.fetch = async () => { throw Error('network failed with secret'); };
   const response = await api.fetch(request('originals/tenants/tenant-a/a.jpg'), env);
   assert.equal(response.status, 502);
-  assert.deepEqual(await response.json(), { error: 'Source unavailable' });
+  const body = await response.json();
+  assert.deepEqual(body, {
+    error: "Source unavailable",
+    diagnostic: {
+      phase: "gateway-fetch",
+      transport: "https",
+      timeoutSupported: true,
+      kind: "Other",
+      category: "other",
+    },
+  });
+  assert.ok(!JSON.stringify(body).includes("secret"));
 });
 test('malformed gateway JSON returns a controlled error', async () => {
   globalThis.fetch = async () => new Response('{broken', {
