@@ -249,8 +249,12 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                     skip = 1;
                     break;
                 }
-                if row > top { break; }
-                row += Paragraph::new(line.clone()).wrap(Wrap { trim: false }).line_count(inner.width.max(1));
+                if row > top {
+                    break;
+                }
+                row += Paragraph::new(line.clone())
+                    .wrap(Wrap { trim: false })
+                    .line_count(inner.width.max(1));
             }
             frame.render_widget(
                 paragraph.scroll((top.saturating_add(skip).min(u16::MAX as usize) as u16, 0)),
