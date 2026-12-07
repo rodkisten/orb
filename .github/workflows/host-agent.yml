@@ -27,6 +27,7 @@ on:
           - self-update
           - runner-upgrade-request
           - infisical-inspect
+          - standards-distribute
           - update
           - verify
           - build
