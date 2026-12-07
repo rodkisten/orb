@@ -16,5 +16,11 @@
   "vars": {
     "MEDIA_PREFIX": "derived/",
     "MEDIA_SOURCE_PREFIX": "originals/tenants/"
-  }
+  },
+  "routes": [
+    {
+      "pattern": "media-storage.migos.club",
+      "custom_domain": true
+    }
+  ]
 }
