@@ -1,3 +1,4 @@
+import { resolveVariant } from "./variant-cache.ts";
 import { mediaPresets } from "./presets.ts";
 export interface Tenant {
   id: string;
@@ -5,6 +6,8 @@ export interface Tenant {
   sourcePrefix: string;
 }
 export interface Env {
+  MEDIA_BUCKET?: R2Bucket;
+  MEDIA_ISSUER_TOKEN?: string;
   MEDIA_TENANTS_JSON: string;
   MEDIA_SOURCE_GATEWAY_URL: string;
   MEDIA_SOURCE_TOKEN: string;
@@ -181,6 +184,37 @@ export default {
     // Imagor expire() uses milliseconds; never exceed the source URL's lifetime.
     const path = options + ':expire(' + expires * 1000 + ')/' + imageSource;
     const signature = await signImagor(path, env.MEDIA_IMAGOR_SECRET);
-    return json({ url: new URL('/' + signature + '/' + path, imagor).toString(), expires });
+    const renderUrl = new URL('/' + signature + '/' + path, imagor);
+    if (!env.MEDIA_BUCKET) return json({ url: renderUrl.toString(), expires });
+    if (!env.MEDIA_ISSUER_TOKEN || env.MEDIA_ISSUER_TOKEN.length < 32) {
+      return json({ error: "Delivery unavailable" }, 503);
+    }
+    const format = /:format\((webp|avif|jpeg|png)\)/.exec(options!)?.[1] as
+      "webp" | "avif" | "jpeg" | "png";
+    try {
+      const variant = await resolveVariant(env.MEDIA_BUCKET, tenant.id, key, options!, format,
+        () => fetch(renderUrl, { redirect: "error", signal: AbortSignal.timeout(30000) }));
+      const delivery = await fetch(new URL("/v1/sign", origin), {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + env.MEDIA_ISSUER_TOKEN,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ key: variant.key, ttl: 300 }),
+        redirect: "error",
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!delivery.ok) return json({ error: "Delivery unavailable" }, 502);
+      const result = await delivery.json() as { url: string; expires: number };
+      const target = new URL(result.url);
+      if (target.origin !== origin.origin ||
+          target.pathname !== "/v1/media/" + variant.key ||
+          !Number.isSafeInteger(result.expires)) {
+        return json({ error: "Invalid delivery response" }, 502);
+      }
+      return json({ url: target.toString(), expires: result.expires, cached: variant.cached });
+    } catch {
+      return json({ error: "Variant unavailable" }, 502);
+    }
   },
 };
