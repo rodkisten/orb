@@ -196,7 +196,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
             ])
             .areas(area);
             render_job_cards(frame, cards, &jobs, &metadata, selected.as_deref());
-            page = area.height.saturating_sub(2).max(1) as usize;
+            page = area.height.saturating_sub(3).max(1) as usize;
             let visible: Vec<&String> = match &selected {
                 Some(id) => job_lines
                     .iter()
@@ -225,18 +225,22 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                 ))
                 .title_bottom(format!(" / {} ", query))
                 ;
-            let paragraph = Paragraph::new(body).wrap(Wrap { trim: false });
+            let paragraph = Paragraph::new(body.clone()).wrap(Wrap { trim: false });
             // Ratatui measures wrapped rows, including wide Unicode characters.
             bottom = paragraph
                 .line_count(area.width.saturating_sub(2).max(1))
                 .saturating_sub(page);
             top = position.unwrap_or(bottom).min(bottom);
-            frame.render_widget(
-                paragraph
-                    .scroll((top.min(u16::MAX as usize) as u16, 0))
-                    .block(block),
-                area,
-            );
+            let inner = block.inner(area);
+            frame.render_widget(block, area);
+            let [sticky, viewport] = ratatui::layout::Layout::vertical([
+                ratatui::layout::Constraint::Length(1),
+                ratatui::layout::Constraint::Min(0),
+            ]).areas(inner);
+            if let Some(header) = rodtui::log_view::sticky_header(&body, inner.width, top) {
+                frame.render_widget(Paragraph::new(header), sticky);
+            }
+            frame.render_widget(paragraph.scroll((top.min(u16::MAX as usize) as u16, 0)), viewport);
         })?;
         if event::poll(Duration::from_millis(100))? {
             match event::read()? {
