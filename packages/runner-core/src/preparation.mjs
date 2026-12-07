@@ -34,7 +34,7 @@ export function createPreparationPlan(
     throw new Error("Unsupported profile");
   const cacheKey = digest(
     JSON.stringify([
-      "orb-preparation-v3",
+      "orb-preparation-v4",
       repository,
       baseImage,
       lockDigest,
@@ -71,17 +71,16 @@ export function preparationDockerfile(plan) {
           "ENV PNPM_CONFIG_CACHE_DIR=/opt/pnpm-cache",
         ]
       : []),
+    "COPY --chown=10001:10001 . .",
+    "ENV HOME=/tmp",
     ...(plan.profile === "typescript"
       ? [
-          "COPY --chown=10001:10001 pnpm-lock.yaml ./",
           "USER 10001:10001",
           "RUN --mount=type=cache,id=orb-" + plan.cacheKey + ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked pnpm fetch --ignore-scripts --ignore-pnpmfile --store-dir=/tmp/pnpm-store",
           "USER root",
         ]
       : []),
-    "COPY --chown=10001:10001 . .",
     "USER 10001:10001",
-    "ENV HOME=/tmp",
     ...(plan.profile === "npm"
       ? ["RUN npm ci --ignore-scripts"]
       : plan.profile === "rust"
