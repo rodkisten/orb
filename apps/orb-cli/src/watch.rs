@@ -222,10 +222,25 @@ pub fn run(job_id: Option<&str>, mut filters: Filters) -> io::Result<()> {
             let [dashboard, filter_row] = ratatui::layout::Layout::vertical([
                 ratatui::layout::Constraint::Length(3),
                 ratatui::layout::Constraint::Length(1),
-            ]).areas(header);
+            ])
+            .areas(header);
             render_dashboard(frame, dashboard, footer, &filtered_jobs, position.is_some());
-            let repo = filters.repo.as_deref().unwrap_or("*").rsplit('/').next().unwrap_or("*");
-            frame.render_widget(Paragraph::new(format!(" r:{repo}  t:{}  s:{}", filters.task.as_deref().unwrap_or("*"), filters.state.as_deref().unwrap_or("*"))).style(Style::default().fg(Color::LightCyan)), filter_row);
+            let repo = filters
+                .repo
+                .as_deref()
+                .unwrap_or("*")
+                .rsplit('/')
+                .next()
+                .unwrap_or("*");
+            frame.render_widget(
+                Paragraph::new(format!(
+                    " r:{repo}  t:{}  s:{}",
+                    filters.task.as_deref().unwrap_or("*"),
+                    filters.state.as_deref().unwrap_or("*")
+                ))
+                .style(Style::default().fg(Color::LightCyan)),
+                filter_row,
+            );
             let [cards, area] = ratatui::layout::Layout::vertical([
                 ratatui::layout::Constraint::Length(if filtered_jobs.is_empty() { 0 } else { 5 }),
                 ratatui::layout::Constraint::Min(1),
@@ -333,21 +348,44 @@ pub fn run(job_id: Option<&str>, mut filters: Filters) -> io::Result<()> {
             if let Some(opened) = filter_menu {
                 use ratatui::{layout::Rect, widgets::Clear};
                 let screen = frame.area();
-                let timing = rodtui::motion::Timing { duration_ms: 180, easing: rodtui::motion::Easing::CubicOut };
-                let progress = timing.sample(opened.elapsed(), std::env::var_os("NO_COLOR").is_some());
+                let timing = rodtui::motion::Timing {
+                    duration_ms: 180,
+                    easing: rodtui::motion::Easing::CubicOut,
+                };
+                let progress =
+                    timing.sample(opened.elapsed(), std::env::var_os("NO_COLOR").is_some());
                 let width = screen.width.min(52);
                 let height = screen.height.min(8);
                 let x = screen.x + screen.width.saturating_sub(width) / 2;
-                let y = screen.y + ((screen.height.saturating_sub(height) / 2) as f64 * progress) as u16;
+                let y = screen.y
+                    + ((screen.height.saturating_sub(height) / 2) as f64 * progress) as u16;
                 let popup = Rect::new(x, y, width, height);
                 frame.render_widget(Clear, popup);
-                frame.render_widget(Paragraph::new(vec![
-                    Line::from(format!(" r  Repository  {}", filters.repo.as_deref().unwrap_or("All"))),
-                    Line::from(format!(" t  Task        {}", filters.task.as_deref().unwrap_or("All"))),
-                    Line::from(format!(" s  State       {}", filters.state.as_deref().unwrap_or("All"))),
-                    Line::from(" 0  Reset all"),
-                    Line::from(" Enter / Esc  Close"),
-                ]).block(Block::default().borders(Borders::ALL).title(" Filters ").border_style(Style::default().fg(Color::LightCyan))), popup);
+                frame.render_widget(
+                    Paragraph::new(vec![
+                        Line::from(format!(
+                            " r  Repository  {}",
+                            filters.repo.as_deref().unwrap_or("All")
+                        )),
+                        Line::from(format!(
+                            " t  Task        {}",
+                            filters.task.as_deref().unwrap_or("All")
+                        )),
+                        Line::from(format!(
+                            " s  State       {}",
+                            filters.state.as_deref().unwrap_or("All")
+                        )),
+                        Line::from(" 0  Reset all"),
+                        Line::from(" Enter / Esc  Close"),
+                    ])
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title(" Filters ")
+                            .border_style(Style::default().fg(Color::LightCyan)),
+                    ),
+                    popup,
+                );
             }
         })?;
         if event::poll(Duration::from_millis(100))? {
@@ -370,9 +408,19 @@ pub fn run(job_id: Option<&str>, mut filters: Filters) -> io::Result<()> {
                     position = None;
                 }
                 Event::Key(key) => match key.code {
-                    KeyCode::Char('f') => { filter_menu = if filter_menu.is_some() { None } else { Some(std::time::Instant::now()) }; }
-                    KeyCode::Enter if filter_menu.is_some() => { filter_menu = None; }
-                    KeyCode::Esc if filter_menu.is_some() => { filter_menu = None; }
+                    KeyCode::Char('f') => {
+                        filter_menu = if filter_menu.is_some() {
+                            None
+                        } else {
+                            Some(std::time::Instant::now())
+                        };
+                    }
+                    KeyCode::Enter if filter_menu.is_some() => {
+                        filter_menu = None;
+                    }
+                    KeyCode::Esc if filter_menu.is_some() => {
+                        filter_menu = None;
+                    }
                     KeyCode::Char('/') => {
                         searching = true;
                     }
