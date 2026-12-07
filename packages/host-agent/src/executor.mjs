@@ -1,3 +1,8 @@
+import {
+  requireFormatCheckout,
+  publishFormatting,
+} from "./format-publish.mjs";
+
 import { spawn } from "node:child_process";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -150,11 +155,21 @@ export async function executeHostJob(
       ["update", "self-update", "runner-upgrade-request"].includes(recipe)
     )
       throw new Error("Administrative recipes require synced mode");
+    const publishesFormat = recipe === "rust-format";
+
+    const formatBase = publishesFormat
+      ? await requireFormatCheckout(project, runGit)
+      : null;
+
     const checkout =
-      mode === "local"
+      publishesFormat || mode === "local"
         ? await inspectLocalCheckout(project, runGit)
         : await syncProjectCheckout(project, runGit);
-    const sha = checkout.sha;
+    let sha = checkout.sha;
+
+    if (publishesFormat && sha !== formatBase) {
+      throw new Error("Formatting checkout changed");
+    }
     if (checkout.backupRef) {
       onOutput?.(
         "stderr",
@@ -231,6 +246,14 @@ export async function executeHostJob(
 
     for (const step of plan.steps)
       await runProject(step.argv, { name: step.name });
+
+    if (publishesFormat) {
+      sha = await publishFormatting(
+        project,
+        runGit,
+        formatBase,
+      );
+    }
 
     let release = null;
     if (plan.producesBuild && mode !== "local") {
