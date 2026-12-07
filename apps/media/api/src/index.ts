@@ -14,6 +14,8 @@ export interface Env {
   MEDIA_SOURCE_TOKEN: string;
   MEDIA_IMAGOR_URL?: string;
   MEDIA_IMAGOR_SECRET?: string;
+  MEDIA_ACCESS_CLIENT_ID?: string;
+  MEDIA_ACCESS_CLIENT_SECRET?: string;
 }
 const encoder = new TextEncoder();
 function safeEqual(a: string, b: string): boolean {
@@ -214,7 +216,17 @@ const handler = {
         async () => {
           const prepared = await prepareRender();
           if (prepared instanceof Response) return prepared;
-          return fetch(prepared.renderUrl, { redirect: "error", signal: AbortSignal.timeout(30000) });
+          if (!env.MEDIA_ACCESS_CLIENT_ID || !env.MEDIA_ACCESS_CLIENT_SECRET) {
+            throw new Error("Imagor Access credentials unavailable");
+          }
+          return fetch(prepared.renderUrl, {
+            headers: {
+              "CF-Access-Client-Id": env.MEDIA_ACCESS_CLIENT_ID,
+              "CF-Access-Client-Secret": env.MEDIA_ACCESS_CLIENT_SECRET,
+            },
+            redirect: "error",
+            signal: AbortSignal.timeout(30000),
+          });
         });
       const delivery = await fetch(new URL("/v1/sign", origin), {
         method: "POST",

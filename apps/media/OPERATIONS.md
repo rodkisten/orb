@@ -26,7 +26,7 @@ From apps/media, .env contains IMAGOR_SECRET and MEDIA_SOURCE_HOST=media-storage
 
 ## API rollout (pending)
 
-Configure MEDIA_TENANTS_JSON (id, tokenHash, sourcePrefix), MEDIA_SOURCE_GATEWAY_URL, MEDIA_SOURCE_TOKEN, MEDIA_ISSUER_TOKEN, MEDIA_IMAGOR_URL and MEDIA_IMAGOR_SECRET. API R2 binding uses orb-media. Tenant raw tokens belong only to trusted clients; store hashes in API configuration. Proposed API domain media.migos.club; proposed Imagor domain media-imagor.migos.club. Verify DNS availability before creating. Candidate tunnel orb-host-kvm4, preserve existing ingress entries. Do not open public ingress before Access/service authentication and origin/redirect verification. API must send required Access credentials if that protection is used; not implemented yet.
+Configure MEDIA_TENANTS_JSON (id, tokenHash, sourcePrefix), MEDIA_SOURCE_GATEWAY_URL, MEDIA_SOURCE_TOKEN, MEDIA_ISSUER_TOKEN, MEDIA_IMAGOR_URL and MEDIA_IMAGOR_SECRET. API R2 binding uses orb-media. Tenant raw tokens belong only to trusted clients; store hashes in API configuration. Proposed API domain media.migos.club; proposed Imagor domain media-imagor.migos.club. Verify DNS availability before creating. Candidate tunnel orb-host-kvm4, preserve existing ingress entries. Do not open public ingress before Access/service authentication and origin/redirect verification. API cache MISS now requires MEDIA_ACCESS_CLIENT_ID and MEDIA_ACCESS_CLIENT_SECRET Worker secrets and sends Cloudflare Access service-token headers. Provision a service-auth policy scoped to the Imagor hostname before enabling ingress. Verify unauthenticated denial and authenticated access. Never print these credentials.
 
 ## Smoke tests
 
