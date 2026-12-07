@@ -82,7 +82,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
     let mut jobs = BTreeMap::<String, String>::new();
     let mut selected: Option<String> = None;
     let mut metadata = BTreeMap::<String, serde_json::Value>::new();
-    let (status_tx, status_rx) = mpsc::sync_channel::<Vec<(String, serde_json::Value)>>(1);
+    let (status_tx, status_rx) = mpsc::sync_channel(1);
     let mut last_poll = std::time::Instant::now() - Duration::from_secs(10);
     let mut polling = false;
     let mut expanded = false;
@@ -140,12 +140,21 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
         if let Ok(batch) = status_rx.try_recv() {
             polling = false;
             for (id, value) in batch {
-                if let Some(state) = value["state"].as_str() { jobs.insert(id.clone(), state.to_owned()); }
+                if let Some(state) = value["state"].as_str() {
+                    jobs.insert(id.clone(), state.to_owned());
+                }
                 metadata.insert(id, value);
             }
         }
         if !polling && last_poll.elapsed() >= Duration::from_secs(5) && !jobs.is_empty() {
-            let ids: Vec<String> = jobs.keys().filter(|id| !metadata.contains_key(*id) || jobs[*id] == "running" || jobs[*id] == "queued").take(32).cloned().collect();
+            let ids: Vec<String> = jobs
+                .keys()
+                .filter(|id| {
+                    !metadata.contains_key(*id) || jobs[*id] == "running" || jobs[*id] == "queued"
+                })
+                .take(32)
+                .cloned()
+                .collect();
             if !ids.is_empty() {
                 polling = true;
                 last_poll = std::time::Instant::now();
@@ -153,9 +162,16 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
                 thread::spawn(move || {
                     let mut batch = Vec::new();
                     for id in ids {
-                        if let Ok(output) = Command::new("timeout").args(["3", "sudo", "-n", "/opt/orb/bin/orb-runner", "status", &id]).output() {
+                        if let Ok(output) = Command::new("timeout")
+                            .args(["3", "sudo", "-n", "/opt/orb/bin/orb-runner", "status", &id])
+                            .output()
+                        {
                             if output.status.success() {
-                                if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&output.stdout) { batch.push((id, value)); }
+                                if let Ok(value) =
+                                    serde_json::from_slice::<serde_json::Value>(&output.stdout)
+                                {
+                                    batch.push((id, value));
+                                }
                             }
                         }
                     }
@@ -504,8 +520,12 @@ fn render_job_cards(
         };
         let (r, g, b) = job_color(&short);
         let info = metadata.get(id);
-        let repo = info.and_then(|v| v["repository"].as_str()).unwrap_or("repository unknown");
-        let task = info.and_then(|v| v["task"].as_str()).unwrap_or("task unknown");
+        let repo = info
+            .and_then(|v| v["repository"].as_str())
+            .unwrap_or("repository unknown");
+        let task = info
+            .and_then(|v| v["task"].as_str())
+            .unwrap_or("task unknown");
         let tint = format!("#{r:02x}{g:02x}{b:02x}");
         let node: ComponentSpec = serde_json::from_value(json!({
             "type":"block", "props":{"title": if selected == Some(id.as_str()) { format!("> {short}") } else { short }},
@@ -627,5 +647,9 @@ fn render_log_lines<'a>(visible: &[&'a String], expanded: bool) -> Vec<Line<'a>>
 }
 
 fn format_duration(ms: i64) -> String {
-    if ms >= 60000 { format!("{}m {:02}s", ms / 60000, ms / 1000 % 60) } else { format!("{:.2}s", ms as f64 / 1000.0) }
+    if ms >= 60000 {
+        format!("{}m {:02}s", ms / 60000, ms / 1000 % 60)
+    } else {
+        format!("{:.2}s", ms as f64 / 1000.0)
+    }
 }
