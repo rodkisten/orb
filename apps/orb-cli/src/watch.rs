@@ -196,16 +196,52 @@ fn readable(line: &str) -> String {
         "semantic.output" => event["text"].as_str().unwrap_or("").trim_end().to_owned(),
         "runner.stage" => {
             let fields = &event["fields"];
-            let stage = fields["stage"].as_str().unwrap_or("event").replace('_', " ");
-            let detail = fields.as_object().into_iter().flatten()
+            let stage = fields["stage"]
+                .as_str()
+                .unwrap_or("event")
+                .replace('_', " ");
+            let detail = fields
+                .as_object()
+                .into_iter()
+                .flatten()
                 .filter(|(key, _)| key.as_str() != "stage")
-                .map(|(key, value)| format!("{key}: {}", value.as_str().map(str::to_owned).unwrap_or_else(|| value.to_string())))
-                .collect::<Vec<_>>().join(" · ");
-            if detail.is_empty() { stage } else { format!("{stage} · {detail}") }
+                .map(|(key, value)| {
+                    format!(
+                        "{key}: {}",
+                        value
+                            .as_str()
+                            .map(str::to_owned)
+                            .unwrap_or_else(|| value.to_string())
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(" · ");
+            if detail.is_empty() {
+                stage
+            } else {
+                format!("{stage} · {detail}")
+            }
         }
-        "command.started" => format!("▶ {}", event["argv"].as_array().into_iter().flatten().filter_map(|v| v.as_str()).collect::<Vec<_>>().join(" ")),
-        "command.finished" => format!("{} · {}ms", event["status"].as_str().unwrap_or("finished"), event["durationMs"].as_i64().unwrap_or(0)),
+        "command.started" => format!(
+            "▶ {}",
+            event["argv"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|v| v.as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+        ),
+        "command.finished" => format!(
+            "{} · {}ms",
+            event["status"].as_str().unwrap_or("finished"),
+            event["durationMs"].as_i64().unwrap_or(0)
+        ),
         _ => format!("{kind} · {}", event["status"].as_str().unwrap_or("")),
     };
-    if short.is_empty() { message } else { format!("[{short}] {message}") }
+    if short.is_empty() {
+        message
+    } else {
+        format!("[{short}] {message}")
+    }
 }
