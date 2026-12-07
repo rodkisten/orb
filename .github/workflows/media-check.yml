@@ -1,0 +1,38 @@
+name: "🎞️ Media · Checks"
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/media-engine]
+    paths:
+      - apps/media/**
+      - .github/workflows/media-check.yml
+permissions:
+  contents: read
+concurrency:
+  group: media-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/media
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - name: Install pnpm
+        run: npm install --global pnpm@12.22.0 --registry=https://registry.npmjs.org
+      - name: Install media dependencies
+        run: pnpm install --no-frozen-lockfile --registry=https://registry.npmjs.org
+      - name: Typecheck
+        run: pnpm -r --if-present typecheck
+      - name: Tests
+        run: pnpm -r --if-present test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: media-lockfile
+          path: apps/media/pnpm-lock.yaml
+          if-no-files-found: ignore
