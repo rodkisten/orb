@@ -7,6 +7,7 @@ export interface Tenant {
 }
 export interface Env {
   MEDIA_BUCKET?: R2Bucket;
+  MEDIA_GATEWAY?: Fetcher;
   MEDIA_COORDINATOR?: DurableObjectNamespace;
   MEDIA_ISSUER_TOKEN?: string;
   MEDIA_TENANTS_JSON: string;
@@ -145,7 +146,7 @@ const handler = {
     const prepareRender = async (): Promise<Response | { renderUrl: URL; expires: number }> => {
       let response: Response;
       try {
-        response = await fetch(new URL('/v1/source/sign', origin), {
+        const sourceRequest = new Request(new URL('/v1/source/sign', origin), {
           method: 'POST',
           headers: {
             'Authorization': 'Bearer ' + env.MEDIA_SOURCE_TOKEN,
@@ -155,6 +156,7 @@ const handler = {
           redirect: 'error',
           signal: AbortSignal.timeout(5000),
         });
+        response = env.MEDIA_GATEWAY ? await env.MEDIA_GATEWAY.fetch(sourceRequest) : await fetch(sourceRequest);
       } catch {
         return json({ error: 'Source unavailable' }, 502);
       }
@@ -245,7 +247,7 @@ const handler = {
           return rendered;
         });
       stage = "delivery-sign";
-      const delivery = await fetch(new URL("/v1/sign", origin), {
+      const deliveryRequest = new Request(new URL("/v1/sign", origin), {
         method: "POST",
         headers: {
           Authorization: "Bearer " + env.MEDIA_ISSUER_TOKEN,
@@ -255,6 +257,7 @@ const handler = {
         redirect: "error",
         signal: AbortSignal.timeout(5000),
       });
+      const delivery = env.MEDIA_GATEWAY ? await env.MEDIA_GATEWAY.fetch(deliveryRequest) : await fetch(deliveryRequest);
       if (!delivery.ok) return json({ error: "Delivery unavailable" }, 502);
       const result = await delivery.json() as { url: string; expires: number };
       const target = new URL(result.url);

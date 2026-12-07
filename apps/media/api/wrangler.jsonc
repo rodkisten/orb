@@ -28,5 +28,17 @@
         "MediaCoordinator"
       ]
     }
+  ],
+  "services": [
+    {
+      "binding": "MEDIA_GATEWAY",
+      "service": "orb-media-gateway"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "media.migos.club",
+      "custom_domain": true
+    }
   ]
 }
