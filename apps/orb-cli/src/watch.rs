@@ -8,7 +8,7 @@ use std::{
     time::Duration,
 };
 use crossterm::event::{self, Event, KeyCode, KeyModifiers};
-use ratatui::widgets::{Block, Borders, Paragraph};
+use ratatui::{style::{Color, Style}, text::Line, widgets::{Block, Borders, Paragraph, Wrap}};
 use rodtui::terminal_session::TerminalSession;
 
 /// Own both children so leaving the viewer also stops its local readers.
@@ -100,7 +100,7 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
         for _ in 0..256 {
             match receiver.try_recv() {
                 Ok(line) => {
-                    lines.push_back(line?);
+                    lines.push_back(readable(&line?));
                     if lines.len() > 2000 {
                         lines.pop_front();
                     }
@@ -115,11 +115,16 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
         session.terminal.draw(|frame| {
             let area = frame.area();
             let height = area.height.saturating_sub(2) as usize;
-            let body = lines.iter().skip(lines.len().saturating_sub(height))
-                .map(String::as_str).collect::<Vec<_>>().join("\n");
-            let body = if body.is_empty() { "Waiting for job logs...".to_owned() } else { body };
+            let body = lines.iter().rev().scan(0usize, |used, line| {
+                *used += line.chars().count().max(1).div_ceil(area.width.saturating_sub(2).max(1) as usize);
+                (*used <= height).then_some(line)
+            }).collect::<Vec<_>>().into_iter().rev().map(|line| {
+                let color = if line.contains("failed") || line.contains("error") { Color::Red } else if line.contains("succeeded") { Color::Green } else { Color::Reset };
+                Line::styled(line.as_str(), Style::default().fg(color))
+            }).collect::<Vec<_>>();
+            let body = if body.is_empty() { vec![Line::from("Waiting for job logs...")] } else { body };
             let title = format!(" Orb | {target} | {} | q: quit ", if failed { "failed" } else if finished { "finished" } else { "watching" });
-            frame.render_widget(Paragraph::new(body).block(Block::default().borders(Borders::ALL).title(title)), area);
+            frame.render_widget(Paragraph::new(body).wrap(Wrap { trim: false }).block(Block::default().borders(Borders::ALL).title(title)), area);
         })?;
         if event::poll(Duration::from_millis(100))? {
             if let Event::Key(key) = event::read()? {
@@ -129,4 +134,20 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
             }
         }
     }
+}
+
+/// Decode only Orb's structured records; keep ordinary Rodlog output intact.
+fn readable(line: &str) -> String {
+    let Some((prefix, json)) = line.split_once("[orb-runner] ") else { return line.to_owned(); };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(json) else { return line.to_owned(); };
+    let stage = value.get("stage").and_then(|v| v.as_str()).unwrap_or("event");
+    let mut parts = vec![format!("{}{}", prefix, stage.replace('_', " "))];
+    if let Some(fields) = value.as_object() {
+        for (key, field) in fields {
+            if key == "stage" { continue; }
+            let rendered = field.as_str().map(str::to_owned).unwrap_or_else(|| field.to_string());
+            parts.push(format!("{key}: {rendered}"));
+        }
+    }
+    parts.join(" · ")
 }
