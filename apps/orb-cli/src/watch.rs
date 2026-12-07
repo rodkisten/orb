@@ -106,6 +106,7 @@ pub fn run(job_id: Option<&str>, mut filters: Filters) -> io::Result<()> {
     });
     let mut session = TerminalSession::new(true, 0, "orb watch requires a terminal")?;
     let mut lines = VecDeque::new();
+    let mut summary_motion = BTreeMap::<String, std::time::Instant>::new();
     let mut jobs = BTreeMap::<String, String>::new();
     let mut selected: Option<String> = None;
     let mut metadata = BTreeMap::<String, serde_json::Value>::new();
@@ -154,6 +155,10 @@ pub fn run(job_id: Option<&str>, mut filters: Filters) -> io::Result<()> {
                             }
                         }
                     }
+                    // Start once on arrival, not on redraw or scroll.
+                    if rendered.contains("◆summary ") {
+                        summary_motion.entry(rendered.clone()).or_insert_with(std::time::Instant::now);
+                    }
                     lines.push_back(rendered);
                     if lines.len() > 2000 {
                         lines.pop_front();
@@ -166,6 +171,7 @@ pub fn run(job_id: Option<&str>, mut filters: Filters) -> io::Result<()> {
                 }
             }
         }
+        summary_motion.retain(|_, started| started.elapsed() < Duration::from_millis(450));
         // Fetch authoritative metadata off the UI thread, with a bounded request batch.
         if let Ok(batch) = status_rx.try_recv() {
             polling = false;
@@ -284,7 +290,7 @@ pub fn run(job_id: Option<&str>, mut filters: Filters) -> io::Result<()> {
                 .filter(|line| rodtui::log_view::matches(line, &query))
                 .collect();
             let body =
-                render_log_lines(&visible, expanded, &metadata, area.width.saturating_sub(2));
+                render_log_lines(&visible, expanded, &metadata, area.width.saturating_sub(2), &summary_motion);
             let body: Vec<_> = body
                 .into_iter()
                 .map(|line| rodtui::log_view::highlight(line, &query))
@@ -388,7 +394,7 @@ pub fn run(job_id: Option<&str>, mut filters: Filters) -> io::Result<()> {
                 );
             }
         })?;
-        if event::poll(Duration::from_millis(100))? {
+        if event::poll(Duration::from_millis(if summary_motion.is_empty() { 100 } else { 33 }))? {
             match event::read()? {
                 Event::Key(key) if searching => {
                     match key.code {
@@ -814,6 +820,7 @@ fn render_log_lines<'a>(
     expanded: bool,
     metadata: &BTreeMap<String, serde_json::Value>,
     width: u16,
+    summary_motion: &BTreeMap<String, std::time::Instant>,
 ) -> Vec<Line<'a>> {
     use ratatui::text::Span;
     let mut result = Vec::new();
@@ -919,10 +926,13 @@ fn render_log_lines<'a>(
                         .map(|value| (label.to_string(), value.to_owned()))
                 })
                 .collect::<Vec<_>>();
-                result.extend(rodtui::log_view::test_summary(
+                let timing = rodtui::motion::Timing { duration_ms: 450, easing: rodtui::motion::Easing::CubicOut };
+                let progress = summary_motion.get(line).map_or(1.0, |started| timing.sample(started.elapsed(), std::env::var_os("REDUCE_MOTION").is_some()));
+                result.extend(rodtui::log_view::test_summary_animated(
                     summary["tool"].as_str().unwrap_or("summary"),
                     &rows,
                     width,
+                    progress,
                 ));
                 continue;
             }
