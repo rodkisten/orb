@@ -236,11 +236,15 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
             let [sticky, viewport] = ratatui::layout::Layout::vertical([
                 ratatui::layout::Constraint::Length(1),
                 ratatui::layout::Constraint::Min(0),
-            ]).areas(inner);
+            ])
+            .areas(inner);
             if let Some(header) = rodtui::log_view::sticky_header(&body, inner.width, top) {
                 frame.render_widget(Paragraph::new(header), sticky);
             }
-            frame.render_widget(paragraph.scroll((top.min(u16::MAX as usize) as u16, 0)), viewport);
+            frame.render_widget(
+                paragraph.scroll((top.min(u16::MAX as usize) as u16, 0)),
+                viewport,
+            );
         })?;
         if event::poll(Duration::from_millis(100))? {
             match event::read()? {
