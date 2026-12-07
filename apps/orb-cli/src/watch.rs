@@ -122,7 +122,12 @@ pub fn run(job_id: Option<&str>) -> io::Result<()> {
         }
         session.terminal.draw(|frame| {
             let area = frame.area();
-            let [header, area, footer] = ratatui::layout::Layout::vertical([ratatui::layout::Constraint::Length(3), ratatui::layout::Constraint::Min(1), ratatui::layout::Constraint::Length(1)]).areas(area);
+            let [header, area, footer] = ratatui::layout::Layout::vertical([
+                ratatui::layout::Constraint::Length(3),
+                ratatui::layout::Constraint::Min(1),
+                ratatui::layout::Constraint::Length(1),
+            ])
+            .areas(area);
             render_dashboard(frame, header, footer, &jobs, position.is_some());
             page = area.height.saturating_sub(2).max(1) as usize;
             let body = lines.iter().map(|line| {
@@ -251,11 +256,14 @@ fn readable(line: &str) -> String {
     }
 }
 
- 
 /// Track observed job states without inventing progress percentages.
 fn observe_job(jobs: &mut BTreeMap<String, String>, line: &str) {
-    let Ok(event) = serde_json::from_str::<serde_json::Value>(line) else { return };
-    let Some(id) = event["jobId"].as_str() else { return };
+    let Ok(event) = serde_json::from_str::<serde_json::Value>(line) else {
+        return;
+    };
+    let Some(id) = event["jobId"].as_str() else {
+        return;
+    };
     let kind = event["type"].as_str().unwrap_or("");
     let state = match kind {
         "command.started" => "running",
@@ -278,23 +286,81 @@ fn observe_job(jobs: &mut BTreeMap<String, String>, line: &str) {
 }
 
 /// Compose actual RodTUI SDK components in the existing live Ratatui frame.
-fn render_dashboard(frame: &mut ratatui::Frame<'_>, header: ratatui::layout::Rect, footer: ratatui::layout::Rect, jobs: &BTreeMap<String, String>, paused: bool) {
-    use rodtui::{ir::ComponentSpec, layout_engine::{render_component, UiRuntimeState}, style::{ThemeName, ColorSupport}};
-    use serde_json::json;
+fn render_dashboard(
+    frame: &mut ratatui::Frame<'_>,
+    header: ratatui::layout::Rect,
+    footer: ratatui::layout::Rect,
+    jobs: &BTreeMap<String, String>,
+    paused: bool,
+) {
     use ratatui::layout::{Constraint, Layout};
+    use rodtui::{
+        ir::ComponentSpec,
+        layout_engine::{render_component, UiRuntimeState},
+        style::{ColorSupport, ThemeName},
+    };
+    use serde_json::json;
     let theme = ThemeName::Graphite;
     let support = ColorSupport::detect();
     let mut runtime = UiRuntimeState::default();
     let mut cursor = 0;
-    let [title, counts] = Layout::vertical([Constraint::Length(1), Constraint::Length(2)]).areas(header);
-    let badge = ComponentSpec::new("badge").with_prop("text", json!(if paused { "ORB / PAUSED" } else { "ORB / LIVE" }));
-    render_component(frame, title, &badge, Style::default(), theme, support, &mut runtime, &mut cursor);
-    let cells = Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1), Constraint::Fill(1)]).split(counts);
-    for (index, (state, label, semantic)) in [("running", "Active", "info"), ("succeeded", "OK", "success"), ("failed", "Failed", "error")].into_iter().enumerate() {
+    let [title, counts] =
+        Layout::vertical([Constraint::Length(1), Constraint::Length(2)]).areas(header);
+    let badge = ComponentSpec::new("badge").with_prop(
+        "text",
+        json!(if paused { "ORB / PAUSED" } else { "ORB / LIVE" }),
+    );
+    render_component(
+        frame,
+        title,
+        &badge,
+        Style::default(),
+        theme,
+        support,
+        &mut runtime,
+        &mut cursor,
+    );
+    let cells = Layout::horizontal([
+        Constraint::Fill(1),
+        Constraint::Fill(1),
+        Constraint::Fill(1),
+    ])
+    .split(counts);
+    for (index, (state, label, semantic)) in [
+        ("running", "Active", "info"),
+        ("succeeded", "OK", "success"),
+        ("failed", "Failed", "error"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let count = jobs.values().filter(|v| v.as_str() == state).count();
-        let node = ComponentSpec::new("status").with_prop("label", json!(format!("{label} {count}"))).with_prop("state", json!(semantic));
-        render_component(frame, cells[index], &node, Style::default(), theme, support, &mut runtime, &mut cursor);
+        let node = ComponentSpec::new("status")
+            .with_prop("label", json!(format!("{label} {count}")))
+            .with_prop("state", json!(semantic));
+        render_component(
+            frame,
+            cells[index],
+            &node,
+            Style::default(),
+            theme,
+            support,
+            &mut runtime,
+            &mut cursor,
+        );
     }
-    let bar = ComponentSpec::new("statusbar").with_prop("left", json!("↑↓ Scroll")).with_prop("center", json!("End Live")).with_prop("right", json!("q Quit"));
-    render_component(frame, footer, &bar, Style::default(), theme, support, &mut runtime, &mut cursor);
+    let bar = ComponentSpec::new("statusbar")
+        .with_prop("left", json!("↑↓ Scroll"))
+        .with_prop("center", json!("End Live"))
+        .with_prop("right", json!("q Quit"));
+    render_component(
+        frame,
+        footer,
+        &bar,
+        Style::default(),
+        theme,
+        support,
+        &mut runtime,
+        &mut cursor,
+    );
 }
