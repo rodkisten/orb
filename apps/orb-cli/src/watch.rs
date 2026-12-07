@@ -296,6 +296,7 @@ fn readable(line: &str) -> String {
     let job = event["jobId"].as_str().unwrap_or("");
     let short: String = job.chars().take(8).collect();
     let message = match kind {
+        "semantic.output" if event["diagnostic"].is_object() => format_diagnostic(&event["diagnostic"]),
         "semantic.output" => event["text"].as_str().unwrap_or("").trim_end().to_owned(),
         "runner.stage" => {
             let fields = &event["fields"];
@@ -609,6 +610,9 @@ fn render_log_lines<'a>(visible: &[&'a String], expanded: bool) -> Vec<Line<'a>>
             .and_then(|s| s.split_once("] "))
             .filter(|(id, _)| id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit()))
         {
+            if id != previous_id && !previous_id.is_empty() {
+                result.push(Line::from(Span::styled("────────────", Style::default().fg(Color::DarkGray))));
+            }
             if expanded || id != previous_id {
                 let (r, g, b) = job_color(id);
                 spans.push(Span::styled(
@@ -631,17 +635,19 @@ fn render_log_lines<'a>(visible: &[&'a String], expanded: bool) -> Vec<Line<'a>>
         } else {
             message
         };
-        spans.push(Span::styled(
-            format!(" {}", message.replace('\n', " · ")),
-            Style::default().fg(color),
-        ));
+        let mut parts = message.lines();
+        spans.push(Span::styled(format!(" {}", parts.next().unwrap_or("")), Style::default().fg(color)));
+        let details: Vec<_> = parts.collect();
         if count > 1 {
-            spans.push(Span::styled(
-                format!(" ×{count}"),
-                Style::default().fg(Color::DarkGray),
-            ));
+            spans.push(Span::styled(format!(" ×{count}"), Style::default().fg(Color::DarkGray)));
         }
         result.push(Line::from(spans));
+        for detail in details {
+            if expanded || !detail.starts_with("  |") {
+                result.push(Line::from(Span::styled(format!("  {detail}"), Style::default().fg(color))));
+            }
+        }
+
     }
     result
 }
@@ -652,4 +658,25 @@ fn format_duration(ms: i64) -> String {
     } else {
         format!("{:.2}s", ms as f64 / 1000.0)
     }
+}
+
+/// Render Rodlog's diagnostic contract without reparsing compiler messages.
+fn format_diagnostic(d: &serde_json::Value) -> String {
+    let level = d["level"].as_str().unwrap_or("diagnostic");
+    let code = d["code"].as_str().unwrap_or("");
+    let message = d["message"].as_str().unwrap_or("");
+    let mut lines = vec![format!("{level} {code}: {message}")];
+    if let Some(file) = d["display_file"].as_str().or_else(|| d["file"].as_str()) {
+        let mut location = file.to_owned();
+        for key in ["line", "column"] {
+            if let Some(n) = d[key].as_u64().filter(|n| *n > 0) { location.push_str(&format!(":{n}")); }
+        }
+        lines.push(format!("→ {location}"));
+    }
+    for (key, prefix) in [("source_lines", "  |"), ("notes", "note:"), ("help", "help:")] {
+        for item in d[key].as_array().into_iter().flatten() {
+            if let Some(text) = item.as_str() { lines.push(format!("{prefix} {text}")); }
+        }
+    }
+    lines.join("\n")
 }
