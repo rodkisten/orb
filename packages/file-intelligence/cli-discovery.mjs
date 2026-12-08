@@ -57,7 +57,52 @@ export function inspectCli(ts, path, source) {
       evidence: [{ file: path, start: node.getStart(file), end: node.end, pattern: kind }],
     });
   }
+  const flagPattern = /^--[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
+  function indexLookup(node) {
+    if (!node || !ts.isCallExpression(node) ||
+        !ts.isPropertyAccessExpression(node.expression)) return null;
+    const { expression, name } = node.expression;
+    const flag = node.arguments[0];
+    return name.text === "indexOf" && tracked(expression) &&
+      node.arguments.length === 1 && ts.isStringLiteralLike(flag) &&
+      flagPattern.test(flag.text) ? { flag: flag.text, receiver: expression } : null;
+  }
+  function lookupFromIndex(node) {
+    const direct = indexLookup(node);
+    if (direct) return direct;
+    if (!ts.isIdentifier(node)) return null;
+    const declaration = symbol(node)?.valueDeclaration;
+    if (!declaration || !ts.isVariableDeclaration(declaration) ||
+        !(declaration.parent.flags & ts.NodeFlags.Const)) return null;
+    return indexLookup(declaration.initializer);
+  }
+  function sameReceiver(a, b) {
+    return ts.isIdentifier(a) && ts.isIdentifier(b) &&
+      !!symbol(a) && symbol(a) === symbol(b);
+  }
   function visit(node) {
+    if (ts.isElementAccessExpression(node) && tracked(node.expression)) {
+      const index = node.argumentExpression;
+      if (ts.isBinaryExpression(index) &&
+          index.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+        const lookup = lookupFromIndex(index.left);
+        if (lookup && ts.isNumericLiteral(index.right) && index.right.text === "1" &&
+            sameReceiver(node.expression, lookup.receiver)) {
+          add(node, "flag-value-candidate", lookup.flag, "string");
+        }
+      }
+    }
+    if (ts.isSwitchStatement(node) && ts.isElementAccessExpression(node.expression) &&
+        tracked(node.expression.expression) &&
+        ts.isNumericLiteral(node.expression.argumentExpression) &&
+        node.expression.argumentExpression.text === "0") {
+      for (const clause of node.caseBlock.clauses) {
+        if (ts.isCaseClause(clause) && ts.isStringLiteralLike(clause.expression) &&
+            /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(clause.expression.text)) {
+          add(clause, "command-candidate", clause.expression.text, "unknown");
+        }
+      }
+    }
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const { expression, name } = node.expression;
       if (name.text === "slice" && expression.getText(file) === "process.argv" &&
@@ -67,7 +112,7 @@ export function inspectCli(ts, path, source) {
       if (name.text === "includes" && tracked(expression) &&
           node.arguments.length === 1 && ts.isStringLiteralLike(node.arguments[0]) &&
           /^--[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(node.arguments[0].text)) {
-        add(node, "flag-candidate", node.arguments[0].text, "boolean");
+        add(node, "flag-candidate", node.arguments[0].text, "unknown");
       }
     }
     if (ts.isBinaryExpression(node)) {
