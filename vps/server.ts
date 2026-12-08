@@ -71,12 +71,23 @@ const server = createServer(
         res.writeHead(400).end();
         return;
       }
-      chunks.push(Buffer.from(chunk));
-    }
-    const headers = new Headers();
-    for (const [key, value] of Object.entries(req.headers)) {
-      if (Array.isArray(value)) for (const item of value) headers.append(key, item);
-      else if (value !== undefined) headers.set(key, value);
+      const request = new Request(new URL(target, "http://127.0.0.1"), {
+        method,
+        headers,
+        body: method === "GET" || method === "HEAD" ? undefined : Buffer.concat(chunks),
+      });
+      const response = await handle(request);
+      res.writeHead(response.status, Object.fromEntries(response.headers));
+      if (response.body) {
+        for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+          if (res.destroyed) break;
+          res.write(chunk);
+        }
+      }
+      res.end();
+    } catch {
+      if (res.headersSent) res.destroy();
+      else res.writeHead(500).end();
     }
   },
 );
