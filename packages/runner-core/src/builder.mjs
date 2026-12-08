@@ -1,6 +1,24 @@
 import { createExecutionPlan } from "./index.mjs";
 import { stageTrustedFormatter } from "./trusted-format.mjs";
 import { createHash } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+export async function nestedLockDigest(root) {
+  const hash = createHash("sha256");
+  async function scan(relative = "") {
+    const entries = await readdir(join(root, relative), { withFileTypes: true });
+    for (const entry of entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) {
+      const path = join(relative, entry.name);
+      if (entry.isDirectory() && !["node_modules", ".git", ".orb-trusted-format"].includes(entry.name)) await scan(path);
+      if (relative && entry.isFile() && entry.name === "package-lock.json") {
+        hash.update(JSON.stringify([path, createHash("sha256").update(await readFile(join(root, path))).digest("hex")]));
+      }
+    }
+  }
+  await scan();
+  return hash.digest("hex");
+}
 import {
   createPreparationPlan,
   preparationDockerfile,
@@ -41,6 +59,7 @@ export async function prepareCommit(input, options) {
       {
         ...input,
         profile: source.profile,
+        nestedLockDigest: ["npm", "typescript"].includes(source.profile ?? "typescript") ? await nestedLockDigest(source.context) : undefined,
         packageManagerVersion: source.packageManagerVersion,
       },
       allowedRepositories,
