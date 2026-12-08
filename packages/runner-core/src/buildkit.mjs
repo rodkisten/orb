@@ -86,6 +86,15 @@ export function createBuildkitAdapter({
         plan.repository,
       );
       await writeFile(file, dockerfile, { mode: 0o600 });
+      // Dockerfile-specific ignore rules take precedence over repository rules.
+      // Preserve exclusions, allowing only the trusted root Git metadata.
+      let ignore = "";
+      try {
+        ignore = await readFile(join(context, ".dockerignore"), "utf8");
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+      await writeFile(file + ".dockerignore", ignore + "\n!/.git\n!/.git/**\n", { mode: 0o600 });
       await exec(
         "/usr/bin/docker",
         buildArguments({
