@@ -94,7 +94,7 @@ export function preparationDockerfile(plan) {
             ]),
     ...(["npm", "typescript"].includes(plan.profile)
       ? [
-          "RUN --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 find . -type d \\( -name node_modules -o -name .git -o -name .orb-trusted-format \\) -prune -o -type f -name package-lock.json ! -path ./package-lock.json -execdir npm ci --ignore-scripts --no-audit --no-fund \\;",
+          "RUN --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 find . -type d \\( -name node_modules -o -name .git -o -name .orb-trusted-format \\) -prune -o -type f -name package-lock.json ! -path ./package-lock.json -execdir sh -c 'npm ci --ignore-scripts --no-audit --no-fund' sh {} +",
         ]
       : []),
     ...[
