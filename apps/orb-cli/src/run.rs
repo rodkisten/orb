@@ -1,5 +1,5 @@
 //! Local script execution without a shell intermediary.
-use std::{env, fs, io, path::{Path, PathBuf}, process::{Command, ExitCode}};
+use std::{env, fs, io, path::{Path, PathBuf}, process::{Command, ExitCode}, io::IsTerminal};
 use std::ffi::OsString;
 
 fn manifest(dir: &Path) -> Option<serde_json::Value> {
@@ -76,11 +76,45 @@ pub fn execute(target: OsString, args: Vec<OsString>) -> io::Result<ExitCode> {
         package_command(&cwd, target.to_str().ok_or_else(|| io::Error::other("invalid script name"))?)
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "local script not found"))?
     };
-    let status = cmd.args(args).status()?;
+    cmd.args(args);
+    let status = execute_with_logs(&mut cmd)?;
     #[cfg(unix)]
     {
         use std::os::unix::process::ExitStatusExt;
         if let Some(signal) = status.signal() { return Ok(ExitCode::from((128 + signal) as u8)); }
     }
     Ok(ExitCode::from(status.code().and_then(|c| u8::try_from(c).ok()).unwrap_or(1)))
+}
+
+fn log_width() -> u16 {
+    env::var("ORB_LOG_WIDTH").ok().and_then(|v| v.parse::<u16>().ok())
+        .filter(|v| (24..=160).contains(v))
+        .unwrap_or_else(|| {
+            if env::var_os("GITHUB_ACTIONS").is_some() { 44 }
+            else if io::stdout().is_terminal() {
+                crossterm::terminal::size().map(|(w, _)| w.saturating_sub(2).clamp(24, 160)).unwrap_or(80)
+            } else { 80 }
+        })
+}
+
+fn execute_with_logs(cmd: &mut Command) -> io::Result<std::process::ExitStatus> {
+    // Rodlog owns the child and its streaming output. Never retry a started child.
+    let mut wrapper = Command::new("rodlog");
+    wrapper.args(["exec", "--tool=auto"])
+        .arg(format!("--card-width={}", log_width()));
+    if env::var_os("NO_COLOR").is_some() {
+        wrapper.arg("--color=never");
+    } else if env::var_os("GITHUB_ACTIONS").is_some() {
+        wrapper.arg("--color=always");
+    }
+    wrapper.arg("--").arg(cmd.get_program()).args(cmd.get_args());
+    if let Some(dir) = cmd.get_current_dir() { wrapper.current_dir(dir); }
+    match wrapper.spawn() {
+        Ok(mut child) => child.wait(),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            eprintln!("orb: rodlog unavailable; using raw output");
+            cmd.status()
+        }
+        Err(error) => Err(error),
+    }
 }
