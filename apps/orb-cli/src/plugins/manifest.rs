@@ -14,6 +14,14 @@ pub struct Manifest {
     pub description: Option<String>,
     pub entrypoint: String,
     pub commands: Vec<CommandSpec>,
+    #[serde(default)]
+    pub extensions: Value,
+}
+
+impl Manifest {
+    pub fn root_delegated(&self) -> bool {
+        self.extensions.get("rootArgumentsDelegated").and_then(Value::as_bool).unwrap_or(false)
+    }
 }
 
 #[derive(Debug, Deserialize)]
