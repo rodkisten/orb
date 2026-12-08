@@ -20,6 +20,9 @@ enum Commands {
     Run { target: std::ffi::OsString, #[arg(trailing_var_arg = true, allow_hyphen_values = true)] args: Vec<std::ffi::OsString> },
     /// Generate shell completion setup.
     Completion { shell: clap_complete::Shell, #[arg(long)] static_script: bool },
+    /// Query contextual completion candidates for a trusted plugin.
+    #[command(hide = true)]
+    CompletePlugin { plugin: String, #[arg(long)] cursor: usize, #[arg(long, default_value = "", allow_hyphen_values = true)] prefix: String, #[arg(last = true)] args: Vec<String> },
     /// Manage installed plugins.
     Plugins { #[command(subcommand)] action: plugins::manager::Action },
     /// List native and installed plugin commands.
@@ -89,6 +92,15 @@ fn run() -> io::Result<ExitCode> {
             } else {
                 std::env::set_var("COMPLETE", shell.to_string());
                 clap_complete::CompleteEnv::with_factory(|| app.clone()).complete();
+            }
+            Ok(())
+        },
+        Commands::CompletePlugin { plugin, cursor, prefix, args } => {
+            if let Some(installed) = installed.iter().find(|p| p.manifest.name == plugin) {
+                let request = plugins::completion::Request { protocol: 1, method: "complete", args: &args, cursor, prefix: &prefix };
+                for item in plugins::completion::query(installed, &request) {
+                    println!("{}", item.value);
+                }
             }
             Ok(())
         },
