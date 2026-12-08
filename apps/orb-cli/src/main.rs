@@ -15,6 +15,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Generate shell completion setup.
+    Completion { shell: clap_complete::Shell },
     /// Manage installed plugins.
     Plugins { #[command(subcommand)] action: plugins::manager::Action },
     /// List native and installed plugin commands.
@@ -58,8 +60,9 @@ fn run() -> io::Result<ExitCode> {
     for plugin in &installed {
         app = app.subcommand(plugins::builder::build(&plugin.manifest)?);
     }
+    clap_complete::CompleteEnv::with_factory(|| app.clone()).complete();
     let argv: Vec<_> = std::env::args_os().collect();
-    let matches = app.get_matches_from(&argv);
+    let matches = app.clone().get_matches_from(&argv);
     if let Some((name, _)) = matches.subcommand() {
         if let Some(plugin) = installed.iter().find(|p| p.manifest.name == name) {
             let status = plugins::dispatcher::run(plugin, &argv[2..])?;
@@ -68,11 +71,16 @@ fn run() -> io::Result<ExitCode> {
     }
     let cli = Cli::from_arg_matches(&matches).map_err(io::Error::other)?;
     let result: io::Result<()> = match cli.command {
+        Commands::Completion { shell } => {
+            clap_complete::generate(shell, &mut app, "orb", &mut io::stdout());
+            Ok(())
+        },
         Commands::Plugins { action } => plugins::manager::run(action),
         Commands::Ls => {
             println!("watch\tFollow Orb jobs");
             println!("ls\tList commands");
             println!("plugins\tManage plugins");
+            println!("completion\tGenerate shell completions");
             for plugin in &installed {
                 println!("{}\t{}", plugin.manifest.name, plugin.manifest.description.as_deref().unwrap_or(""));
             }
