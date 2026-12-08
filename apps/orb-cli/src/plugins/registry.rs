@@ -5,6 +5,7 @@ use std::{collections::HashSet, fs, io, path::{Path, PathBuf}};
 pub struct Installed {
     pub manifest: Manifest,
     pub executable: PathBuf,
+    pub linked: bool,
 }
 
 pub fn discover(root: &Path) -> io::Result<Vec<Installed>> {
@@ -18,7 +19,14 @@ pub fn discover(root: &Path) -> io::Result<Vec<Installed>> {
     for entry in entries {
         let entry = entry?;
         if !entry.file_type()?.is_dir() || entry.file_name().to_string_lossy().starts_with('.') { continue; }
-        let directory = entry.path().canonicalize()?;
+        let registration = entry.path().canonicalize()?;
+        let link = registration.join(".orb-link");
+        let linked = link.is_file();
+        let directory = if linked {
+            let target: PathBuf = serde_json::from_reader(fs::File::open(link)?).map_err(io::Error::other)?;
+            if !target.is_absolute() { return Err(io::Error::other("invalid linked plugin path")); }
+            target.canonicalize()?
+        } else { registration };
         let path = directory.join("orb.plugin.json");
         if !path.is_file() { continue; }
         let manifest = manifest::load(&path)?;
@@ -26,10 +34,13 @@ pub fn discover(root: &Path) -> io::Result<Vec<Installed>> {
         if !executable.starts_with(&directory) || !executable.is_file() {
             return Err(io::Error::new(io::ErrorKind::InvalidData, "plugin entrypoint escapes installation"));
         }
+        if entry.file_name() != std::ffi::OsStr::new(&manifest.name) {
+            return Err(io::Error::other("plugin name differs from registration"));
+        }
         if !names.insert(manifest.name.clone()) {
             return Err(io::Error::new(io::ErrorKind::InvalidData, "duplicate installed plugin"));
         }
-        plugins.push(Installed { manifest, executable });
+        plugins.push(Installed { manifest, executable, linked });
     }
     plugins.sort_by(|a,b| a.manifest.name.cmp(&b.manifest.name));
     Ok(plugins)
