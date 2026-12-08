@@ -131,5 +131,5 @@ test("preparation persists both package and metadata caches", () => {
  test("nested lock digest changes preparation cache identity", () => {
   const make = nestedLockDigest => createPreparationPlan({ repository, sha, profile: "npm", nestedLockDigest }, [repository], base, Buffer.from("lock"));
   assert.notEqual(make("a".repeat(64)).cacheKey, make("b".repeat(64)).cacheKey);
-  assert.match(preparationDockerfile(make("a".repeat(64))), /package-lock\\.json/);
+  assert.match(preparationDockerfile(make("a".repeat(64))), /package-lock\.json/);
 });
