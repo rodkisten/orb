@@ -32,13 +32,16 @@ export function createPreparationPlan(
     throw new Error("Exact pnpm version required");
   if (!["typescript", "rust", "python", "npm"].includes(profile))
     throw new Error("Unsupported profile");
+  const nestedDirectories = Object.freeze([...(input.nestedDirectories ?? [])]);
+  if (nestedDirectories.length > 64 || nestedDirectories.some((path) => typeof path !== "string" || !/^[a-zA-Z0-9_@-][a-zA-Z0-9_@.-]*(?:\/[a-zA-Z0-9_@-][a-zA-Z0-9_@.-]*)*$/.test(path))) throw new Error("Invalid nested package directories");
   const cacheKey = digest(
     JSON.stringify([
-      "orb-preparation-v6",
+      "orb-preparation-v7",
       repository,
       baseImage,
       lockDigest,
       input.nestedLockDigest ?? null,
+      nestedDirectories,
       profile,
       packageManagerVersion ?? null,
     ]),
@@ -51,6 +54,7 @@ export function createPreparationPlan(
     cacheKey,
     profile,
     packageManagerVersion,
+    nestedDirectories,
   });
 }
 
@@ -94,9 +98,10 @@ export function preparationDockerfile(plan) {
                 ",target=/opt/pnpm-cache,uid=10001,gid=10001,sharing=locked --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 pnpm install --frozen-lockfile --prefer-offline --ignore-pnpmfile --ignore-scripts --store-dir=/tmp/pnpm-store --cache-dir=/opt/pnpm-cache",
             ]),
     ...(["npm", "typescript"].includes(plan.profile)
-      ? [
-          "RUN --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 find . -type d \\( -name node_modules -o -name .git -o -name .orb-trusted-format \\) -prune -o -type f -name package-lock.json ! -path ./package-lock.json -execdir sh -c 'npm ci --ignore-scripts --no-audit --no-fund' sh {} +",
-        ]
+      ? (plan.nestedDirectories ?? []).map((path) => {
+          if (!/^[a-zA-Z0-9_@-][a-zA-Z0-9_@.-]*(?:\/[a-zA-Z0-9_@-][a-zA-Z0-9_@.-]*)*$/.test(path)) throw new Error("Invalid nested package path");
+          return "RUN --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 cd /workspace/" + path + " && npm ci --ignore-scripts --no-audit --no-fund";
+        })
       : []),
     ...[
       "format-diff",
