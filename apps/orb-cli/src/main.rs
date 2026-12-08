@@ -16,7 +16,7 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     /// Generate shell completion setup.
-    Completion { shell: clap_complete::Shell },
+    Completion { shell: clap_complete::Shell, #[arg(long)] static_script: bool },
     /// Manage installed plugins.
     Plugins { #[command(subcommand)] action: plugins::manager::Action },
     /// List native and installed plugin commands.
@@ -47,7 +47,7 @@ fn main() -> ExitCode {
 
 fn run() -> io::Result<ExitCode> {
     // Management must remain accessible even if an installed manifest is broken.
-    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("plugins")) {
+    if std::env::var_os("COMPLETE").is_none() && std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("plugins")) {
         if let Commands::Plugins { action } = Cli::parse().command {
             return plugins::manager::run(action).map(|()| ExitCode::SUCCESS);
         }
@@ -56,6 +56,11 @@ fn run() -> io::Result<ExitCode> {
         Some(root) => plugins::registry::discover(&root)?,
         None => Vec::new(),
     };
+    let mut app = Cli::command();
+    for plugin in &installed {
+        app = app.subcommand(plugins::builder::build(&plugin.manifest)?);
+    }
+    clap_complete::CompleteEnv::with_factory(|| app.clone()).complete();
     // Delegated roots retain the original parser, including help and unknown flags.
     let original: Vec<_> = std::env::args_os().collect();
     if let Some(name) = original.get(1).and_then(|arg| arg.to_str()) {
@@ -64,11 +69,6 @@ fn run() -> io::Result<ExitCode> {
             return Ok(ExitCode::from(status.code().and_then(|code| u8::try_from(code).ok()).unwrap_or(1)));
         }
     }
-    let mut app = Cli::command();
-    for plugin in &installed {
-        app = app.subcommand(plugins::builder::build(&plugin.manifest)?);
-    }
-    clap_complete::CompleteEnv::with_factory(|| app.clone()).complete();
     let argv: Vec<_> = std::env::args_os().collect();
     let matches = app.clone().get_matches_from(&argv);
     if let Some((name, _)) = matches.subcommand() {
@@ -79,8 +79,13 @@ fn run() -> io::Result<ExitCode> {
     }
     let cli = Cli::from_arg_matches(&matches).map_err(io::Error::other)?;
     let result: io::Result<()> = match cli.command {
-        Commands::Completion { shell } => {
-            clap_complete::generate(shell, &mut app, "orb", &mut io::stdout());
+        Commands::Completion { shell, static_script } => {
+            if static_script {
+                clap_complete::generate(shell, &mut app, "orb", &mut io::stdout());
+            } else {
+                std::env::set_var("COMPLETE", shell.to_string());
+                clap_complete::CompleteEnv::with_factory(|| app.clone()).complete();
+            }
             Ok(())
         },
         Commands::Plugins { action } => plugins::manager::run(action),
