@@ -106,6 +106,9 @@ async function resolveGitHubToken(
     "SHA-256",
     new TextEncoder().encode(identity),
   );
+  const key = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
   const now = Date.now();
   for (const [id, value] of installationTokens)
     if (value.expiresAt <= now + 60_000) installationTokens.delete(id);
