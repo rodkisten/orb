@@ -10,7 +10,7 @@ const source = fileURLToPath(new URL("../../../packages/file-intelligence/", imp
 await mkdir(destination, { recursive: true });
 const stage = await mkdtemp(join(destination, ".orb-discovery-"));
 try {
-  for (const file of ["cli-tool.mjs", "cli-discovery.mjs", "cli-ir.mjs", "cli-manifest.mjs"]) {
+  for (const file of ["cli-tool.mjs", "cli-discovery.mjs", "cli-ir.mjs", "cli-manifest.mjs", "cli-migration.mjs"]) {
     await cp(join(source, file), join(stage, file));
   }
   await writeFile(join(stage, "package.json"), JSON.stringify({
