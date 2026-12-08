@@ -89,6 +89,8 @@ fn run() -> io::Result<ExitCode> {
         Commands::Completion { shell, static_script } => {
             if static_script {
                 clap_complete::generate(shell, &mut app, "orb", &mut io::stdout());
+            } else if shell == clap_complete::Shell::Zsh {
+                print!("{}", include_str!("plugins/completion.zsh"));
             } else {
                 std::env::set_var("COMPLETE", shell.to_string());
                 clap_complete::CompleteEnv::with_factory(|| app.clone()).complete();
