@@ -1,4 +1,4 @@
-import type { FileEdge } from './types';
+import type { FileEdge } from "./types";
 
 export interface RankFilesInput {
   dependencies?: FileEdge[] | null;
@@ -45,32 +45,32 @@ export function rankFiles(input: RankFilesInput): RankedFile[] {
 
   for (const dep of input.dependents ?? []) {
     const base = dep.distance === 1 ? 10 : 4;
-    const weight = dep.kind === 'type_only' ? base * 0.6 : base;
+    const weight = dep.kind === "type_only" ? base * 0.6 : base;
     add(
       dep.path,
       weight,
-      dep.distance === 1 ? 'direct_dependent' : 'transitive_dependent',
+      dep.distance === 1 ? "direct_dependent" : "transitive_dependent",
       dep.locations,
     );
   }
 
   for (const dep of input.dependencies ?? []) {
     const base = dep.distance === 1 ? 7 : 3;
-    const weight = dep.kind === 'type_only' ? base * 0.6 : base;
+    const weight = dep.kind === "type_only" ? base * 0.6 : base;
     add(
       dep.path,
       weight,
-      dep.distance === 1 ? 'direct_dependency' : 'transitive_dependency',
+      dep.distance === 1 ? "direct_dependency" : "transitive_dependency",
       dep.locations,
     );
   }
 
   for (const testPath of input.tests ?? []) {
-    add(testPath, 9, 'related_test');
+    add(testPath, 9, "related_test");
   }
 
   for (const co of input.historicalCoChanges ?? []) {
-    add(co.target, Math.min(co.commits.length * 2, 8), 'historical_co_change');
+    add(co.target, Math.min(co.commits.length * 2, 8), "historical_co_change");
   }
 
   return [...scores.entries()]

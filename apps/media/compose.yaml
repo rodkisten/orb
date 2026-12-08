@@ -7,11 +7,11 @@ services:
         IMAGOR_BASE_IMAGE: ${IMAGOR_BASE_IMAGE:?Set verified image digest}
     restart: unless-stopped
     ports:
-      - '127.0.0.1:8008:8000'
+      - "127.0.0.1:8008:8000"
     environment:
-      PORT: '8000'
+      PORT: "8000"
       IMAGOR_SECRET: ${IMAGOR_SECRET:?Set signing secret}
-      IMAGOR_UNSAFE: '0'
+      IMAGOR_UNSAFE: "0"
       HTTP_LOADER_ALLOWED_SOURCES: ${MEDIA_SOURCE_HOST:?Set source gateway host}
     mem_limit: 768m
     cpus: 1.5
@@ -23,5 +23,5 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: '10m'
-        max-file: '3'
+        max-size: "10m"
+        max-file: "3"

@@ -515,7 +515,11 @@
       "excludes": {}
     },
     {
-      "names": ["s390_pci_mmio_read", "s390_pci_mmio_write", "s390_runtime_instr"],
+      "names": [
+        "s390_pci_mmio_read",
+        "s390_pci_mmio_write",
+        "s390_runtime_instr"
+      ],
       "action": "SCMP_ACT_ALLOW",
       "args": [],
       "comment": "",

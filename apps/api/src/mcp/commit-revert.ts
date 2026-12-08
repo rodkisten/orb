@@ -1,1 +1,1 @@
-export * from '../../../../core/github/commit-revert';
+export * from "../../../../core/github/commit-revert";

@@ -1,11 +1,11 @@
-import { useId } from 'react';
-import { Input } from '../ui/input';
+import { useId } from "react";
+import { Input } from "../ui/input";
 
 export type SchemaField = {
   id: string;
   label: string;
   description?: string;
-  type: 'string' | 'number' | 'boolean' | 'choice' | 'environment';
+  type: "string" | "number" | "boolean" | "choice" | "environment";
   required?: boolean;
   defaultValue?: string;
   options?: readonly string[];
@@ -27,18 +27,22 @@ export function SchemaForm({
   return (
     <fieldset disabled={disabled} className="grid min-w-0 gap-3">
       {fields.map((field, index) => {
-        const id = prefix + '-' + index;
-        const value = values[field.id] ?? field.defaultValue ?? '';
-        const options = field.type === 'boolean' ? ['true', 'false'] : field.options;
+        const id = prefix + "-" + index;
+        const value = values[field.id] ?? field.defaultValue ?? "";
+        const options =
+          field.type === "boolean" ? ["true", "false"] : field.options;
         const error = errors[field.id];
         return (
           <div key={index} className="grid min-w-0 gap-1.5">
             <label htmlFor={id} className="text-sm font-medium">
               {field.label}
-              {field.required ? ' *' : ''}
+              {field.required ? " *" : ""}
             </label>
             {field.description && (
-              <p id={id + '-description'} className="text-xs text-muted-foreground">
+              <p
+                id={id + "-description"}
+                className="text-xs text-muted-foreground"
+              >
                 {field.description}
               </p>
             )}
@@ -49,9 +53,12 @@ export function SchemaForm({
                 required={field.required}
                 aria-invalid={!!error}
                 aria-describedby={
-                  [field.description ? id + '-description' : '', error ? id + '-error' : '']
+                  [
+                    field.description ? id + "-description" : "",
+                    error ? id + "-error" : "",
+                  ]
                     .filter(Boolean)
-                    .join(' ') || undefined
+                    .join(" ") || undefined
                 }
                 onChange={(e) => onChange(field.id, e.target.value)}
                 className="min-w-0 rounded-md border border-input bg-background px-3 py-2 text-base"
@@ -66,15 +73,18 @@ export function SchemaForm({
             ) : (
               <Input
                 id={id}
-                type={field.type === 'number' ? 'number' : 'text'}
-                step={field.type === 'number' ? 'any' : undefined}
+                type={field.type === "number" ? "number" : "text"}
+                step={field.type === "number" ? "any" : undefined}
                 required={field.required}
                 value={value}
                 aria-invalid={!!error}
                 aria-describedby={
-                  [field.description ? id + '-description' : '', error ? id + '-error' : '']
+                  [
+                    field.description ? id + "-description" : "",
+                    error ? id + "-error" : "",
+                  ]
                     .filter(Boolean)
-                    .join(' ') || undefined
+                    .join(" ") || undefined
                 }
                 onChange={(e) => onChange(field.id, e.target.value)}
                 autoCapitalize="none"
@@ -82,7 +92,11 @@ export function SchemaForm({
               />
             )}
             {error && (
-              <p id={id + '-error'} role="alert" className="text-xs text-destructive">
+              <p
+                id={id + "-error"}
+                role="alert"
+                className="text-xs text-destructive"
+              >
                 {error}
               </p>
             )}

@@ -1,35 +1,36 @@
-'use client';
+"use client";
 
-import * as React from 'react';
-import { cva, type VariantProps } from 'class-variance-authority';
-import { cn } from 'cn';
+import * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "cn";
 
-import { Button } from '@/components/ui/button';
-import { CheckIcon, CopyIcon } from 'lucide-react';
+import { Button } from "@/components/ui/button";
+import { CheckIcon, CopyIcon } from "lucide-react";
 
 const codeBlockVariants = cva(
-  'group/code-block relative flex w-full min-w-0 flex-col overflow-hidden rounded-2xl text-sm has-[>[data-slot=code-block-content]:focus-visible]:ring-3 has-[>[data-slot=code-block-content]:focus-visible]:ring-ring/30 data-[size=sm]:rounded-xl data-[size=sm]:text-xs',
+  "group/code-block relative flex w-full min-w-0 flex-col overflow-hidden rounded-2xl text-sm has-[>[data-slot=code-block-content]:focus-visible]:ring-3 has-[>[data-slot=code-block-content]:focus-visible]:ring-ring/30 data-[size=sm]:rounded-xl data-[size=sm]:text-xs",
   {
     variants: {
       variant: {
-        default: 'bg-muted text-foreground ring-1 ring-foreground/5 dark:ring-foreground/10',
+        default:
+          "bg-muted text-foreground ring-1 ring-foreground/5 dark:ring-foreground/10",
         destructive:
-          'bg-destructive/5 text-destructive ring-1 ring-destructive/15 dark:bg-destructive/10 dark:ring-destructive/20',
+          "bg-destructive/5 text-destructive ring-1 ring-destructive/15 dark:bg-destructive/10 dark:ring-destructive/20",
       },
     },
     defaultVariants: {
-      variant: 'default',
+      variant: "default",
     },
   },
 );
 
 function CodeBlock({
   className,
-  variant = 'default',
-  size = 'default',
+  variant = "default",
+  size = "default",
   ...props
-}: React.ComponentProps<'div'> &
-  VariantProps<typeof codeBlockVariants> & { size?: 'default' | 'sm' }) {
+}: React.ComponentProps<"div"> &
+  VariantProps<typeof codeBlockVariants> & { size?: "default" | "sm" }) {
   return (
     <div
       data-slot="code-block"
@@ -41,12 +42,12 @@ function CodeBlock({
   );
 }
 
-function CodeBlockHeader({ className, ...props }: React.ComponentProps<'div'>) {
+function CodeBlockHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="code-block-header"
       className={cn(
-        'flex min-w-0 shrink-0 items-center gap-2 px-4 pt-4 text-muted-foreground group-data-[size=sm]/code-block:px-3 group-data-[size=sm]/code-block:pt-3 group-data-[variant=destructive]/code-block:text-destructive *:has-[>[data-slot=code-block-title]]:min-w-0',
+        "flex min-w-0 shrink-0 items-center gap-2 px-4 pt-4 text-muted-foreground group-data-[size=sm]/code-block:px-3 group-data-[size=sm]/code-block:pt-3 group-data-[variant=destructive]/code-block:text-destructive *:has-[>[data-slot=code-block-title]]:min-w-0",
         className,
       )}
       {...props}
@@ -54,7 +55,7 @@ function CodeBlockHeader({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
-function CodeBlockTitle({ className, ...props }: React.ComponentProps<'div'>) {
+function CodeBlockTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="code-block-title"
@@ -67,12 +68,15 @@ function CodeBlockTitle({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
-function CodeBlockActions({ className, ...props }: React.ComponentProps<'div'>) {
+function CodeBlockActions({
+  className,
+  ...props
+}: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="code-block-actions"
       className={cn(
-        '-my-1 ms-auto -me-1.5 flex shrink-0 items-center gap-1 *:data-[slot=button]:hover:bg-foreground/5 dark:*:data-[slot=button]:hover:bg-foreground/10 [[data-slot=code-block]>&]:absolute [[data-slot=code-block]>&]:end-3 [[data-slot=code-block]>&]:top-3 [[data-slot=code-block]>&]:z-10 [[data-slot=code-block]>&]:m-0 [[data-slot=code-block]>&]:opacity-0 [[data-slot=code-block]>&]:transition-opacity [[data-slot=code-block]>&]:group-focus-within/code-block:opacity-100 [[data-slot=code-block]>&]:group-hover/code-block:opacity-100 group-data-[size=sm]/code-block:[[data-slot=code-block]>&]:end-2 group-data-[size=sm]/code-block:[[data-slot=code-block]>&]:top-2 [[data-slot=code-block]>&]:pointer-coarse:opacity-100 [[data-slot=code-block]>&]:*:[button]:bg-background [[data-slot=code-block]>&]:*:[button]:ring-1 [[data-slot=code-block]>&]:*:[button]:ring-foreground/10',
+        "-my-1 ms-auto -me-1.5 flex shrink-0 items-center gap-1 *:data-[slot=button]:hover:bg-foreground/5 dark:*:data-[slot=button]:hover:bg-foreground/10 [[data-slot=code-block]>&]:absolute [[data-slot=code-block]>&]:end-3 [[data-slot=code-block]>&]:top-3 [[data-slot=code-block]>&]:z-10 [[data-slot=code-block]>&]:m-0 [[data-slot=code-block]>&]:opacity-0 [[data-slot=code-block]>&]:transition-opacity [[data-slot=code-block]>&]:group-focus-within/code-block:opacity-100 [[data-slot=code-block]>&]:group-hover/code-block:opacity-100 group-data-[size=sm]/code-block:[[data-slot=code-block]>&]:end-2 group-data-[size=sm]/code-block:[[data-slot=code-block]>&]:top-2 [[data-slot=code-block]>&]:pointer-coarse:opacity-100 [[data-slot=code-block]>&]:*:[button]:bg-background [[data-slot=code-block]>&]:*:[button]:ring-1 [[data-slot=code-block]>&]:*:[button]:ring-foreground/10",
         className,
       )}
       {...props}
@@ -82,8 +86,8 @@ function CodeBlockActions({ className, ...props }: React.ComponentProps<'div'>) 
 
 function CodeBlockCopyButton({
   value,
-  variant = 'ghost',
-  size = 'icon-xs',
+  variant = "ghost",
+  size = "icon-xs",
   className,
   onClick,
   ...props
@@ -106,8 +110,11 @@ function CodeBlockCopyButton({
         data-copied={copied || undefined}
         variant={variant}
         size={size}
-        aria-label={copied ? 'Copied' : 'Copy'}
-        className={cn('hover:bg-foreground/5 dark:hover:bg-foreground/10', className)}
+        aria-label={copied ? "Copied" : "Copy"}
+        className={cn(
+          "hover:bg-foreground/5 dark:hover:bg-foreground/10",
+          className,
+        )}
         onClick={(event) => {
           onClick?.(event);
           navigator.clipboard
@@ -120,7 +127,7 @@ function CodeBlockCopyButton({
         {copied ? <CheckIcon /> : <CopyIcon />}
       </Button>
       <span aria-live="polite" className="sr-only">
-        {copied ? 'Copied' : ''}
+        {copied ? "Copied" : ""}
       </span>
     </>
   );
@@ -134,7 +141,7 @@ function CodeBlockContent({
   lineNumbers = false,
   startLine = 1,
   ...props
-}: React.ComponentProps<'pre'> & {
+}: React.ComponentProps<"pre"> & {
   wrap?: boolean;
   lineNumbers?: boolean;
   startLine?: number;
@@ -148,7 +155,7 @@ function CodeBlockContent({
       tabIndex={0}
       style={{ counterReset: `line ${startLine - 1}`, ...style }}
       className={cn(
-        'min-h-0 min-w-0 scroll-fade-x scrollbar-thin overflow-auto px-4 py-4 text-start font-mono leading-relaxed outline-none group-has-data-[slot=code-block-footer]/code-block:pb-2 group-has-data-[slot=code-block-header]/code-block:pt-2 group-data-[size=sm]/code-block:px-3 group-data-[size=sm]/code-block:py-3 group-data-[size=sm]/code-block:group-has-data-[slot=code-block-header]/code-block:pt-1.5 data-wrap:scroll-fade-y data-wrap:wrap-break-word data-wrap:whitespace-pre-wrap',
+        "min-h-0 min-w-0 scroll-fade-x scrollbar-thin overflow-auto px-4 py-4 text-start font-mono leading-relaxed outline-none group-has-data-[slot=code-block-footer]/code-block:pb-2 group-has-data-[slot=code-block-header]/code-block:pt-2 group-data-[size=sm]/code-block:px-3 group-data-[size=sm]/code-block:py-3 group-data-[size=sm]/code-block:group-has-data-[slot=code-block-header]/code-block:pt-1.5 data-wrap:scroll-fade-y data-wrap:wrap-break-word data-wrap:whitespace-pre-wrap",
         className,
       )}
       {...props}
@@ -157,11 +164,13 @@ function CodeBlockContent({
         data-slot="code-block-code"
         className="grid min-h-lh min-w-max content-start in-data-numbered:grid-cols-[auto_1fr] in-data-wrap:min-w-0"
       >
-        {lineNumbers && typeof children === 'string'
+        {lineNumbers && typeof children === "string"
           ? children
-              .replace(/\n$/, '')
-              .split('\n')
-              .map((line, index) => <CodeBlockLine key={index}>{line}</CodeBlockLine>)
+              .replace(/\n$/, "")
+              .split("\n")
+              .map((line, index) => (
+                <CodeBlockLine key={index}>{line}</CodeBlockLine>
+              ))
           : children}
       </code>
     </pre>
@@ -173,29 +182,29 @@ const codeBlockLineVariants = cva(
   {
     variants: {
       variant: {
-        default: '',
+        default: "",
         added: "bg-foreground/5 after:content-['+']",
         removed: "bg-destructive/10 after:text-destructive after:content-['−']",
-        highlighted: 'bg-foreground/5',
+        highlighted: "bg-foreground/5",
       },
     },
     defaultVariants: {
-      variant: 'default',
+      variant: "default",
     },
   },
 );
 
 function CodeBlockLine({
   className,
-  variant = 'default',
+  variant = "default",
   children,
   ...props
-}: React.ComponentProps<'span'> & VariantProps<typeof codeBlockLineVariants>) {
+}: React.ComponentProps<"span"> & VariantProps<typeof codeBlockLineVariants>) {
   // An empty line holds a newline so copying a selection keeps blank lines.
   const empty =
     children === undefined ||
     children === null ||
-    children === '' ||
+    children === "" ||
     (Array.isArray(children) && children.length === 0);
 
   return (
@@ -206,18 +215,18 @@ function CodeBlockLine({
       {...props}
     >
       <span data-slot="code-block-line-content" className="min-w-0">
-        {empty ? '\n' : children}
+        {empty ? "\n" : children}
       </span>
     </span>
   );
 }
 
-function CodeBlockFooter({ className, ...props }: React.ComponentProps<'div'>) {
+function CodeBlockFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="code-block-footer"
       className={cn(
-        'flex min-w-0 shrink-0 items-center gap-2 px-4 pb-4 text-muted-foreground group-data-[size=sm]/code-block:px-3 group-data-[size=sm]/code-block:pb-3',
+        "flex min-w-0 shrink-0 items-center gap-2 px-4 pb-4 text-muted-foreground group-data-[size=sm]/code-block:px-3 group-data-[size=sm]/code-block:pb-3",
         className,
       )}
       {...props}

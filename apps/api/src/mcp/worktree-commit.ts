@@ -1,7 +1,13 @@
-import { createCommitBatchHandler } from './git';
-import { worktreeCommitSchema, prepareWorktreePublication } from './worktree-publication';
-import { requestService, type ServiceCredentials } from '../../../../core/transport/service-http';
-import { repositoryAllowed, reply, type McpEnv } from './shared';
+import { createCommitBatchHandler } from "./git";
+import {
+  worktreeCommitSchema,
+  prepareWorktreePublication,
+} from "./worktree-publication";
+import {
+  requestService,
+  type ServiceCredentials,
+} from "../../../../core/transport/service-http";
+import { repositoryAllowed, reply, type McpEnv } from "./shared";
 
 type Config = McpEnv & {
   ORB_HOST_AGENT_URL?: string;
@@ -13,13 +19,13 @@ type Config = McpEnv & {
 const MAX_RESPONSE = 4 * 1024 * 1024;
 
 export async function boundedJson(response: Response) {
-  if (!response.body) throw new Error('WORKTREE_INVALID_RESPONSE');
+  if (!response.body) throw new Error("WORKTREE_INVALID_RESPONSE");
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
 
   let size = 0;
-  let text = '';
+  let text = "";
 
   try {
     while (true) {
@@ -31,7 +37,7 @@ export async function boundedJson(response: Response) {
 
       if (size > MAX_RESPONSE) {
         await reader.cancel();
-        throw new Error('WORKTREE_RESPONSE_LIMIT');
+        throw new Error("WORKTREE_RESPONSE_LIMIT");
       }
 
       text += decoder.decode(value, {
@@ -43,8 +49,8 @@ export async function boundedJson(response: Response) {
 
     const value: unknown = JSON.parse(text);
 
-    if (!value || typeof value !== 'object' || Array.isArray(value))
-      throw new Error('WORKTREE_INVALID_RESPONSE');
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      throw new Error("WORKTREE_INVALID_RESPONSE");
 
     return value as Record<string, unknown>;
   } finally {
@@ -52,7 +58,10 @@ export async function boundedJson(response: Response) {
   }
 }
 
-export function createWorktreeCommitHandler(env: McpEnv, expectedBranch?: string) {
+export function createWorktreeCommitHandler(
+  env: McpEnv,
+  expectedBranch?: string,
+) {
   const config = env as Config;
   const credentials: ServiceCredentials = {
     url: config.ORB_HOST_AGENT_URL,
@@ -64,22 +73,23 @@ export function createWorktreeCommitHandler(env: McpEnv, expectedBranch?: string
   return async (input: unknown) => {
     const parsed = worktreeCommitSchema.safeParse(input);
 
-    if (!parsed.success) return reply({ error: 'INVALID_WORKTREE_INPUT' }, true);
+    if (!parsed.success)
+      return reply({ error: "INVALID_WORKTREE_INPUT" }, true);
 
     const body = parsed.data;
 
     if (!repositoryAllowed(env, body.repository))
-      return reply({ error: 'REPOSITORY_NOT_ALLOWED' }, true);
+      return reply({ error: "REPOSITORY_NOT_ALLOWED" }, true);
 
     if (!credentials.url || !credentials.token)
-      return reply({ error: 'WORKTREES_UNCONFIGURED' }, true);
+      return reply({ error: "WORKTREES_UNCONFIGURED" }, true);
 
     let prepared: Awaited<ReturnType<typeof prepareWorktreePublication>>;
 
     try {
       const response = await requestService(
         credentials,
-        '/worktrees/changeset',
+        "/worktrees/changeset",
         {
           repository: body.repository,
           id: body.id,
@@ -88,13 +98,14 @@ export function createWorktreeCommitHandler(env: McpEnv, expectedBranch?: string
         30000,
       );
 
-      if (!response) return reply({ error: 'WORKTREES_UNCONFIGURED' }, true);
+      if (!response) return reply({ error: "WORKTREES_UNCONFIGURED" }, true);
 
       const value = await boundedJson(response);
 
       if (!response.ok) {
         const error =
-          typeof value.error === 'string' && /^[A-Z0-9_]{1,100}$/.test(value.error)
+          typeof value.error === "string" &&
+          /^[A-Z0-9_]{1,100}$/.test(value.error)
             ? value.error
             : `WORKTREE_HTTP_${response.status}`;
 
@@ -111,9 +122,10 @@ export function createWorktreeCommitHandler(env: McpEnv, expectedBranch?: string
       prepared = await prepareWorktreePublication(body, value);
     } catch (error) {
       const code =
-        error instanceof Error && /^WORKTREE_PUBLICATION_[A-Z0-9_]+$/.test(error.message)
+        error instanceof Error &&
+        /^WORKTREE_PUBLICATION_[A-Z0-9_]+$/.test(error.message)
           ? error.message
-          : 'WORKTREE_PUBLICATION_PREPARATION_FAILED';
+          : "WORKTREE_PUBLICATION_PREPARATION_FAILED";
 
       return reply(
         {
@@ -124,10 +136,13 @@ export function createWorktreeCommitHandler(env: McpEnv, expectedBranch?: string
       );
     }
 
-    if (expectedBranch !== undefined && prepared.commit.branch !== expectedBranch) {
+    if (
+      expectedBranch !== undefined &&
+      prepared.commit.branch !== expectedBranch
+    ) {
       return reply(
         {
-          error: 'DELIVERY_BRANCH_MISMATCH',
+          error: "DELIVERY_BRANCH_MISMATCH",
           publicationAttempted: false,
         },
         true,

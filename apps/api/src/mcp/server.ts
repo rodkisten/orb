@@ -1,25 +1,25 @@
-import { registerTools } from '../../../../core/tool-registry';
-import { pulse, withPulseSpan, withPulseTrace } from '../pulse.ts';
-import { registerRunner } from './runner';
-import { registerHostAgent } from './host-agent';
-import { registerFileIntelligence } from './file-intelligence';
-import { registerWorkspaceMemory } from './workspace-memory';
-import { registerRepositoryFoundation } from './repository-foundation';
-import { registerCiDiagnosis } from './ci-diagnosis';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import type { McpEnv } from './shared';
-import { registerWorkflows } from './workflows';
-import { registerPullRequests } from './pull-requests';
-import { registerIssues } from './issues';
-import { registerGit } from './git';
-import { registerComments } from './comments';
-import { registerConfiguration } from './configuration';
-import { registerSecretSync } from './secret-sync';
-import { registerJardim } from './jardim';
-import { registerJobEngine } from './job-engine';
-import { registerWorktrees } from './worktrees';
-import { registerDelivery } from './delivery';
+import { registerTools } from "../../../../core/tool-registry";
+import { pulse, withPulseSpan, withPulseTrace } from "../pulse.ts";
+import { registerRunner } from "./runner";
+import { registerHostAgent } from "./host-agent";
+import { registerFileIntelligence } from "./file-intelligence";
+import { registerWorkspaceMemory } from "./workspace-memory";
+import { registerRepositoryFoundation } from "./repository-foundation";
+import { registerCiDiagnosis } from "./ci-diagnosis";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import type { McpEnv } from "./shared";
+import { registerWorkflows } from "./workflows";
+import { registerPullRequests } from "./pull-requests";
+import { registerIssues } from "./issues";
+import { registerGit } from "./git";
+import { registerComments } from "./comments";
+import { registerConfiguration } from "./configuration";
+import { registerSecretSync } from "./secret-sync";
+import { registerJardim } from "./jardim";
+import { registerJobEngine } from "./job-engine";
+import { registerWorktrees } from "./worktrees";
+import { registerDelivery } from "./delivery";
 
 export async function serveDispatchMcp(
   request: Request,
@@ -30,12 +30,12 @@ export async function serveDispatchMcp(
 }
 
 async function serveMcp(request: Request, env: McpEnv): Promise<Response> {
-  const server = new McpServer({ name: 'orb', version: '0.1.0' });
+  const server = new McpServer({ name: "orb", version: "0.1.0" });
   const registerTool = server.registerTool.bind(server);
   server.registerTool = ((...args: unknown[]) => {
     const operation = String(args[0]);
     const handler = args[2];
-    if (typeof handler === 'function') {
+    if (typeof handler === "function") {
       args[2] = (...input: unknown[]) =>
         withPulseSpan(async () => {
           const started = performance.now();
@@ -45,7 +45,7 @@ async function serveMcp(request: Request, env: McpEnv): Promise<Response> {
             status = result?.isError ? 500 : 200;
             return result;
           } finally {
-            pulse('mcp.tool', started, status, env, operation);
+            pulse("mcp.tool", started, status, env, operation);
           }
         });
     }
@@ -82,6 +82,6 @@ async function serveMcp(request: Request, env: McpEnv): Promise<Response> {
     status = response.status;
     return response;
   } finally {
-    pulse('mcp.transport', started, status, env);
+    pulse("mcp.transport", started, status, env);
   }
 }

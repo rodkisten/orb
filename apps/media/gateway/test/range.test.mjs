@@ -23,7 +23,7 @@ const env = {
   MEDIA_PREFIX: 'derived/',
   MEDIA_BUCKET: {
     async head(key) {
-      return key === 'derived/test.mp4' ? { size: data.length } : null;
+      return key === "derived/test.mp4" ? { size: data.length } : null;
     },
     async get(key, options) {
       calls.push(options);
@@ -36,10 +36,10 @@ const env = {
 };
 async function signedUrl() {
   const response = await worker.fetch(
-    new Request('https://media.example/v1/sign', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + issuer },
-      body: JSON.stringify({ key: 'derived/test.mp4', ttl: 300 }),
+    new Request("https://media.example/v1/sign", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + issuer },
+      body: JSON.stringify({ key: "derived/test.mp4", ttl: 300 }),
     }),
     env,
   );
@@ -56,7 +56,7 @@ test('returns full video with byte-range support advertised', async () => {
 test('returns 206 for a bounded byte range', async () => {
   const response = await worker.fetch(
     new Request(await signedUrl(), {
-      headers: { Range: 'bytes=2-5' },
+      headers: { Range: "bytes=2-5" },
     }),
     env,
   );
@@ -68,7 +68,7 @@ test('returns 206 for a bounded byte range', async () => {
 test('supports suffix byte ranges', async () => {
   const response = await worker.fetch(
     new Request(await signedUrl(), {
-      headers: { Range: 'bytes=-3' },
+      headers: { Range: "bytes=-3" },
     }),
     env,
   );
@@ -88,7 +88,7 @@ test('rejects unsatisfiable and multipart ranges', async () => {
 });
 test('rejects unsigned requests', async () => {
   const response = await worker.fetch(
-    new Request('https://media.example/v1/media/derived/test.mp4'),
+    new Request("https://media.example/v1/media/derived/test.mp4"),
     env,
   );
   assert.equal(response.status, 404);
@@ -102,9 +102,9 @@ test('HEAD returns metadata without reading a body', async () => {
 });
 test('refuses signing without a trusted issuer token', async () => {
   const response = await worker.fetch(
-    new Request('https://media.example/v1/sign', {
-      method: 'POST',
-      body: JSON.stringify({ key: 'derived/test.mp4', ttl: 300 }),
+    new Request("https://media.example/v1/sign", {
+      method: "POST",
+      body: JSON.stringify({ key: "derived/test.mp4", ttl: 300 }),
     }),
     env,
   );
@@ -120,10 +120,10 @@ test('refuses tampered signatures', async () => {
 test('rejects access outside a configured tenant prefix', async () => {
   const tenantEnv = { ...env, MEDIA_PREFIX: 'derived/tenants/tenant-a/' };
   const response = await worker.fetch(
-    new Request('https://media.example/v1/sign', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + issuer },
-      body: JSON.stringify({ key: 'derived/test.mp4', ttl: 300 }),
+    new Request("https://media.example/v1/sign", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + issuer },
+      body: JSON.stringify({ key: "derived/test.mp4", ttl: 300 }),
     }),
     tenantEnv,
   );
@@ -132,10 +132,10 @@ test('rejects access outside a configured tenant prefix', async () => {
 test('fails closed on invalid or absent R2 prefixes', async () => {
   for (const prefix of ['', 'originals/', 'derived/../', 'derived']) {
     const response = await worker.fetch(
-      new Request('https://media.example/v1/sign', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + issuer },
-        body: JSON.stringify({ key: 'derived/test.mp4', ttl: 300 }),
+      new Request("https://media.example/v1/sign", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + issuer },
+        body: JSON.stringify({ key: "derived/test.mp4", ttl: 300 }),
       }),
       { ...env, MEDIA_PREFIX: prefix },
     );
@@ -145,7 +145,7 @@ test('fails closed on invalid or absent R2 prefixes', async () => {
 
 test('private Imagor origin is disabled without its own secret', async () => {
   const response = await worker.fetch(
-    new Request('https://media.example/v1/source/originals/a.jpg'),
+    new Request("https://media.example/v1/source/originals/a.jpg"),
     env,
   );
   assert.equal(response.status, 404);
@@ -153,11 +153,11 @@ test('private Imagor origin is disabled without its own secret', async () => {
 test('private Imagor origin requires separate bearer authorization', async () => {
   const sourceEnv = {
     ...env,
-    MEDIA_SOURCE_TOKEN: 'o'.repeat(48),
-    MEDIA_SOURCE_PREFIX: 'originals/tenant-a/',
+    MEDIA_SOURCE_TOKEN: "o".repeat(48),
+    MEDIA_SOURCE_PREFIX: "originals/tenant-a/",
   };
   const response = await worker.fetch(
-    new Request('https://media.example/v1/source/originals/tenant-a/a.jpg'),
+    new Request("https://media.example/v1/source/originals/tenant-a/a.jpg"),
     sourceEnv,
   );
   assert.equal(response.status, 401);
@@ -165,17 +165,17 @@ test('private Imagor origin requires separate bearer authorization', async () =>
 test('private Imagor origin restricts tenant and rejects traversal', async () => {
   const sourceEnv = {
     ...env,
-    MEDIA_SOURCE_TOKEN: 'o'.repeat(48),
-    MEDIA_SOURCE_PREFIX: 'originals/tenant-a/',
+    MEDIA_SOURCE_TOKEN: "o".repeat(48),
+    MEDIA_SOURCE_PREFIX: "originals/tenant-a/",
   };
   for (const path of [
-    'originals/tenant-b/a.jpg',
-    'originals/tenant-a/../tenant-b/a.jpg',
-    'originals/tenant-a/%252e%252e/a.jpg',
+    "originals/tenant-b/a.jpg",
+    "originals/tenant-a/../tenant-b/a.jpg",
+    "originals/tenant-a/%252e%252e/a.jpg",
   ]) {
     const response = await worker.fetch(
-      new Request('https://media.example/v1/source/' + path, {
-        headers: { Authorization: 'Bearer ' + sourceEnv.MEDIA_SOURCE_TOKEN },
+      new Request("https://media.example/v1/source/" + path, {
+        headers: { Authorization: "Bearer " + sourceEnv.MEDIA_SOURCE_TOKEN },
       }),
       sourceEnv,
     );
@@ -192,15 +192,15 @@ test('private Imagor origin reads only the permitted R2 object', async () => {
       async get(key) {
         assert.equal(key, 'originals/tenant-a/a.jpg');
         return {
-          body: new TextEncoder().encode('private image'),
-          httpMetadata: { contentType: 'image/jpeg' },
+          body: new TextEncoder().encode("private image"),
+          httpMetadata: { contentType: "image/jpeg" },
         };
       },
     },
   };
   const response = await worker.fetch(
-    new Request('https://media.example/v1/source/originals/tenant-a/a.jpg', {
-      headers: { Authorization: 'Bearer ' + sourceEnv.MEDIA_SOURCE_TOKEN },
+    new Request("https://media.example/v1/source/originals/tenant-a/a.jpg", {
+      headers: { Authorization: "Bearer " + sourceEnv.MEDIA_SOURCE_TOKEN },
     }),
     sourceEnv,
   );
@@ -219,17 +219,17 @@ test('mints an Imagor-compatible short-lived private source URL', async () => {
       async get(key) {
         assert.equal(key, 'originals/tenant-a/a.jpg');
         return {
-          body: new TextEncoder().encode('private image'),
-          httpMetadata: { contentType: 'image/jpeg' },
+          body: new TextEncoder().encode("private image"),
+          httpMetadata: { contentType: "image/jpeg" },
         };
       },
     },
   };
   const mint = await worker.fetch(
-    new Request('https://media.example/v1/source/sign', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + sourceEnv.MEDIA_SOURCE_TOKEN },
-      body: JSON.stringify({ key: 'originals/tenant-a/a.jpg' }),
+    new Request("https://media.example/v1/source/sign", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + sourceEnv.MEDIA_SOURCE_TOKEN },
+      body: JSON.stringify({ key: "originals/tenant-a/a.jpg" }),
     }),
     sourceEnv,
   );
@@ -250,14 +250,16 @@ test('mints an Imagor-compatible short-lived private source URL', async () => {
 test('source URL minting rejects cross-tenant keys and unauthenticated clients', async () => {
   const sourceEnv = {
     ...env,
-    MEDIA_SOURCE_TOKEN: 'o'.repeat(48),
-    MEDIA_SOURCE_PREFIX: 'originals/tenant-a/',
+    MEDIA_SOURCE_TOKEN: "o".repeat(48),
+    MEDIA_SOURCE_PREFIX: "originals/tenant-a/",
   };
   const mint = (key, authorized) =>
     worker.fetch(
-      new Request('https://media.example/v1/source/sign', {
-        method: 'POST',
-        headers: authorized ? { Authorization: 'Bearer ' + sourceEnv.MEDIA_SOURCE_TOKEN } : {},
+      new Request("https://media.example/v1/source/sign", {
+        method: "POST",
+        headers: authorized
+          ? { Authorization: "Bearer " + sourceEnv.MEDIA_SOURCE_TOKEN }
+          : {},
         body: JSON.stringify({ key }),
       }),
       sourceEnv,

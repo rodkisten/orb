@@ -6,15 +6,19 @@ import {
   planDns,
   verifyPolicy,
   edgePaths,
-} from './terminal-edge-plan.mjs';
+} from "./terminal-edge-plan.mjs";
 const id = '12345678-1234-1234-1234-123456789abc';
 const aud = 'a'.repeat(64);
 function fixture() {
   const route = (hostname, port, tag) => ({
     hostname,
-    service: 'http://127.0.0.1:' + port,
+    service: "http://127.0.0.1:" + port,
     originRequest: {
-      access: { required: true, teamName: 'photointel', audTag: [tag.repeat(64)] },
+      access: {
+        required: true,
+        teamName: "photointel",
+        audTag: [tag.repeat(64)],
+      },
       connectTimeout: 5,
     },
   });
@@ -22,11 +26,11 @@ function fixture() {
     version: 3,
     config: {
       ingress: [
-        route('host.orb.migos.club', 8790, 'b'),
-        route('browser.orb.migos.club', 6080, 'c'),
-        { service: 'http_status:404' },
+        route("host.orb.migos.club", 8790, "b"),
+        route("browser.orb.migos.club", 6080, "c"),
+        { service: "http_status:404" },
       ],
-      'warp-routing': { enabled: false },
+      "warp-routing": { enabled: false },
       originRequest: { connectTimeout: 12 },
     },
   };
@@ -38,8 +42,8 @@ test('service auth only and no permissive policy', () => {
   assert.equal(verifyPolicy([{ ...policy, exclude: [], require: [] }], id), true);
   for (const entries of [
     [],
-    [policy, { decision: 'bypass' }],
-    [{ ...policy, decision: 'allow' }],
+    [policy, { decision: "bypass" }],
+    [{ ...policy, decision: "allow" }],
     [{ ...policy, include: [{ everyone: {} }] }],
     [{ ...policy, include: [...policy.include, { everyone: {} }] }],
   ]) {
@@ -58,20 +62,26 @@ test('inserts protected route without mutating original config', () => {
   assert.deepEqual(config['warp-routing'], source.config['warp-routing']);
   assert.deepEqual(config.originRequest, source.config.originRequest);
   assert.deepEqual(config.ingress[2], {
-    hostname: 'terminal.migos.club',
-    service: 'http://127.0.0.1:8791',
-    originRequest: { access: { required: true, teamName: 'photointel', audTag: [aud] } },
+    hostname: "terminal.migos.club",
+    service: "http://127.0.0.1:8791",
+    originRequest: {
+      access: { required: true, teamName: "photointel", audTag: [aud] },
+    },
   });
 });
 test('fails closed on unexpected tunnel state', () => {
   for (const change of [
-    (x) => x.config.ingress.unshift({ hostname: '*.migos.club', service: 'http://localhost:80' }),
+    (x) =>
+      x.config.ingress.unshift({
+        hostname: "*.migos.club",
+        service: "http://localhost:80",
+      }),
     (x) => (x.config.ingress[0].originRequest.access.required = false),
     (x) => (x.config.ingress[0].originRequest.access.audTag = [aud]),
-    (x) => (x.config.ingress[0].service = 'http://127.0.0.1:9999'),
+    (x) => (x.config.ingress[0].service = "http://127.0.0.1:9999"),
     (x) => (x.config.ingress[1].hostname = x.config.ingress[0].hostname),
     (x) => x.config.ingress.pop(),
-    (x) => (x.config['warp-routing'].enabled = true),
+    (x) => (x.config["warp-routing"].enabled = true),
   ]) {
     const s = fixture();
     change(s);
@@ -81,9 +91,9 @@ test('fails closed on unexpected tunnel state', () => {
 });
 test('DNS is proxied and never overwrites existing records', () => {
   assert.deepEqual(planDns([]), {
-    type: 'CNAME',
-    name: 'terminal.migos.club',
-    content: '17e6ab82-d585-4270-a53d-7404ec8da6e3.cfargotunnel.com',
+    type: "CNAME",
+    name: "terminal.migos.club",
+    content: "17e6ab82-d585-4270-a53d-7404ec8da6e3.cfargotunnel.com",
     proxied: true,
     ttl: 1,
   });

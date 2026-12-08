@@ -1,17 +1,24 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { annotations } from '../schemas';
-import type { createFileIntelligence } from './service';
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { annotations } from "../schemas";
+import type { createFileIntelligence } from "./service";
 
 export function registerFileTools(
   server: McpServer,
   service: ReturnType<typeof createFileIntelligence>,
 ) {
-  for (const operation of ['dependencies', 'dependents', 'tests', 'related'] as const) {
+  for (const operation of [
+    "dependencies",
+    "dependents",
+    "tests",
+    "related",
+  ] as const) {
     server.registerTool(
-      'github_file_' + operation,
+      "github_file_" + operation,
       {
         description:
-          'Read file ' + operation + ' at an immutable revision; null means unavailable.',
+          "Read file " +
+          operation +
+          " at an immutable revision; null means unavailable.",
         annotations,
         inputSchema: service.contextSchema.shape,
       },
@@ -19,27 +26,28 @@ export function registerFileTools(
     );
   }
   server.registerTool(
-    'github_file_history',
+    "github_file_history",
     {
-      description: 'Read file history and related GitHub evidence.',
+      description: "Read file history and related GitHub evidence.",
       annotations,
       inputSchema: service.inputSchema,
     },
     service.history,
   );
   server.registerTool(
-    'github_file_context',
+    "github_file_context",
     {
-      description: 'Read file context at an immutable revision.',
+      description: "Read file context at an immutable revision.",
       annotations,
       inputSchema: service.contextSchema.shape,
     },
     (input) => service.context(input),
   );
   server.registerTool(
-    'github_file_impact',
+    "github_file_impact",
     {
-      description: 'Read potential affected files and tests; null means unavailable.',
+      description:
+        "Read potential affected files and tests; null means unavailable.",
       annotations,
       inputSchema: service.contextSchema.shape,
     },

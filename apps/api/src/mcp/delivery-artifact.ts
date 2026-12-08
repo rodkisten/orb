@@ -1,4 +1,8 @@
-import { githubFetch, githubHeaders, githubRepositoryUrl } from './github-client';
+import {
+  githubFetch,
+  githubHeaders,
+  githubRepositoryUrl,
+} from "./github-client";
 
 import {
   decodeProvenance,
@@ -7,9 +11,9 @@ import {
   verifyProvenanceArchive,
   MAX_PROVENANCE_ARCHIVE_BYTES,
   type ProvenanceTarget,
-} from './delivery-provenance';
+} from "./delivery-provenance";
 
-import { extractProvenanceZip, readBoundedStream } from './delivery-archive';
+import { extractProvenanceZip, readBoundedStream } from "./delivery-archive";
 
 const MAX_INVENTORY_BYTES = 1024 * 1024;
 
@@ -17,18 +21,18 @@ export function artifactStorageUrl(value: string): URL {
   const url = new URL(value);
 
   const allowed =
-    url.hostname === 'artifactcache.actions.githubusercontent.com' ||
+    url.hostname === "artifactcache.actions.githubusercontent.com" ||
     /^[a-z0-9]+\.blob\.core\.windows\.net$/.test(url.hostname);
 
   if (
     !allowed ||
-    url.protocol !== 'https:' ||
+    url.protocol !== "https:" ||
     url.username ||
     url.password ||
     url.port ||
     url.hash
   ) {
-    throw new Error('ARTIFACT_REDIRECT_REJECTED');
+    throw new Error("ARTIFACT_REDIRECT_REJECTED");
   }
 
   return url;
@@ -43,11 +47,13 @@ export async function readDeploymentArtifact(
   const target = provenanceTargetSchema.parse(input);
 
   const base = githubRepositoryUrl(target.repository);
-  const name = `orb-deploy-provenance-${target.deploy.runId}` + `-${target.deploy.attempt}`;
+  const name =
+    `orb-deploy-provenance-${target.deploy.runId}` +
+    `-${target.deploy.attempt}`;
 
   const signal = AbortSignal.timeout(12000);
 
-  const headers = githubHeaders(token, '2022-11-28', false);
+  const headers = githubHeaders(token, "2022-11-28", false);
 
   try {
     const inventory = await apiFetch(
@@ -57,13 +63,16 @@ export async function readDeploymentArtifact(
     );
 
     if (!inventory.ok) {
-      throw new Error('ARTIFACT_INVENTORY_UNAVAILABLE');
+      throw new Error("ARTIFACT_INVENTORY_UNAVAILABLE");
     }
 
-    const inventoryBytes = await readBoundedStream(inventory.body, MAX_INVENTORY_BYTES);
+    const inventoryBytes = await readBoundedStream(
+      inventory.body,
+      MAX_INVENTORY_BYTES,
+    );
 
     const payload = JSON.parse(
-      new TextDecoder('utf-8', {
+      new TextDecoder("utf-8", {
         fatal: true,
         ignoreBOM: false,
       }).decode(inventoryBytes),
@@ -75,33 +84,39 @@ export async function readDeploymentArtifact(
 
     const artifact = selected.artifact;
 
-    const redirect = await apiFetch(`${base}/actions/artifacts/${artifact.id}/zip`, {
-      headers,
-      signal,
-      redirect: 'manual',
-    });
+    const redirect = await apiFetch(
+      `${base}/actions/artifacts/${artifact.id}/zip`,
+      {
+        headers,
+        signal,
+        redirect: "manual",
+      },
+    );
 
-    const location = redirect.headers.get('location');
+    const location = redirect.headers.get("location");
 
     if (redirect.status !== 302 || !location) {
-      throw new Error('ARTIFACT_REDIRECT_MISSING');
+      throw new Error("ARTIFACT_REDIRECT_MISSING");
     }
 
     const url = artifactStorageUrl(location);
 
     // Never forward GitHub authorization to artifact storage.
     const response = await storageFetch(url.toString(), {
-      method: 'GET',
-      headers: { Accept: 'application/zip' },
-      redirect: 'manual',
+      method: "GET",
+      headers: { Accept: "application/zip" },
+      redirect: "manual",
       signal,
     });
 
     if (!response.ok) {
-      throw new Error('ARTIFACT_DOWNLOAD_FAILED');
+      throw new Error("ARTIFACT_DOWNLOAD_FAILED");
     }
 
-    const archive = await readBoundedStream(response.body, MAX_PROVENANCE_ARCHIVE_BYTES);
+    const archive = await readBoundedStream(
+      response.body,
+      MAX_PROVENANCE_ARCHIVE_BYTES,
+    );
 
     if (
       archive.length !== artifact.size ||
@@ -109,7 +124,7 @@ export async function readDeploymentArtifact(
     ) {
       return {
         confirmed: false,
-        reason: 'ARTIFACT_INTEGRITY_MISMATCH',
+        reason: "ARTIFACT_INTEGRITY_MISMATCH",
       } as const;
     }
 
@@ -126,7 +141,7 @@ export async function readDeploymentArtifact(
   } catch {
     return {
       confirmed: false,
-      reason: 'ARTIFACT_READ_UNAVAILABLE',
+      reason: "ARTIFACT_READ_UNAVAILABLE",
     } as const;
   }
 }

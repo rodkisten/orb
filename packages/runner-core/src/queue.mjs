@@ -1,6 +1,6 @@
-import { DatabaseSync } from 'node:sqlite';
-import { randomUUID } from 'node:crypto';
-import { createExecutionPlan } from './index.mjs';
+import { DatabaseSync } from "node:sqlite";
+import { randomUUID } from "node:crypto";
+import { createExecutionPlan } from "./index.mjs";
 
 export function openQueue(filename, allowedRepositories) {
   const db = new DatabaseSync(filename);
@@ -21,14 +21,16 @@ export function openQueue(filename, allowedRepositories) {
   `);
   if (
     !db
-      .prepare('PRAGMA table_info(jobs)')
+      .prepare("PRAGMA table_info(jobs)")
       .all()
-      .some((c) => c.name === 'cli_args')
+      .some((c) => c.name === "cli_args")
   )
-    db.exec('ALTER TABLE jobs ADD COLUMN cli_args TEXT');
+    db.exec("ALTER TABLE jobs ADD COLUMN cli_args TEXT");
   return {
     setDraining(value) {
-      db.prepare('UPDATE runner_admission SET draining=? WHERE id=1').run(value ? 1 : 0);
+      db.prepare("UPDATE runner_admission SET draining=? WHERE id=1").run(
+        value ? 1 : 0,
+      );
     },
     admissionStatus() {
       return db
@@ -40,17 +42,21 @@ export function openQueue(filename, allowedRepositories) {
     enqueue(input) {
       const plan = createExecutionPlan(input, allowedRepositories);
       const key = input.idempotencyKey;
-      const cliArgs = input.args === undefined ? null : JSON.stringify(input.args);
-      if (key !== undefined && (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key)))
-        throw new Error('Invalid idempotency key');
+      const cliArgs =
+        input.args === undefined ? null : JSON.stringify(input.args);
+      if (
+        key !== undefined &&
+        (typeof key !== "string" || !/^[a-f0-9]{64}$/.test(key))
+      )
+        throw new Error("Invalid idempotency key");
       // The lookup and insert share a write transaction, including across
       // separate SQLite connections. Existing jobs remain readable while draining.
-      db.exec('BEGIN IMMEDIATE');
+      db.exec("BEGIN IMMEDIATE");
       try {
         if (key !== undefined) {
           const existing = db
             .prepare(
-              'SELECT j.id,j.repository,j.sha,j.task,j.cli_args FROM job_idempotency k JOIN jobs j ON j.id=k.job_id WHERE k.key=?',
+              "SELECT j.id,j.repository,j.sha,j.task,j.cli_args FROM job_idempotency k JOIN jobs j ON j.id=k.job_id WHERE k.key=?",
             )
             .get(key);
           if (existing) {
@@ -60,11 +66,11 @@ export function openQueue(filename, allowedRepositories) {
               existing.task !== plan.task ||
               existing.cli_args !== cliArgs
             ) {
-              const error = new Error('Idempotency key already used');
-              error.code = 'IDEMPOTENCY_CONFLICT';
+              const error = new Error("Idempotency key already used");
+              error.code = "IDEMPOTENCY_CONFLICT";
               throw error;
             }
-            db.exec('COMMIT');
+            db.exec("COMMIT");
             return existing.id;
           }
         }
@@ -75,16 +81,19 @@ export function openQueue(filename, allowedRepositories) {
           )
           .run(id, plan.repository, plan.sha, plan.task, Date.now(), cliArgs);
         if (inserted.changes !== 1) {
-          const error = new Error('Runner is draining');
-          error.code = 'RUNNER_DRAINING';
+          const error = new Error("Runner is draining");
+          error.code = "RUNNER_DRAINING";
           throw error;
         }
         if (key !== undefined)
-          db.prepare('INSERT INTO job_idempotency(key,job_id) VALUES(?,?)').run(key, id);
-        db.exec('COMMIT');
+          db.prepare("INSERT INTO job_idempotency(key,job_id) VALUES(?,?)").run(
+            key,
+            id,
+          );
+        db.exec("COMMIT");
         return id;
       } catch (error) {
-        db.exec('ROLLBACK');
+        db.exec("ROLLBACK");
         throw error;
       }
     },
@@ -98,32 +107,45 @@ export function openQueue(filename, allowedRepositories) {
       );
     },
     finish(id, result) {
-      if (!['succeeded', 'failed', 'timed_out', 'canceled'].includes(result.status))
-        throw new Error('Invalid terminal state');
+      if (
+        !["succeeded", "failed", "timed_out", "canceled"].includes(
+          result.status,
+        )
+      )
+        throw new Error("Invalid terminal state");
       const payload = JSON.stringify(result);
-      if (Buffer.byteLength(payload) > 2 * 1024 * 1024) throw new Error('Result too large');
+      if (Buffer.byteLength(payload) > 2 * 1024 * 1024)
+        throw new Error("Result too large");
       return (
         db
-          .prepare("UPDATE jobs SET state=?,result=?,finished_at=? WHERE id=? AND state='running'")
+          .prepare(
+            "UPDATE jobs SET state=?,result=?,finished_at=? WHERE id=? AND state='running'",
+          )
           .run(result.status, payload, Date.now(), id).changes === 1
       );
     },
     cancelQueued(id) {
       return (
         db
-          .prepare("UPDATE jobs SET state='canceled',finished_at=? WHERE id=? AND state='queued'")
+          .prepare(
+            "UPDATE jobs SET state='canceled',finished_at=? WHERE id=? AND state='queued'",
+          )
           .run(Date.now(), id).changes === 1
       );
     },
     recoverInterrupted() {
       // Call only after exclusive worker ownership and orphan cleanup.
       return db
-        .prepare("UPDATE jobs SET state='failed',finished_at=?,result=? WHERE state='running'")
-        .run(Date.now(), JSON.stringify({ status: 'failed', reason: 'worker_interrupted' }))
-        .changes;
+        .prepare(
+          "UPDATE jobs SET state='failed',finished_at=?,result=? WHERE state='running'",
+        )
+        .run(
+          Date.now(),
+          JSON.stringify({ status: "failed", reason: "worker_interrupted" }),
+        ).changes;
     },
     get(id) {
-      return db.prepare('SELECT * FROM jobs WHERE id=?').get(id) ?? null;
+      return db.prepare("SELECT * FROM jobs WHERE id=?").get(id) ?? null;
     },
     close() {
       db.close();

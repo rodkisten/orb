@@ -1,18 +1,24 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { deflateRawSync } from 'node:zlib';
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { deflateRawSync } from "node:zlib";
 
-import { extractProvenanceZip, readBoundedStream } from '../src/mcp/delivery-archive.ts';
+import {
+  extractProvenanceZip,
+  readBoundedStream,
+} from "../src/mcp/delivery-archive.ts";
 
-import { artifactStorageUrl, readDeploymentArtifact } from '../src/mcp/delivery-artifact.ts';
+import {
+  artifactStorageUrl,
+  readDeploymentArtifact,
+} from "../src/mcp/delivery-artifact.ts";
 
 const target = {
-  repository: 'rodkisten/orb',
-  sha: 'a'.repeat(40),
-  branch: 'main',
+  repository: "rodkisten/orb",
+  sha: "a".repeat(40),
+  branch: "main",
   ci: { workflowId: 1, runId: 2, attempt: 1 },
-  deploy: { workflow: 'deploy.yml', runId: 3, attempt: 1 },
+  deploy: { workflow: "deploy.yml", runId: 3, attempt: 1 },
 };
 
 const proof = { version: 1, ...target };
@@ -31,7 +37,7 @@ function crc32(bytes) {
 
 function zip({
   data = content,
-  name = 'deployment-provenance.json',
+  name = "deployment-provenance.json",
   method = 8,
   descriptor = false,
 } = {}) {
@@ -78,64 +84,88 @@ function zip({
   end.writeUInt16LE(1, 8);
   end.writeUInt16LE(1, 10);
   end.writeUInt32LE(46 + filename.length, 12);
-  end.writeUInt32LE(local.length + filename.length + packed.length + trailer.length, 16);
+  end.writeUInt32LE(
+    local.length + filename.length + packed.length + trailer.length,
+    16,
+  );
 
-  return Buffer.concat([local, filename, packed, trailer, central, filename, end]);
+  return Buffer.concat([
+    local,
+    filename,
+    packed,
+    trailer,
+    central,
+    filename,
+    end,
+  ]);
 }
 
-test('extracts deflated provenance', async () => {
+test("extracts deflated provenance", async () => {
   assert.deepEqual(Buffer.from(await extractProvenanceZip(zip())), content);
 });
 
-test('extracts stored provenance', async () => {
-  assert.deepEqual(Buffer.from(await extractProvenanceZip(zip({ method: 0 }))), content);
+test("extracts stored provenance", async () => {
+  assert.deepEqual(
+    Buffer.from(await extractProvenanceZip(zip({ method: 0 }))),
+    content,
+  );
 });
 
-test('supports streaming ZIP data descriptors', async () => {
-  assert.deepEqual(Buffer.from(await extractProvenanceZip(zip({ descriptor: true }))), content);
+test("supports streaming ZIP data descriptors", async () => {
+  assert.deepEqual(
+    Buffer.from(await extractProvenanceZip(zip({ descriptor: true }))),
+    content,
+  );
 });
 
-test('rejects traversal entries', async () => {
-  await assert.rejects(extractProvenanceZip(zip({ name: '../deployment-provenance.json' })));
+test("rejects traversal entries", async () => {
+  await assert.rejects(
+    extractProvenanceZip(zip({ name: "../deployment-provenance.json" })),
+  );
 });
 
-test('rejects oversized expanded content', async () => {
-  await assert.rejects(extractProvenanceZip(zip({ data: Buffer.alloc(100000) })));
+test("rejects oversized expanded content", async () => {
+  await assert.rejects(
+    extractProvenanceZip(zip({ data: Buffer.alloc(100000) })),
+  );
 });
 
-test('rejects truncated archives', async () => {
+test("rejects truncated archives", async () => {
   await assert.rejects(extractProvenanceZip(zip().subarray(0, 40)));
 });
 
-test('rejects corrupt stored data', async () => {
+test("rejects corrupt stored data", async () => {
   const bytes = zip({ method: 0 });
-  bytes[30 + 'deployment-provenance.json'.length] ^= 1;
+  bytes[30 + "deployment-provenance.json".length] ^= 1;
   await assert.rejects(extractProvenanceZip(bytes));
 });
 
-test('rejects multi-entry archive metadata', async () => {
+test("rejects multi-entry archive metadata", async () => {
   const bytes = zip();
   bytes.writeUInt16LE(2, bytes.length - 12);
   await assert.rejects(extractProvenanceZip(bytes));
 });
 
-test('rejects oversized response streams', async () => {
-  await assert.rejects(readBoundedStream(new Response('123456').body, 5), /ARCHIVE_LIMIT_EXCEEDED/);
+test("rejects oversized response streams", async () => {
+  await assert.rejects(
+    readBoundedStream(new Response("123456").body, 5),
+    /ARCHIVE_LIMIT_EXCEEDED/,
+  );
 });
 
-test('accepts recognized HTTPS artifact storage', () => {
+test("accepts recognized HTTPS artifact storage", () => {
   assert.equal(
-    artifactStorageUrl('https://example.blob.core.windows.net/a').hostname,
-    'example.blob.core.windows.net',
+    artifactStorageUrl("https://example.blob.core.windows.net/a").hostname,
+    "example.blob.core.windows.net",
   );
 });
 
 for (const url of [
-  'http://example.blob.core.windows.net/a',
-  'https://example.com/a',
-  'https://example.blob.core.windows.net.evil.com/a',
-  'https://user@example.blob.core.windows.net/a',
-  'https://example.blob.core.windows.net:444/a',
+  "http://example.blob.core.windows.net/a",
+  "https://example.com/a",
+  "https://example.blob.core.windows.net.evil.com/a",
+  "https://user@example.blob.core.windows.net/a",
+  "https://example.blob.core.windows.net:444/a",
 ]) {
   test(`rejects unsafe redirect ${url}`, () => {
     assert.throws(() => artifactStorageUrl(url));
@@ -145,21 +175,22 @@ for (const url of [
 function fixture({
   archive = zip(),
   digest,
-  location = 'https://example.blob.core.windows.net/archive?sig=test',
+  location = "https://example.blob.core.windows.net/archive?sig=test",
 } = {}) {
   const calls = [];
-  const hash = digest ?? 'sha256:' + createHash('sha256').update(archive).digest('hex');
+  const hash =
+    digest ?? "sha256:" + createHash("sha256").update(archive).digest("hex");
 
   const api = async (url, init) => {
-    calls.push({ url, init, type: 'api' });
+    calls.push({ url, init, type: "api" });
 
-    if (url.includes('/artifacts?')) {
+    if (url.includes("/artifacts?")) {
       return Response.json({
         total_count: 1,
         artifacts: [
           {
             id: 4,
-            name: 'orb-deploy-provenance-3-1',
+            name: "orb-deploy-provenance-3-1",
             expired: false,
             size_in_bytes: archive.length,
             digest: hash,
@@ -176,72 +207,99 @@ function fixture({
   };
 
   const storage = async (url, init) => {
-    calls.push({ url, init, type: 'storage' });
+    calls.push({ url, init, type: "storage" });
     return new Response(archive);
   };
 
   return { calls, api, storage };
 }
 
-test('reads authenticated artifact end to end', async () => {
+test("reads authenticated artifact end to end", async () => {
   const f = fixture();
 
-  const result = await readDeploymentArtifact(target, 'secret-token', f.api, f.storage);
+  const result = await readDeploymentArtifact(
+    target,
+    "secret-token",
+    f.api,
+    f.storage,
+  );
 
   assert.equal(result.confirmed, true);
   assert.deepEqual(result.evidence, proof);
   assert.equal(f.calls.length, 3);
 
-  for (const call of f.calls.filter((c) => c.type === 'api')) {
-    assert.equal(new Headers(call.init.headers).get('authorization'), 'Bearer secret-token');
+  for (const call of f.calls.filter((c) => c.type === "api")) {
+    assert.equal(
+      new Headers(call.init.headers).get("authorization"),
+      "Bearer secret-token",
+    );
   }
 
   const storage = f.calls.at(-1);
-  assert.equal(new Headers(storage.init.headers).get('authorization'), null);
-  assert.equal(storage.init.redirect, 'manual');
+  assert.equal(new Headers(storage.init.headers).get("authorization"), null);
+  assert.equal(storage.init.redirect, "manual");
 });
 
-test('rejects mismatched artifact digest', async () => {
-  const f = fixture({ digest: 'sha256:' + '0'.repeat(64) });
+test("rejects mismatched artifact digest", async () => {
+  const f = fixture({ digest: "sha256:" + "0".repeat(64) });
 
-  const result = await readDeploymentArtifact(target, 'secret-token', f.api, f.storage);
+  const result = await readDeploymentArtifact(
+    target,
+    "secret-token",
+    f.api,
+    f.storage,
+  );
 
   assert.equal(result.confirmed, false);
-  assert.equal(result.reason, 'ARTIFACT_INTEGRITY_MISMATCH');
+  assert.equal(result.reason, "ARTIFACT_INTEGRITY_MISMATCH");
 });
 
-test('never follows unrecognized storage redirects', async () => {
-  const f = fixture({ location: 'https://example.com/archive' });
+test("never follows unrecognized storage redirects", async () => {
+  const f = fixture({ location: "https://example.com/archive" });
 
-  const result = await readDeploymentArtifact(target, 'secret-token', f.api, f.storage);
+  const result = await readDeploymentArtifact(
+    target,
+    "secret-token",
+    f.api,
+    f.storage,
+  );
 
   assert.equal(result.confirmed, false);
   assert.equal(f.calls.length, 2);
 });
 
-test('rejects provenance from another commit', async () => {
+test("rejects provenance from another commit", async () => {
   const f = fixture({
     archive: zip({
       data: Buffer.from(
         JSON.stringify({
           ...proof,
-          sha: 'b'.repeat(40),
+          sha: "b".repeat(40),
         }),
       ),
     }),
   });
 
-  const result = await readDeploymentArtifact(target, 'secret-token', f.api, f.storage);
+  const result = await readDeploymentArtifact(
+    target,
+    "secret-token",
+    f.api,
+    f.storage,
+  );
 
   assert.equal(result.confirmed, false);
-  assert.equal(result.reason, 'PROVENANCE_IDENTITY_MISMATCH');
+  assert.equal(result.reason, "PROVENANCE_IDENTITY_MISMATCH");
 });
 
-test('transport errors do not expose credentials', async () => {
-  const result = await readDeploymentArtifact(target, 'secret-token', async () => {
-    throw new Error('secret-token');
-  });
+test("transport errors do not expose credentials", async () => {
+  const result = await readDeploymentArtifact(
+    target,
+    "secret-token",
+    async () => {
+      throw new Error("secret-token");
+    },
+  );
 
   assert.equal(result.confirmed, false);
-  assert.ok(!JSON.stringify(result).includes('secret-token'));
+  assert.ok(!JSON.stringify(result).includes("secret-token"));
 });

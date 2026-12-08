@@ -1,21 +1,21 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DeliveryCoordinator } from '../src/mcp/delivery-coordinator.ts';
-import { DeliveryJournal } from '../src/mcp/delivery-journal.ts';
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DeliveryCoordinator } from "../src/mcp/delivery-coordinator.ts";
+import { DeliveryJournal } from "../src/mcp/delivery-journal.ts";
 
 const migration = readFileSync(
-  new URL('../migrations/0008_delivery_operations.sql', import.meta.url),
-  'utf8',
+  new URL("../migrations/0008_delivery_operations.sql", import.meta.url),
+  "utf8",
 );
 
-const repo = 'rodkisten/orb';
-const id = 'delivery-test-001';
-const digest = 'a'.repeat(64);
-const sha = 'b'.repeat(40);
+const repo = "rodkisten/orb";
+const id = "delivery-test-001";
+const digest = "a".repeat(64);
+const sha = "b".repeat(40);
 
 function adapter(db) {
   return {
@@ -41,20 +41,23 @@ function adapter(db) {
 }
 
 function fixture(t) {
-  const directory = mkdtempSync(join(tmpdir(), 'orb-delivery-'));
-  const filename = join(directory, 'delivery.sqlite');
+  const directory = mkdtempSync(join(tmpdir(), "orb-delivery-"));
+  const filename = join(directory, "delivery.sqlite");
   const databases = [];
 
   function open() {
     const db = new DatabaseSync(filename);
     databases.push(db);
-    db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
+    db.exec("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;");
     db.exec(migration);
-    const columns = db.prepare('PRAGMA table_info(delivery_operations)').all();
+    const columns = db.prepare("PRAGMA table_info(delivery_operations)").all();
 
-    if (!columns.some((column) => column.name === 'lease_token')) {
+    if (!columns.some((column) => column.name === "lease_token")) {
       db.exec(
-        readFileSync(new URL('../migrations/0009_delivery_leases.sql', import.meta.url), 'utf8'),
+        readFileSync(
+          new URL("../migrations/0009_delivery_leases.sql", import.meta.url),
+          "utf8",
+        ),
       );
     }
 
@@ -72,71 +75,77 @@ function fixture(t) {
   return { ...open(), open };
 }
 
-test('claims a delivery exactly once', async (t) => {
+test("claims a delivery exactly once", async (t) => {
   const { journal } = fixture(t);
   const first = await journal.claim(id, repo, digest);
   const second = await journal.claim(id, repo, digest);
 
   assert.equal(first.acquired, true);
   assert.equal(second.acquired, false);
-  assert.equal(second.row.state, 'queued');
+  assert.equal(second.row.state, "queued");
   assert.equal(second.row.revision, 0);
 });
 
-test('rejects reuse with a different digest', async (t) => {
+test("rejects reuse with a different digest", async (t) => {
   const { journal } = fixture(t);
   await journal.claim(id, repo, digest);
 
-  await assert.rejects(journal.claim(id, repo, 'c'.repeat(64)), /DELIVERY_OPERATION_CONFLICT/);
+  await assert.rejects(
+    journal.claim(id, repo, "c".repeat(64)),
+    /DELIVERY_OPERATION_CONFLICT/,
+  );
 });
 
-test('repository scope isolates operation keys', async (t) => {
+test("repository scope isolates operation keys", async (t) => {
   const { journal } = fixture(t);
   await journal.claim(id, repo, digest);
 
-  const other = await journal.claim(id, 'rodkisten/jardim', digest);
+  const other = await journal.claim(id, "rodkisten/jardim", digest);
 
   assert.equal(other.acquired, true);
-  assert.equal(await journal.get(id, 'rodkisten/unknown'), null);
+  assert.equal(await journal.get(id, "rodkisten/unknown"), null);
 });
 
-test('repository identity is case insensitive', async (t) => {
+test("repository identity is case insensitive", async (t) => {
   const { journal } = fixture(t);
   await journal.claim(id, repo, digest);
-  const second = await journal.claim(id, 'RODKISTEN/ORB', digest);
+  const second = await journal.claim(id, "RODKISTEN/ORB", digest);
 
   assert.equal(second.acquired, false);
   assert.equal(second.row.repository, repo);
 });
 
-test('persists publication across database connections', async (t) => {
+test("persists publication across database connections", async (t) => {
   const { journal, open } = fixture(t);
 
   let { row } = await journal.claim(id, repo, digest);
-  row = await journal.transition(row, 'publishing');
-  row = await journal.transition(row, 'published', sha);
+  row = await journal.transition(row, "publishing");
+  row = await journal.transition(row, "published", sha);
 
   const reopened = open().journal;
   const recovered = await reopened.get(id, repo);
 
-  assert.equal(recovered.state, 'published');
+  assert.equal(recovered.state, "published");
   assert.equal(recovered.commit_sha, sha);
   assert.equal(recovered.revision, 2);
 });
 
-test('rejects stale concurrent state transitions', async (t) => {
+test("rejects stale concurrent state transitions", async (t) => {
   const { journal, open } = fixture(t);
   const { row } = await journal.claim(id, repo, digest);
 
   const second = open().journal;
   const stale = await second.get(id, repo);
 
-  await journal.transition(row, 'publishing');
+  await journal.transition(row, "publishing");
 
-  await assert.rejects(second.transition(stale, 'canceled'), /DELIVERY_CONCURRENT_UPDATE/);
+  await assert.rejects(
+    second.transition(stale, "canceled"),
+    /DELIVERY_CONCURRENT_UPDATE/,
+  );
 });
 
-test('concurrent claims produce a single acquisition', async (t) => {
+test("concurrent claims produce a single acquisition", async (t) => {
   const { journal, open } = fixture(t);
   const second = open().journal;
 
@@ -148,32 +157,38 @@ test('concurrent claims produce a single acquisition', async (t) => {
   assert.equal(results.filter((result) => result.acquired).length, 1);
 });
 
-test('publication requires an immutable SHA', async (t) => {
+test("publication requires an immutable SHA", async (t) => {
   const { journal } = fixture(t);
   const { row } = await journal.claim(id, repo, digest);
-  const publishing = await journal.transition(row, 'publishing');
+  const publishing = await journal.transition(row, "publishing");
 
-  await assert.rejects(journal.transition(publishing, 'published'), /DELIVERY_SHA_REQUIRED/);
+  await assert.rejects(
+    journal.transition(publishing, "published"),
+    /DELIVERY_SHA_REQUIRED/,
+  );
 
-  await assert.rejects(journal.transition(publishing, 'published', 'main'), /DELIVERY_INVALID_SHA/);
+  await assert.rejects(
+    journal.transition(publishing, "published", "main"),
+    /DELIVERY_INVALID_SHA/,
+  );
 });
 
-test('cannot replace a published commit SHA', async (t) => {
+test("cannot replace a published commit SHA", async (t) => {
   const { journal } = fixture(t);
   let { row } = await journal.claim(id, repo, digest);
 
-  row = await journal.transition(row, 'publishing');
-  row = await journal.transition(row, 'published', sha);
+  row = await journal.transition(row, "publishing");
+  row = await journal.transition(row, "published", sha);
 
   await assert.rejects(
-    journal.transition(row, 'ci_pending', 'd'.repeat(40)),
+    journal.transition(row, "ci_pending", "d".repeat(40)),
     /DELIVERY_SHA_CONFLICT/,
   );
 
   assert.equal((await journal.get(id, repo)).commit_sha, sha);
 });
 
-test('database rejects unknown states and missing publication SHA', async (t) => {
+test("database rejects unknown states and missing publication SHA", async (t) => {
   const { db, journal } = fixture(t);
   await journal.claim(id, repo, digest);
 
@@ -186,30 +201,36 @@ test('database rejects unknown states and missing publication SHA', async (t) =>
   });
 });
 
-test('terminal delivery cannot be restarted', async (t) => {
+test("terminal delivery cannot be restarted", async (t) => {
   const { journal } = fixture(t);
   const { row } = await journal.claim(id, repo, digest);
-  const canceled = await journal.transition(row, 'canceled');
+  const canceled = await journal.transition(row, "canceled");
 
-  await assert.rejects(journal.transition(canceled, 'publishing'), /DELIVERY_INVALID_TRANSITION/);
+  await assert.rejects(
+    journal.transition(canceled, "publishing"),
+    /DELIVERY_INVALID_TRANSITION/,
+  );
 });
 
 async function publishing(journal) {
   const { row } = await journal.claim(id, repo, digest);
-  return journal.transition(row, 'publishing');
+  return journal.transition(row, "publishing");
 }
 
-test('only one connection acquires the publication lease', async (t) => {
+test("only one connection acquires the publication lease", async (t) => {
   const { journal, open } = fixture(t);
   const row = await publishing(journal);
   const other = open().journal;
 
-  const results = await Promise.all([journal.acquireLease(row), other.acquireLease(row)]);
+  const results = await Promise.all([
+    journal.acquireLease(row),
+    other.acquireLease(row),
+  ]);
 
   assert.equal(results.filter(Boolean).length, 1);
 });
 
-test('expired lease can be recovered', async (t) => {
+test("expired lease can be recovered", async (t) => {
   const { journal } = fixture(t);
   const row = await publishing(journal);
 
@@ -226,48 +247,54 @@ test('expired lease can be recovered', async (t) => {
   assert.equal(await journal.releaseLease(row, second.token), true);
 });
 
-test('active lease prevents unauthorized state transition', async (t) => {
+test("active lease prevents unauthorized state transition", async (t) => {
   const { journal } = fixture(t);
   const row = await publishing(journal);
   const lease = await journal.acquireLease(row);
 
-  await assert.rejects(journal.transition(row, 'published', sha), /DELIVERY_CONCURRENT_UPDATE/);
+  await assert.rejects(
+    journal.transition(row, "published", sha),
+    /DELIVERY_CONCURRENT_UPDATE/,
+  );
 
-  const result = await journal.transition(row, 'published', sha, lease.token);
+  const result = await journal.transition(row, "published", sha, lease.token);
 
-  assert.equal(result.state, 'published');
+  assert.equal(result.state, "published");
   assert.equal(result.commit_sha, sha);
-  assert.equal(Object.hasOwn(result, 'lease_token'), false);
+  assert.equal(Object.hasOwn(result, "lease_token"), false);
 
   await journal.releaseLease(result, lease.token);
 });
 
-test('expired owner cannot finalize publication', async (t) => {
+test("expired owner cannot finalize publication", async (t) => {
   const { journal } = fixture(t);
   const row = await publishing(journal);
 
   const expired = await journal.acquireLease(row, 1000, Date.now() - 5000);
 
   await assert.rejects(
-    journal.transition(row, 'published', sha, expired.token),
+    journal.transition(row, "published", sha, expired.token),
     /DELIVERY_CONCURRENT_UPDATE/,
   );
 
   const current = await journal.acquireLease(row);
 
   await assert.rejects(
-    journal.transition(row, 'published', sha, expired.token),
+    journal.transition(row, "published", sha, expired.token),
     /DELIVERY_CONCURRENT_UPDATE/,
   );
 
-  assert.equal((await journal.transition(row, 'published', sha, current.token)).state, 'published');
+  assert.equal(
+    (await journal.transition(row, "published", sha, current.token)).state,
+    "published",
+  );
 });
 
 const input = {
   repository: repo,
-  id: '12345678-1234-4234-8234-123456789012',
-  fingerprint: 'c'.repeat(64),
-  message: 'feat: delivery integration',
+  id: "12345678-1234-4234-8234-123456789012",
+  fingerprint: "c".repeat(64),
+  message: "feat: delivery integration",
   operationId: id,
 };
 
@@ -275,7 +302,7 @@ function publication(value) {
   return {
     content: [
       {
-        type: 'text',
+        type: "text",
         text: JSON.stringify({
           operationId: id,
           ...value,
@@ -285,12 +312,12 @@ function publication(value) {
   };
 }
 
-test('coordinator resumes pending publication without losing identity', async (t) => {
+test("coordinator resumes pending publication without losing identity", async (t) => {
   const { journal, open } = fixture(t);
 
   const first = new DeliveryCoordinator(journal, async () =>
     publication({
-      code: 'ORB_QUALITY_GATE_PENDING',
+      code: "ORB_QUALITY_GATE_PENDING",
       resumePrepared: true,
       commitSha: sha,
     }),
@@ -298,7 +325,7 @@ test('coordinator resumes pending publication without losing identity', async (t
 
   const pending = await first.advance(input);
 
-  assert.equal(pending.delivery.state, 'publishing');
+  assert.equal(pending.delivery.state, "publishing");
   assert.equal(pending.delivery.commit_sha, null);
   assert.equal(pending.resumeRequired, true);
 
@@ -308,12 +335,12 @@ test('coordinator resumes pending publication without losing identity', async (t
 
   const done = await second.advance(input);
 
-  assert.equal(done.delivery.state, 'published');
+  assert.equal(done.delivery.state, "published");
   assert.equal(done.delivery.commit_sha, sha);
   assert.equal(done.resumeRequired, true);
 });
 
-test('coordinator serializes concurrent publication attempts', async (t) => {
+test("coordinator serializes concurrent publication attempts", async (t) => {
   const { journal, open } = fixture(t);
 
   let release;
@@ -348,7 +375,7 @@ test('coordinator serializes concurrent publication attempts', async (t) => {
 
     const busy = await second.advance(input);
 
-    assert.equal(busy.outcome, 'publication_busy');
+    assert.equal(busy.outcome, "publication_busy");
     assert.equal(busy.resumeRequired, true);
     assert.equal(calls, 1);
   } finally {
@@ -356,27 +383,27 @@ test('coordinator serializes concurrent publication attempts', async (t) => {
   }
 
   const result = await running;
-  assert.equal(result.delivery.state, 'published');
+  assert.equal(result.delivery.state, "published");
 
   await second.advance(input);
   assert.equal(calls, 1);
 });
 
-test('coordinator releases lease after transport failure', async (t) => {
+test("coordinator releases lease after transport failure", async (t) => {
   const { journal } = fixture(t);
 
   const broken = new DeliveryCoordinator(journal, async () => {
-    throw new Error('transport failure');
+    throw new Error("transport failure");
   });
 
   const uncertain = await broken.advance(input);
 
-  assert.equal(uncertain.delivery.state, 'publishing');
+  assert.equal(uncertain.delivery.state, "publishing");
   assert.equal(uncertain.resumeRequired, true);
 
   const recovered = new DeliveryCoordinator(journal, async () =>
     publication({ sha, recovered: true }),
   );
 
-  assert.equal((await recovered.advance(input)).delivery.state, 'published');
+  assert.equal((await recovered.advance(input)).delivery.state, "published");
 });

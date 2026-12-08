@@ -1,5 +1,5 @@
-import { z } from 'zod';
-import { repository } from './shared';
+import { z } from "zod";
+import { repository } from "./shared";
 
 export const commitBatchSchema = z
   .object({
@@ -13,7 +13,9 @@ export const commitBatchSchema = z
     allowDefaultBranch: z
       .boolean()
       .optional()
-      .describe('Explicit opt-in for writing directly to the repository default branch'),
+      .describe(
+        "Explicit opt-in for writing directly to the repository default branch",
+      ),
     message: z.string().min(1).max(4000),
     dryRun: z.boolean().optional(),
     resumePrepared: z.boolean().optional(),

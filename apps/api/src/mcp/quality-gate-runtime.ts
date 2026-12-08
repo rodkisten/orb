@@ -1,6 +1,10 @@
-import { planQualityGate, type QualityGateTask } from './quality-gate';
-import { isFormatPath, validateFormatPayload, type FormatChange } from './quality-gate-format';
-import { verifyFormatChanges } from './quality-gate-scope';
+import { planQualityGate, type QualityGateTask } from "./quality-gate";
+import {
+  isFormatPath,
+  validateFormatPayload,
+  type FormatChange,
+} from "./quality-gate-format";
+import { verifyFormatChanges } from "./quality-gate-scope";
 
 type GitApi = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 type RunnerConfig = {
@@ -9,7 +13,7 @@ type RunnerConfig = {
   ORB_RUNNER_ACCESS_ID?: string;
   ORB_RUNNER_ACCESS_SECRET?: string;
 };
-type Job = { name: string; task: QualityGateTask | 'format-diff'; id: string };
+type Job = { name: string; task: QualityGateTask | "format-diff"; id: string };
 type Row = { digest: string; commit_sha: string; jobs_json: string };
 type Status = {
   id?: string;
@@ -26,7 +30,7 @@ type Status = {
   };
 };
 export type GateResult = {
-  state: 'unconfigured' | 'skipped' | 'pending' | 'passed' | 'failed';
+  state: "unconfigured" | "skipped" | "pending" | "passed" | "failed";
   checks: Array<{
     name: string;
     task: QualityGateTask;
@@ -39,11 +43,14 @@ export type GateResult = {
 };
 
 function fail(code: string): never {
-  throw new Error('ORB_QUALITY_GATE_' + code);
+  throw new Error("ORB_QUALITY_GATE_" + code);
 }
 
-export async function readCandidateConfig(api: GitApi, sha: string): Promise<string | null> {
-  const commit = await api<{ tree: { sha: string } }>('/git/commits/' + sha);
+export async function readCandidateConfig(
+  api: GitApi,
+  sha: string,
+): Promise<string | null> {
+  const commit = await api<{ tree: { sha: string } }>("/git/commits/" + sha);
   const result = await api<{
     tree: Array<{
       path: string;
@@ -53,22 +60,30 @@ export async function readCandidateConfig(api: GitApi, sha: string): Promise<str
       size?: number;
     }>;
     truncated?: boolean;
-  }>('/git/trees/' + commit.tree.sha);
-  if (result.truncated || !Array.isArray(result.tree)) fail('TREE_INCOMPLETE');
-  const entry = result.tree.find((item) => item.path === '.orb.yml');
+  }>("/git/trees/" + commit.tree.sha);
+  if (result.truncated || !Array.isArray(result.tree)) fail("TREE_INCOMPLETE");
+  const entry = result.tree.find((item) => item.path === ".orb.yml");
   if (!entry) return null;
-  if (entry.type !== 'blob' || entry.mode !== '100644' || !entry.sha || (entry.size ?? 0) > 65536)
-    fail('CONFIG_INVALID_BLOB');
+  if (
+    entry.type !== "blob" ||
+    entry.mode !== "100644" ||
+    !entry.sha ||
+    (entry.size ?? 0) > 65536
+  )
+    fail("CONFIG_INVALID_BLOB");
   const blob = await api<{ encoding: string; content: string; size: number }>(
-    '/git/blobs/' + entry.sha,
+    "/git/blobs/" + entry.sha,
   );
-  if (blob.encoding !== 'base64' || blob.size > 65536) fail('CONFIG_INVALID_BLOB');
+  if (blob.encoding !== "base64" || blob.size > 65536)
+    fail("CONFIG_INVALID_BLOB");
   try {
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(
-      Uint8Array.from(atob(blob.content.replace(/\s/g, '')), (c) => c.charCodeAt(0)),
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(
+      Uint8Array.from(atob(blob.content.replace(/\s/g, "")), (c) =>
+        c.charCodeAt(0),
+      ),
     );
   } catch {
-    return fail('CONFIG_INVALID_ENCODING');
+    return fail("CONFIG_INVALID_ENCODING");
   }
 }
 
@@ -78,50 +93,51 @@ async function callRunner(
   body?: {
     repository: string;
     sha: string;
-    task: QualityGateTask | 'format-diff';
+    task: QualityGateTask | "format-diff";
     idempotencyKey: string;
   },
 ): Promise<unknown> {
   let url: URL;
   try {
-    url = new URL(config.ORB_RUNNER_URL ?? '');
+    url = new URL(config.ORB_RUNNER_URL ?? "");
   } catch {
-    return fail('RUNNER_UNAVAILABLE');
+    return fail("RUNNER_UNAVAILABLE");
   }
   if (
-    url.protocol !== 'https:' ||
+    url.protocol !== "https:" ||
     url.username ||
     url.password ||
     !config.ORB_RUNNER_TOKEN ||
     config.ORB_RUNNER_TOKEN.length < 32 ||
-    Boolean(config.ORB_RUNNER_ACCESS_ID) !== Boolean(config.ORB_RUNNER_ACCESS_SECRET)
+    Boolean(config.ORB_RUNNER_ACCESS_ID) !==
+      Boolean(config.ORB_RUNNER_ACCESS_SECRET)
   )
-    fail('RUNNER_UNAVAILABLE');
+    fail("RUNNER_UNAVAILABLE");
   const headers = new Headers({
-    Authorization: 'Bearer ' + config.ORB_RUNNER_TOKEN,
-    'Content-Type': 'application/json',
+    Authorization: "Bearer " + config.ORB_RUNNER_TOKEN,
+    "Content-Type": "application/json",
   });
   if (config.ORB_RUNNER_ACCESS_ID && config.ORB_RUNNER_ACCESS_SECRET) {
-    headers.set('CF-Access-Client-Id', config.ORB_RUNNER_ACCESS_ID);
-    headers.set('CF-Access-Client-Secret', config.ORB_RUNNER_ACCESS_SECRET);
+    headers.set("CF-Access-Client-Id", config.ORB_RUNNER_ACCESS_ID);
+    headers.set("CF-Access-Client-Secret", config.ORB_RUNNER_ACCESS_SECRET);
   }
   let response: Response;
   try {
     response = await fetch(new URL(path, url).toString(), {
-      method: body ? 'POST' : 'GET',
+      method: body ? "POST" : "GET",
       headers,
       body: body ? JSON.stringify(body) : undefined,
-      redirect: 'manual',
+      redirect: "manual",
       signal: AbortSignal.timeout(10000),
     });
   } catch {
-    return fail('RUNNER_UNAVAILABLE');
+    return fail("RUNNER_UNAVAILABLE");
   }
-  if (!response.ok) fail('RUNNER_UNAVAILABLE');
+  if (!response.ok) fail("RUNNER_UNAVAILABLE");
   try {
     return await response.json();
   } catch {
-    return fail('RUNNER_INVALID_RESPONSE');
+    return fail("RUNNER_INVALID_RESPONSE");
   }
 }
 
@@ -131,13 +147,13 @@ async function submitGateJob(
   runner: RunnerConfig,
   repository: string,
   sha: string,
-  task: Job['task'],
+  task: Job["task"],
   name: string,
   operationKey: string,
   digest: string,
 ): Promise<{ id?: string }> {
   const identity = JSON.stringify([
-    'orb-quality-gate-v1',
+    "orb-quality-gate-v1",
     repository.toLowerCase(),
     sha,
     task,
@@ -145,11 +161,14 @@ async function submitGateJob(
     operationKey,
     digest,
   ]);
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity));
+  const hash = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(identity),
+  );
   const idempotencyKey = Array.from(new Uint8Array(hash), (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('');
-  return (await callRunner(runner, '/jobs/idempotent', {
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  return (await callRunner(runner, "/jobs/idempotent", {
     repository,
     sha,
     task,
@@ -158,7 +177,7 @@ async function submitGateJob(
 }
 
 export type FormatGateResult = {
-  state: 'skipped' | 'pending' | 'failed' | 'passed' | 'changes';
+  state: "skipped" | "pending" | "failed" | "passed" | "changes";
   jobId?: string;
   changes: FormatChange[];
 };
@@ -184,21 +203,26 @@ export async function candidateFormatGate(input: {
   const policy = await readCandidateConfig(input.api, input.sha);
   if (input.parentSha !== input.sha) {
     const previous = await readCandidateConfig(input.api, input.parentSha);
-    if (previous !== null && previous !== policy) fail('POLICY_CHANGE_REQUIRES_ADMIN');
+    if (previous !== null && previous !== policy)
+      fail("POLICY_CHANGE_REQUIRES_ADMIN");
   }
-  if (policy === null) return { state: 'skipped', changes: [] };
+  if (policy === null) return { state: "skipped", changes: [] };
   // Validate config even when the formatter is the only selected task.
   const plan = planQualityGate(policy, input.authorizedPaths);
-  if (plan.formatter !== 'prettier-diff') return { state: 'skipped', changes: [] };
+  if (plan.formatter !== "prettier-diff")
+    return { state: "skipped", changes: [] };
   const allowed = input.authorizedPaths.filter(
     (path) => isFormatPath(path) && !input.renameTargets?.includes(path),
   );
-  if (!allowed.length) return { state: 'skipped', changes: [] };
-  if (!input.db || !input.operationKey || !input.digest) fail('OPERATION_ID_REQUIRED');
-  const key = input.operationKey + ':format:' + input.sha;
+  if (!allowed.length) return { state: "skipped", changes: [] };
+  if (!input.db || !input.operationKey || !input.digest)
+    fail("OPERATION_ID_REQUIRED");
+  const key = input.operationKey + ":format:" + input.sha;
   const db = input.db;
   let row = await db
-    .prepare('SELECT digest,commit_sha,jobs_json FROM commit_quality_gate WHERE operation_key=?')
+    .prepare(
+      "SELECT digest,commit_sha,jobs_json FROM commit_quality_gate WHERE operation_key=?",
+    )
     .bind(key)
     .first<Row>();
   if (!row) {
@@ -206,71 +230,81 @@ export async function candidateFormatGate(input: {
       input.runner,
       input.repository,
       input.sha,
-      'format-diff',
-      'format',
+      "format-diff",
+      "format",
       key,
       input.digest,
     );
-    if (!queued || typeof queued.id !== 'string' || !/^[a-f0-9-]{36}$/.test(queued.id))
-      fail('RUNNER_INVALID_RESPONSE');
+    if (
+      !queued ||
+      typeof queued.id !== "string" ||
+      !/^[a-f0-9-]{36}$/.test(queued.id)
+    )
+      fail("RUNNER_INVALID_RESPONSE");
     await db
       .prepare(
-        'INSERT OR IGNORE INTO commit_quality_gate(operation_key,digest,commit_sha,jobs_json,updated_at) VALUES(?,?,?,?,?)',
+        "INSERT OR IGNORE INTO commit_quality_gate(operation_key,digest,commit_sha,jobs_json,updated_at) VALUES(?,?,?,?,?)",
       )
       .bind(
         key,
         input.digest,
         input.sha,
-        JSON.stringify([{ name: 'format', task: 'format-diff', id: queued.id }]),
+        JSON.stringify([
+          { name: "format", task: "format-diff", id: queued.id },
+        ]),
         Date.now(),
       )
       .run();
     row = await db
-      .prepare('SELECT digest,commit_sha,jobs_json FROM commit_quality_gate WHERE operation_key=?')
+      .prepare(
+        "SELECT digest,commit_sha,jobs_json FROM commit_quality_gate WHERE operation_key=?",
+      )
       .bind(key)
       .first<Row>();
   }
-  if (!row || row.digest !== input.digest || row.commit_sha !== input.sha) fail('STALE_PROOF');
+  if (!row || row.digest !== input.digest || row.commit_sha !== input.sha)
+    fail("STALE_PROOF");
   let jobs: Job[];
   try {
     jobs = JSON.parse(row.jobs_json) as Job[];
   } catch {
-    return fail('PROOF_MISMATCH');
+    return fail("PROOF_MISMATCH");
   }
   if (
     jobs.length !== 1 ||
-    jobs[0]?.task !== 'format-diff' ||
-    jobs[0]?.name !== 'format' ||
-    !/^[a-f0-9-]{36}$/.test(jobs[0]?.id ?? '')
+    jobs[0]?.task !== "format-diff" ||
+    jobs[0]?.name !== "format" ||
+    !/^[a-f0-9-]{36}$/.test(jobs[0]?.id ?? "")
   )
-    fail('PROOF_MISMATCH');
+    fail("PROOF_MISMATCH");
   const jobId = jobs[0]!.id;
   const deadline = Date.now() + (input.pollBudgetMs ?? 0);
   let status: Status;
   do {
-    status = (await callRunner(input.runner, '/jobs/' + jobId)) as Status;
+    status = (await callRunner(input.runner, "/jobs/" + jobId)) as Status;
     if (
       status.id !== jobId ||
       status.repository?.toLowerCase() !== input.repository.toLowerCase() ||
       status.sha !== input.sha ||
-      status.task !== 'format-diff'
+      status.task !== "format-diff"
     )
-      fail('PROOF_MISMATCH');
-    if (status.state !== 'queued' && status.state !== 'running') break;
-    if (Date.now() + 1000 >= deadline) return { state: 'pending', jobId, changes: [] };
+      fail("PROOF_MISMATCH");
+    if (status.state !== "queued" && status.state !== "running") break;
+    if (Date.now() + 1000 >= deadline)
+      return { state: "pending", jobId, changes: [] };
     await new Promise<void>((resolve) => setTimeout(resolve, 1000));
   } while (true);
   if (
-    status.state !== 'succeeded' ||
-    status.result?.status !== 'succeeded' ||
+    status.state !== "succeeded" ||
+    status.result?.status !== "succeeded" ||
     status.result.exitCode !== 0 ||
     status.result.cleanupConfirmed !== true ||
-    typeof status.result.formatPayload !== 'string'
+    typeof status.result.formatPayload !== "string"
   )
-    return { state: 'failed', jobId, changes: [] };
+    return { state: "failed", jobId, changes: [] };
   const changes = validateFormatPayload(status.result.formatPayload, allowed);
   await verifyFormatChanges(input.api, input.parentSha, input.sha, changes);
-  return { state: changes.length ? 'changes' : 'passed', jobId, changes };
+  return { state: changes.length ? "changes" : "passed", jobId, changes };
 }
 
 export function verifyGateProof(
@@ -278,8 +312,8 @@ export function verifyGateProof(
   results: readonly Status[],
   repository: string,
   sha: string,
-): GateResult['state'] {
-  if (!jobs.length || jobs.length !== results.length) fail('PROOF_MISMATCH');
+): GateResult["state"] {
+  if (!jobs.length || jobs.length !== results.length) fail("PROOF_MISMATCH");
   let pending = false,
     failed = false;
   for (let i = 0; i < jobs.length; i++) {
@@ -293,18 +327,18 @@ export function verifyGateProof(
       actual.sha !== sha ||
       actual.task !== expected.task
     )
-      fail('PROOF_MISMATCH');
-    if (actual.state === 'queued' || actual.state === 'running') pending = true;
+      fail("PROOF_MISMATCH");
+    if (actual.state === "queued" || actual.state === "running") pending = true;
     else if (
-      actual.state === 'succeeded' &&
-      actual.result?.status === 'succeeded' &&
+      actual.state === "succeeded" &&
+      actual.result?.status === "succeeded" &&
       actual.result.exitCode === 0 &&
       actual.result.cleanupConfirmed === true
     ) {
       /* Verified. */
     } else failed = true;
   }
-  return failed ? 'failed' : pending ? 'pending' : 'passed';
+  return failed ? "failed" : pending ? "pending" : "passed";
 }
 
 /**
@@ -326,17 +360,23 @@ export async function candidateQualityGate(input: {
   const source = await readCandidateConfig(input.api, input.sha);
   if (input.parentSha && input.parentSha !== input.sha) {
     const previous = await readCandidateConfig(input.api, input.parentSha);
-    if (previous !== null && previous !== source) fail('POLICY_CHANGE_REQUIRES_ADMIN');
+    if (previous !== null && previous !== source)
+      fail("POLICY_CHANGE_REQUIRES_ADMIN");
   }
   const plan = planQualityGate(source, input.changedPaths);
-  if (!plan.configured) return { state: 'unconfigured', checks: [], skipped: [] };
-  if (!plan.checks.length) return { state: 'skipped', checks: [], skipped: plan.skipped };
-  if (!input.db || !input.operationKey || !input.digest) fail('OPERATION_ID_REQUIRED');
+  if (!plan.configured)
+    return { state: "unconfigured", checks: [], skipped: [] };
+  if (!plan.checks.length)
+    return { state: "skipped", checks: [], skipped: plan.skipped };
+  if (!input.db || !input.operationKey || !input.digest)
+    fail("OPERATION_ID_REQUIRED");
   const db = input.db,
-    key = input.operationKey + ':checks:' + input.sha,
+    key = input.operationKey + ":checks:" + input.sha,
     digest = input.digest;
   let row = await db
-    .prepare('SELECT digest,commit_sha,jobs_json FROM commit_quality_gate WHERE operation_key=?')
+    .prepare(
+      "SELECT digest,commit_sha,jobs_json FROM commit_quality_gate WHERE operation_key=?",
+    )
     .bind(key)
     .first<Row>();
   if (!row) {
@@ -351,29 +391,36 @@ export async function candidateQualityGate(input: {
         key,
         digest,
       );
-      if (!response || typeof response.id !== 'string' || !/^[a-f0-9-]{36}$/.test(response.id))
-        fail('RUNNER_INVALID_RESPONSE');
+      if (
+        !response ||
+        typeof response.id !== "string" ||
+        !/^[a-f0-9-]{36}$/.test(response.id)
+      )
+        fail("RUNNER_INVALID_RESPONSE");
       jobs.push({ name: check.name, task: check.task, id: response.id });
     }
     await db
       .prepare(
-        'INSERT OR IGNORE INTO commit_quality_gate(operation_key,digest,commit_sha,jobs_json,updated_at) VALUES(?,?,?,?,?)',
+        "INSERT OR IGNORE INTO commit_quality_gate(operation_key,digest,commit_sha,jobs_json,updated_at) VALUES(?,?,?,?,?)",
       )
       .bind(key, digest, input.sha, JSON.stringify(jobs), Date.now())
       .run();
     row = await db
-      .prepare('SELECT digest,commit_sha,jobs_json FROM commit_quality_gate WHERE operation_key=?')
+      .prepare(
+        "SELECT digest,commit_sha,jobs_json FROM commit_quality_gate WHERE operation_key=?",
+      )
       .bind(key)
       .first<Row>();
   }
-  if (!row || row.digest !== digest || row.commit_sha !== input.sha) fail('STALE_PROOF');
+  if (!row || row.digest !== digest || row.commit_sha !== input.sha)
+    fail("STALE_PROOF");
   let jobs: Job[];
   try {
     const value: unknown = JSON.parse(row.jobs_json);
-    if (!Array.isArray(value)) fail('PROOF_MISMATCH');
+    if (!Array.isArray(value)) fail("PROOF_MISMATCH");
     jobs = value as Job[];
   } catch {
-    return fail('PROOF_MISMATCH');
+    return fail("PROOF_MISMATCH");
   }
   if (
     jobs.length !== plan.checks.length ||
@@ -382,21 +429,24 @@ export async function candidateQualityGate(input: {
         !job ||
         job.name !== plan.checks[i]?.name ||
         job.task !== plan.checks[i]?.task ||
-        typeof job.id !== 'string' ||
+        typeof job.id !== "string" ||
         !/^[a-f0-9-]{36}$/.test(job.id),
     )
   )
-    fail('PROOF_MISMATCH');
+    fail("PROOF_MISMATCH");
   const readStatuses = async () =>
     Promise.all(
-      jobs.map(async (job) => (await callRunner(input.runner, '/jobs/' + job.id)) as Status),
+      jobs.map(
+        async (job) =>
+          (await callRunner(input.runner, "/jobs/" + job.id)) as Status,
+      ),
     );
   let statuses = await readStatuses();
   let state = verifyGateProof(jobs, statuses, input.repository, input.sha);
   // Bounded polling avoids holding a Worker request for a full image build.
   // Longer jobs remain durable and can be resumed with the same operation ID.
   const deadline = Date.now() + (input.pollBudgetMs ?? 0);
-  while (state === 'pending' && Date.now() + 1000 < deadline) {
+  while (state === "pending" && Date.now() + 1000 < deadline) {
     await new Promise<void>((resolve) => setTimeout(resolve, 1000));
     statuses = await readStatuses();
     state = verifyGateProof(jobs, statuses, input.repository, input.sha);

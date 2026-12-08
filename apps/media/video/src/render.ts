@@ -17,25 +17,25 @@ export function validateKey(key: string): string {
 }
 export function filterGraph(): string {
   return (
-    'scale=720:1280:force_original_aspect_ratio=decrease,' +
-    'pad=720:1280:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1'
+    "scale=720:1280:force_original_aspect_ratio=decrease," +
+    "pad=720:1280:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1"
   );
 }
 function runFFmpeg(args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn('ffmpeg', ['-hide_banner', '-nostdin', '-y', ...args], {
-      stdio: ['ignore', 'ignore', 'pipe'],
+    const child = spawn("ffmpeg", ["-hide_banner", "-nostdin", "-y", ...args], {
+      stdio: ["ignore", "ignore", "pipe"],
     });
     let errors = '';
     const timer = setTimeout(() => child.kill('SIGKILL'), 300000);
     child.once('close', () => clearTimeout(timer));
     child.once('error', () => clearTimeout(timer));
-    child.stderr.on('data', (chunk) => {
+    child.stderr.on("data", (chunk) => {
       errors = (errors + String(chunk)).slice(-8192);
     });
     child.once('error', reject);
-    child.once('close', (code) =>
-      code === 0 ? resolve() : reject(new Error('FFmpeg failed: ' + errors)),
+    child.once("close", (code) =>
+      code === 0 ? resolve() : reject(new Error("FFmpeg failed: " + errors)),
     );
   });
 }
@@ -53,7 +53,7 @@ async function main(): Promise<void> {
   if (parsed.protocol !== 'https:') throw new Error('R2 endpoint must use HTTPS');
   const watermark = (process.env.MEDIA_WATERMARK || '').slice(0, 120);
   const client = new S3Client({
-    region: 'auto',
+    region: "auto",
     endpoint,
     forcePathStyle: true,
     credentials: { accessKeyId, secretAccessKey },
@@ -67,7 +67,7 @@ async function main(): Promise<void> {
     const limit = 200 * 1024 * 1024;
     if ((response.ContentLength ?? 0) > limit) {
       (response.Body as Readable).destroy();
-      throw new Error('Source exceeds 200 MiB');
+      throw new Error("Source exceeds 200 MiB");
     }
     let size = 0;
     await pipeline(
@@ -75,7 +75,10 @@ async function main(): Promise<void> {
       new Transform({
         transform(chunk, _encoding, callback) {
           size += chunk.length;
-          callback(size > limit ? new Error('Source exceeds 200 MiB') : null, chunk);
+          callback(
+            size > limit ? new Error("Source exceeds 200 MiB") : null,
+            chunk,
+          );
         },
       }),
       createWriteStream(source),
@@ -86,49 +89,49 @@ async function main(): Promise<void> {
       const label = join(directory, 'watermark.txt');
       await writeFile(label, watermark, 'utf8');
       vf +=
-        ',drawtext=textfile=' +
+        ",drawtext=textfile=" +
         label +
-        ':fontcolor=white:fontsize=26:' +
-        'box=1:boxcolor=black@0.45:boxborderw=10:x=24:y=h-th-40';
+        ":fontcolor=white:fontsize=26:" +
+        "box=1:boxcolor=black@0.45:boxborderw=10:x=24:y=h-th-40";
     }
     await runFFmpeg([
-      '-protocol_whitelist',
-      'file,pipe',
-      '-i',
+      "-protocol_whitelist",
+      "file,pipe",
+      "-i",
       source,
-      '-map',
-      '0:v:0',
-      '-map',
-      '0:a:0?',
-      '-vf',
+      "-map",
+      "0:v:0",
+      "-map",
+      "0:a:0?",
+      "-vf",
       vf,
-      '-c:v',
-      'libx264',
-      '-preset',
-      'medium',
-      '-crf',
-      '22',
-      '-pix_fmt',
-      'yuv420p',
-      '-r',
-      '30',
-      '-c:a',
-      'aac',
-      '-b:a',
-      '160k',
-      '-ar',
-      '48000',
-      '-af',
-      'loudnorm=I=-16:TP=-1.5:LRA=11',
-      '-movflags',
-      '+faststart',
+      "-c:v",
+      "libx264",
+      "-preset",
+      "medium",
+      "-crf",
+      "22",
+      "-pix_fmt",
+      "yuv420p",
+      "-r",
+      "30",
+      "-c:a",
+      "aac",
+      "-b:a",
+      "160k",
+      "-ar",
+      "48000",
+      "-af",
+      "loudnorm=I=-16:TP=-1.5:LRA=11",
+      "-movflags",
+      "+faststart",
       target,
     ]);
     await client.send(
       new PutObjectCommand({
         Bucket: bucket,
         Key: outputKey,
-        ContentType: 'video/mp4',
+        ContentType: "video/mp4",
         Body: await readFile(target),
       }),
     );

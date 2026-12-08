@@ -1,12 +1,12 @@
-import { createWorktreeHandler } from './worktrees/http.mjs';
-import { createHash, timingSafeEqual } from 'node:crypto';
-import { setTimeout as delay } from 'node:timers/promises';
-import { createServer } from 'node:http';
-import { assertJobInput, supportedRecipes } from './config.mjs';
-import { validateHostExecArgv } from './exec-policy.mjs';
-import { handleRodlogRequest } from './rodlog-http.mjs';
+import { createWorktreeHandler } from "./worktrees/http.mjs";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+import { createServer } from "node:http";
+import { assertJobInput, supportedRecipes } from "./config.mjs";
+import { validateHostExecArgv } from "./exec-policy.mjs";
+import { handleRodlogRequest } from "./rodlog-http.mjs";
 
-const digest = (value) => createHash('sha256').update(value).digest();
+const digest = (value) => createHash("sha256").update(value).digest();
 
 export function createHostServer({
   worktrees,
@@ -21,12 +21,14 @@ export function createHostServer({
   provisionInfisical = null,
   provisionExecToken = null,
 }) {
-  if (typeof token !== 'string' || token.length < 32)
-    throw new Error('Host agent token must contain at least 32 characters');
-  const expected = digest('Bearer ' + token);
+  if (typeof token !== "string" || token.length < 32)
+    throw new Error("Host agent token must contain at least 32 characters");
+  const expected = digest("Bearer " + token);
   let execExpected =
-    typeof execToken === 'string' && execToken.length >= 32 && execToken !== token
-      ? digest('Bearer ' + execToken)
+    typeof execToken === "string" &&
+    execToken.length >= 32 &&
+    execToken !== token
+      ? digest("Bearer " + execToken)
       : null;
 
   const handleWorktree = worktrees
@@ -104,112 +106,126 @@ export function createHostServer({
               res.end('event: done\ndata: ' + JSON.stringify({ state: job.state }) + '\n\n');
               return;
             }
-            await delay(500);
+            return;
           }
-          return;
+          if (req.method === "GET" && action === "logs")
+            return reply(
+              200,
+              store.readLogs(
+                id,
+                Number(url.searchParams.get("after") ?? 0),
+                64,
+              ),
+            );
+          if (req.method === "POST" && action === "cancel") {
+            const accepted = worker.cancel(id);
+            return reply(accepted ? 202 : 409, { accepted });
+          }
+          if (req.method === "GET" && !action) {
+            const { exec_payload, result, ...job } = store.get(id);
+            return reply(200, {
+              ...job,
+              result: result ? JSON.parse(result) : null,
+            });
+          }
+          return reply(405, { error: "Method not allowed" });
         }
-        if (req.method === 'GET' && action === 'logs')
-          return reply(200, store.readLogs(id, Number(url.searchParams.get('after') ?? 0), 64));
-        if (req.method === 'POST' && action === 'cancel') {
-          const accepted = worker.cancel(id);
-          return reply(accepted ? 202 : 409, { accepted });
+        if (url.pathname.startsWith("/worktrees/")) {
+          if (!handleWorktree) {
+            req.resume();
+
+            return reply(503, {
+              error: "WORKTREES_UNAVAILABLE",
+            });
+          }
+
+          return await handleWorktree(req, reply, url);
         }
-        if (req.method === 'GET' && !action) {
-          const { exec_payload, result, ...job } = store.get(id);
+
+        if (
+          req.method === "POST" &&
+          url.pathname === "/diagnostics/normalize"
+        ) {
+          return await handleRodlogRequest(req, reply, normalizeDiagnostics);
+        }
+        if (req.method === "GET" && url.pathname === "/info") {
+          req.resume();
           return reply(200, {
             ...job,
             result: result ? JSON.parse(result) : null,
           });
         }
-        return reply(405, { error: 'Method not allowed' });
-      }
-      if (url.pathname.startsWith('/worktrees/')) {
-        if (!handleWorktree) {
+        if (req.method === "GET" && url.pathname === "/self-update/status") {
           req.resume();
-
-          return reply(503, {
-            error: 'WORKTREES_UNAVAILABLE',
+          return reply(200, {
+            runtimeSha: info.runtimeSha ?? null,
+            selfUpdate: await readUpdateStatus(),
           });
         }
+        if (req.method === "POST" && url.pathname === "/admin/exec-token") {
+          if (typeof provisionExecToken !== "function")
+            return reply(503, { error: "Provisioning unavailable" });
 
-        return await handleWorktree(req, reply, url);
-      }
+          const chunks = [];
+          let size = 0;
+          for await (const chunk of req) {
+            size += chunk.length;
+            if (size > 1024) return reply(413, { error: "Payload too large" });
+            chunks.push(chunk);
+          }
 
-      if (req.method === 'POST' && url.pathname === '/diagnostics/normalize') {
-        return await handleRodlogRequest(req, reply, normalizeDiagnostics);
-      }
-      if (req.method === 'GET' && url.pathname === '/info') {
-        req.resume();
-        return reply(200, {
-          ...info,
-          projects: [...projects.keys()],
-          recipes: supportedRecipes,
-          activeId: worker.activeId,
-          selfUpdate: await readUpdateStatus(),
-        });
-      }
-      if (req.method === 'GET' && url.pathname === '/self-update/status') {
-        req.resume();
-        return reply(200, {
-          runtimeSha: info.runtimeSha ?? null,
-          selfUpdate: await readUpdateStatus(),
-        });
-      }
-      if (req.method === 'POST' && url.pathname === '/admin/exec-token') {
-        if (typeof provisionExecToken !== 'function')
-          return reply(503, { error: 'Provisioning unavailable' });
+          const input = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          const tokenValue = input?.token;
 
-        const chunks = [];
-        let size = 0;
-        for await (const chunk of req) {
-          size += chunk.length;
-          if (size > 1024) return reply(413, { error: 'Payload too large' });
-          chunks.push(chunk);
+          if (
+            typeof tokenValue !== "string" ||
+            !/^[a-f0-9]{64}$/.test(tokenValue) ||
+            tokenValue === token
+          )
+            return reply(400, { error: "Invalid exec token" });
+
+          const result = await provisionExecToken(tokenValue);
+          execExpected = digest("Bearer " + tokenValue);
+          return reply(200, result);
         }
-
-        const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-        const tokenValue = input?.token;
 
         if (
-          typeof tokenValue !== 'string' ||
-          !/^[a-f0-9]{64}$/.test(tokenValue) ||
-          tokenValue === token
-        )
-          return reply(400, { error: 'Invalid exec token' });
-
-        const result = await provisionExecToken(tokenValue);
-        execExpected = digest('Bearer ' + tokenValue);
-        return reply(200, result);
-      }
-
-      if (
-        req.method === 'POST' &&
-        ['/admin/infisical-credentials', '/admin/infisical-machine-identity'].includes(url.pathname)
-      ) {
-        if (typeof provisionInfisical !== 'function')
-          return reply(503, { error: 'Provisioning unavailable' });
-        const chunks = [];
-        let size = 0;
-        for await (const chunk of req) {
-          size += chunk.length;
-          if (size > 8192) return reply(413, { error: 'Payload too large' });
-          chunks.push(chunk);
+          req.method === "POST" &&
+          [
+            "/admin/infisical-credentials",
+            "/admin/infisical-machine-identity",
+          ].includes(url.pathname)
+        ) {
+          if (typeof provisionInfisical !== "function")
+            return reply(503, { error: "Provisioning unavailable" });
+          const chunks = [];
+          let size = 0;
+          for await (const chunk of req) {
+            size += chunk.length;
+            if (size > 8192) return reply(413, { error: "Payload too large" });
+            chunks.push(chunk);
+          }
+          const input = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          const result = await provisionInfisical({
+            clientId: input?.clientId,
+            clientSecret: input?.clientSecret,
+            token: input?.token,
+          });
+          return reply(200, result);
         }
-        const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-        const result = await provisionInfisical({
-          clientId: input?.clientId,
-          clientSecret: input?.clientSecret,
-          token: input?.token,
-        });
-        return reply(200, result);
-      }
-      if (req.method === 'POST' && url.pathname === '/jobs') {
-        const chunks = [];
-        let size = 0;
-        for await (const chunk of req) {
-          size += chunk.length;
-          if (size > 8192) return reply(413, { error: 'Payload too large' });
-          chunks.push(chunk);
+        if (req.method === "POST" && url.pathname === "/jobs") {
+          const chunks = [];
+          let size = 0;
+          for await (const chunk of req) {
+            size += chunk.length;
+            if (size > 8192) return reply(413, { error: "Payload too large" });
+            chunks.push(chunk);
+          }
+          const input = assertJobInput(
+            JSON.parse(Buffer.concat(chunks).toString("utf8")),
+            projects,
+          );
+          return reply(202, { id: store.enqueue(input) });
         }
         const input = assertJobInput(JSON.parse(Buffer.concat(chunks).toString('utf8')), projects);
         return reply(202, { id: store.enqueue(input) });
@@ -235,22 +251,44 @@ export function createHostServer({
             Number(url.searchParams.get('limit') ?? 64),
           ),
         );
+        if (!match) return reply(404, { error: "Not found" });
+        const [, id, action] = match;
+        const job = store.get(id);
+        if (!job || job.recipe === "exec")
+          return reply(404, { error: "Not found" });
+        if (req.method === "GET" && !action) {
+          const { result, ...metadata } = job;
+          return reply(200, {
+            ...metadata,
+            result: result ? JSON.parse(result) : null,
+          });
+        }
+        if (req.method === "GET" && action === "logs") {
+          return reply(
+            200,
+            store.readLogs(
+              id,
+              Number(url.searchParams.get("after") ?? 0),
+              Number(url.searchParams.get("limit") ?? 64),
+            ),
+          );
+        }
+        if (req.method === "POST" && action === "cancel") {
+          req.resume();
+          const accepted = worker.cancel(id);
+          return reply(accepted ? 202 : 409, { accepted });
+        }
+        return reply(405, { error: "Method not allowed" });
+      } catch (error) {
+        if (res.headersSent) {
+          res.end();
+          return;
+        }
+        return reply(400, {
+          error: "Invalid or unavailable operation",
+          message: String(error?.message ?? error).slice(0, 200),
+        });
       }
-      if (req.method === 'POST' && action === 'cancel') {
-        req.resume();
-        const accepted = worker.cancel(id);
-        return reply(accepted ? 202 : 409, { accepted });
-      }
-      return reply(405, { error: 'Method not allowed' });
-    } catch (error) {
-      if (res.headersSent) {
-        res.end();
-        return;
-      }
-      return reply(400, {
-        error: 'Invalid or unavailable operation',
-        message: String(error?.message ?? error).slice(0, 200),
-      });
-    }
-  });
+    },
+  );
 }

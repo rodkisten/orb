@@ -12,8 +12,11 @@ async function load(path) {
   const js = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  return (await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64')))
-    .default;
+  return (
+    await import(
+      "data:text/javascript;base64," + Buffer.from(js).toString("base64")
+    )
+  ).default;
 }
 const api = await load('../src/index.ts');
 const gateway = await load('../../gateway/src/index.ts');
@@ -39,9 +42,9 @@ const gatewayEnv = {
 const apiEnv = {
   MEDIA_TENANTS_JSON: JSON.stringify([
     {
-      id: 'client-a',
-      tokenHash: createHash('sha256').update(tenantToken).digest('hex'),
-      sourcePrefix: 'originals/tenants/client-a/',
+      id: "client-a",
+      tokenHash: createHash("sha256").update(tenantToken).digest("hex"),
+      sourcePrefix: "originals/tenants/client-a/",
     },
   ]),
   MEDIA_SOURCE_TOKEN: gatewayToken,
@@ -93,17 +96,17 @@ test('tenant API -> private gateway -> signed Imagor URL -> private R2 bytes', a
 });
 test('cross-tenant transform is denied before any source-signing request', async () => {
   globalThis.fetch = () => {
-    throw Error('Unexpected gateway call');
+    throw Error("Unexpected gateway call");
   };
   const response = await api.fetch(
-    transformRequest('originals/tenants/client-b/private.png'),
+    transformRequest("originals/tenants/client-b/private.png"),
     apiEnv,
   );
   assert.equal(response.status, 403);
 });
 test('invalid client credential cannot reach source-signing gateway', async () => {
   globalThis.fetch = () => {
-    throw Error('Unexpected gateway call');
+    throw Error("Unexpected gateway call");
   };
   const response = await api.fetch(transformRequest(key, 'wrong-credential'), apiEnv);
   assert.equal(response.status, 401);

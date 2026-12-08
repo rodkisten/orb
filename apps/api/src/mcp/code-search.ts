@@ -1,1 +1,1 @@
-export * from '../../../../core/github/code-search';
+export * from "../../../../core/github/code-search";

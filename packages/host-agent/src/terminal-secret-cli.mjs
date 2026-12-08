@@ -1,12 +1,12 @@
 import { checkTerminalEnv } from './terminal-cli-env.mjs';
-import { open, mkdir, rmdir } from 'node:fs/promises';
-import { constants } from 'node:fs';
-import { provisionTerminal } from './terminal-secret-plan.mjs';
-import { terminalCloudflare } from './terminal-secret-cloudflare.mjs';
-import { terminalVault } from './terminal-secret-vault.mjs';
+import { open, mkdir, rmdir } from "node:fs/promises";
+import { constants } from "node:fs";
+import { provisionTerminal } from "./terminal-secret-plan.mjs";
+import { terminalCloudflare } from "./terminal-secret-cloudflare.mjs";
+import { terminalVault } from "./terminal-secret-vault.mjs";
 
-const gatewayEnv = '/etc/rod-terminal-node/gateway.env';
-const lock = '/run/lock/rod-terminal-secret-provision';
+const gatewayEnv = "/etc/rod-terminal-node/gateway.env";
+const lock = "/run/lock/rod-terminal-secret-provision";
 
 export function parseHmac(contents) {
   const matches = contents
@@ -17,7 +17,7 @@ export function parseHmac(contents) {
     matches[0].match(
       /^\s*MANAGE_TERMINAL_GATEWAY_SECRET\s*=\s*(?:([a-f0-9]{64})|"([a-f0-9]{64})"|'([a-f0-9]{64})')\s*$/i,
     );
-  if (!match) throw new Error('Invalid gateway secret configuration');
+  if (!match) throw new Error("Invalid gateway secret configuration");
   return match[1] ?? match[2] ?? match[3];
 }
 
@@ -28,9 +28,14 @@ export async function readHmac() {
   );
   try {
     const stat = await f.stat();
-    if (!stat.isFile() || stat.uid !== 0 || stat.mode & 0o027 || stat.size > 65536)
-      throw new Error('Unsafe gateway secret configuration');
-    return parseHmac(await f.readFile('utf8'));
+    if (
+      !stat.isFile() ||
+      stat.uid !== 0 ||
+      stat.mode & 0o027 ||
+      stat.size > 65536
+    )
+      throw new Error("Unsafe gateway secret configuration");
+    return parseHmac(await f.readFile("utf8"));
   } finally {
     await f.close();
   }

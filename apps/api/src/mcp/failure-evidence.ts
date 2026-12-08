@@ -1,1 +1,1 @@
-export * from '../../../../core/github/failure-evidence';
+export * from "../../../../core/github/failure-evidence";

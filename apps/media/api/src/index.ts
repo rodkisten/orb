@@ -1,4 +1,4 @@
-import { mediaPresets } from './presets';
+import { mediaPresets } from "./presets";
 export interface Tenant {
   id: string;
   tokenHash: string;
@@ -32,16 +32,16 @@ function parseTenants(raw: string): Tenant[] {
     const tenant = value as Record<string, unknown>;
     const { id, tokenHash, sourcePrefix } = tenant;
     if (
-      typeof id !== 'string' ||
+      typeof id !== "string" ||
       !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) ||
-      typeof tokenHash !== 'string' ||
+      typeof tokenHash !== "string" ||
       !/^[a-f0-9]{64}$/.test(tokenHash) ||
-      typeof sourcePrefix !== 'string' ||
+      typeof sourcePrefix !== "string" ||
       sourcePrefix !== `originals/tenants/${id}/` ||
       ids.has(id) ||
       hashes.has(tokenHash)
     )
-      throw Error('Invalid tenant configuration');
+      throw Error("Invalid tenant configuration");
     ids.add(id);
     hashes.add(tokenHash);
     return { id, tokenHash, sourcePrefix };
@@ -49,20 +49,22 @@ function parseTenants(raw: string): Tenant[] {
 }
 function validKey(key: unknown, prefix: string): key is string {
   return (
-    typeof key === 'string' &&
+    typeof key === "string" &&
     key.length <= 500 &&
     key.startsWith(prefix) &&
     key.length > prefix.length &&
-    !key.includes('%') &&
-    !key.includes('\\') &&
-    key.split('/').every((part) => part !== '' && part !== '.' && part !== '..')
+    !key.includes("%") &&
+    !key.includes("\\") &&
+    key.split("/").every((part) => part !== "" && part !== "." && part !== "..")
   );
 }
 function transformOptions(value: unknown): string | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const input = value as Record<string, unknown>;
   if (
-    Object.keys(input).some((key) => !['width', 'height', 'quality', 'format', 'fit'].includes(key))
+    Object.keys(input).some(
+      (key) => !["width", "height", "quality", "format", "fit"].includes(key),
+    )
   )
     return null;
   const { width, height, quality = 80, format = 'webp', fit = 'contain' } = input;
@@ -77,20 +79,20 @@ function transformOptions(value: unknown): string | null {
     !Number.isInteger(quality) ||
     (quality as number) < 30 ||
     (quality as number) > 95 ||
-    !['webp', 'avif', 'jpeg', 'png'].includes(format as string) ||
-    !['contain', 'cover'].includes(fit as string)
+    !["webp", "avif", "jpeg", "png"].includes(format as string) ||
+    !["contain", "cover"].includes(fit as string)
   )
     return null;
   return (
-    (fit === 'contain' ? 'fit-in/' : '') +
+    (fit === "contain" ? "fit-in/" : "") +
     width +
-    'x' +
+    "x" +
     height +
-    '/filters:quality(' +
+    "/filters:quality(" +
     quality +
-    '):format(' +
+    "):format(" +
     format +
-    ')'
+    ")"
   );
 }
 function base64Url(value: Uint8Array): string {
@@ -100,11 +102,14 @@ function base64Url(value: Uint8Array): string {
 }
 async function signImagor(path: string, secret: string): Promise<string> {
   const key = await crypto.subtle.importKey(
-    'raw',
+    "raw",
     encoder.encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
+    { name: "HMAC", hash: "SHA-256" },
     false,
-    ['sign'],
+    ["sign"],
+  );
+  return base64Url(
+    new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(path))),
   );
   return base64Url(new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(path))));
 }
@@ -125,7 +130,7 @@ export default {
     try {
       tenants = parseTenants(env.MEDIA_TENANTS_JSON);
     } catch {
-      return json({ error: 'Unavailable' }, 503);
+      return json({ error: "Unavailable" }, 503);
     }
     const hash = await sha256(auth.slice(7));
     const tenant = tenants.find((entry) => safeEqual(entry.tokenHash, hash));
@@ -138,7 +143,7 @@ export default {
     try {
       payload = JSON.parse(raw);
     } catch {
-      return json({ error: 'Invalid JSON' }, 400);
+      return json({ error: "Invalid JSON" }, 400);
     }
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
       return json({ error: 'Invalid request' }, 400);
@@ -146,11 +151,16 @@ export default {
     const input = payload as Record<string, unknown>;
     const key = input.key;
     const preset =
-      typeof input.preset === 'string' && Object.hasOwn(mediaPresets, input.preset)
+      typeof input.preset === "string" &&
+      Object.hasOwn(mediaPresets, input.preset)
         ? mediaPresets[input.preset as keyof typeof mediaPresets]
         : undefined;
-    if (transform && input.preset !== undefined && (!preset || input.transform !== undefined)) {
-      return json({ error: 'Invalid preset' }, 400);
+    if (
+      transform &&
+      input.preset !== undefined &&
+      (!preset || input.transform !== undefined)
+    ) {
+      return json({ error: "Invalid preset" }, 400);
     }
     const baseOptions = transform ? transformOptions(preset ?? input.transform) : null;
     const options = baseOptions && input.preset === 'blur' ? baseOptions + ':blur(8)' : baseOptions;
@@ -163,23 +173,23 @@ export default {
     try {
       origin = new URL(env.MEDIA_SOURCE_GATEWAY_URL);
       if (
-        origin.protocol !== 'https:' ||
+        origin.protocol !== "https:" ||
         origin.username ||
         origin.password ||
         origin.search ||
         origin.hash ||
-        origin.pathname !== '/'
+        origin.pathname !== "/"
       )
-        throw Error('Invalid gateway');
+        throw Error("Invalid gateway");
     } catch {
-      return json({ error: 'Unavailable' }, 503);
+      return json({ error: "Unavailable" }, 503);
     }
     let response: Response;
     try {
       response = await fetch(new URL('/v1/source/sign', origin), {
         method: 'POST',
         headers: {
-          Authorization: 'Bearer ' + env.MEDIA_SOURCE_TOKEN,
+          Authorization: "Bearer " + env.MEDIA_SOURCE_TOKEN,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ key }),
@@ -194,13 +204,13 @@ export default {
     try {
       result = await response.json();
     } catch {
-      return json({ error: 'Invalid source response' }, 502);
+      return json({ error: "Invalid source response" }, 502);
     }
     if (
       !result ||
-      typeof result !== 'object' ||
-      typeof (result as Record<string, unknown>).url !== 'string' ||
-      typeof (result as Record<string, unknown>).expires !== 'number'
+      typeof result !== "object" ||
+      typeof (result as Record<string, unknown>).url !== "string" ||
+      typeof (result as Record<string, unknown>).expires !== "number"
     ) {
       return json({ error: 'Invalid source response' }, 502);
     }
@@ -208,7 +218,7 @@ export default {
     try {
       signed = new URL((result as { url: string }).url);
     } catch {
-      return json({ error: 'Invalid source response' }, 502);
+      return json({ error: "Invalid source response" }, 502);
     }
     const expectedPath = '/v1/source/' + key.split('/').map(encodeURIComponent).join('/');
     const sourceExpiry = Number(signed.searchParams.get('exp'));
@@ -219,9 +229,9 @@ export default {
       signed.hash ||
       signed.pathname !== expectedPath ||
       signed.searchParams.size !== 2 ||
-      !signed.searchParams.has('sig') ||
-      !/^[a-f0-9]{64}$/.test(signed.searchParams.get('sig') || '') ||
-      !/^\d{10}$/.test(signed.searchParams.get('exp') || '') ||
+      !signed.searchParams.has("sig") ||
+      !/^[a-f0-9]{64}$/.test(signed.searchParams.get("sig") || "") ||
+      !/^\d{10}$/.test(signed.searchParams.get("exp") || "") ||
       sourceExpiry !== (result as { expires: number }).expires
     ) {
       return json({ error: 'Invalid source response' }, 502);
@@ -234,16 +244,16 @@ export default {
     try {
       imagor = new URL(env.MEDIA_IMAGOR_URL || '');
       if (
-        imagor.protocol !== 'https:' ||
+        imagor.protocol !== "https:" ||
         imagor.username ||
         imagor.password ||
         imagor.search ||
         imagor.hash ||
-        imagor.pathname !== '/'
+        imagor.pathname !== "/"
       )
-        throw Error('Invalid Imagor');
+        throw Error("Invalid Imagor");
     } catch {
-      return json({ error: 'Imagor unavailable' }, 503);
+      return json({ error: "Imagor unavailable" }, 503);
     }
     const imageSource = 'b64:' + base64Url(encoder.encode(signed.toString()));
     const expires = (result as { expires: number }).expires;

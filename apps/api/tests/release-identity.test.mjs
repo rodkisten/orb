@@ -1,19 +1,19 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { releaseIdentity } from '../src/release-identity.ts';
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { releaseIdentity } from "../src/release-identity.ts";
 
-const sha = 'a'.repeat(40);
+const sha = "a".repeat(40);
 
-test('confirms an immutable release SHA', () => {
+test("confirms an immutable release SHA", () => {
   assert.deepEqual(releaseIdentity(sha), {
     releaseSha: sha,
     releaseConfirmed: true,
   });
 });
 
-test('missing release identity is unconfirmed', () => {
-  for (const value of [null, undefined, '', 123]) {
+test("missing release identity is unconfirmed", () => {
+  for (const value of [null, undefined, "", 123]) {
     assert.deepEqual(releaseIdentity(value), {
       releaseSha: null,
       releaseConfirmed: false,
@@ -21,22 +21,25 @@ test('missing release identity is unconfirmed', () => {
   }
 });
 
-test('rejects mutable and malformed release identities', () => {
+test("rejects mutable and malformed release identities", () => {
   for (const value of [
-    'main',
-    'latest',
-    'abc123',
-    'A'.repeat(40),
-    'z'.repeat(40),
-    'a'.repeat(41),
+    "main",
+    "latest",
+    "abc123",
+    "A".repeat(40),
+    "z".repeat(40),
+    "a".repeat(41),
     `${sha}\n`,
   ]) {
     assert.equal(releaseIdentity(value).releaseConfirmed, false);
   }
 });
 
-test('deployment binds the Worker to its checked out SHA', () => {
-  const source = readFileSync(new URL('../../../scripts/api-deploy.mjs', import.meta.url), 'utf8');
+test("deployment binds the Worker to its checked out SHA", () => {
+  const source = readFileSync(
+    new URL("../../../scripts/api-deploy.mjs", import.meta.url),
+    "utf8",
+  );
 
   assert.match(source, /"rev-parse", "HEAD"/);
   assert.match(source, /ORB_RELEASE_SHA:\$\{releaseSha\}/);
@@ -44,8 +47,11 @@ test('deployment binds the Worker to its checked out SHA', () => {
   assert.match(source, /result\.releaseConfirmed === true/);
 });
 
-test('health responses expose identity without caching', () => {
-  const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
+test("health responses expose identity without caching", () => {
+  const source = readFileSync(
+    new URL("../src/index.ts", import.meta.url),
+    "utf8",
+  );
 
   const start = source.indexOf('"/health"');
   assert.ok(start >= 0);

@@ -1,19 +1,19 @@
-import { parseDocument } from 'yaml';
-import { z } from 'zod';
+import { parseDocument } from "yaml";
+import { z } from "zod";
 
 const runnerTask = z.enum([
-  'typecheck',
-  'affected-typecheck',
-  'affected-test',
-  'test',
-  'build',
-  'rust-format',
-  'rust-check',
-  'rust-test',
-  'rust-build',
-  'npm-typecheck',
-  'npm-test',
-  'npm-build',
+  "typecheck",
+  "affected-typecheck",
+  "affected-test",
+  "test",
+  "build",
+  "rust-format",
+  "rust-check",
+  "rust-test",
+  "rust-build",
+  "npm-typecheck",
+  "npm-test",
+  "npm-build",
 ]);
 const glob = z
   .string()
@@ -21,10 +21,12 @@ const glob = z
   .max(200)
   .refine(
     (value) =>
-      !value.startsWith('/') &&
-      !value.includes('\\') &&
-      !value.split('/').some((part) => part === '.' || part === '..' || part === '.git'),
-    'Glob must be repository-relative and cannot traverse directories',
+      !value.startsWith("/") &&
+      !value.includes("\\") &&
+      !value
+        .split("/")
+        .some((part) => part === "." || part === ".." || part === ".git"),
+    "Glob must be repository-relative and cannot traverse directories",
   );
 const check = z
   .object({
@@ -35,17 +37,23 @@ const check = z
       .optional(),
   })
   .strict();
-const presetName = z.enum(['orb:typescript/pnpm', 'orb:rust/cargo', 'orb:typescript/npm']);
+const presetName = z.enum([
+  "orb:typescript/pnpm",
+  "orb:rust/cargo",
+  "orb:typescript/npm",
+]);
 const schema = z
   .object({
     version: z.literal(1),
     extends: presetName.optional(),
     hooks: z
       .object({
-        'pre-commit': z
+        "pre-commit": z
           .object({
-            formatter: z.enum(['prettier-diff', 'off']).optional(),
-            checks: z.record(z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/), check).optional(),
+            formatter: z.enum(["prettier-diff", "off"]).optional(),
+            checks: z
+              .record(z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/), check)
+              .optional(),
           })
           .strict()
           .optional(),
@@ -65,95 +73,98 @@ export type QualityGatePlan = {
   configured: boolean;
   checks: QualityGateCheck[];
   skipped: string[];
-  formatter?: 'prettier-diff';
+  formatter?: "prettier-diff";
 };
 
-const presets: Record<z.infer<typeof presetName>, Record<string, z.infer<typeof check>>> = {
-  'orb:typescript/pnpm': {
+const presets: Record<
+  z.infer<typeof presetName>,
+  Record<string, z.infer<typeof check>>
+> = {
+  "orb:typescript/pnpm": {
     typecheck: {
-      task: 'typecheck',
+      task: "typecheck",
       when: {
         files: [
-          '**/*.ts',
-          '**/*.tsx',
-          '**/*.mts',
-          '**/*.cts',
-          '**/*.js',
-          '**/*.jsx',
-          '**/*.mjs',
-          '**/*.cjs',
-          '**/tsconfig*.json',
-          '**/package.json',
-          'pnpm-lock.yaml',
-          'pnpm-workspace.yaml',
+          "**/*.ts",
+          "**/*.tsx",
+          "**/*.mts",
+          "**/*.cts",
+          "**/*.js",
+          "**/*.jsx",
+          "**/*.mjs",
+          "**/*.cjs",
+          "**/tsconfig*.json",
+          "**/package.json",
+          "pnpm-lock.yaml",
+          "pnpm-workspace.yaml",
         ],
       },
     },
     test: {
-      task: 'test',
+      task: "test",
       when: {
         files: [
-          '**/*.ts',
-          '**/*.tsx',
-          '**/*.js',
-          '**/*.mjs',
-          '**/*.jsx',
-          '**/*.mts',
-          '**/*.cts',
-          '**/*.cjs',
-          '**/package.json',
-          '**/tsconfig*.json',
-          'pnpm-lock.yaml',
-          'pnpm-workspace.yaml',
+          "**/*.ts",
+          "**/*.tsx",
+          "**/*.js",
+          "**/*.mjs",
+          "**/*.jsx",
+          "**/*.mts",
+          "**/*.cts",
+          "**/*.cjs",
+          "**/package.json",
+          "**/tsconfig*.json",
+          "pnpm-lock.yaml",
+          "pnpm-workspace.yaml",
         ],
       },
     },
   },
-  'orb:rust/cargo': {
-    format: { task: 'rust-format', when: { files: ['**/*.rs'] } },
+  "orb:rust/cargo": {
+    format: { task: "rust-format", when: { files: ["**/*.rs"] } },
     check: {
-      task: 'rust-check',
-      when: { files: ['**/*.rs', '**/Cargo.toml', 'Cargo.lock'] },
+      task: "rust-check",
+      when: { files: ["**/*.rs", "**/Cargo.toml", "Cargo.lock"] },
     },
     test: {
-      task: 'rust-test',
-      when: { files: ['**/*.rs', '**/Cargo.toml', 'Cargo.lock'] },
+      task: "rust-test",
+      when: { files: ["**/*.rs", "**/Cargo.toml", "Cargo.lock"] },
     },
   },
-  'orb:typescript/npm': {
+  "orb:typescript/npm": {
     typecheck: {
-      task: 'npm-typecheck',
+      task: "npm-typecheck",
       when: {
         files: [
-          '**/*.ts',
-          '**/*.tsx',
-          '**/*.mts',
-          '**/*.cts',
-          '**/*.js',
-          '**/*.jsx',
-          '**/*.mjs',
-          '**/*.cjs',
-          '**/tsconfig*.json',
-          '**/package.json',
-          'package-lock.json',
+          "**/*.ts",
+          "**/*.tsx",
+          "**/*.mts",
+          "**/*.cts",
+          "**/*.js",
+          "**/*.jsx",
+          "**/*.mjs",
+          "**/*.cjs",
+          "**/tsconfig*.json",
+          "**/package.json",
+          "package-lock.json",
         ],
       },
     },
     test: {
-      task: 'npm-test',
+      task: "npm-test",
       when: {
         files: [
-          '**/*.ts',
-          '**/*.tsx',
-          '**/*.js',
-          '**/*.mjs',
-          '**/*.jsx',
-          '**/*.mts',
-          '**/*.cts',
-          '**/*.cjs',
-          '**/package.json',
-          '**/tsconfig*.json',
-          'package-lock.json',
+          "**/*.ts",
+          "**/*.tsx",
+          "**/*.js",
+          "**/*.mjs",
+          "**/*.jsx",
+          "**/*.mts",
+          "**/*.cts",
+          "**/*.cjs",
+          "**/package.json",
+          "**/tsconfig*.json",
+          "package-lock.json",
         ],
       },
     },
@@ -161,29 +172,30 @@ const presets: Record<z.infer<typeof presetName>, Record<string, z.infer<typeof 
 };
 
 function matchesGlob(pattern: string, path: string): boolean {
-  let expression = '^';
+  let expression = "^";
   for (let i = 0; i < pattern.length;) {
     const char = pattern[i];
-    if (char === '*' && pattern[i + 1] === '*') {
-      if (pattern[i + 2] === '/') {
-        expression += '(?:.*/)?';
+    if (char === "*" && pattern[i + 1] === "*") {
+      if (pattern[i + 2] === "/") {
+        expression += "(?:.*/)?";
         i += 3;
       } else {
-        expression += '.*';
+        expression += ".*";
         i += 2;
       }
-    } else if (char === '*') {
-      expression += '[^/]*';
+    } else if (char === "*") {
+      expression += "[^/]*";
       i++;
-    } else if (char === '?') {
-      expression += '[^/]';
+    } else if (char === "?") {
+      expression += "[^/]";
       i++;
     } else {
-      expression += char && /[\\^$+?.()|{}\[\]]/.test(char) ? '\\' + char : char;
+      expression +=
+        char && /[\\^$+?.()|{}\[\]]/.test(char) ? "\\" + char : char;
       i++;
     }
   }
-  return new RegExp(expression + '$').test(path);
+  return new RegExp(expression + "$").test(path);
 }
 
 /**
@@ -197,35 +209,41 @@ export function planQualityGate(
 ): QualityGatePlan {
   if (source == null) return { configured: false, checks: [], skipped: [] };
   if (new TextEncoder().encode(source).length > 65536)
-    throw new Error('ORB_QUALITY_GATE_CONFIG_TOO_LARGE');
+    throw new Error("ORB_QUALITY_GATE_CONFIG_TOO_LARGE");
   const document = parseDocument(source, { uniqueKeys: true, strict: true });
-  if (document.errors.length) throw new Error('ORB_QUALITY_GATE_INVALID_YAML');
+  if (document.errors.length) throw new Error("ORB_QUALITY_GATE_INVALID_YAML");
   const parsed = schema.safeParse(document.toJS({ maxAliasCount: 0 }));
   if (!parsed.success)
     throw new Error(
-      'ORB_QUALITY_GATE_INVALID_CONFIG: ' +
-        parsed.error.issues.map((issue) => issue.path.join('.')).join(', '),
+      "ORB_QUALITY_GATE_INVALID_CONFIG: " +
+        parsed.error.issues.map((issue) => issue.path.join(".")).join(", "),
     );
   const config = parsed.data;
   const checks = {
     ...(config.extends ? presets[config.extends] : {}),
-    ...(config.hooks?.['pre-commit']?.checks ?? {}),
+    ...(config.hooks?.["pre-commit"]?.checks ?? {}),
   };
   const entries = Object.entries(checks);
-  if (!entries.length || entries.length > 16) throw new Error('ORB_QUALITY_GATE_CHECK_COUNT');
+  if (!entries.length || entries.length > 16)
+    throw new Error("ORB_QUALITY_GATE_CHECK_COUNT");
   if (
     changedPaths.some(
-      (path) => typeof path !== 'string' || path.startsWith('/') || path.split('/').includes('..'),
+      (path) =>
+        typeof path !== "string" ||
+        path.startsWith("/") ||
+        path.split("/").includes(".."),
     )
   )
-    throw new Error('ORB_QUALITY_GATE_INVALID_CHANGED_PATH');
+    throw new Error("ORB_QUALITY_GATE_INVALID_CHANGED_PATH");
   const selected: QualityGateCheck[] = [];
   const skipped: string[] = [];
   for (const [name, item] of entries) {
     if (
       !item.when ||
-      changedPaths.includes('.orb.yml') ||
-      changedPaths.some((path) => item.when!.files.some((pattern) => matchesGlob(pattern, path)))
+      changedPaths.includes(".orb.yml") ||
+      changedPaths.some((path) =>
+        item.when!.files.some((pattern) => matchesGlob(pattern, path)),
+      )
     ) {
       selected.push({
         name,
@@ -238,14 +256,14 @@ export function planQualityGate(
   }
   // A change that does not match any check is intentional and visible, not a silent failure.
   const formatter =
-    config.hooks?.['pre-commit']?.formatter ??
-    (config.extends?.startsWith('orb:typescript/') ? 'prettier-diff' : 'off');
-  if (formatter === 'prettier-diff' && config.extends === 'orb:rust/cargo')
-    throw new Error('ORB_QUALITY_GATE_INCOMPATIBLE_FORMATTER');
+    config.hooks?.["pre-commit"]?.formatter ??
+    (config.extends?.startsWith("orb:typescript/") ? "prettier-diff" : "off");
+  if (formatter === "prettier-diff" && config.extends === "orb:rust/cargo")
+    throw new Error("ORB_QUALITY_GATE_INCOMPATIBLE_FORMATTER");
   return {
     configured: true,
     checks: selected,
     skipped,
-    ...(formatter === 'prettier-diff' ? { formatter } : {}),
+    ...(formatter === "prettier-diff" ? { formatter } : {}),
   };
 }

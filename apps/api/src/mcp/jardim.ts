@@ -1,16 +1,18 @@
-import { z } from 'zod';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { reply, writeAnnotations, type McpEnv } from './shared';
+import { z } from "zod";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { reply, writeAnnotations, type McpEnv } from "./shared";
 
 export function registerJardim(server: McpServer, env: McpEnv) {
-  const token = (env as McpEnv & { JARDIM_AUTOMATION_TOKEN?: string }).JARDIM_AUTOMATION_TOKEN;
+  const token = (env as McpEnv & { JARDIM_AUTOMATION_TOKEN?: string })
+    .JARDIM_AUTOMATION_TOKEN;
   server.registerTool(
-    'jardim_publish_faith',
+    "jardim_publish_faith",
     {
-      description: 'Publish a private faith study to Jardim Cloud. Identical retries are safe.',
+      description:
+        "Publish a private faith study to Jardim Cloud. Identical retries are safe.",
       annotations: writeAnnotations,
       inputSchema: {
-        section: z.enum(['fides-et-ratio', 'sacra-scriptura', 'bibliotheca']),
+        section: z.enum(["fides-et-ratio", "sacra-scriptura", "bibliotheca"]),
         key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,79}$/),
         title: z.string().min(1).max(160),
         markdown: z.string().min(1).max(100000),
@@ -18,24 +20,28 @@ export function registerJardim(server: McpServer, env: McpEnv) {
       },
     },
     async (entry) => {
-      if (!token) return reply({ error: 'Jardim publication not configured' }, true);
+      if (!token)
+        return reply({ error: "Jardim publication not configured" }, true);
 
       try {
-        const response = await fetch('https://jardim.migos.club/faith/publications', {
-          method: 'POST',
-          redirect: 'error',
-          signal: AbortSignal.timeout(15000),
-          headers: {
-            authorization: 'Bearer ' + token,
-            'content-type': 'application/json',
+        const response = await fetch(
+          "https://jardim.migos.club/faith/publications",
+          {
+            method: "POST",
+            redirect: "error",
+            signal: AbortSignal.timeout(15000),
+            headers: {
+              authorization: "Bearer " + token,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify(entry),
           },
-          body: JSON.stringify(entry),
-        });
+        );
 
         if (!response.ok)
           return reply(
             {
-              error: 'Faith publication rejected',
+              error: "Faith publication rejected",
               status: response.status,
             },
             true,
@@ -50,23 +56,27 @@ export function registerJardim(server: McpServer, env: McpEnv) {
           })
           .safeParse(await response.json());
 
-        if (!receipt.success) return reply({ error: 'Publication receipt invalid' }, true);
+        if (!receipt.success)
+          return reply({ error: "Publication receipt invalid" }, true);
 
         return reply(receipt.data);
       } catch {
-        return reply({ error: 'Publication not confirmed; retry identical entry' }, true);
+        return reply(
+          { error: "Publication not confirmed; retry identical entry" },
+          true,
+        );
       }
     },
   );
   server.registerTool(
-    'jardim_publish_diary',
+    "jardim_publish_diary",
     {
       description:
-        'Publish a private daily diary entry directly to Jardim Cloud. Identical retries are safe. Never publish invented events.',
+        "Publish a private daily diary entry directly to Jardim Cloud. Identical retries are safe. Never publish invented events.",
       annotations: writeAnnotations,
       inputSchema: {
         date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-        period: z.enum(['morning', 'evening']),
+        period: z.enum(["morning", "evening"]),
         title: z.string().min(1).max(160),
         markdown: z.string().min(1).max(100000),
         tags: z.array(z.string().min(1).max(40)).max(8).optional(),
@@ -87,38 +97,51 @@ export function registerJardim(server: McpServer, env: McpEnv) {
       },
     },
     async ({ date, period, ...entry }) => {
-      if (!token) return reply({ error: 'Jardim publication not configured' }, true);
+      if (!token)
+        return reply({ error: "Jardim publication not configured" }, true);
       try {
         const response = await fetch(
-          'https://jardim.migos.club/v2/diary/automated/' + date + '/' + period,
+          "https://jardim.migos.club/v2/diary/automated/" + date + "/" + period,
           {
-            method: 'PUT',
-            redirect: 'error',
+            method: "PUT",
+            redirect: "error",
             signal: AbortSignal.timeout(15000),
             headers: {
-              authorization: 'Bearer ' + token,
-              'content-type': 'application/json',
+              authorization: "Bearer " + token,
+              "content-type": "application/json",
             },
             body: JSON.stringify(entry),
           },
         );
         if (!response.ok)
-          return reply({ error: 'Jardim publication rejected', status: response.status }, true);
+          return reply(
+            { error: "Jardim publication rejected", status: response.status },
+            true,
+          );
         const receipt = z
           .object({
             id: z.string().uuid(),
             created: z.boolean(),
           })
           .safeParse(await response.json());
-        if (!receipt.success) return reply({ error: 'Publication receipt invalid' }, true);
+        if (!receipt.success)
+          return reply({ error: "Publication receipt invalid" }, true);
         return reply({
           ...receipt.data,
           date,
           period,
-          textUrl: 'https://jardim.migos.club/v2/diary/automated/' + date + '/' + period + '.txt',
+          textUrl:
+            "https://jardim.migos.club/v2/diary/automated/" +
+            date +
+            "/" +
+            period +
+            ".txt",
         });
       } catch {
-        return reply({ error: 'Publication not confirmed; retry identical entry' }, true);
+        return reply(
+          { error: "Publication not confirmed; retry identical entry" },
+          true,
+        );
       }
     },
   );

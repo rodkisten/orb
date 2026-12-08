@@ -1,9 +1,9 @@
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import { PreviewDashboard } from '../modules/previews';
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { PreviewDashboard } from "../modules/previews";
 
 export function Previews() {
-  const search = useSearch({ from: '/previews' });
-  const navigate = useNavigate({ from: '/previews' });
+  const search = useSearch({ from: "/previews" });
+  const navigate = useNavigate({ from: "/previews" });
   return (
     <PreviewDashboard
       status={search.status}

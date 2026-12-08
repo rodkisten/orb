@@ -7,29 +7,29 @@ const keys = {
 };
 const origin = 'https://terminal.migos.club';
 const endpoint =
-  'https://api.cloudflare.com/client/v4/accounts/549830258550a5d0ada2e37040751904/workers/scripts/photointel-manage';
+  "https://api.cloudflare.com/client/v4/accounts/549830258550a5d0ada2e37040751904/workers/scripts/photointel-manage";
 
 export const vaultKeys = [keys.hmac, keys.id, keys.secret];
 
 export function prepareWorkerBindings(values, localHmac, targets) {
   if (
-    !/^[a-f0-9]{64}$/i.test(localHmac ?? '') ||
+    !/^[a-f0-9]{64}$/i.test(localHmac ?? "") ||
     values?.[keys.hmac] !== localHmac ||
     ![values[keys.id], values[keys.secret]].every(
-      (v) => typeof v === 'string' && /^[\x21-\x7e]+$/.test(v),
+      (v) => typeof v === "string" && /^[\x21-\x7e]+$/.test(v),
     )
   )
     throw new Error('Incomplete or mismatching terminal credentials');
   // First cutover is restricted to the locally verified kvm4 target.
   if (!Array.isArray(targets) || targets.length !== 1)
-    throw new Error('Unexpected target inventory');
+    throw new Error("Unexpected target inventory");
   const vm = targets[0];
   if (
-    vm?.id !== 'kvm4' ||
-    vm.username !== 'rod' ||
-    vm.host !== '127.0.0.1' ||
+    vm?.id !== "kvm4" ||
+    vm.username !== "rod" ||
+    vm.host !== "127.0.0.1" ||
     vm.port !== 22 ||
-    !/^SHA256:[A-Za-z0-9+/]{43}=?$/.test(vm.hostKeySha256 ?? '')
+    !/^SHA256:[A-Za-z0-9+/]{43}=?$/.test(vm.hostKeySha256 ?? "")
   )
     throw new Error('Unexpected target configuration');
   return {
@@ -41,9 +41,11 @@ export function prepareWorkerBindings(values, localHmac, targets) {
       {
         id: vm.id,
         label:
-          typeof vm.label === 'string' && vm.label.trim() && vm.label.length <= 80
+          typeof vm.label === "string" &&
+          vm.label.trim() &&
+          vm.label.length <= 80
             ? vm.label
-            : 'KVM4',
+            : "KVM4",
         host: vm.host,
         port: vm.port,
         username: vm.username,
@@ -65,10 +67,11 @@ export async function probeTerminalEdge(bindings, fetcher = fetch) {
       if (
         ![302, 303, 307, 308].includes(status) ||
         !dest ||
-        dest.protocol !== 'https:' ||
+        dest.protocol !== "https:" ||
         !(
-          dest.hostname === 'photointel.cloudflareaccess.com' ||
-          (dest.origin === origin && dest.pathname.startsWith('/cdn-cgi/access/'))
+          dest.hostname === "photointel.cloudflareaccess.com" ||
+          (dest.origin === origin &&
+            dest.pathname.startsWith("/cdn-cgi/access/"))
         )
       )
         throw new Error('Unauthenticated origin not denied');
@@ -77,8 +80,8 @@ export async function probeTerminalEdge(bindings, fetcher = fetch) {
       ...options,
       signal: AbortSignal.timeout(10000),
       headers: {
-        'CF-Access-Client-Id': bindings[keys.id],
-        'CF-Access-Client-Secret': bindings[keys.secret],
+        "CF-Access-Client-Id": bindings[keys.id],
+        "CF-Access-Client-Secret": bindings[keys.secret],
       },
     });
     if (authenticated.status !== 200) {
@@ -106,7 +109,7 @@ export async function probeTerminalEdge(bindings, fetcher = fetch) {
     if (body?.status !== 'ok' || body.gateway !== 'node-ssh2') throw new Error('Wrong gateway');
     return true;
   } catch {
-    throw new Error('Terminal edge verification failed');
+    throw new Error("Terminal edge verification failed");
   }
 }
 
@@ -116,33 +119,36 @@ export function terminalWorkerApi({ apiToken, fetcher = fetch }) {
     try {
       const response = await fetcher(endpoint + path, {
         method,
-        redirect: 'error',
+        redirect: "error",
         signal: AbortSignal.timeout(15000),
         headers: {
-          Authorization: 'Bearer ' + apiToken,
-          'Content-Type': method === 'PATCH' ? 'application/merge-patch+json' : 'application/json',
+          Authorization: "Bearer " + apiToken,
+          "Content-Type":
+            method === "PATCH"
+              ? "application/merge-patch+json"
+              : "application/json",
         },
         ...(body ? { body: JSON.stringify(body) } : {}),
       });
       if (!response.ok) {
         await response.body?.cancel().catch(() => {});
-        throw new Error('Unexpected HTTP status');
+        throw new Error("Unexpected HTTP status");
       }
       const data = await response.json();
       if (data?.success !== true) throw new Error('Cloudflare rejected request');
       return data.result;
     } catch {
-      throw new Error('Worker API request failed');
+      throw new Error("Worker API request failed");
     }
   }
   async function inventory() {
     const deployments = await request('/deployments', 'GET');
     const current = deployments?.deployments?.[0];
     if (
-      typeof current?.id !== 'string' ||
+      typeof current?.id !== "string" ||
       current.versions?.length !== 1 ||
       current.versions[0].percentage !== 100 ||
-      typeof current.versions[0].version_id !== 'string'
+      typeof current.versions[0].version_id !== "string"
     )
       throw new Error('Worker deployment not stable');
     const bindings = await request('/secrets', 'GET');
@@ -163,23 +169,28 @@ export function terminalWorkerApi({ apiToken, fetcher = fetch }) {
       const names = Object.values(keys);
       if (
         Object.keys(bindings).length !== names.length ||
-        names.some((name) => typeof bindings[name] !== 'string' || !bindings[name])
+        names.some(
+          (name) => typeof bindings[name] !== "string" || !bindings[name],
+        )
       )
-        throw new Error('Invalid binding set');
+        throw new Error("Invalid binding set");
       const current = await inventory();
       if (current.deploymentId !== expectedDeploymentId)
-        throw new Error('Deployment changed; reconcile');
+        throw new Error("Deployment changed; reconcile");
       const secrets = Object.fromEntries(
-        names.map((name) => [name, { name, type: 'secret_text', text: bindings[name] }]),
+        names.map((name) => [
+          name,
+          { name, type: "secret_text", text: bindings[name] },
+        ]),
       );
-      await request('/secrets-bulk', 'PATCH', { secrets });
+      await request("/secrets-bulk", "PATCH", { secrets });
       const after = await inventory();
       if (
         after.present.length !== names.length ||
         after.deploymentId === current.deploymentId ||
         after.versionId === current.versionId
       )
-        throw new Error('Binding deployment not verified');
+        throw new Error("Binding deployment not verified");
       return { previous: current, current: after };
     },
   };
@@ -214,14 +225,14 @@ export async function planWorkerCutover({
         ok: true,
         dryRun: true,
         previous,
-        actions: ['remote-pty-sftp-smoke', 'bulk-worker-bindings'],
+        actions: ["remote-pty-sftp-smoke", "bulk-worker-bindings"],
       };
     stage = 'deployment-guard';
     if (!expectedDeploymentId || previous.deploymentId !== expectedDeploymentId)
-      throw new Error('Deployment changed');
+      throw new Error("Deployment changed");
     stage = 'remote-smoke';
-    if (typeof smoke !== 'function' || (await smoke(bindings)) !== true)
-      throw new Error('Remote smoke required');
+    if (typeof smoke !== "function" || (await smoke(bindings)) !== true)
+      throw new Error("Remote smoke required");
     stage = 'worker-write';
     const result = await worker.apply(bindings, expectedDeploymentId);
     return { ok: true, ...result };
@@ -230,7 +241,7 @@ export async function planWorkerCutover({
       ok: false,
       stage,
       ...(previous ? { previous } : {}),
-      ...(stage === 'worker-write' ? { reconciliationRequired: true } : {}),
+      ...(stage === "worker-write" ? { reconciliationRequired: true } : {}),
     };
   }
 }

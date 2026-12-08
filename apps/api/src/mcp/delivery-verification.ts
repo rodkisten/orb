@@ -1,23 +1,28 @@
-import { z } from 'zod';
+import { z } from "zod";
 import {
   provenanceTargetSchema,
   verifyProvenance,
   type ProvenanceTarget,
-} from './delivery-provenance';
-import { observeDeployJobs } from './delivery-deploy';
+} from "./delivery-provenance";
+import { observeDeployJobs } from "./delivery-deploy";
 
 export const verificationTargetSchema = provenanceTargetSchema
   .extend({
     requiredJobs: z.array(z.string().min(1).max(200)).min(1).max(20),
   })
   .strict()
-  .refine((target) => new Set(target.requiredJobs).size === target.requiredJobs.length);
+  .refine(
+    (target) =>
+      new Set(target.requiredJobs).size === target.requiredJobs.length,
+  );
 
 export type VerificationTarget = z.infer<typeof verificationTargetSchema>;
 
 type ArtifactReader = (
   target: ProvenanceTarget,
-) => Promise<{ confirmed: true; evidence: unknown } | { confirmed: false; reason: string }>;
+) => Promise<
+  { confirmed: true; evidence: unknown } | { confirmed: false; reason: string }
+>;
 
 type VerificationDependencies = {
   artifact: ArtifactReader;
@@ -26,8 +31,8 @@ type VerificationDependencies = {
 };
 
 const runtimeSchema = z.object({
-  status: z.literal('ok'),
-  service: z.literal('orb-api'),
+  status: z.literal("ok"),
+  service: z.literal("orb-api"),
   releaseConfirmed: z.literal(true),
   releaseSha: z.string().regex(/^[a-f0-9]{40}$/),
 });
@@ -38,7 +43,10 @@ export function verifyRuntime(sha: string, payload: unknown) {
   return parsed.success && parsed.data.releaseSha === sha;
 }
 
-export async function verifyDeployment(input: VerificationTarget, deps: VerificationDependencies) {
+export async function verifyDeployment(
+  input: VerificationTarget,
+  deps: VerificationDependencies,
+) {
   const target = verificationTargetSchema.parse(input);
 
   const { requiredJobs, ...identity } = target;
@@ -48,9 +56,9 @@ export async function verifyDeployment(input: VerificationTarget, deps: Verifica
 
     if (!artifact.confirmed) {
       return {
-        state: 'unconfirmed',
-        stage: 'provenance',
-        reason: 'DEPLOY_PROVENANCE_UNCONFIRMED',
+        state: "unconfirmed",
+        stage: "provenance",
+        reason: "DEPLOY_PROVENANCE_UNCONFIRMED",
       } as const;
     }
 
@@ -58,8 +66,8 @@ export async function verifyDeployment(input: VerificationTarget, deps: Verifica
 
     if (!proof.confirmed) {
       return {
-        state: 'unconfirmed',
-        stage: 'provenance',
+        state: "unconfirmed",
+        stage: "provenance",
         reason: proof.reason,
       } as const;
     }
@@ -76,10 +84,10 @@ export async function verifyDeployment(input: VerificationTarget, deps: Verifica
       deps.github,
     );
 
-    if (jobs.state !== 'succeeded') {
+    if (jobs.state !== "succeeded") {
       return {
         state: jobs.state,
-        stage: 'jobs',
+        stage: "jobs",
         provenance: proof.evidence,
         jobs,
       } as const;
@@ -91,9 +99,9 @@ export async function verifyDeployment(input: VerificationTarget, deps: Verifica
       runtime = await deps.runtime();
     } catch {
       return {
-        state: 'unconfirmed',
-        stage: 'runtime',
-        reason: 'DEPLOY_RUNTIME_UNAVAILABLE',
+        state: "unconfirmed",
+        stage: "runtime",
+        reason: "DEPLOY_RUNTIME_UNAVAILABLE",
         provenance: proof.evidence,
         jobs,
       } as const;
@@ -101,17 +109,17 @@ export async function verifyDeployment(input: VerificationTarget, deps: Verifica
 
     if (!verifyRuntime(target.sha, runtime)) {
       return {
-        state: 'unconfirmed',
-        stage: 'runtime',
-        reason: 'DEPLOY_RUNTIME_MISMATCH',
+        state: "unconfirmed",
+        stage: "runtime",
+        reason: "DEPLOY_RUNTIME_MISMATCH",
         provenance: proof.evidence,
         jobs,
       } as const;
     }
 
     return {
-      state: 'succeeded',
-      stage: 'verified',
+      state: "succeeded",
+      stage: "verified",
       provenance: proof.evidence,
       jobs,
       runtime: {
@@ -121,9 +129,9 @@ export async function verifyDeployment(input: VerificationTarget, deps: Verifica
     } as const;
   } catch {
     return {
-      state: 'unconfirmed',
-      stage: 'verification',
-      reason: 'DEPLOY_VERIFICATION_UNAVAILABLE',
+      state: "unconfirmed",
+      stage: "verification",
+      reason: "DEPLOY_VERIFICATION_UNAVAILABLE",
     } as const;
   }
 }

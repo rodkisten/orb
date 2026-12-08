@@ -2,10 +2,18 @@ name: 🧪 Host Agent · Runtime tests
 on:
   push:
     paths:
-      ['deploy/host-agent/**', 'packages/host-agent/**', '.github/workflows/host-agent-tests.yml']
+      [
+        "deploy/host-agent/**",
+        "packages/host-agent/**",
+        ".github/workflows/host-agent-tests.yml",
+      ]
   pull_request:
     paths:
-      ['deploy/host-agent/**', 'packages/host-agent/**', '.github/workflows/host-agent-tests.yml']
+      [
+        "deploy/host-agent/**",
+        "packages/host-agent/**",
+        ".github/workflows/host-agent-tests.yml",
+      ]
   workflow_dispatch:
 permissions:
   packages: read
@@ -22,7 +30,7 @@ jobs:
       - name: 🧬 Node runtime
         uses: rodkisten/github/setup-node@main
         with:
-          node-version: '22'
+          node-version: "22"
           install: 'false'
           cache: 'false'
       - name: 🐚 Validate Bash syntax

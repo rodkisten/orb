@@ -1,13 +1,18 @@
-import { deliverJardim, type JardimBindings } from './jardim';
-export async function processDelivery(db: D1Database, id: string, env: JardimBindings) {
+import { deliverJardim, type JardimBindings } from "./jardim";
+export async function processDelivery(
+  db: D1Database,
+  id: string,
+  env: JardimBindings,
+) {
   const event = await db
-    .prepare('SELECT type,status FROM events WHERE id=?')
+    .prepare("SELECT type,status FROM events WHERE id=?")
     .bind(id)
     .first<{ type: string; status: string }>();
-  if (!event || event.status === 'processed' || event.status === 'failed') return;
-  if (event.type !== 'jardim.capture') return;
-  if (env.JARDIM_CAPTURE_ENABLED !== 'true')
-    throw Error('Connector disabled; retained for recovery');
+  if (!event || event.status === "processed" || event.status === "failed")
+    return;
+  if (event.type !== "jardim.capture") return;
+  if (env.JARDIM_CAPTURE_ENABLED !== "true")
+    throw Error("Connector disabled; retained for recovery");
   const now = Date.now();
   await db
     .prepare(
@@ -21,9 +26,9 @@ export async function processDelivery(db: D1Database, id: string, env: JardimBin
     )
     .bind(now, id, now - 60000, now)
     .run();
-  if (!claim.meta.changes) throw Error('Delivery not ready');
+  if (!claim.meta.changes) throw Error("Delivery not ready");
   const row = await db
-    .prepare('SELECT attempts FROM connector_deliveries WHERE event_id=?')
+    .prepare("SELECT attempts FROM connector_deliveries WHERE event_id=?")
     .bind(id)
     .first<{ attempts: number }>();
   try {
@@ -35,19 +40,21 @@ export async function processDelivery(db: D1Database, id: string, env: JardimBin
       .bind(Date.now(), id)
       .run();
   } catch (error) {
-    const reason = error instanceof Error ? error.message : 'Delivery failed';
+    const reason = error instanceof Error ? error.message : "Delivery failed";
     const attempts = row?.attempts ?? 1;
-    const permanent = /^Jardim delivery failed: (400|409|413|422)$/.test(reason) || attempts >= 8;
+    const permanent =
+      /^Jardim delivery failed: (400|409|413|422)$/.test(reason) ||
+      attempts >= 8;
     await db.batch([
       db
         .prepare(
-          'UPDATE connector_deliveries SET state=?,last_error=?,next_attempt_at=?,updated_at=? WHERE event_id=?',
+          "UPDATE connector_deliveries SET state=?,last_error=?,next_attempt_at=?,updated_at=? WHERE event_id=?",
         )
         .bind(
-          permanent ? 'failed' : 'pending',
+          permanent ? "failed" : "pending",
           /^Jardim delivery failed: [0-9]{3}$/.test(reason)
             ? reason
-            : 'Connector unavailable or invalid receipt',
+            : "Connector unavailable or invalid receipt",
           Date.now() + Math.min(3600000, 30000 * 2 ** attempts),
           Date.now(),
           id,
@@ -56,9 +63,9 @@ export async function processDelivery(db: D1Database, id: string, env: JardimBin
         .prepare(
           "UPDATE events SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND status!='processed'",
         )
-        .bind(permanent ? 'failed' : 'queued', id),
+        .bind(permanent ? "failed" : "queued", id),
     ]);
-    throw Error('Connector delivery unsuccessful');
+    throw Error("Connector delivery unsuccessful");
   }
 }
 export async function replayDelivery(db: D1Database, id: string) {

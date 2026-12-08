@@ -1,52 +1,64 @@
-import { openWorktreeStore } from './worktrees/store.mjs';
-import { createWorktreeEngine } from './worktrees/engine.mjs';
-import { execFile } from 'node:child_process';
-import { mkdir, readFile, realpath } from 'node:fs/promises';
-import { promisify } from 'node:util';
-import { basename, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { loadProjects, readServiceConfig } from './config.mjs';
-import { openHostStore } from './store.mjs';
-import { createHostWorker } from './worker.mjs';
-import { createHostServer } from './http.mjs';
-import { resolveToolchainPath } from './toolchain-path.mjs';
-import { normalizeWithRodlog } from './rodlog.mjs';
-import { persistInfisicalCredentials } from './infisical-provision.mjs';
-import { persistHostExecToken } from './exec-token.mjs';
-import { probeInfisicalCredentials } from './infisical-probe.mjs';
+import { openWorktreeStore } from "./worktrees/store.mjs";
+import { createWorktreeEngine } from "./worktrees/engine.mjs";
+import { execFile } from "node:child_process";
+import { mkdir, readFile, realpath } from "node:fs/promises";
+import { promisify } from "node:util";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadProjects, readServiceConfig } from "./config.mjs";
+import { openHostStore } from "./store.mjs";
+import { createHostWorker } from "./worker.mjs";
+import { createHostServer } from "./http.mjs";
+import { resolveToolchainPath } from "./toolchain-path.mjs";
+import { normalizeWithRodlog } from "./rodlog.mjs";
+import { persistInfisicalCredentials } from "./infisical-provision.mjs";
+import { persistHostExecToken } from "./exec-token.mjs";
+import { probeInfisicalCredentials } from "./infisical-probe.mjs";
 
 const execFileAsync = promisify(execFile);
 
 async function inspectInfisicalContainer() {
   const inspect = async (format) => {
     const { stdout } = await execFileAsync(
-      'docker',
-      ['inspect', '--format', format, 'rod-infisical'],
+      "docker",
+      ["inspect", "--format", format, "rod-infisical"],
       { timeout: 3000, maxBuffer: 16 * 1024 },
     );
     return stdout.trim();
   };
 
   try {
-    const [image, status, portBindings, networks, composeWorkingDir, composeFiles] =
-      await Promise.all([
-        inspect('{{.Config.Image}}'),
-        inspect('{{.State.Status}}'),
-        inspect('{{json .HostConfig.PortBindings}}'),
-        inspect('{{json .NetworkSettings.Networks}}'),
-        inspect('{{index .Config.Labels "com.docker.compose.project.working_dir"}}'),
-        inspect('{{index .Config.Labels "com.docker.compose.project.config_files"}}'),
-      ]);
-    const bindings = JSON.parse(portBindings || '{}');
-    const loopback = bindings['8080/tcp']?.find(
-      (binding) => binding?.HostIp === '127.0.0.1' && binding?.HostPort,
+    const [
+      image,
+      status,
+      portBindings,
+      networks,
+      composeWorkingDir,
+      composeFiles,
+    ] = await Promise.all([
+      inspect("{{.Config.Image}}"),
+      inspect("{{.State.Status}}"),
+      inspect("{{json .HostConfig.PortBindings}}"),
+      inspect("{{json .NetworkSettings.Networks}}"),
+      inspect(
+        '{{index .Config.Labels "com.docker.compose.project.working_dir"}}',
+      ),
+      inspect(
+        '{{index .Config.Labels "com.docker.compose.project.config_files"}}',
+      ),
+    ]);
+    const bindings = JSON.parse(portBindings || "{}");
+    const loopback = bindings["8080/tcp"]?.find(
+      (binding) => binding?.HostIp === "127.0.0.1" && binding?.HostPort,
     );
-    const localApiUrl = loopback ? 'http://127.0.0.1:' + loopback.HostPort : null;
+    const localApiUrl = loopback
+      ? "http://127.0.0.1:" + loopback.HostPort
+      : null;
     let localHealth = null;
     if (localApiUrl) {
       try {
-        const response = await fetch(localApiUrl + '/api/status', {
-          redirect: 'manual',
+        const response = await fetch(localApiUrl + "/api/status", {
+          redirect: "manual",
           signal: AbortSignal.timeout(2000),
         });
         localHealth = {
@@ -59,21 +71,24 @@ async function inspectInfisicalContainer() {
       }
     }
     return {
-      container: 'rod-infisical',
+      container: "rod-infisical",
       image,
       status,
       portBindings: bindings,
       localApiUrl,
       localHealth,
-      networkNames: Object.keys(JSON.parse(networks || '{}')),
+      networkNames: Object.keys(JSON.parse(networks || "{}")),
       composeWorkingDir: composeWorkingDir || null,
       composeFiles: composeFiles || null,
     };
   } catch (error) {
     return {
-      container: 'rod-infisical',
+      container: "rod-infisical",
       available: false,
-      reason: error?.code === 'ENOENT' ? 'docker_unavailable' : 'container_inspection_unavailable',
+      reason:
+        error?.code === "ENOENT"
+          ? "docker_unavailable"
+          : "container_inspection_unavailable",
     };
   }
 }
@@ -83,18 +98,24 @@ export async function startHostService(env = process.env) {
   const projects = await loadProjects(config.projects, config.root);
   const toolchainPath = await resolveToolchainPath(config.path);
   const infisical = await inspectInfisicalContainer();
-  infisical.machineIdentity = await probeInfisicalCredentials(env, infisical.localApiUrl);
+  infisical.machineIdentity = await probeInfisicalCredentials(
+    env,
+    infisical.localApiUrl,
+  );
   await mkdir(config.data, { recursive: true, mode: 0o700 });
-  const stateDirectory = env.ORB_HOST_STATE ?? '/home/rod/.local/state/orb-host-agent';
+  const stateDirectory =
+    env.ORB_HOST_STATE ?? "/home/rod/.local/state/orb-host-agent";
   await mkdir(stateDirectory, { recursive: true, mode: 0o700 });
 
-  const store = openHostStore(join(config.data, 'jobs.sqlite'), projects);
+  const store = openHostStore(join(config.data, "jobs.sqlite"), projects);
   store.recoverInterrupted();
 
-  const worktreeStore = openWorktreeStore(join(config.data, 'worktrees.sqlite'));
+  const worktreeStore = openWorktreeStore(
+    join(config.data, "worktrees.sqlite"),
+  );
 
   const worktrees = createWorktreeEngine({
-    root: join(config.data, 'worktrees'),
+    root: join(config.data, "worktrees"),
     projects,
     store: worktreeStore,
   });
@@ -105,8 +126,8 @@ export async function startHostService(env = process.env) {
     for (const session of recovered) {
       console.info(
         JSON.stringify({
-          component: 'orb.worktrees',
-          event: 'session_recovered',
+          component: "orb.worktrees",
+          event: "session_recovered",
           id: session.id,
           project: session.project,
           state: session.state,
@@ -128,15 +149,22 @@ export async function startHostService(env = process.env) {
     env,
   });
   // Capture the actual loaded release once, never the mutable current link.
-  const runtimeDirectory = dirname(dirname(await realpath(fileURLToPath(import.meta.url))));
+  const runtimeDirectory = dirname(
+    dirname(await realpath(fileURLToPath(import.meta.url))),
+  );
   const runtimeName = basename(runtimeDirectory);
   const runtimeSha = /^[a-f0-9]{40}$/.test(runtimeName) ? runtimeName : null;
   const readUpdateStatus = async () => {
     try {
-      const raw = await readFile(join(stateDirectory, 'self-update.status'), 'utf8');
+      const raw = await readFile(
+        join(stateDirectory, "self-update.status"),
+        "utf8",
+      );
       const [state, targetSha, updatedAt, updateId] = raw.trim().split(/\s+/);
       if (
-        !['applying', 'healthy', 'rolled_back', 'rollback_failed'].includes(state) ||
+        !["applying", "healthy", "rolled_back", "rollback_failed"].includes(
+          state,
+        ) ||
         !/^[a-f0-9]{40}$/.test(targetSha) ||
         !Number.isFinite(Date.parse(updatedAt))
       )
@@ -145,31 +173,31 @@ export async function startHostService(env = process.env) {
         state,
         targetSha,
         updatedAt,
-        updateId: /^[a-f0-9-]{36}$/.test(updateId ?? '') ? updateId : null,
+        updateId: /^[a-f0-9-]{36}$/.test(updateId ?? "") ? updateId : null,
       };
     } catch (error) {
-      if (error?.code === 'ENOENT') return null;
+      if (error?.code === "ENOENT") return null;
       throw error;
     }
   };
   const info = {
-    user: process.env.USER ?? 'unknown',
+    user: process.env.USER ?? "unknown",
     root: config.root,
     nodeVersion: process.version,
     runtimeSha,
-    pathEntries: toolchainPath.split(':'),
+    pathEntries: toolchainPath.split(":"),
     infisical,
   };
-  const envFile = env.ORB_HOST_ENV ?? '/home/rod/.config/orb-host-agent/env';
+  const envFile = env.ORB_HOST_ENV ?? "/home/rod/.config/orb-host-agent/env";
   const provisionInfisical = async ({ clientId, clientSecret, token }) => {
     const localApiUrl = info.infisical.localApiUrl;
-    if (!localApiUrl || localApiUrl !== 'http://127.0.0.1:8093')
-      throw new Error('Infisical loopback is unavailable');
+    if (!localApiUrl || localApiUrl !== "http://127.0.0.1:8093")
+      throw new Error("Infisical loopback is unavailable");
 
     const universalAuth = Boolean(clientId || clientSecret);
     const tokenAuth = Boolean(token);
     if (universalAuth === tokenAuth)
-      throw new Error('Configure exactly one Infisical authentication mode');
+      throw new Error("Configure exactly one Infisical authentication mode");
 
     const candidate = {
       ...env,
@@ -189,8 +217,8 @@ export async function startHostService(env = process.env) {
     }
 
     const probe = await probeInfisicalCredentials(candidate, localApiUrl);
-    if (probe.localLogin !== 'succeeded' || probe.canReadOrbSecrets !== true)
-      throw new Error('Infisical credential validation failed');
+    if (probe.localLogin !== "succeeded" || probe.canReadOrbSecrets !== true)
+      throw new Error("Infisical credential validation failed");
 
     await persistInfisicalCredentials(envFile, {
       clientId,
@@ -229,7 +257,8 @@ export async function startHostService(env = process.env) {
 
   const server = createHostServer({
     worktrees,
-    normalizeDiagnostics: (text) => normalizeWithRodlog(text, { path: toolchainPath }),
+    normalizeDiagnostics: (text) =>
+      normalizeWithRodlog(text, { path: toolchainPath }),
     readUpdateStatus,
     store,
     worker,
@@ -255,8 +284,8 @@ export async function startHostService(env = process.env) {
   };
 
   await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(config.port, '127.0.0.1', resolve);
+    server.once("error", reject);
+    server.listen(config.port, "127.0.0.1", resolve);
   });
   tick();
 

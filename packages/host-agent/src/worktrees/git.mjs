@@ -1,19 +1,19 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 
 const exec = promisify(execFile);
 
 export async function git(directory, args) {
   const { stdout } = await exec(
-    'git',
+    "git",
     [
-      '-c',
-      'core.hooksPath=/dev/null',
-      '-c',
-      'core.fsmonitor=false',
-      '-c',
-      'submodule.recurse=false',
-      '-C',
+      "-c",
+      "core.hooksPath=/dev/null",
+      "-c",
+      "core.fsmonitor=false",
+      "-c",
+      "submodule.recurse=false",
+      "-C",
       directory,
       ...args,
     ],
@@ -23,9 +23,9 @@ export async function git(directory, args) {
       env: {
         PATH: process.env.PATH,
         HOME: process.env.HOME,
-        LANG: 'C.UTF-8',
-        GIT_TERMINAL_PROMPT: '0',
-        GIT_OPTIONAL_LOCKS: '0',
+        LANG: "C.UTF-8",
+        GIT_TERMINAL_PROMPT: "0",
+        GIT_OPTIONAL_LOCKS: "0",
       },
     },
   );
@@ -34,26 +34,26 @@ export async function git(directory, args) {
 }
 
 export function assertSha(sha) {
-  if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('INVALID_BASE_SHA');
+  if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("INVALID_BASE_SHA");
 }
 
 export function assertBranch(branch) {
   if (
-    typeof branch !== 'string' ||
+    typeof branch !== "string" ||
     !/^[A-Za-z0-9_][A-Za-z0-9_./-]{0,199}$/.test(branch) ||
-    branch.includes('..') ||
-    branch.includes('//') ||
-    branch.endsWith('/') ||
-    branch.endsWith('.')
+    branch.includes("..") ||
+    branch.includes("//") ||
+    branch.endsWith("/") ||
+    branch.endsWith(".")
   )
-    throw new Error('INVALID_BRANCH');
+    throw new Error("INVALID_BRANCH");
 }
 
 export function normalizeOrigin(origin) {
   return String(origin)
     .trim()
-    .replace(/^git@github\.com:/, '')
-    .replace(/^https:\/\/github\.com\//, '')
-    .replace(/\.git$/, '')
+    .replace(/^git@github\.com:/, "")
+    .replace(/^https:\/\/github\.com\//, "")
+    .replace(/\.git$/, "")
     .toLowerCase();
 }

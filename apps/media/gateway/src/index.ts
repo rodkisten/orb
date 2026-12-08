@@ -12,7 +12,9 @@ const allowedMethods = new Set(['GET', 'HEAD']);
 const enc = new TextEncoder();
 
 function hex(bytes: Uint8Array): string {
-  return [...bytes].map((value) => value.toString(16).padStart(2, '0')).join('');
+  return [...bytes]
+    .map((value) => value.toString(16).padStart(2, "0"))
+    .join("");
 }
 function constantTimeEquals(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
@@ -22,11 +24,14 @@ function constantTimeEquals(a: string, b: string): boolean {
 }
 async function signature(secret: string, payload: string): Promise<string> {
   const key = await crypto.subtle.importKey(
-    'raw',
+    "raw",
     enc.encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
+    { name: "HMAC", hash: "SHA-256" },
     false,
-    ['sign'],
+    ["sign"],
+  );
+  return hex(
+    new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(payload))),
   );
   return hex(new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(payload))));
 }
@@ -34,16 +39,18 @@ function parseRequest(url: URL): { key: string; expires: number; sig: string } |
   if (url.pathname.length > 700 || !url.pathname.startsWith('/v1/media/')) return null;
   let key: string;
   try {
-    key = decodeURIComponent(url.pathname.slice('/v1/media/'.length));
+    key = decodeURIComponent(url.pathname.slice("/v1/media/".length));
   } catch {
     return null;
   }
   if (
     !key ||
-    key.startsWith('/') ||
-    key.includes('\\') ||
-    key.includes('%') ||
-    key.split('/').some((segment) => !segment || segment === '.' || segment === '..')
+    key.startsWith("/") ||
+    key.includes("\\") ||
+    key.includes("%") ||
+    key
+      .split("/")
+      .some((segment) => !segment || segment === "." || segment === "..")
   )
     return null;
   if (!key.startsWith('derived/')) return null;
@@ -64,15 +71,16 @@ function authorizedPrefix(env: Env): string | null {
   // Explicit, directory-scoped R2 prefixes prevent cross-tenant key traversal.
   if (
     !prefix ||
-    !prefix.startsWith('derived/') ||
-    !prefix.endsWith('/') ||
-    prefix.includes('\\\\') ||
-    prefix.includes('%') ||
+    !prefix.startsWith("derived/") ||
+    !prefix.endsWith("/") ||
+    prefix.includes("\\\\") ||
+    prefix.includes("%") ||
     prefix
-      .split('/')
+      .split("/")
       .some(
         (segment, i, parts) =>
-          i < parts.length - 1 && (!segment || segment === '.' || segment === '..'),
+          i < parts.length - 1 &&
+          (!segment || segment === "." || segment === ".."),
       )
   ) {
     return null;
@@ -87,22 +95,22 @@ function contentType(key: string): string {
   return (
     (
       {
-        avif: 'image/avif',
-        webp: 'image/webp',
-        jpeg: 'image/jpeg',
-        png: 'image/png',
-        mp4: 'video/mp4',
+        avif: "image/avif",
+        webp: "image/webp",
+        jpeg: "image/jpeg",
+        png: "image/png",
+        mp4: "video/mp4",
       } as Record<string, string>
-    )[ext || ''] || 'application/octet-stream'
+    )[ext || ""] || "application/octet-stream"
   );
 }
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (!allowedMethods.has(request.method) && request.method !== 'POST')
-      return new Response('Method Not Allowed', { status: 405 });
+    if (!allowedMethods.has(request.method) && request.method !== "POST")
+      return new Response("Method Not Allowed", { status: 405 });
     const url = new URL(request.url);
-    if (url.pathname === '/healthz')
-      return new Response('ok', { headers: { 'Cache-Control': 'no-store' } });
+    if (url.pathname === "/healthz")
+      return new Response("ok", { headers: { "Cache-Control": "no-store" } });
     // Mint short-lived source URLs for Imagor's HTTP loader without exposing R2 credentials.
     if (url.pathname === '/v1/source/sign') {
       if (request.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
@@ -112,13 +120,14 @@ export default {
         !token ||
         token.length < 32 ||
         !prefix ||
-        !prefix.startsWith('originals/') ||
-        !prefix.endsWith('/') ||
-        prefix.includes('%') ||
+        !prefix.startsWith("originals/") ||
+        !prefix.endsWith("/") ||
+        prefix.includes("%") ||
         prefix
-          .split('/')
+          .split("/")
           .some(
-            (part, i, parts) => i < parts.length - 1 && (!part || part === '.' || part === '..'),
+            (part, i, parts) =>
+              i < parts.length - 1 && (!part || part === "." || part === ".."),
           )
       ) {
         return new Response('Not Found', { status: 404 });
@@ -126,7 +135,7 @@ export default {
       if (!constantTimeEquals(request.headers.get('Authorization') || '', 'Bearer ' + token)) {
         return new Response('Unauthorized', {
           status: 401,
-          headers: { 'Cache-Control': 'no-store' },
+          headers: { "Cache-Control": "no-store" },
         });
       }
       const raw = await request.text();
@@ -135,29 +144,29 @@ export default {
       try {
         payload = JSON.parse(raw);
       } catch {
-        return new Response('Invalid JSON', { status: 400 });
+        return new Response("Invalid JSON", { status: 400 });
       }
       if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
         return new Response('Invalid request', { status: 400 });
       }
       const { key } = payload as Record<string, unknown>;
       if (
-        typeof key !== 'string' ||
+        typeof key !== "string" ||
         key.length > 500 ||
-        key.includes('%') ||
-        key.includes('\\\\') ||
-        key.startsWith('/') ||
-        key.split('/').some((part) => !part || part === '.' || part === '..') ||
+        key.includes("%") ||
+        key.includes("\\\\") ||
+        key.startsWith("/") ||
+        key.split("/").some((part) => !part || part === "." || part === "..") ||
         !withinPrefix(key, prefix)
       )
-        return new Response('Forbidden', { status: 403 });
+        return new Response("Forbidden", { status: 403 });
       if (!env.MEDIA_SIGNING_KEY || env.MEDIA_SIGNING_KEY.length < 32) {
         return new Response('Unavailable', { status: 503 });
       }
       const expires = Math.floor(Date.now() / 1000) + 60;
       const sig = await signature(env.MEDIA_SIGNING_KEY, `SOURCE\n${key}\n${expires}`);
       const target = new URL(
-        '/v1/source/' + key.split('/').map(encodeURIComponent).join('/'),
+        "/v1/source/" + key.split("/").map(encodeURIComponent).join("/"),
         url.origin,
       );
       target.searchParams.set('exp', String(expires));
@@ -165,7 +174,7 @@ export default {
       return Response.json(
         { url: target.toString(), expires },
         {
-          headers: { 'Cache-Control': 'no-store' },
+          headers: { "Cache-Control": "no-store" },
         },
       );
     }
@@ -173,52 +182,53 @@ export default {
     // Use a dedicated secret, never the public signed-delivery key or issuer token.
     if (url.pathname.startsWith('/v1/source/')) {
       if (!allowedMethods.has(request.method))
-        return new Response('Method Not Allowed', { status: 405 });
+        return new Response("Method Not Allowed", { status: 405 });
       const token = env.MEDIA_SOURCE_TOKEN;
       const prefix = env.MEDIA_SOURCE_PREFIX;
       if (
         !token ||
         token.length < 32 ||
         !prefix ||
-        !prefix.startsWith('originals/') ||
-        !prefix.endsWith('/') ||
-        prefix.includes('%') ||
-        prefix.includes('\\\\') ||
+        !prefix.startsWith("originals/") ||
+        !prefix.endsWith("/") ||
+        prefix.includes("%") ||
+        prefix.includes("\\\\") ||
         prefix
-          .split('/')
+          .split("/")
           .some(
             (part, index, parts) =>
-              index < parts.length - 1 && (!part || part === '.' || part === '..'),
+              index < parts.length - 1 &&
+              (!part || part === "." || part === ".."),
           )
       ) {
         return new Response('Not Found', { status: 404 });
       }
       let key: string;
       try {
-        key = decodeURIComponent(url.pathname.slice('/v1/source/'.length));
+        key = decodeURIComponent(url.pathname.slice("/v1/source/".length));
       } catch {
         return new Response('Not Found', { status: 404 });
       }
       if (
         url.pathname.length > 700 ||
-        key.startsWith('/') ||
-        key.includes('%') ||
-        key.includes('\\\\') ||
-        key.split('/').some((part) => !part || part === '.' || part === '..') ||
+        key.startsWith("/") ||
+        key.includes("%") ||
+        key.includes("\\\\") ||
+        key.split("/").some((part) => !part || part === "." || part === "..") ||
         !withinPrefix(key, prefix)
       ) {
-        return new Response('Not Found', { status: 404 });
+        return new Response("Not Found", { status: 404 });
       }
       const bearer = constantTimeEquals(
-        request.headers.get('Authorization') || '',
-        'Bearer ' + token,
+        request.headers.get("Authorization") || "",
+        "Bearer " + token,
       );
       let signed = false;
       if (
         !bearer &&
         url.searchParams.size === 2 &&
-        url.searchParams.has('exp') &&
-        url.searchParams.has('sig')
+        url.searchParams.has("exp") &&
+        url.searchParams.has("sig")
       ) {
         const rawExp = url.searchParams.get('exp') || '';
         const sig = url.searchParams.get('sig') || '';
@@ -239,7 +249,7 @@ export default {
       if ((!bearer && !signed) || (bearer && url.search)) {
         return new Response('Unauthorized', {
           status: 401,
-          headers: { 'Cache-Control': 'no-store' },
+          headers: { "Cache-Control": "no-store" },
         });
       }
       const object = await env.MEDIA_BUCKET.get(key);
@@ -258,7 +268,7 @@ export default {
       if (
         !env.MEDIA_ISSUER_TOKEN ||
         env.MEDIA_ISSUER_TOKEN.length < 32 ||
-        !constantTimeEquals(authorization, 'Bearer ' + env.MEDIA_ISSUER_TOKEN)
+        !constantTimeEquals(authorization, "Bearer " + env.MEDIA_ISSUER_TOKEN)
       ) {
         return new Response('Unauthorized', { status: 401 });
       }
@@ -271,15 +281,15 @@ export default {
       try {
         input = JSON.parse(body);
       } catch {
-        return new Response('Invalid JSON', { status: 400 });
+        return new Response("Invalid JSON", { status: 400 });
       }
       if (!input || typeof input !== 'object' || Array.isArray(input)) {
         return new Response('Invalid request', { status: 400 });
       }
       const { key, ttl } = input as Record<string, unknown>;
       if (
-        typeof key !== 'string' ||
-        typeof ttl !== 'number' ||
+        typeof key !== "string" ||
+        typeof ttl !== "number" ||
         !Number.isInteger(ttl) ||
         ttl < 1 ||
         ttl > 3600
@@ -304,12 +314,12 @@ export default {
       return Response.json(
         { url: candidate.toString(), expires: parsedKey.expires },
         {
-          headers: { 'Cache-Control': 'no-store' },
+          headers: { "Cache-Control": "no-store" },
         },
       );
     }
     if (!allowedMethods.has(request.method))
-      return new Response('Method Not Allowed', { status: 405 });
+      return new Response("Method Not Allowed", { status: 405 });
     const parsed = parseRequest(url);
     if (!parsed) return new Response('Not Found', { status: 404 });
     const prefix = authorizedPrefix(env);
@@ -331,17 +341,18 @@ export default {
       `GET\n${parsed.key}\n${parsed.expires}`,
     );
     if (!constantTimeEquals(expected, parsed.sig))
-      return new Response('Forbidden', { status: 403 });
+      return new Response("Forbidden", { status: 403 });
     // RFC 7233 single-byte ranges support Safari/iOS seeking without buffering full MP4s.
     // Refuse multipart ranges rather than returning an incorrect partial response.
     const rangeHeader = request.headers.get('Range');
     if (
       rangeHeader &&
-      (parsed.key.toLowerCase().endsWith('.mp4') === false || rangeHeader.includes(','))
+      (parsed.key.toLowerCase().endsWith(".mp4") === false ||
+        rangeHeader.includes(","))
     ) {
-      return new Response('Range Not Satisfiable', {
+      return new Response("Range Not Satisfiable", {
         status: 416,
-        headers: { 'Cache-Control': 'no-store' },
+        headers: { "Cache-Control": "no-store" },
       });
     }
     const metadata = await env.MEDIA_BUCKET.head(parsed.key);
@@ -362,7 +373,7 @@ export default {
         end < start ||
         start < 0 ||
         size === 0 ||
-        (match[1] === '' && Number(match[2]) === 0)
+        (match[1] === "" && Number(match[2]) === 0)
       ) {
         return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
       }
@@ -381,10 +392,10 @@ export default {
     headers.set('Content-Length', String(range?.length ?? size));
     if (range)
       headers.set(
-        'Content-Range',
+        "Content-Range",
         `bytes ${range.offset}-${range.offset + range.length - 1}/${size}`,
       );
-    return new Response(request.method === 'HEAD' ? null : object.body, {
+    return new Response(request.method === "HEAD" ? null : object.body, {
       status: range ? 206 : 200,
       headers,
     });

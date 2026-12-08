@@ -1,4 +1,4 @@
-import { githubFetch } from './mcp/github-client.ts';
+import { githubFetch } from "./mcp/github-client.ts";
 type GraphQLResponse<T> = {
   data?: T;
   errors?: { message: string }[];
@@ -17,39 +17,46 @@ export type PrFailure = {
  * Lightweight tagged template helper for GraphQL queries.
  * Normalizes whitespace for cleaner wire payloads and provides type inference.
  */
-function createGitHubGraphQLClient(token: string, userAgent = 'orb-api') {
-  return async function gql<TData, TVars extends Record<string, unknown> = Record<string, never>>(
+function createGitHubGraphQLClient(token: string, userAgent = "orb-api") {
+  return async function gql<
+    TData,
+    TVars extends Record<string, unknown> = Record<string, never>,
+  >(
     strings: TemplateStringsArray,
     ...values: unknown[]
   ): Promise<(variables?: TVars) => Promise<TData>> {
     const query = strings
-      .reduce((acc, str, i) => acc + str + (values[i] ?? ''), '')
-      .replace(/\s+/g, ' ')
+      .reduce((acc, str, i) => acc + str + (values[i] ?? ""), "")
+      .replace(/\s+/g, " ")
       .trim();
 
     return async (variables?: TVars) => {
-      const response = await githubFetch('https://api.github.com/graphql', {
-        method: 'POST',
+      const response = await githubFetch("https://api.github.com/graphql", {
+        method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
-          Accept: 'application/vnd.github+json',
-          'Content-Type': 'application/json',
-          'User-Agent': userAgent,
+          Accept: "application/vnd.github+json",
+          "Content-Type": "application/json",
+          "User-Agent": userAgent,
         },
         signal: AbortSignal.timeout(8000),
         body: JSON.stringify({ query, variables }),
       });
 
       if (!response.ok) {
-        throw new Error(`GitHub GraphQL HTTP ${response.status}: ${response.statusText}`);
+        throw new Error(
+          `GitHub GraphQL HTTP ${response.status}: ${response.statusText}`,
+        );
       }
 
       const result = (await response.json()) as GraphQLResponse<TData>;
       if (result.errors?.length) {
-        throw new Error(`GitHub GraphQL Error: ${result.errors.map((e) => e.message).join('; ')}`);
+        throw new Error(
+          `GitHub GraphQL Error: ${result.errors.map((e) => e.message).join("; ")}`,
+        );
       }
       if (!result.data) {
-        throw new Error('GitHub GraphQL returned empty data');
+        throw new Error("GitHub GraphQL returned empty data");
       }
 
       return result.data;
@@ -177,13 +184,13 @@ export async function readPrFailure(
 
   // Filter for pull_request workflow runs and sort newest-first
   const prSuites = headCommit.checkSuites.nodes
-    .filter((suite) => suite.workflowRun?.event === 'pull_request')
+    .filter((suite) => suite.workflowRun?.event === "pull_request")
     .sort((a, b) => {
       const runA = a.workflowRun!;
       const runB = b.workflowRun!;
       return (
         runB.createdAt.localeCompare(runA.createdAt) ||
-        runB.url.localeCompare(runA.url, 'en', { numeric: true })
+        runB.url.localeCompare(runA.url, "en", { numeric: true })
       );
     });
 
@@ -192,19 +199,25 @@ export async function readPrFailure(
   if (
     !latestSuite ||
     !workflowRun ||
-    latestSuite.status !== 'COMPLETED' ||
-    latestSuite.conclusion !== 'FAILURE'
+    latestSuite.status !== "COMPLETED" ||
+    latestSuite.conclusion !== "FAILURE"
   )
     return { failure: null };
 
   // Ensure the run has finished and has a failing check run (job)
-  const isStillRunning = latestSuite.checkRuns.nodes.some((run) => run.status !== 'COMPLETED');
+  const isStillRunning = latestSuite.checkRuns.nodes.some(
+    (run) => run.status !== "COMPLETED",
+  );
   if (isStillRunning) return { failure: null };
 
-  const failedJob = latestSuite.checkRuns.nodes.find((run) => run.conclusion === 'FAILURE');
-  const failedStep = failedJob?.steps?.nodes?.find((step) => step.conclusion === 'FAILURE');
+  const failedJob = latestSuite.checkRuns.nodes.find(
+    (run) => run.conclusion === "FAILURE",
+  );
+  const failedStep = failedJob?.steps?.nodes?.find(
+    (step) => step.conclusion === "FAILURE",
+  );
   const failureAnnotation = failedJob?.annotations?.nodes?.find(
-    (item) => item.annotationLevel === 'FAILURE',
+    (item) => item.annotationLevel === "FAILURE",
   );
 
   const prefix = `https://github.com/${owner}/${repo}/actions/runs/`;
@@ -213,12 +226,13 @@ export async function readPrFailure(
     !runUrl.toLowerCase().startsWith(prefix.toLowerCase()) ||
     !/^\d+$/.test(runUrl.slice(prefix.length))
   ) {
-    throw new Error('Unexpected GitHub Actions URL');
+    throw new Error("Unexpected GitHub Actions URL");
   }
   const detailsUrl = failedJob?.detailsUrl;
   const logUrl =
-    detailsUrl?.startsWith(runUrl + '/job/') && /^\d+$/.test(detailsUrl.slice(runUrl.length + 5))
-      ? detailsUrl + (failedStep ? `#step:${failedStep.number}:1` : '')
+    detailsUrl?.startsWith(runUrl + "/job/") &&
+    /^\d+$/.test(detailsUrl.slice(runUrl.length + 5))
+      ? detailsUrl + (failedStep ? `#step:${failedStep.number}:1` : "")
       : runUrl;
 
   return {

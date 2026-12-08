@@ -1,16 +1,17 @@
-import { createServer } from 'node:http';
-import { createVpsRuntime, environmentCredentials } from './runtime';
-import { createMcpHandler } from './mcp-handler';
-import { createLocalIndex } from './local-index.mjs';
+import { createServer } from "node:http";
+import { createVpsRuntime, environmentCredentials } from "./runtime";
+import { createMcpHandler } from "./mcp-handler";
+import { createLocalIndex } from "./local-index.mjs";
 
-import { vpsEnvironment } from './infisical';
+import { vpsEnvironment } from "./infisical";
 
 const config = await vpsEnvironment();
-const port = Number(config.ORB_VPS_PORT ?? '8788');
-if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid ORB_VPS_PORT');
-const bearer = config.ORB_VPS_MCP_TOKEN ?? '';
-const allowedRepositories = (config.ORB_CI_REPOSITORIES ?? '')
-  .split(',')
+const port = Number(config.ORB_VPS_PORT ?? "8788");
+if (!Number.isInteger(port) || port < 1024 || port > 65535)
+  throw new Error("Invalid ORB_VPS_PORT");
+const bearer = config.ORB_VPS_MCP_TOKEN ?? "";
+const allowedRepositories = (config.ORB_CI_REPOSITORIES ?? "")
+  .split(",")
   .map((value) => value.trim())
   .filter(Boolean);
 let index: ReturnType<typeof createLocalIndex>;
@@ -19,34 +20,55 @@ const runtime = await createVpsRuntime({
   policy: { ORB_CI_REPOSITORIES: config.ORB_CI_REPOSITORIES },
   index: (input) => index(input),
 });
-if (runtime.authMode() === 'unconfigured') {
+if (runtime.authMode() === "unconfigured") {
   const missing = [
-    'ORB_GITHUB_APP_ID',
-    'ORB_GITHUB_APP_INSTALLATION_ID',
-    'ORB_GITHUB_APP_PRIVATE_KEY',
+    "ORB_GITHUB_APP_ID",
+    "ORB_GITHUB_APP_INSTALLATION_ID",
+    "ORB_GITHUB_APP_PRIVATE_KEY",
   ].filter((key) => !config[key]?.trim());
-  throw new Error('GitHub credentials unavailable; missing ' + missing.join(', '));
+  throw new Error(
+    "GitHub credentials unavailable; missing " + missing.join(", "),
+  );
 }
-if (!bearer) throw new Error('Missing ORB_VPS_MCP_TOKEN');
-if (process.env.ORB_VPS_SECRET_PROVIDER === 'infisical' && !allowedRepositories.length)
-  throw new Error('Missing ORB_CI_REPOSITORIES');
+if (!bearer) throw new Error("Missing ORB_VPS_MCP_TOKEN");
+if (
+  process.env.ORB_VPS_SECRET_PROVIDER === "infisical" &&
+  !allowedRepositories.length
+)
+  throw new Error("Missing ORB_CI_REPOSITORIES");
 console.info(
   JSON.stringify({
-    component: 'orb.vps',
-    secretProvider: process.env.ORB_VPS_SECRET_PROVIDER || 'environment',
+    component: "orb.vps",
+    secretProvider: process.env.ORB_VPS_SECRET_PROVIDER || "environment",
     githubAuth: runtime.authMode(),
   }),
 );
 index = createLocalIndex({ allowedRepositories, token: runtime.token });
 const handle = createMcpHandler(runtime, bearer);
-const server = createServer({ requestTimeout: 30000, headersTimeout: 10000 }, async (req, res) => {
-  try {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    for await (const chunk of req) {
-      size += chunk.length;
-      if (size > 1024 * 1024) {
-        res.writeHead(413, { Connection: 'close' }).end();
+const server = createServer(
+  { requestTimeout: 30000, headersTimeout: 10000 },
+  async (req, res) => {
+    try {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size > 1024 * 1024) {
+          res.writeHead(413, { Connection: "close" }).end();
+          return;
+        }
+        chunks.push(Buffer.from(chunk));
+      }
+      const headers = new Headers();
+      for (const [key, value] of Object.entries(req.headers)) {
+        if (Array.isArray(value))
+          for (const item of value) headers.append(key, item);
+        else if (value !== undefined) headers.set(key, value);
+      }
+      const method = req.method ?? "GET";
+      const target = req.url ?? "/";
+      if (!target.startsWith("/") || target.startsWith("//")) {
+        res.writeHead(400).end();
         return;
       }
       chunks.push(Buffer.from(chunk));
@@ -56,29 +78,14 @@ const server = createServer({ requestTimeout: 30000, headersTimeout: 10000 }, as
       if (Array.isArray(value)) for (const item of value) headers.append(key, item);
       else if (value !== undefined) headers.set(key, value);
     }
-    const method = req.method ?? 'GET';
-    const target = req.url ?? '/';
-    if (!target.startsWith('/') || target.startsWith('//')) {
-      res.writeHead(400).end();
-      return;
-    }
-    const request = new Request('http://127.0.0.1:' + port + target, {
-      method,
-      headers,
-      ...(method === 'GET' || method === 'HEAD' ? {} : { body: Buffer.concat(chunks) }),
-    });
-    const response = await handle(request);
-    res.writeHead(response.status, Object.fromEntries(response.headers));
-    res.end(Buffer.from(await response.arrayBuffer()));
-  } catch {
-    if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'Request failed' }));
-  }
+  },
+);
+server.listen(port, "127.0.0.1", () => {
+  console.info(
+    JSON.stringify({ component: "orb.vps", status: "listening", port }),
+  );
 });
-server.listen(port, '127.0.0.1', () => {
-  console.info(JSON.stringify({ component: 'orb.vps', status: 'listening', port }));
-});
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 10000).unref();

@@ -1,1 +1,1 @@
-export * from '../../../../core/merge-policy';
+export * from "../../../../core/merge-policy";
