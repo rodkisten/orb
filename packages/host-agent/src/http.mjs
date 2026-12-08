@@ -262,7 +262,9 @@ export function createHostServer({
         }
         return reply(400, {
           error: "Invalid or unavailable operation",
-          message: "Host operation failed",
+          message: error?.message === "Infisical credential validation failed"
+            ? "Infisical credential validation failed"
+            : "Host operation failed",
         });
       }
     },
