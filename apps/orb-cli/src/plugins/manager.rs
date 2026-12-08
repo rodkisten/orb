@@ -13,9 +13,24 @@ pub enum Action {
     Remove { name: String },
     /// Validate installed manifests and command definitions.
     Doctor,
+    /// Inspect a JavaScript or TypeScript CLI without executing it.
+    Inspect { file: PathBuf },
+    /// Generate a discovery-only plugin manifest.
+    Generate { file: PathBuf, #[arg(long)] name: String, #[arg(long)] version: String, #[arg(long)] entrypoint: PathBuf },
 }
 
 pub fn run(action: Action) -> io::Result<()> {
+    match &action {
+        Action::Inspect { file } => return discovery("inspect", file, &[]),
+        Action::Generate { file, name, version, entrypoint } => {
+            return discovery("generate", file, &[
+                std::ffi::OsStr::new("--name"), std::ffi::OsStr::new(name),
+                std::ffi::OsStr::new("--version"), std::ffi::OsStr::new(version),
+                std::ffi::OsStr::new("--entrypoint"), entrypoint.as_os_str(),
+            ]);
+        }
+        _ => {}
+    }
     let root = registry::root().ok_or_else(|| io::Error::other("plugin data directory unavailable"))?;
     match action {
         Action::Ls | Action::Doctor => {
@@ -27,6 +42,7 @@ pub fn run(action: Action) -> io::Result<()> {
         }
         Action::Install { directory, trust } => install(&root, &directory, trust),
         Action::Remove { name } => remove(&root, &name),
+        Action::Inspect { .. } | Action::Generate { .. } => unreachable!(),
     }
 }
 
@@ -92,4 +108,22 @@ fn remove(root: &Path, name: &str) -> io::Result<()> {
         return Err(io::Error::other("not an installed plugin directory"));
     }
     fs::remove_dir_all(path)
+}
+
+fn discovery(action: &str, file: &Path, options: &[&std::ffi::OsStr]) -> io::Result<()> {
+    // The analyzer is an explicitly configured, trusted installation artifact.
+    let script = std::env::var_os("ORB_CLI_DISCOVERY_SCRIPT")
+        .ok_or_else(|| io::Error::other("set ORB_CLI_DISCOVERY_SCRIPT to the installed cli-tool.mjs"))?;
+    let script = PathBuf::from(script).canonicalize()?;
+    if !script.is_file() {
+        return Err(io::Error::other("CLI discovery script is not a file"));
+    }
+    let status = std::process::Command::new("node")
+        .arg(script)
+        .arg(action)
+        .args(options)
+        .arg("--")
+        .arg(file)
+        .status()?;
+    if status.success() { Ok(()) } else { Err(io::Error::other(format!("CLI discovery failed: {status}"))) }
 }
