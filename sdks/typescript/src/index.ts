@@ -76,3 +76,5 @@ export function handleManifest(
   write(JSON.stringify(manifest(root, identity)) + "\n");
   return true;
 }
+
+export * from "./completion.js";
