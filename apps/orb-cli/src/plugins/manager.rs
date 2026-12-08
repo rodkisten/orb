@@ -17,12 +17,15 @@ pub enum Action {
     Link { directory: PathBuf, #[arg(long)] trust: bool },
     /// Inspect a JavaScript or TypeScript CLI without executing it.
     Inspect { file: PathBuf },
+    /// Propose a native Node parser migration without modifying source.
+    Migrate { file: PathBuf },
     /// Generate a discovery-only plugin manifest.
     Generate { file: PathBuf, #[arg(long)] name: String, #[arg(long)] version: String, #[arg(long)] entrypoint: PathBuf },
 }
 
 pub fn run(action: Action) -> io::Result<()> {
     match &action {
+        Action::Migrate { file } => return discovery("migrate", file, &[]),
         Action::Inspect { file } => return discovery("inspect", file, &[]),
         Action::Generate { file, name, version, entrypoint } => {
             return discovery("generate", file, &[
@@ -45,7 +48,7 @@ pub fn run(action: Action) -> io::Result<()> {
         Action::Install { directory, trust } => install(&root, &directory, trust),
         Action::Remove { name } => remove(&root, &name),
         Action::Link { directory, trust } => link(&root, &directory, trust),
-        Action::Inspect { .. } | Action::Generate { .. } => unreachable!(),
+        Action::Migrate { .. } | Action::Inspect { .. } | Action::Generate { .. } => unreachable!(),
     }
 }
 
