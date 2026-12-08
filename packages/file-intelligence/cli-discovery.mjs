@@ -80,7 +80,41 @@ export function inspectCli(ts, path, source) {
     return ts.isIdentifier(a) && ts.isIdentifier(b) &&
       !!symbol(a) && symbol(a) === symbol(b);
   }
+  function property(object, name) {
+    if (!object || !ts.isObjectLiteralExpression(object)) return undefined;
+    const matches = object.properties.filter(p => ts.isPropertyAssignment(p) &&
+      (ts.isIdentifier(p.name) || ts.isStringLiteralLike(p.name)) && p.name.text === name);
+    return matches.length === 1 ? matches[0].initializer : undefined;
+  }
+  function isNativeParser(node) {
+    if (!ts.isIdentifier(node)) return false;
+    const declaration = symbol(node)?.declarations?.[0];
+    if (!declaration || !ts.isImportSpecifier(declaration)) return false;
+    const imported = declaration.propertyName ?? declaration.name;
+    const module = declaration.parent.parent.parent.moduleSpecifier;
+    return imported.text === "parseArgs" && module &&
+      ts.isStringLiteralLike(module) && ["node:util", "util"].includes(module.text);
+  }
+  function inspectNative(node) {
+    if (!ts.isCallExpression(node) || !isNativeParser(node.expression)) return;
+    const config = node.arguments[0];
+    const options = property(config, "options");
+    if (!options || !ts.isObjectLiteralExpression(options)) {
+      warnings.push({ code: "CLI008", reason: "dynamic_parse_args_options" });
+      return;
+    }
+    for (const option of options.properties) {
+      if (!ts.isPropertyAssignment(option) ||
+          !(ts.isIdentifier(option.name) || ts.isStringLiteralLike(option.name))) continue;
+      const type = property(option.initializer, "type");
+      const flag = "--" + option.name.text;
+      if (!flagPattern.test(flag) || !type || !ts.isStringLiteralLike(type) ||
+          !["string", "boolean"].includes(type.text)) continue;
+      add(option, "native-option", flag, type.text);
+    }
+  }
   function visit(node) {
+    inspectNative(node);
     if (ts.isElementAccessExpression(node) && tracked(node.expression)) {
       const index = node.argumentExpression;
       if (ts.isBinaryExpression(index) &&
