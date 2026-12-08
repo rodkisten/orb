@@ -108,8 +108,7 @@ test("typescript preparation pins the exact pnpm version into the image", () => 
 test("pnpm credentials are mounted only for trusted dependency preparation", () => {
   const lines = preparationDockerfile(plan()).split("\n");
   const secretLines = lines.filter((line) => line.includes("id=orb_npmrc"));
-  assert.equal(secretLines.length, 2);
-  assert.match(secretLines[1], /npm ci --ignore-scripts/);
+  assert.equal(secretLines.length, 1);
   assert.match(secretLines[0], /type=secret/);
   assert.match(
     secretLines[0],
@@ -129,7 +128,13 @@ test("preparation persists both package and metadata caches", () => {
 });
 
  test("nested lock digest changes preparation cache identity", () => {
-  const make = nestedLockDigest => createPreparationPlan({ repository, sha, profile: "npm", nestedLockDigest }, [repository], base, Buffer.from("lock"));
+  const make = nestedLockDigest => createPreparationPlan({ repository, sha, profile: "npm", nestedLockDigest, nestedDirectories: ["packages/code-standards"] }, [repository], base, Buffer.from("lock"));
   assert.notEqual(make("a".repeat(64)).cacheKey, make("b".repeat(64)).cacheKey);
-  assert.match(preparationDockerfile(make("a".repeat(64))), /package-lock\.json/);
+  assert.match(preparationDockerfile(make("a".repeat(64))), /cd \/workspace\/packages\/code-standards && npm ci --ignore-scripts/);
+});
+
+test("nested install rejects shell and traversal paths", () => {
+  for (const path of ["../escape", "pkg;echo", "pkg/../other", "/absolute", "pkg\nRUN evil"]) {
+    assert.throws(() => createPreparationPlan({ repository, sha, profile: "npm", nestedDirectories: [path] }, [repository], base, Buffer.from("lock")));
+  }
 });
