@@ -106,10 +106,10 @@ export function createHostServer({
               res.end('event: done\ndata: ' + JSON.stringify({ state: job.state }) + '\n\n');
               return;
             }
-            await delay(250);
+
+            return;
           }
-          return;
-        }
+
           if (req.method === "GET" && action === "logs")
             return reply(
               200,
@@ -152,6 +152,7 @@ export function createHostServer({
         }
         if (req.method === "GET" && url.pathname === "/info") {
           req.resume();
+
           return reply(200, info);
         }
         if (req.method === "GET" && url.pathname === "/self-update/status") {
@@ -262,9 +263,10 @@ export function createHostServer({
         }
         return reply(400, {
           error: "Invalid or unavailable operation",
-          message: error?.message === "Infisical credential validation failed"
-            ? "Infisical credential validation failed"
-            : "Host operation failed",
+          message:
+            error?.message === "Infisical credential validation failed"
+              ? "Infisical credential validation failed"
+              : "Host operation failed",
         });
       }
     },
