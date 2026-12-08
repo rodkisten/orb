@@ -2,6 +2,7 @@
 use clap::{Parser, Subcommand};
 use std::{io, process::ExitCode};
 
+mod plugins;
 mod watch;
 
 /// Observe Orb runner jobs.
