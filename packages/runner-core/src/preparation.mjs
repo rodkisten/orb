@@ -38,6 +38,7 @@ export function createPreparationPlan(
       repository,
       baseImage,
       lockDigest,
+      input.nestedLockDigest ?? null,
       profile,
       packageManagerVersion ?? null,
     ]),
