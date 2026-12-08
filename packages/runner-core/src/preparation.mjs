@@ -34,7 +34,7 @@ export function createPreparationPlan(
     throw new Error("Unsupported profile");
   const cacheKey = digest(
     JSON.stringify([
-      "orb-preparation-v5",
+      "orb-preparation-v6",
       repository,
       baseImage,
       lockDigest,
@@ -92,6 +92,11 @@ export function preparationDockerfile(plan) {
                 plan.cacheKey +
                 ",target=/opt/pnpm-cache,uid=10001,gid=10001,sharing=locked --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 pnpm install --frozen-lockfile --prefer-offline --ignore-pnpmfile --ignore-scripts --store-dir=/tmp/pnpm-store --cache-dir=/opt/pnpm-cache",
             ]),
+    ...(["npm", "typescript"].includes(plan.profile)
+      ? [
+          "RUN --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 find . -type d \\( -name node_modules -o -name .git -o -name .orb-trusted-format \\) -prune -o -type f -name package-lock.json ! -path ./package-lock.json -execdir npm ci --ignore-scripts --no-audit --no-fund \\;",
+        ]
+      : []),
     ...[
       "format-diff",
       "autofix-tools",
