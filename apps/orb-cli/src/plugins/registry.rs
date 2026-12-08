@@ -17,7 +17,7 @@ pub fn discover(root: &Path) -> io::Result<Vec<Installed>> {
     let mut names = HashSet::new();
     for entry in entries {
         let entry = entry?;
-        if !entry.file_type()?.is_dir() { continue; }
+        if !entry.file_type()?.is_dir() || entry.file_name().to_string_lossy().starts_with('.') { continue; }
         let directory = entry.path().canonicalize()?;
         let path = directory.join("orb.plugin.json");
         if !path.is_file() { continue; }
