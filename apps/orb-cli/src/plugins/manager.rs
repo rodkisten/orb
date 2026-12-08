@@ -115,10 +115,17 @@ fn remove(root: &Path, name: &str) -> io::Result<()> {
 }
 
 fn discovery(action: &str, file: &Path, options: &[&std::ffi::OsStr]) -> io::Result<()> {
-    // The analyzer is an explicitly configured, trusted installation artifact.
-    let script = std::env::var_os("ORB_CLI_DISCOVERY_SCRIPT")
-        .ok_or_else(|| io::Error::other("set ORB_CLI_DISCOVERY_SCRIPT to the installed cli-tool.mjs"))?;
-    let script = PathBuf::from(script).canonicalize()?;
+    // Resolve relative to the installed binary, never the current project.
+    let script = match std::env::var_os("ORB_CLI_DISCOVERY_SCRIPT") {
+        Some(path) => PathBuf::from(path),
+        None => {
+            let binary = std::env::current_exe()?;
+            let directory = binary.parent().ok_or_else(|| io::Error::other("binary directory unavailable"))?;
+            directory.join("orb-discovery").join("cli-tool.mjs")
+        }
+    };
+    let script = script.canonicalize().map_err(|error| io::Error::new(error.kind(),
+        format!("CLI analyzer unavailable at {}: {error}", script.display())))?;
     if !script.is_file() {
         return Err(io::Error::other("CLI discovery script is not a file"));
     }
