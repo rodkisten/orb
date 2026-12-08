@@ -56,6 +56,14 @@ fn run() -> io::Result<ExitCode> {
         Some(root) => plugins::registry::discover(&root)?,
         None => Vec::new(),
     };
+    // Delegated roots retain the original parser, including help and unknown flags.
+    let original: Vec<_> = std::env::args_os().collect();
+    if let Some(name) = original.get(1).and_then(|arg| arg.to_str()) {
+        if let Some(plugin) = installed.iter().find(|p| p.manifest.name == name && p.manifest.root_delegated()) {
+            let status = plugins::dispatcher::run(plugin, &original[2..])?;
+            return Ok(ExitCode::from(status.code().and_then(|code| u8::try_from(code).ok()).unwrap_or(1)));
+        }
+    }
     let mut app = Cli::command();
     for plugin in &installed {
         app = app.subcommand(plugins::builder::build(&plugin.manifest)?);
