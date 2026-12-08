@@ -1,5 +1,5 @@
 //! Orb's command-line entry point.
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use std::{io, process::ExitCode};
 
 mod plugins;
@@ -15,6 +15,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// List native and installed plugin commands.
+    Ls,
     /// Follow one job or all jobs in real time.
     Watch {
         job_id: Option<String>,
@@ -30,7 +32,42 @@ enum Commands {
 }
 
 fn main() -> ExitCode {
-    let result: io::Result<()> = match Cli::parse().command {
+    match run() {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("orb: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> io::Result<ExitCode> {
+    let installed = match plugins::registry::root() {
+        Some(root) => plugins::registry::discover(&root)?,
+        None => Vec::new(),
+    };
+    let mut app = Cli::command();
+    for plugin in &installed {
+        app = app.subcommand(plugins::builder::build(&plugin.manifest)?);
+    }
+    let argv: Vec<_> = std::env::args_os().collect();
+    let matches = app.get_matches_from(&argv);
+    if let Some((name, _)) = matches.subcommand() {
+        if let Some(plugin) = installed.iter().find(|p| p.manifest.name == name) {
+            let status = plugins::dispatcher::run(plugin, &argv[2..])?;
+            return Ok(ExitCode::from(status.code().and_then(|code| u8::try_from(code).ok()).unwrap_or(1)));
+        }
+    }
+    let cli = Cli::from_arg_matches(&matches).map_err(io::Error::other)?;
+    let result: io::Result<()> = match cli.command {
+        Commands::Ls => {
+            println!("watch\\tFollow Orb jobs");
+            println!("ls\\tList commands");
+            for plugin in &installed {
+                println!("{}\\t{}", plugin.manifest.name, plugin.manifest.description.as_deref().unwrap_or(""));
+            }
+            Ok(())
+        },
         Commands::Watch {
             job_id,
             repo,
@@ -52,12 +89,5 @@ fn main() -> ExitCode {
             },
         ),
     };
-    // ExitCode lets Rust unwind normally and release owned resources.
-    match result {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            eprintln!("orb: {error}");
-            ExitCode::FAILURE
-        }
-    }
+    result.map(|()| ExitCode::SUCCESS)
 }
