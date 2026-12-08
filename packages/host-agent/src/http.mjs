@@ -106,8 +106,10 @@ export function createHostServer({
               res.end('event: done\ndata: ' + JSON.stringify({ state: job.state }) + '\n\n');
               return;
             }
-            return;
+            await delay(250);
           }
+          return;
+        }
           if (req.method === "GET" && action === "logs")
             return reply(
               200,
@@ -150,10 +152,7 @@ export function createHostServer({
         }
         if (req.method === "GET" && url.pathname === "/info") {
           req.resume();
-          return reply(200, {
-            ...job,
-            result: result ? JSON.parse(result) : null,
-          });
+          return reply(200, info);
         }
         if (req.method === "GET" && url.pathname === "/self-update/status") {
           req.resume();
@@ -227,30 +226,7 @@ export function createHostServer({
           );
           return reply(202, { id: store.enqueue(input) });
         }
-        const input = assertJobInput(JSON.parse(Buffer.concat(chunks).toString('utf8')), projects);
-        return reply(202, { id: store.enqueue(input) });
-      }
       const match = /^\/jobs\/([a-f0-9-]{36})(?:\/(logs|cancel))?$/.exec(url.pathname);
-      if (!match) return reply(404, { error: 'Not found' });
-      const [, id, action] = match;
-      const job = store.get(id);
-      if (!job || job.recipe === 'exec') return reply(404, { error: 'Not found' });
-      if (req.method === 'GET' && !action) {
-        const { result, ...metadata } = job;
-        return reply(200, {
-          ...metadata,
-          result: result ? JSON.parse(result) : null,
-        });
-      }
-      if (req.method === 'GET' && action === 'logs') {
-        return reply(
-          200,
-          store.readLogs(
-            id,
-            Number(url.searchParams.get('after') ?? 0),
-            Number(url.searchParams.get('limit') ?? 64),
-          ),
-        );
         if (!match) return reply(404, { error: "Not found" });
         const [, id, action] = match;
         const job = store.get(id);
@@ -286,7 +262,9 @@ export function createHostServer({
         }
         return reply(400, {
           error: "Invalid or unavailable operation",
-          message: String(error?.message ?? error).slice(0, 200),
+          message: error?.message === "Infisical credential validation failed"
+            ? "Infisical credential validation failed"
+            : "Host operation failed",
         });
       }
     },
