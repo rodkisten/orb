@@ -13,6 +13,8 @@ pub enum Action {
     Remove { name: String },
     /// Validate installed manifests and command definitions.
     Doctor,
+    /// Register a trusted development directory without copying it.
+    Link { directory: PathBuf, #[arg(long)] trust: bool },
     /// Inspect a JavaScript or TypeScript CLI without executing it.
     Inspect { file: PathBuf },
     /// Generate a discovery-only plugin manifest.
@@ -36,12 +38,13 @@ pub fn run(action: Action) -> io::Result<()> {
         Action::Ls | Action::Doctor => {
             for plugin in registry::discover(&root)? {
                 builder::build(&plugin.manifest)?;
-                println!("{}\t{}", plugin.manifest.name, plugin.manifest.version);
+                println!("{}\t{}\t{}", plugin.manifest.name, plugin.manifest.version, if plugin.linked { "linked" } else { "installed" });
             }
             Ok(())
         }
         Action::Install { directory, trust } => install(&root, &directory, trust),
         Action::Remove { name } => remove(&root, &name),
+        Action::Link { directory, trust } => link(&root, &directory, trust),
         Action::Inspect { .. } | Action::Generate { .. } => unreachable!(),
     }
 }
@@ -49,6 +52,7 @@ pub fn run(action: Action) -> io::Result<()> {
 fn install(root: &Path, directory: &Path, trust: bool) -> io::Result<()> {
     if !trust { return Err(io::Error::other("local plugins execute arbitrary code; pass --trust after reviewing the bundle")); }
     let source = directory.canonicalize()?;
+    if source.join(".orb-link").exists() { return Err(io::Error::other("reserved registration marker")); }
     let spec = manifest::load(&source.join("orb.plugin.json"))?;
     builder::build(&spec)?;
     let executable = source.join(&spec.entrypoint).canonicalize()?;
@@ -126,4 +130,28 @@ fn discovery(action: &str, file: &Path, options: &[&std::ffi::OsStr]) -> io::Res
         .arg(file)
         .status()?;
     if status.success() { Ok(()) } else { Err(io::Error::other(format!("CLI discovery failed: {status}"))) }
+}
+
+fn link(root: &Path, directory: &Path, trust: bool) -> io::Result<()> {
+    if !trust { return Err(io::Error::other("linked code can change; pass --trust after reviewing the directory")); }
+    let source = directory.canonicalize()?;
+    let spec = manifest::load(&source.join("orb.plugin.json"))?;
+    builder::build(&spec)?;
+    let executable = source.join(&spec.entrypoint).canonicalize()?;
+    if !executable.starts_with(&source) || !executable.is_file() {
+        return Err(io::Error::other("invalid plugin entrypoint"));
+    }
+    fs::create_dir_all(root)?;
+    let root = root.canonicalize()?;
+    if root.starts_with(&source) || source.starts_with(&root) {
+        return Err(io::Error::other("linked source and registry must be separate"));
+    }
+    let target = root.join(&spec.name);
+    fs::create_dir(&target)?;
+    let result = (|| {
+        let file = fs::OpenOptions::new().write(true).create_new(true).open(target.join(".orb-link"))?;
+        serde_json::to_writer(file, &source).map_err(io::Error::other)
+    })();
+    if result.is_err() { let _ = fs::remove_dir_all(&target); }
+    result
 }
