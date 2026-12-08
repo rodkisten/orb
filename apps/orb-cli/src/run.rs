@@ -100,11 +100,11 @@ fn log_width() -> u16 {
 fn execute_with_logs(cmd: &mut Command) -> io::Result<std::process::ExitStatus> {
     // Rodlog owns the child and its streaming output. Never retry a started child.
     let mut wrapper = Command::new("rodlog");
-    wrapper.args(["exec", "--tool=auto"])
+    wrapper.args(["exec", "--tool=auto", "--mode=transform"])
         .arg(format!("--card-width={}", log_width()));
     if env::var_os("NO_COLOR").is_some() {
         wrapper.arg("--color=never");
-    } else if env::var_os("GITHUB_ACTIONS").is_some() {
+    } else {
         wrapper.arg("--color=always");
     }
     wrapper.arg("--").arg(cmd.get_program()).args(cmd.get_args());
