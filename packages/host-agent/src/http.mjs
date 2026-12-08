@@ -231,26 +231,6 @@ export function createHostServer({
         return reply(202, { id: store.enqueue(input) });
       }
       const match = /^\/jobs\/([a-f0-9-]{36})(?:\/(logs|cancel))?$/.exec(url.pathname);
-      if (!match) return reply(404, { error: 'Not found' });
-      const [, id, action] = match;
-      const job = store.get(id);
-      if (!job || job.recipe === 'exec') return reply(404, { error: 'Not found' });
-      if (req.method === 'GET' && !action) {
-        const { result, ...metadata } = job;
-        return reply(200, {
-          ...metadata,
-          result: result ? JSON.parse(result) : null,
-        });
-      }
-      if (req.method === 'GET' && action === 'logs') {
-        return reply(
-          200,
-          store.readLogs(
-            id,
-            Number(url.searchParams.get('after') ?? 0),
-            Number(url.searchParams.get('limit') ?? 64),
-          ),
-        );
         if (!match) return reply(404, { error: "Not found" });
         const [, id, action] = match;
         const job = store.get(id);
