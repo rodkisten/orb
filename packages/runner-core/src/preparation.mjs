@@ -74,6 +74,7 @@ export function preparationDockerfile(plan) {
     "COPY --chown=10001:10001 . .",
     "ENV HOME=/tmp",
     "USER 10001:10001",
+    "RUN test -d .git && test \"$(git rev-parse HEAD)\" = " + plan.sha,
     ...(plan.profile === "npm"
       ? [
           "RUN --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 npm ci --ignore-scripts",
