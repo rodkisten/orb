@@ -106,9 +106,10 @@ export function createHostServer({
               res.end('event: done\ndata: ' + JSON.stringify({ state: job.state }) + '\n\n');
               return;
             }
-
-            return;
+            await delay(250);
           }
+          return;
+        }
 
           if (req.method === "GET" && action === "logs")
             return reply(
