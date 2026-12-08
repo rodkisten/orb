@@ -1,7 +1,7 @@
-import { reportRunnerError } from "./report-error.mjs";
-import { classifyRunnerError } from "./diagnostics.mjs";
-import { executePreparedImage } from "./executor.mjs";
-import { resolvePreparedImage } from "./prepared-image.mjs";
+import { reportRunnerError } from './report-error.mjs';
+import { classifyRunnerError } from './diagnostics.mjs';
+import { executePreparedImage } from './executor.mjs';
+import { resolvePreparedImage } from './prepared-image.mjs';
 
 export function createWorker({
   queue,
@@ -27,59 +27,54 @@ export function createWorker({
           try {
             logs?.append(
               job.id,
-              "stderr",
-              Buffer.from(
-                "[orb-runner] " +
-                  JSON.stringify({ stage: name, ...detail }) +
-                  "\n",
-              ),
+              'stderr',
+              Buffer.from('[orb-runner] ' + JSON.stringify({ stage: name, ...detail }) + '\n'),
             );
           } catch {}
         };
         try {
-          stage("resolving_image", { task: job.task });
+          stage('resolving_image', { task: job.task });
           result = await execute(
             {
               repository: job.repository,
               sha: job.sha,
               task: job.task,
-              ...(job.cli_args != null
-                ? { args: JSON.parse(job.cli_args) }
-                : {}),
+              ...(job.cli_args != null ? { args: JSON.parse(job.cli_args) } : {}),
             },
             {
               allowedRepositories,
               resolvePreparedImage: (repo, sha) =>
-                resolvePreparedImage({ images, prepare, ensureImage, stage, signal: controller.signal }, repo, sha),
+                resolvePreparedImage(
+                  { images, prepare, ensureImage, stage, signal: controller.signal },
+                  repo,
+                  sha,
+                ),
               signal: controller.signal,
-              onOutput: (stream, chunk, event) =>
-                logs?.append(job.id, stream, chunk, event),
+              onOutput: (stream, chunk, event) => logs?.append(job.id, stream, chunk, event),
               onCommand: (event) => logs?.command?.(job.id, event),
             },
           );
-          stage("execution_finished", { status: result.status });
+          stage('execution_finished', { status: result.status });
         } catch (error) {
           if (controller.signal.aborted) {
-            result = { status: "canceled" };
+            result = { status: 'canceled' };
           } else {
             const diagnostic = classifyRunnerError(error);
             try {
               logs?.append(
                 job.id,
-                "stderr",
-                Buffer.from(
-                  "[orb-runner] " + JSON.stringify(diagnostic) + "\n",
-                ),
+                'stderr',
+                Buffer.from('[orb-runner] ' + JSON.stringify(diagnostic) + '\n'),
               );
             } catch {}
-            result = { status: "failed", reason: diagnostic.code };
+            result = { status: 'failed', reason: diagnostic.code };
           }
         }
         if (!queue.finish(job.id, result)) {
-          reportRunnerError(job, "completion_conflict");
-          throw new Error("Job completion conflict");
+          reportRunnerError(job, 'completion_conflict');
+          throw new Error('Job completion conflict');
         }
-        if (result.status === "failed") reportRunnerError(job, result.reason ?? "task_failed");
+        if (result.status === 'failed') reportRunnerError(job, result.reason ?? 'task_failed');
         return true;
       } finally {
         active = null;

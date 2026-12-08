@@ -1,7 +1,5 @@
 function abortError(signal) {
-  return signal?.reason instanceof Error
-    ? signal.reason
-    : new Error("Preparation wait canceled");
+  return signal?.reason instanceof Error ? signal.reason : new Error('Preparation wait canceled');
 }
 
 function waitForShared(promise, signal) {
@@ -9,14 +7,14 @@ function waitForShared(promise, signal) {
   if (signal.aborted) return Promise.reject(abortError(signal));
   return new Promise((resolve, reject) => {
     const abort = () => reject(abortError(signal));
-    signal.addEventListener("abort", abort, { once: true });
+    signal.addEventListener('abort', abort, { once: true });
     promise.then(
       (value) => {
-        signal.removeEventListener("abort", abort);
+        signal.removeEventListener('abort', abort);
         resolve(value);
       },
       (error) => {
-        signal.removeEventListener("abort", abort);
+        signal.removeEventListener('abort', abort);
         reject(error);
       },
     );
@@ -24,17 +22,15 @@ function waitForShared(promise, signal) {
 }
 
 export function createPreparationCoordinator(prepare) {
-  if (typeof prepare !== "function")
-    throw new Error("Preparation function required");
+  if (typeof prepare !== 'function') throw new Error('Preparation function required');
 
   const pending = new Map();
   let stopping = false;
 
   return {
     run(input, signal) {
-      if (stopping)
-        return Promise.reject(new Error("Preparation coordinator stopped"));
-      const key = input.repository.toLowerCase() + "@" + input.sha;
+      if (stopping) return Promise.reject(new Error('Preparation coordinator stopped'));
+      const key = input.repository.toLowerCase() + '@' + input.sha;
       let entry = pending.get(key);
       if (!entry) {
         const controller = new AbortController();

@@ -1,4 +1,4 @@
-name: "🪐 ORB · Format patch"
+name: '🪐 ORB · Format patch'
 on:
   workflow_dispatch:
     inputs:

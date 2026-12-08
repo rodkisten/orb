@@ -2,7 +2,7 @@
   "name": "next-app",
   "version": "0.0.1",
   "private": true,
-  "packageManager": "pnpm@12.3.4",
+  "type": "module",
   "scripts": {
     "build": "next build",
     "dev": "next dev --turbopack",
@@ -50,5 +50,5 @@
     "tw-animate-css": "^1.3.4",
     "typescript": "^5.9.3"
   },
-  "type": "module"
+  "packageManager": "pnpm@12.3.4"
 }

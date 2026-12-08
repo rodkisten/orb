@@ -1,7 +1,6 @@
 {
   "name": "orb",
   "private": true,
-  "packageManager": "pnpm@12.22.0",
   "scripts": {
     "dev:api": "pnpm --filter @orb/api dev",
     "build:api": "pnpm --filter @orb/api build",
@@ -20,11 +19,12 @@
     "format:ox": "rod-standards format -c .oxfmtrc.json",
     "format:ox:check": "rod-standards format -c .oxfmtrc.json --check"
   },
-  "engines": {
-    "node": ">=22"
-  },
   "devDependencies": {
     "@rodkisten/code-standards": "main",
     "prettier": "^3.6.2"
-  }
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.22.0"
 }

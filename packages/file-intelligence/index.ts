@@ -1,6 +1,6 @@
-import ts from "typescript";
+import ts from 'typescript';
 
-export type EdgeKind = "import" | "type_only" | "reexport" | "dynamic_import";
+export type EdgeKind = 'import' | 'type_only' | 'reexport' | 'dynamic_import';
 
 export interface CodeLocation {
   line: number;
@@ -36,10 +36,8 @@ export function extractCodeLocation(
   const startPos = node.getStart(sourceFile);
   const endPos = node.getEnd();
 
-  const { line: startLineZero } =
-    sourceFile.getLineAndCharacterOfPosition(startPos);
-  const { line: endLineZero } =
-    sourceFile.getLineAndCharacterOfPosition(endPos);
+  const { line: startLineZero } = sourceFile.getLineAndCharacterOfPosition(startPos);
+  const { line: endLineZero } = sourceFile.getLineAndCharacterOfPosition(endPos);
 
   const lineStarts = sourceFile.getLineStarts();
   const totalLines = lineStarts.length;
@@ -55,7 +53,7 @@ export function extractCodeLocation(
 
   let snippet = fullText.slice(sliceStartOffset, sliceEndOffset).trim();
   if (snippet.length > maxChars) {
-    snippet = snippet.slice(0, maxChars - 1) + "…";
+    snippet = snippet.slice(0, maxChars - 1) + '…';
   }
 
   return {
@@ -83,10 +81,7 @@ export function inspectModuleSpecifiers(
 
   function visit(node: ts.Node) {
     // 1. import ... from "..."
-    if (
-      ts.isImportDeclaration(node) &&
-      ts.isStringLiteral(node.moduleSpecifier)
-    ) {
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
       const symbols: string[] = [];
       const clause = node.importClause;
 
@@ -97,9 +92,7 @@ export function inspectModuleSpecifiers(
         } else if (ts.isNamedImports(clause.namedBindings)) {
           for (const el of clause.namedBindings.elements) {
             symbols.push(
-              el.propertyName
-                ? `${el.propertyName.text} as ${el.name.text}`
-                : el.name.text,
+              el.propertyName ? `${el.propertyName.text} as ${el.name.text}` : el.name.text,
             );
           }
         }
@@ -107,7 +100,7 @@ export function inspectModuleSpecifiers(
 
       results.push({
         specifier: node.moduleSpecifier.text,
-        kind: clause?.isTypeOnly ? "type_only" : "import",
+        kind: clause?.isTypeOnly ? 'type_only' : 'import',
         symbols,
         location: extractCodeLocation(sourceFile, node, contextLines),
       });
@@ -123,18 +116,16 @@ export function inspectModuleSpecifiers(
       if (node.exportClause && ts.isNamedExports(node.exportClause)) {
         for (const el of node.exportClause.elements) {
           symbols.push(
-            el.propertyName
-              ? `${el.propertyName.text} as ${el.name.text}`
-              : el.name.text,
+            el.propertyName ? `${el.propertyName.text} as ${el.name.text}` : el.name.text,
           );
         }
       } else {
-        symbols.push("*");
+        symbols.push('*');
       }
 
       results.push({
         specifier: node.moduleSpecifier.text,
-        kind: node.isTypeOnly ? "type_only" : "reexport",
+        kind: node.isTypeOnly ? 'type_only' : 'reexport',
         symbols,
         location: extractCodeLocation(sourceFile, node, contextLines),
       });
@@ -149,8 +140,8 @@ export function inspectModuleSpecifiers(
     ) {
       results.push({
         specifier: node.arguments[0].text,
-        kind: "dynamic_import",
-        symbols: ["*"],
+        kind: 'dynamic_import',
+        symbols: ['*'],
         location: extractCodeLocation(sourceFile, node, contextLines),
       });
     }

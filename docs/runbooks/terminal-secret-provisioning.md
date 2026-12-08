@@ -108,7 +108,6 @@ failed browser smoke, stop cutover, reconcile current Worker deployment
 and restore the reviewed prior version/configuration if viable. Do not
 delete the candidate route or legacy gateway until explicit review.
 
-
 ## Guarded edge activation CLI (2026-12-05)
 
 The Manage release at rodverse/rodverse c1f97490 succeeded (Actions run

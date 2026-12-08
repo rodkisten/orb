@@ -1,11 +1,6 @@
-type GitHubApi = <T>(
-  path: string,
-  method?: string,
-  body?: unknown,
-) => Promise<T>;
+type GitHubApi = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 
-type BranchGuardCode =
-  "BRANCH_DELETED" | "BRANCH_UNVERIFIABLE" | "HEAD_MISMATCH";
+type BranchGuardCode = 'BRANCH_DELETED' | 'BRANCH_UNVERIFIABLE' | 'HEAD_MISMATCH';
 
 export class BranchGuardError extends Error {
   readonly code: BranchGuardCode;
@@ -20,7 +15,7 @@ export class BranchGuardError extends Error {
     actualHeadSha?: string,
   ) {
     super(code);
-    this.name = "BranchGuardError";
+    this.name = 'BranchGuardError';
     this.code = code;
     this.ref = ref;
     this.expectedHeadSha = expectedHeadSha;
@@ -35,7 +30,7 @@ export class BranchGuardError extends Error {
       expectedHeadSha: this.expectedHeadSha,
       actualHeadSha: this.actualHeadSha,
       retryable: false,
-      hint: "Inspect the remote branch before retrying. Never recreate it automatically.",
+      hint: 'Inspect the remote branch before retrying. Never recreate it automatically.',
     };
   }
 }
@@ -50,28 +45,21 @@ export async function requireBranch(
   try {
     head = await api<{ object: { sha: string } }>(ref);
   } catch (error) {
-    const missing =
-      error instanceof Error &&
-      /GitHub request rejected: 404$/.test(error.message);
+    const missing = error instanceof Error && /GitHub request rejected: 404$/.test(error.message);
 
     throw new BranchGuardError(
-      missing ? "BRANCH_DELETED" : "BRANCH_UNVERIFIABLE",
+      missing ? 'BRANCH_DELETED' : 'BRANCH_UNVERIFIABLE',
       ref,
       expectedHeadSha,
     );
   }
 
-  if (!/^[a-f0-9]{40}$/.test(head?.object?.sha ?? "")) {
-    throw new BranchGuardError("BRANCH_UNVERIFIABLE", ref, expectedHeadSha);
+  if (!/^[a-f0-9]{40}$/.test(head?.object?.sha ?? '')) {
+    throw new BranchGuardError('BRANCH_UNVERIFIABLE', ref, expectedHeadSha);
   }
 
   if (expectedHeadSha && head.object.sha !== expectedHeadSha) {
-    throw new BranchGuardError(
-      "HEAD_MISMATCH",
-      ref,
-      expectedHeadSha,
-      head.object.sha,
-    );
+    throw new BranchGuardError('HEAD_MISMATCH', ref, expectedHeadSha, head.object.sha);
   }
 
   return head;

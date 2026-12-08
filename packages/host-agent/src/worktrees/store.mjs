@@ -1,4 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync } from 'node:sqlite';
 
 export function openWorktreeStore(filename) {
   const db = new DatabaseSync(filename);
@@ -22,10 +22,10 @@ export function openWorktreeStore(filename) {
       ON worktrees(project, updated_at);
   `);
 
-  const columns = db.prepare("PRAGMA table_info(worktrees)").all();
+  const columns = db.prepare('PRAGMA table_info(worktrees)').all();
 
-  if (!columns.some((column) => column.name === "operation_id")) {
-    db.exec("ALTER TABLE worktrees ADD COLUMN operation_id TEXT");
+  if (!columns.some((column) => column.name === 'operation_id')) {
+    db.exec('ALTER TABLE worktrees ADD COLUMN operation_id TEXT');
   }
 
   db.exec(`
@@ -71,7 +71,7 @@ export function openWorktreeStore(filename) {
     },
 
     get(id) {
-      return db.prepare("SELECT * FROM worktrees WHERE id=?").get(id) ?? null;
+      return db.prepare('SELECT * FROM worktrees WHERE id=?').get(id) ?? null;
     },
 
     transition(id, from, to) {
@@ -85,7 +85,7 @@ export function openWorktreeStore(filename) {
         )
         .run(to, Date.now(), id, from);
 
-      if (result.changes !== 1) throw new Error("WORKTREE_STATE_CONFLICT");
+      if (result.changes !== 1) throw new Error('WORKTREE_STATE_CONFLICT');
 
       return this.get(id);
     },
@@ -114,7 +114,7 @@ export function openWorktreeStore(filename) {
     },
 
     activeCount(project) {
-      const condition = project === undefined ? "" : "AND project=?";
+      const condition = project === undefined ? '' : 'AND project=?';
 
       const statement = db.prepare(`
         SELECT COUNT(*) AS count FROM worktrees
@@ -125,8 +125,7 @@ export function openWorktreeStore(filename) {
         ${condition}
       `);
 
-      const result =
-        project === undefined ? statement.get() : statement.get(project);
+      const result = project === undefined ? statement.get() : statement.get(project);
 
       return Number(result.count);
     },

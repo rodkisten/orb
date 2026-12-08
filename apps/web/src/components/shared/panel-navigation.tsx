@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Button } from "../ui/button";
+import type { ReactNode } from 'react';
+import { Button } from '../ui/button';
 
 export type PanelNavigationItem = {
   id: string;
@@ -11,7 +11,7 @@ export function PanelNavigation({
   items,
   value,
   onChange,
-  label = "Panels",
+  label = 'Panels',
 }: {
   items: readonly PanelNavigationItem[];
   value: string;
@@ -25,7 +25,7 @@ export function PanelNavigation({
           key={item.id}
           type="button"
           size="sm"
-          variant={value === item.id ? "default" : "ghost"}
+          variant={value === item.id ? 'default' : 'ghost'}
           aria-pressed={value === item.id}
           onClick={() => onChange(item.id)}
           className="shrink-0 whitespace-nowrap gap-1"

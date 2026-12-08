@@ -1,16 +1,16 @@
-name: "🪐 ORB · Format with Rod Actions"
+name: '🪐 ORB · Format with Rod Actions'
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       scope:
-        description: "Format Git diff only or entire repository"
+        description: 'Format Git diff only or entire repository'
         type: choice
         options: [diff, global]
         default: diff
       mode:
-        description: "Format mode"
+        description: 'Format mode'
         type: choice
         options: [check, fix]
         default: fix

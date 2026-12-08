@@ -1,51 +1,46 @@
-import test from "node:test";
-import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
-import { git } from "../src/worktrees/git.mjs";
-import { openWorktreeStore } from "../src/worktrees/store.mjs";
-import { createWorktreeEngine } from "../src/worktrees/engine.mjs";
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { git } from '../src/worktrees/git.mjs';
+import { openWorktreeStore } from '../src/worktrees/store.mjs';
+import { createWorktreeEngine } from '../src/worktrees/engine.mjs';
 
 async function fixture(action) {
-  const temp = await mkdtemp(join(tmpdir(), "orb-recovery-"));
+  const temp = await mkdtemp(join(tmpdir(), 'orb-recovery-'));
 
-  const directory = join(temp, "repo");
-  const root = join(temp, "worktrees");
+  const directory = join(temp, 'repo');
+  const root = join(temp, 'worktrees');
 
   await mkdir(directory);
   await mkdir(root);
 
-  const store = openWorktreeStore(join(temp, "sessions.sqlite"));
+  const store = openWorktreeStore(join(temp, 'sessions.sqlite'));
 
   try {
-    await git(directory, ["init", "-b", "main"]);
-    await git(directory, ["config", "user.name", "Test"]);
-    await git(directory, ["config", "user.email", "test@example.invalid"]);
+    await git(directory, ['init', '-b', 'main']);
+    await git(directory, ['config', 'user.name', 'Test']);
+    await git(directory, ['config', 'user.email', 'test@example.invalid']);
 
-    await writeFile(join(directory, ".gitignore"), "ignored.txt\n");
-    await writeFile(join(directory, "index.ts"), "original");
+    await writeFile(join(directory, '.gitignore'), 'ignored.txt\n');
+    await writeFile(join(directory, 'index.ts'), 'original');
 
-    await git(directory, ["add", "."]);
-    await git(directory, ["commit", "-m", "initial"]);
-    await git(directory, [
-      "remote",
-      "add",
-      "origin",
-      "https://github.com/example/orb.git",
-    ]);
+    await git(directory, ['add', '.']);
+    await git(directory, ['commit', '-m', 'initial']);
+    await git(directory, ['remote', 'add', 'origin', 'https://github.com/example/orb.git']);
 
-    const baseSha = (await git(directory, ["rev-parse", "HEAD"])).trim();
+    const baseSha = (await git(directory, ['rev-parse', 'HEAD'])).trim();
 
     const projects = new Map([
       [
-        "orb",
+        'orb',
         {
-          name: "orb",
+          name: 'orb',
           directory,
-          repository: "example/orb",
-          branch: "main",
+          repository: 'example/orb',
+          branch: 'main',
         },
       ],
     ]);
@@ -55,11 +50,11 @@ async function fixture(action) {
     async function runGit(cwd, args) {
       calls.push(args);
 
-      if (args[0] === "fetch") {
+      if (args[0] === 'fetch') {
         const refspec = args.at(-1);
-        const ref = refspec.split(":").at(-1);
+        const ref = refspec.split(':').at(-1);
 
-        return git(cwd, ["update-ref", ref, baseSha]);
+        return git(cwd, ['update-ref', ref, baseSha]);
       }
 
       return git(cwd, args);
@@ -75,17 +70,17 @@ async function fixture(action) {
 
     const create = () =>
       engine.create({
-        project: "orb",
-        branch: "main",
+        project: 'orb',
+        branch: 'main',
         baseSha,
       });
 
     const interrupted = () =>
       store.create({
         id: randomUUID(),
-        project: "orb",
-        repository: "example/orb",
-        branch: "main",
+        project: 'orb',
+        repository: 'example/orb',
+        branch: 'main',
         baseSha,
       });
 
@@ -105,84 +100,81 @@ async function fixture(action) {
   }
 }
 
-test("creation uses a private ref instead of FETCH_HEAD", async () => {
+test('creation uses a private ref instead of FETCH_HEAD', async () => {
   await fixture(async ({ create, calls }) => {
     const session = await create();
 
-    assert.equal(session.state, "ready");
+    assert.equal(session.state, 'ready');
 
-    const fetch = calls.find((args) => args[0] === "fetch");
+    const fetch = calls.find((args) => args[0] === 'fetch');
 
-    assert.ok(fetch.includes("--no-write-fetch-head"));
-    assert.ok(fetch.at(-1).includes(":refs/orb-host/worktrees/" + session.id));
+    assert.ok(fetch.includes('--no-write-fetch-head'));
+    assert.ok(fetch.at(-1).includes(':refs/orb-host/worktrees/' + session.id));
 
-    assert.ok(!calls.some((args) => args.includes("FETCH_HEAD")));
+    assert.ok(!calls.some((args) => args.includes('FETCH_HEAD')));
   });
 });
 
-test("recovery restores an interrupted registered worktree", async () => {
+test('recovery restores an interrupted registered worktree', async () => {
   await fixture(async ({ interrupted, directory, root, baseSha, engine }) => {
     const session = interrupted();
     const path = join(root, session.id);
 
-    await git(directory, ["worktree", "add", "--detach", path, baseSha]);
+    await git(directory, ['worktree', 'add', '--detach', path, baseSha]);
 
-    await writeFile(join(path, "index.ts"), "preserve me");
+    await writeFile(join(path, 'index.ts'), 'preserve me');
 
     const recovered = await engine.recover();
 
-    assert.equal(recovered[0].state, "ready");
-    assert.equal(await readFile(join(path, "index.ts"), "utf8"), "preserve me");
+    assert.equal(recovered[0].state, 'ready');
+    assert.equal(await readFile(join(path, 'index.ts'), 'utf8'), 'preserve me');
   });
 });
 
-test("ambiguous interrupted creation preserves files", async () => {
+test('ambiguous interrupted creation preserves files', async () => {
   await fixture(async ({ interrupted, root, engine }) => {
     const session = interrupted();
     const path = join(root, session.id);
 
     await mkdir(path);
-    await writeFile(join(path, "important.txt"), "keep");
+    await writeFile(join(path, 'important.txt'), 'keep');
 
     const recovered = await engine.recover();
 
-    assert.equal(recovered[0].state, "recovery_required");
-    assert.equal(await readFile(join(path, "important.txt"), "utf8"), "keep");
+    assert.equal(recovered[0].state, 'recovery_required');
+    assert.equal(await readFile(join(path, 'important.txt'), 'utf8'), 'keep');
   });
 });
 
-test("discard refuses ignored files", async () => {
+test('discard refuses ignored files', async () => {
   await fixture(async ({ create, root, engine }) => {
     const session = await create();
 
-    const file = join(root, session.id, "ignored.txt");
+    const file = join(root, session.id, 'ignored.txt');
 
-    await writeFile(file, "keep this too");
+    await writeFile(file, 'keep this too');
 
-    await assert.rejects(
-      engine.discard(session.id),
-      /WORKTREE_HAS_IGNORED_FILES/,
-    );
+    await assert.rejects(engine.discard(session.id), /WORKTREE_HAS_IGNORED_FILES/);
 
-    assert.equal(await readFile(file, "utf8"), "keep this too");
+    assert.equal(await readFile(file, 'utf8'), 'keep this too');
   });
 });
 
-test("recovery completes an interrupted successful discard", async () => {
+test('recovery completes an interrupted successful discard', async () => {
   await fixture(async ({ create, root, directory, store, engine }) => {
     const session = await create();
 
-    store.transition(session.id, "ready", "discarding");
+    store.transition(session.id, 'ready', 'discarding');
 
-    await git(directory, ["worktree", "remove", join(root, session.id)]);
+    await git(directory, ['worktree', 'remove', join(root, session.id)]);
 
     const recovered = await engine.recover();
 
-    assert.equal(recovered[0].state, "discarded");
+    assert.equal(recovered[0].state, 'discarded');
   });
 });
 
-test("persistent session quota rejects excessive creation", async () => {
+test('persistent session quota rejects excessive creation', async () => {
   await fixture(async ({ interrupted, create }) => {
     for (let i = 0; i < 8; i++) interrupted();
 
@@ -190,32 +182,32 @@ test("persistent session quota rejects excessive creation", async () => {
   });
 });
 
-test("retries reuse the original persistent session", async () => {
+test('retries reuse the original persistent session', async () => {
   await fixture(async ({ engine, baseSha, calls }) => {
     const input = {
-      project: "orb",
-      branch: "main",
+      project: 'orb',
+      branch: 'main',
       baseSha,
-      operationId: "create-session-001",
+      operationId: 'create-session-001',
     };
 
     const first = await engine.create(input);
     const second = await engine.create(input);
 
     assert.equal(first.id, second.id);
-    assert.equal(second.state, "ready");
+    assert.equal(second.state, 'ready');
 
-    assert.equal(calls.filter((args) => args[0] === "fetch").length, 1);
+    assert.equal(calls.filter((args) => args[0] === 'fetch').length, 1);
   });
 });
 
-test("operation keys cannot be reused with different revisions", async () => {
+test('operation keys cannot be reused with different revisions', async () => {
   await fixture(async ({ engine, baseSha }) => {
     const input = {
-      project: "orb",
-      branch: "main",
+      project: 'orb',
+      branch: 'main',
       baseSha,
-      operationId: "create-session-002",
+      operationId: 'create-session-002',
     };
 
     await engine.create(input);
@@ -223,7 +215,7 @@ test("operation keys cannot be reused with different revisions", async () => {
     await assert.rejects(
       engine.create({
         ...input,
-        baseSha: "f".repeat(40),
+        baseSha: 'f'.repeat(40),
       }),
       /WORKTREE_OPERATION_CONFLICT/,
     );
@@ -231,21 +223,21 @@ test("operation keys cannot be reused with different revisions", async () => {
     await assert.rejects(
       engine.create({
         ...input,
-        branch: "different",
+        branch: 'different',
       }),
       /WORKTREE_OPERATION_CONFLICT/,
     );
   });
 });
 
-test("invalid operation keys fail before Git operations", async () => {
+test('invalid operation keys fail before Git operations', async () => {
   await fixture(async ({ engine, baseSha, calls }) => {
     await assert.rejects(
       engine.create({
-        project: "orb",
-        branch: "main",
+        project: 'orb',
+        branch: 'main',
         baseSha,
-        operationId: "../bad",
+        operationId: '../bad',
       }),
       /INVALID_OPERATION_ID/,
     );
@@ -254,13 +246,13 @@ test("invalid operation keys fail before Git operations", async () => {
   });
 });
 
-test("discarded operation keys do not create replacement sessions", async () => {
+test('discarded operation keys do not create replacement sessions', async () => {
   await fixture(async ({ engine, baseSha }) => {
     const input = {
-      project: "orb",
-      branch: "main",
+      project: 'orb',
+      branch: 'main',
       baseSha,
-      operationId: "create-session-003",
+      operationId: 'create-session-003',
     };
 
     const first = await engine.create(input);
@@ -269,22 +261,22 @@ test("discarded operation keys do not create replacement sessions", async () => 
     const second = await engine.create(input);
 
     assert.equal(second.id, first.id);
-    assert.equal(second.state, "discarded");
+    assert.equal(second.state, 'discarded');
   });
 });
 
-test("operation keys survive database reopen", async () => {
-  const temp = await mkdtemp(join(tmpdir(), "orb-idempotency-"));
+test('operation keys survive database reopen', async () => {
+  const temp = await mkdtemp(join(tmpdir(), 'orb-idempotency-'));
 
-  const filename = join(temp, "sessions.sqlite");
+  const filename = join(temp, 'sessions.sqlite');
 
   const session = {
     id: randomUUID(),
-    project: "orb",
-    repository: "example/orb",
-    branch: "main",
-    baseSha: "a".repeat(40),
-    operationId: "persistent-session-001",
+    project: 'orb',
+    repository: 'example/orb',
+    branch: 'main',
+    baseSha: 'a'.repeat(40),
+    operationId: 'persistent-session-001',
   };
 
   try {
@@ -295,10 +287,7 @@ test("operation keys survive database reopen", async () => {
     const second = openWorktreeStore(filename);
 
     try {
-      assert.equal(
-        second.findOperation(session.project, session.operationId).id,
-        session.id,
-      );
+      assert.equal(second.findOperation(session.project, session.operationId).id, session.id);
 
       assert.throws(() =>
         second.create({

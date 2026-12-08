@@ -3,18 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "dependencies": {
-    "@orb/core": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.32.2"
-  },
-  "devDependencies": {
-    "@types/node": "^22.0.0",
-    "typescript": "^5.9.3",
-    "tsx": "^4.20.0"
-  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "start": "tsx server.ts",
     "test": "tsx --test *.test.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@orb/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.3"
   }
 }

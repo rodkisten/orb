@@ -1,72 +1,50 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  fileStateKey,
-  useFileState,
-  readScroll,
-  saveScroll,
-} from "./file-persistence";
-import { useQuery } from "@tanstack/react-query";
-import {
-  Compartment,
-  EditorState,
-  RangeSetBuilder,
-  StateField,
-} from "@codemirror/state";
-import { EditorView, gutter, GutterMarker } from "@codemirror/view";
-import { basicSetup } from "codemirror";
-import { LanguageDescription } from "@codemirror/language";
-import { languages } from "@codemirror/language-data";
-import { oneDark } from "@codemirror/theme-one-dark";
-import {
-  X,
-  FileCode,
-  ChevronRight,
-  LockKeyhole,
-  Copy,
-  LoaderCircle,
-} from "lucide-react";
-import { toast } from "sonner";
-import { prepareCommit } from "./file-commit-plan";
+import { useEffect, useRef, useState } from 'react';
+import { fileStateKey, useFileState, readScroll, saveScroll } from './file-persistence';
+import { useQuery } from '@tanstack/react-query';
+import { Compartment, EditorState, RangeSetBuilder, StateField } from '@codemirror/state';
+import { EditorView, gutter, GutterMarker } from '@codemirror/view';
+import { basicSetup } from 'codemirror';
+import { LanguageDescription } from '@codemirror/language';
+import { languages } from '@codemirror/language-data';
+import { oneDark } from '@codemirror/theme-one-dark';
+import { X, FileCode, ChevronRight, LockKeyhole, Copy, LoaderCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { prepareCommit } from './file-commit-plan';
 
 const darker = EditorView.theme(
   {
-    "&": {
-      backgroundColor: "#212121",
-      color: "#eeffff",
-      fontSize: "16px",
-      height: "clamp(240px, 48dvh, 900px)",
-      maxWidth: "100%",
-      fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-      lineHeight: "1.6",
+    '&': {
+      backgroundColor: '#212121',
+      color: '#eeffff',
+      fontSize: '16px',
+      height: 'clamp(240px, 48dvh, 900px)',
+      maxWidth: '100%',
+      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+      lineHeight: '1.6',
     },
-    ".cm-gutters": {
-      backgroundColor: "#212121",
-      color: "#757575",
-      border: "none",
+    '.cm-gutters': {
+      backgroundColor: '#212121',
+      color: '#757575',
+      border: 'none',
     },
-    ".cm-activeLine": { backgroundColor: "#ffffff08" },
-    ".cm-scroller": { overflow: "auto" },
+    '.cm-activeLine': { backgroundColor: '#ffffff08' },
+    '.cm-scroller': { overflow: 'auto' },
   },
   { dark: true },
 );
 
 class ChangedMarker extends GutterMarker {
-  elementClass = "orb-changed-line";
+  elementClass = 'orb-changed-line';
 }
 
 const changedMarker = new ChangedMarker();
 
 function changedGutter(base: string) {
-  const build = (doc: EditorState["doc"]) => {
-    const before = base.split("\n");
-    const after = doc.toString().split("\n");
+  const build = (doc: EditorState['doc']) => {
+    const before = base.split('\n');
+    const after = doc.toString().split('\n');
     let start = 0;
-    while (
-      start < before.length &&
-      start < after.length &&
-      before[start] === after[start]
-    )
-      start++;
+    while (start < before.length && start < after.length && before[start] === after[start]) start++;
     let end = 0;
     while (
       end < before.length - start &&
@@ -92,12 +70,12 @@ function changedGutter(base: string) {
   return [
     field,
     gutter({
-      class: "orb-change-gutter",
+      class: 'orb-change-gutter',
       markers: (view) => view.state.field(field),
     }),
     EditorView.theme({
-      ".orb-change-gutter": { width: "4px" },
-      ".orb-changed-line": { backgroundColor: "#60a5fa" },
+      '.orb-change-gutter': { width: '4px' },
+      '.orb-changed-line': { backgroundColor: '#60a5fa' },
     }),
   ];
 }
@@ -146,7 +124,7 @@ function CodePreview({
     let touched = false;
 
     // Detecta a linguagem pelo nome/extensão do arquivo e carrega o parser sob demanda
-    const fileName = path.split("/").at(-1) ?? path;
+    const fileName = path.split('/').at(-1) ?? path;
     const langDesc = LanguageDescription.matchFilename(languages, fileName);
     if (langDesc) {
       void langDesc.load().then((support) => {
@@ -160,14 +138,14 @@ function CodePreview({
     const mark = () => {
       touched = true;
     };
-    editor.scrollDOM.addEventListener("scroll", mark);
+    editor.scrollDOM.addEventListener('scroll', mark);
     void readScroll(scrollKey).then((top) => {
       if (live && !touched) editor.scrollDOM.scrollTop = top;
     });
 
     return () => {
       live = false;
-      editor.scrollDOM.removeEventListener("scroll", mark);
+      editor.scrollDOM.removeEventListener('scroll', mark);
       if (touched) saveScroll(scrollKey, editor.scrollDOM.scrollTop);
       editor.destroy();
     };
@@ -195,7 +173,7 @@ export function FilePreview({
   onOpen: (path: string) => void;
 }) {
   const [tabs, setTabs, hydrated] = useFileState<string[]>(
-    fileStateKey(repo, revision, "tabs"),
+    fileStateKey(repo, revision, 'tabs'),
     [],
   );
 
@@ -205,75 +183,67 @@ export function FilePreview({
   }, [path, tabs, setTabs, hydrated]);
 
   const query = useQuery({
-    queryKey: ["intelligence-preview", repo, revision, path],
+    queryKey: ['intelligence-preview', repo, revision, path],
     enabled: !!path,
     staleTime: 60000,
     retry: false,
     queryFn: async ({ signal }) => {
       const response = await fetch(
-        "/v1/github/" +
-          repo.split("/").map(encodeURIComponent).join("/") +
-          "/files?" +
+        '/v1/github/' +
+          repo.split('/').map(encodeURIComponent).join('/') +
+          '/files?' +
           new URLSearchParams({ path, ref: revision }),
-        { signal, credentials: "include", redirect: "error" },
+        { signal, credentials: 'include', redirect: 'error' },
       );
-      if (!response.ok)
-        throw Error("Preview unavailable (" + response.status + ")");
+      if (!response.ok) throw Error('Preview unavailable (' + response.status + ')');
       const { data } = await response.json();
       if (
-        data?.type !== "file" ||
-        data.encoding !== "base64" ||
-        typeof data.content !== "string" ||
+        data?.type !== 'file' ||
+        data.encoding !== 'base64' ||
+        typeof data.content !== 'string' ||
         data.size > 512 * 1024 ||
         data.content.length > 750000
       )
-        throw Error("Unsupported or oversized file");
-      const bytes = Uint8Array.from(
-        atob(data.content.replace(/\s/g, "")),
-        (c) => c.charCodeAt(0),
-      );
-      if (bytes.includes(0)) throw Error("Binary file");
-      return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        throw Error('Unsupported or oversized file');
+      const bytes = Uint8Array.from(atob(data.content.replace(/\s/g, '')), (c) => c.charCodeAt(0));
+      if (bytes.includes(0)) throw Error('Binary file');
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     },
   });
 
   type Draft = { base: string; text: string; staged: boolean };
   const [drafts, setDrafts, draftsReady] = useFileState<Record<string, Draft>>(
-    fileStateKey(repo, revision, "drafts"),
+    fileStateKey(repo, revision, 'drafts'),
     {},
   );
   const draft = draftsReady ? drafts[path] : undefined;
   const dirty = !!draft && draft.base !== draft.text;
   const [generation, setGeneration] = useState(0);
 
-  const changes = draftsReady
-    ? Object.entries(drafts).filter(([, d]) => d.base !== d.text)
-    : [];
+  const changes = draftsReady ? Object.entries(drafts).filter(([, d]) => d.base !== d.text) : [];
   const staged = changes.filter(([, d]) => d.staged);
 
   const [message, setMessage] = useFileState<string>(
-    fileStateKey(repo, revision, "commit-message"),
-    "",
+    fileStateKey(repo, revision, 'commit-message'),
+    '',
   );
   const [checking, setChecking] = useState(false);
-  const [planStatus, setPlanStatus] = useState("");
+  const [planStatus, setPlanStatus] = useState('');
 
   async function verifyBatch() {
     setChecking(true);
-    setPlanStatus("");
+    setPlanStatus('');
     try {
       const plan = await prepareCommit(repo, revision, staged, message);
       setPlanStatus(
-        "Verified " +
+        'Verified ' +
           plan.files.length +
-          " files at " +
+          ' files at ' +
           plan.expectedHeadSha.slice(0, 8) +
-          " · not published",
+          ' · not published',
       );
     } catch (error) {
-      setPlanStatus(
-        error instanceof Error ? error.message : "Verification failed",
-      );
+      setPlanStatus(error instanceof Error ? error.message : 'Verification failed');
     } finally {
       setChecking(false);
     }
@@ -282,7 +252,7 @@ export function FilePreview({
   function close(tab: string) {
     const next = tabs.filter((t) => t !== tab);
     setTabs(next);
-    if (path === tab) onOpen(next.at(-1) ?? "");
+    if (path === tab) onOpen(next.at(-1) ?? '');
   }
 
   return (
@@ -295,31 +265,29 @@ export function FilePreview({
           <div
             key={tab}
             className={
-              "flex shrink-0 items-center gap-1 border-r border-r-muted border-t-2 px-1.5 py-0.5 " +
+              'flex shrink-0 items-center gap-1 border-r border-r-muted border-t-2 px-1.5 py-0.5 ' +
               (tab === path
-                ? "border-t-primary bg-background"
-                : "border-t-transparent text-muted-foreground")
+                ? 'border-t-primary bg-background'
+                : 'border-t-transparent text-muted-foreground')
             }
           >
             <button
               title={tab}
-              aria-current={tab === path ? "true" : undefined}
+              aria-current={tab === path ? 'true' : undefined}
               className="!flex !min-h-0 !items-center !gap-1.5 !rounded-none !border-0 !bg-transparent !p-1 !text-xs !shadow-none"
               onClick={() => onOpen(tab)}
             >
               <FileCode size={14} />
-              {tab.split("/").at(-1)}
-              {draftsReady &&
-                drafts[tab] &&
-                drafts[tab].base !== drafts[tab].text && (
-                  <span className="text-amber-400" aria-label="Modified">
-                    ●
-                  </span>
-                )}
+              {tab.split('/').at(-1)}
+              {draftsReady && drafts[tab] && drafts[tab].base !== drafts[tab].text && (
+                <span className="text-amber-400" aria-label="Modified">
+                  ●
+                </span>
+              )}
             </button>
             <button
               className="!min-h-0 !border-0 !bg-transparent !p-1 !shadow-none text-muted-foreground hover:text-foreground"
-              aria-label={"Close " + tab}
+              aria-label={'Close ' + tab}
               onClick={() => close(tab)}
             >
               <X size={14} />
@@ -334,14 +302,10 @@ export function FilePreview({
             className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto whitespace-nowrap text-xs text-muted-foreground"
             aria-label="File path"
           >
-            {path.split("/").map((part, i, parts) => (
+            {path.split('/').map((part, i, parts) => (
               <span key={i} className="flex shrink-0 items-center gap-1">
                 {i > 0 && <ChevronRight size={12} />}
-                <span
-                  className={i === parts.length - 1 ? "text-foreground" : ""}
-                >
-                  {part}
-                </span>
+                <span className={i === parts.length - 1 ? 'text-foreground' : ''}>{part}</span>
               </span>
             ))}
           </div>
@@ -351,8 +315,8 @@ export function FilePreview({
             onClick={() =>
               void navigator.clipboard
                 .writeText(path)
-                .then(() => toast.success("Path copied"))
-                .catch(() => toast.error("Clipboard unavailable"))
+                .then(() => toast.success('Path copied'))
+                .catch(() => toast.error('Clipboard unavailable'))
             }
           >
             <Copy size={14} />
@@ -387,7 +351,7 @@ export function FilePreview({
                     }))
                   }
                 >
-                  {d.staged ? "Unstage" : "Stage"}
+                  {d.staged ? 'Unstage' : 'Stage'}
                 </button>
               </div>
             ))}
@@ -403,19 +367,17 @@ export function FilePreview({
               disabled={!staged.length}
               onClick={() =>
                 setMessage(
-                  "chore: update " +
+                  'chore: update ' +
                     staged
-                      .map(([file]) => file.split("/").at(-1))
-                      .join(", ")
+                      .map(([file]) => file.split('/').at(-1))
+                      .join(', ')
                       .slice(0, 140),
                 )
               }
             >
               Suggest message
             </button>
-            <p className="text-muted-foreground">
-              Local batch only · remote commit not enabled
-            </p>
+            <p className="text-muted-foreground">Local batch only · remote commit not enabled</p>
           </div>
         </details>
       )}
@@ -427,7 +389,7 @@ export function FilePreview({
             disabled={checking || !message.trim()}
             onClick={() => void verifyBatch()}
           >
-            {checking ? "Checking remote base…" : "Verify staged batch"}
+            {checking ? 'Checking remote base…' : 'Verify staged batch'}
           </button>
           {planStatus && (
             <p role="status" className="break-words">
@@ -453,7 +415,7 @@ export function FilePreview({
         </p>
       ) : draftsReady ? (
         <CodePreview
-          key={path + ":" + generation}
+          key={path + ':' + generation}
           source={draft?.text ?? query.data}
           base={draft?.base ?? query.data}
           onEdit={(text) =>
@@ -467,7 +429,7 @@ export function FilePreview({
             }))
           }
           path={path}
-          scrollKey={fileStateKey(repo, revision, "scroll", path)}
+          scrollKey={fileStateKey(repo, revision, 'scroll', path)}
         />
       ) : (
         <p className="p-2 text-xs">Restoring local drafts…</p>
@@ -476,7 +438,7 @@ export function FilePreview({
       {path && (
         <div className="flex items-center gap-2 border-t px-2 py-1 text-xs text-muted-foreground">
           <LockKeyhole size={12} />
-          {dirty ? "Modified" : "Local editor"}
+          {dirty ? 'Modified' : 'Local editor'}
           {dirty && (
             <button
               type="button"
@@ -487,14 +449,14 @@ export function FilePreview({
                 }))
               }
             >
-              {draft.staged ? "Unstage" : "Stage"}
+              {draft.staged ? 'Unstage' : 'Stage'}
             </button>
           )}
           {dirty && (
             <button
               type="button"
               onClick={() => {
-                if (!window.confirm("Discard local changes?")) return;
+                if (!window.confirm('Discard local changes?')) return;
                 setDrafts((old) => {
                   const next = { ...old };
                   delete next[path];
@@ -507,9 +469,7 @@ export function FilePreview({
             </button>
           )}
           <span className="flex-1" />
-          {query.data !== undefined && (
-            <span>{query.data.split("\n").length} lines</span>
-          )}
+          {query.data !== undefined && <span>{query.data.split('\n').length} lines</span>}
           <span>UTF-8</span>
         </div>
       )}
