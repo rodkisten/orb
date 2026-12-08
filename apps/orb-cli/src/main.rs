@@ -3,6 +3,7 @@ use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use std::{io, process::ExitCode};
 
 mod plugins;
+mod run;
 mod watch;
 
 /// Observe Orb runner jobs.
@@ -15,6 +16,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Execute a local file or package script.
+    Run { target: std::ffi::OsString, #[arg(trailing_var_arg = true, allow_hyphen_values = true)] args: Vec<std::ffi::OsString> },
     /// Generate shell completion setup.
     Completion { shell: clap_complete::Shell, #[arg(long)] static_script: bool },
     /// Manage installed plugins.
@@ -79,6 +82,7 @@ fn run() -> io::Result<ExitCode> {
     }
     let cli = Cli::from_arg_matches(&matches).map_err(io::Error::other)?;
     let result: io::Result<()> = match cli.command {
+        Commands::Run { target, args } => return run::execute(target, args),
         Commands::Completion { shell, static_script } => {
             if static_script {
                 clap_complete::generate(shell, &mut app, "orb", &mut io::stdout());
@@ -90,6 +94,7 @@ fn run() -> io::Result<ExitCode> {
         },
         Commands::Plugins { action } => plugins::manager::run(action),
         Commands::Ls => {
+            println!("run\tExecute local scripts");
             println!("watch\tFollow Orb jobs");
             println!("ls\tList commands");
             println!("plugins\tManage plugins");
