@@ -130,11 +130,20 @@ test("preparation persists both package and metadata caches", () => {
  test("nested lock digest changes preparation cache identity", () => {
   const make = nestedLockDigest => createPreparationPlan({ repository, sha, profile: "npm", nestedLockDigest, nestedDirectories: ["packages/code-standards"] }, [repository], base, Buffer.from("lock"));
   assert.notEqual(make("a".repeat(64)).cacheKey, make("b".repeat(64)).cacheKey);
-  assert.match(preparationDockerfile(make("a".repeat(64))), /cd \/workspace\/packages\/code-standards && npm ci --ignore-scripts/);
+  assert.match(preparationDockerfile(make("a".repeat(64))), /cd \/workspace\/packages\/code-standards && npm ci --userconfig=\/dev\/null/);
 });
 
 test("nested install rejects shell and traversal paths", () => {
   for (const path of ["../escape", "pkg;echo", "pkg/../other", "/absolute", "pkg\nRUN evil"]) {
     assert.throws(() => createPreparationPlan({ repository, sha, profile: "npm", nestedDirectories: [path] }, [repository], base, Buffer.from("lock")));
   }
+});
+
+test("nested public installs never mount registry credentials", () => {
+  const p = createPreparationPlan({ repository, sha, profile: "npm", nestedDirectories: ["packages/code-standards"] }, [repository], base, Buffer.from("lock"));
+  const line = preparationDockerfile(p).split("\n").find(line => line.includes("cd /workspace/packages/code-standards"));
+  assert.ok(line);
+  assert.doesNotMatch(line, /type=secret|orb_npmrc/);
+  assert.match(line, /--ignore-scripts/);
+  assert.match(line, /--registry=https:\/\/registry\.npmjs\.org/);
 });
