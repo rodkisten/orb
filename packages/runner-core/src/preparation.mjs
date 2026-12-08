@@ -36,7 +36,7 @@ export function createPreparationPlan(
   if (nestedDirectories.length > 64 || nestedDirectories.some((path) => typeof path !== "string" || !/^[a-zA-Z0-9_@-][a-zA-Z0-9_@.-]*(?:\/[a-zA-Z0-9_@-][a-zA-Z0-9_@.-]*)*$/.test(path))) throw new Error("Invalid nested package directories");
   const cacheKey = digest(
     JSON.stringify([
-      "orb-preparation-v7",
+      "orb-preparation-v8",
       repository,
       baseImage,
       lockDigest,
@@ -100,7 +100,7 @@ export function preparationDockerfile(plan) {
     ...(["npm", "typescript"].includes(plan.profile)
       ? (plan.nestedDirectories ?? []).map((path) => {
           if (!/^[a-zA-Z0-9_@-][a-zA-Z0-9_@.-]*(?:\/[a-zA-Z0-9_@-][a-zA-Z0-9_@.-]*)*$/.test(path)) throw new Error("Invalid nested package path");
-          return "RUN --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 cd /workspace/" + path + " && npm ci --ignore-scripts --no-audit --no-fund";
+          return "RUN cd /workspace/" + path + " && npm ci --userconfig=/dev/null --globalconfig=/dev/null --registry=https://registry.npmjs.org --ignore-scripts --no-audit --no-fund";
         })
       : []),
     ...[
