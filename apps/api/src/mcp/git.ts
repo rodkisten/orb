@@ -275,19 +275,19 @@ export function createCommitBatchHandler(
         return reply({ error: "Commit journal unavailable" }, true);
       // Derive a stable operation ID for callers that omit it.
       // Identical retries can resume formatting and quality checks safely.
-      const digest = !dryRun && db
-        ? await operationDigest([
-            repo.toLowerCase(),
-            branch,
-            expectedHeadSha,
-            message,
-            files,
-            Boolean(allowSafeRebase),
-            ...(snapshot ? [snapshot.treeSha, snapshot.fingerprint] : []),
-          ])
-        : "";
-      if (!operationId && !snapshot && digest)
-        operationId = "auto-" + digest;
+      const digest =
+        !dryRun && db
+          ? await operationDigest([
+              repo.toLowerCase(),
+              branch,
+              expectedHeadSha,
+              message,
+              files,
+              Boolean(allowSafeRebase),
+              ...(snapshot ? [snapshot.treeSha, snapshot.fingerprint] : []),
+            ])
+          : "";
+      if (!operationId && !snapshot && digest) operationId = "auto-" + digest;
       const journal =
         operationId && !dryRun && db ? new CommitJournal(db) : undefined;
       if (snapshot && !journal)
