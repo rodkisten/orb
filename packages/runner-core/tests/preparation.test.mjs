@@ -108,7 +108,8 @@ test("typescript preparation pins the exact pnpm version into the image", () => 
 test("pnpm credentials are mounted only for trusted dependency preparation", () => {
   const lines = preparationDockerfile(plan()).split("\n");
   const secretLines = lines.filter((line) => line.includes("id=orb_npmrc"));
-  assert.equal(secretLines.length, 1);
+  assert.equal(secretLines.length, 2);
+  assert.match(secretLines[1], /npm ci --ignore-scripts/);
   assert.match(secretLines[0], /type=secret/);
   assert.match(
     secretLines[0],
@@ -125,4 +126,10 @@ test("preparation persists both package and metadata caches", () => {
   assert.match(dockerfile, /id=orb-meta-[a-f0-9]{64},target=\/opt\/pnpm-cache/);
   assert.match(dockerfile, /--cache-dir=\/opt\/pnpm-cache/);
   assert.doesNotMatch(dockerfile, /pnpm install[^\n]* --offline\b/);
+});
+
+ test("nested lock digest changes preparation cache identity", () => {
+  const make = nestedLockDigest => createPreparationPlan({ repository, sha, profile: "npm", nestedLockDigest }, [repository], base, Buffer.from("lock"));
+  assert.notEqual(make("a".repeat(64)).cacheKey, make("b".repeat(64)).cacheKey);
+  assert.match(preparationDockerfile(make("a".repeat(64))), /package-lock\\.json/);
 });
