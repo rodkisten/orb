@@ -15,6 +15,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Manage installed plugins.
+    Plugins { #[command(subcommand)] action: plugins::manager::Action },
     /// List native and installed plugin commands.
     Ls,
     /// Follow one job or all jobs in real time.
@@ -42,6 +44,12 @@ fn main() -> ExitCode {
 }
 
 fn run() -> io::Result<ExitCode> {
+    // Management must remain accessible even if an installed manifest is broken.
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("plugins")) {
+        if let Commands::Plugins { action } = Cli::parse().command {
+            return plugins::manager::run(action).map(|()| ExitCode::SUCCESS);
+        }
+    }
     let installed = match plugins::registry::root() {
         Some(root) => plugins::registry::discover(&root)?,
         None => Vec::new(),
@@ -60,11 +68,13 @@ fn run() -> io::Result<ExitCode> {
     }
     let cli = Cli::from_arg_matches(&matches).map_err(io::Error::other)?;
     let result: io::Result<()> = match cli.command {
+        Commands::Plugins { action } => plugins::manager::run(action),
         Commands::Ls => {
-            println!("watch\\tFollow Orb jobs");
-            println!("ls\\tList commands");
+            println!("watch\tFollow Orb jobs");
+            println!("ls\tList commands");
+            println!("plugins\tManage plugins");
             for plugin in &installed {
-                println!("{}\\t{}", plugin.manifest.name, plugin.manifest.description.as_deref().unwrap_or(""));
+                println!("{}\t{}", plugin.manifest.name, plugin.manifest.description.as_deref().unwrap_or(""));
             }
             Ok(())
         },
