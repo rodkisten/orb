@@ -1,12 +1,12 @@
 import { DatabaseSync } from "node:sqlite";
 
-// Versioned registry: v2 requires credential-free Git workspace metadata.
+// Versioned registry: v3 requires build-verified credential-free Git workspace metadata.
 // Preserve legacy rows and Docker layers; rebuild on first use.
 export function openPreparedImages(filename) {
   const db = new DatabaseSync(filename);
   db.exec(`PRAGMA journal_mode=WAL;
     PRAGMA busy_timeout=5000;
-    CREATE TABLE IF NOT EXISTS prepared_images_v2 (
+    CREATE TABLE IF NOT EXISTS prepared_images_v3 (
       repository TEXT NOT NULL, sha TEXT NOT NULL, image TEXT NOT NULL,
       lock_digest TEXT NOT NULL, created_at INTEGER NOT NULL,
       PRIMARY KEY(repository,sha)
@@ -23,7 +23,7 @@ export function openPreparedImages(filename) {
       return (
         db
           .prepare(
-            "INSERT INTO prepared_images_v2 VALUES(?,?,?,?,?) ON CONFLICT(repository,sha) DO NOTHING",
+            "INSERT INTO prepared_images_v3 VALUES(?,?,?,?,?) ON CONFLICT(repository,sha) DO NOTHING",
           )
           .run(repository.toLowerCase(), sha, image, lockDigest, Date.now())
           .changes === 1
@@ -34,7 +34,7 @@ export function openPreparedImages(filename) {
       return (
         db
           .prepare(
-            "DELETE FROM prepared_images_v2 WHERE repository=? AND sha=? AND image=?",
+            "DELETE FROM prepared_images_v3 WHERE repository=? AND sha=? AND image=?",
           )
           .run(repository.toLowerCase(), sha, image).changes === 1
       );
@@ -42,7 +42,7 @@ export function openPreparedImages(filename) {
     resolve(repository, sha) {
       const row = db
         .prepare(
-          "SELECT image FROM prepared_images_v2 WHERE repository=? AND sha=?",
+          "SELECT image FROM prepared_images_v3 WHERE repository=? AND sha=?",
         )
         .get(repository.toLowerCase(), sha);
       if (!row) throw new Error("Commit image not prepared");
