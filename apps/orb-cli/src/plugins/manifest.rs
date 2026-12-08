@@ -16,6 +16,8 @@ pub struct Manifest {
     pub commands: Vec<CommandSpec>,
     #[serde(default)]
     pub extensions: Value,
+    #[serde(default)]
+    pub capabilities: Vec<String>,
 }
 
 impl Manifest {
