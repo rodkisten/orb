@@ -4,3 +4,5 @@ pub mod manifest;
 pub mod registry;
 pub mod dispatcher;
 pub mod manager;
+
+pub mod completion;
