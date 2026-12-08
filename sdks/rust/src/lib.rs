@@ -95,3 +95,5 @@ mod tests {
         assert_eq!(value["commands"][0]["args"][0]["required"], true);
     }
 }
+
+pub mod completion;
