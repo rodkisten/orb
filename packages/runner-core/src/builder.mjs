@@ -10,6 +10,35 @@ export async function discoverNestedLocks(root) {
 
   let visited = 0;
 
+  async function recordNestedLock(entry, relative, path) {
+    if (!relative || !entry.isFile() || entry.name !== "package-lock.json")
+      return;
+
+    if (!/^[a-zA-Z0-9_@.-]+(?:\/[a-zA-Z0-9_@.-]+)*$/.test(relative))
+      throw new Error("Invalid nested package path");
+
+    const manifest = await lstat(join(root, relative, "package.json")).catch(
+      () => null,
+    );
+
+    if (!manifest?.isFile()) return;
+
+    const lock = await lstat(join(root, path));
+
+    if (lock.size > 8 * 1024 * 1024 || directories.length >= 64)
+      throw new Error("Nested lockfile limit exceeded");
+
+    directories.push(relative);
+    hash.update(
+      JSON.stringify([
+        path,
+        createHash("sha256")
+          .update(await readFile(join(root, path)))
+          .digest("hex"),
+      ]),
+    );
+  }
+
   async function scan(relative = "", depth = 0) {
     if (depth > 32) throw new Error("Nested package discovery depth exceeded");
 
@@ -39,32 +68,8 @@ export async function discoverNestedLocks(root) {
       )
         await scan(path, depth + 1);
 
-      if (!relative || !entry.isFile() || entry.name !== "package-lock.json")
-        continue;
+      await recordNestedLock(entry, relative, path);
 
-      if (!/^[a-zA-Z0-9_@.-]+(?:\/[a-zA-Z0-9_@.-]+)*$/.test(relative))
-        throw new Error("Invalid nested package path");
-
-      const manifest = await lstat(join(root, relative, "package.json")).catch(
-        () => null,
-      );
-
-      if (!manifest?.isFile()) continue;
-
-      const lock = await lstat(join(root, path));
-
-      if (lock.size > 8 * 1024 * 1024 || directories.length >= 64)
-        throw new Error("Nested lockfile limit exceeded");
-
-      directories.push(relative);
-      hash.update(
-        JSON.stringify([
-          path,
-          createHash("sha256")
-            .update(await readFile(join(root, path)))
-            .digest("hex"),
-        ]),
-      );
     }
   }
   await scan();
