@@ -1,3 +1,4 @@
+import { styleText } from 'node:util';
 import { createRepairSnapshot } from '../packages/runner-core/src/repair-snapshot.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -96,22 +97,31 @@ if (process.argv[2] === '--dry-run') {
   if (ai) {
     console.log(JSON.stringify({ schemaVersion: 1, sha: report.sha, status: report.status, contextError: report.contextError, moduleContextError: report.moduleContextError, tasks: report.aiContext ?? [], constraints: { preserveBehavior: true, preservePublicApi: true, allowRuleSuppression: false } }, null, 2));
   } else if (summary) {
-    console.log('=== ORB REPAIR ===');
-    console.log('Status: ' + report.status);
+    const palette = { heading: 'cyan', success: 'green', failure: 'red', warning: 'yellow', muted: 'gray' };
+    const paint = (role, value) => styleText(palette[role], String(value));
+    const section = (name, role = 'heading') => console.log('\n' + paint(role, '── ' + name + ' ' + '─'.repeat(Math.max(3, 58 - name.length))));
+    const verdict = ok => paint(ok ? 'success' : 'failure', ok ? 'PASS' : 'FAIL');
+    section('ORB REPAIR');
+    console.log('Status: ' + paint(report.status === 'passed' ? 'success' : report.status === 'unresolved' ? 'warning' : 'failure', report.status));
     console.log('SHA: ' + (report.sha ?? 'unknown'));
+    section('PROVIDERS');
     for (const provider of report.providers ?? [])
       console.log(provider.id + ': ' + provider.status);
+    section('QUALITY GATES');
     for (const step of report.steps)
-      console.log((passed(step) ? 'PASS ' : 'FAIL ') + step.args.join(' ') + ' (' + step.durationMs + 'ms)');
-    for (const gate of report.gateComparison ?? []) console.log('Gate ' + gate.gate + ': ' + (gate.before ? 'PASS' : 'FAIL') + ' -> ' + (gate.after ? 'PASS' : 'FAIL') + (gate.regression ? ' REGRESSION' : ''));
+      console.log(verdict(passed(step)) + ' ' + step.args.join(' ') + ' (' + step.durationMs + 'ms)');
+    section('BEFORE / AFTER');
+    for (const gate of report.gateComparison ?? []) console.log('Gate ' + gate.gate + ': ' + verdict(gate.before) + ' -> ' + verdict(gate.after) + (gate.regression ? paint('failure', ' REGRESSION') : ''));
     if (report.contextError) console.log('Context error: ' + report.contextError);
     if (report.moduleContextError) console.log('Module context error: ' + report.moduleContextError);
     const comparison = report.diagnostics?.comparison;
     if (comparison) {
+      section('DIAGNOSTICS');
       console.log('Diagnostics: ' + comparison.before + ' -> ' + comparison.after);
       for (const rule of comparison.rules.slice(0, 15))
         console.log(rule.rule + ': ' + rule.before + ' -> ' + rule.after);
     }
+    section('SOURCE EXCERPTS');
     for (const d of report.diagnostics?.after.slice(0, 5) ?? []) {
       console.log('\n' + d.file + ':' + d.line + ':' + d.column + ' ' + d.rule);
       console.log(d.message);
@@ -121,10 +131,10 @@ if (process.argv[2] === '--dry-run') {
     for (const gate of report.gateComparison ?? []) {
       if (!gate.regression) continue;
       const step = report.steps.find(s => s.args[0] === gate.gate);
-      console.log('\n=== REGRESSION: ' + gate.gate + ' ===');
+      section('REGRESSION: ' + gate.gate, 'failure');
       console.log((step.stdout + '\n' + step.stderr).split('\n').filter(line => /not ok|✖|AssertionError|Error:|expected|actual|failureType|location:|stack:|^\s+at /i.test(line)).slice(0, 80).join('\n'));
     }
-    console.log('\n=== RELATED FILES ===');
+    section('RELATED FILES');
     const related = new Map();
     for (const task of report.aiContext ?? []) {
       const key = task.diagnostic.file + ':' + task.diagnostic.line;
@@ -139,13 +149,14 @@ if (process.argv[2] === '--dry-run') {
         ['Tests', task.module?.tests],
         ['Symbol references', task.symbol?.consumers?.items],
       ]) {
-        console.log('  ' + label + ':');
+        console.log('  ' + paint('heading', label + ':'));
         for (const entry of (entries ?? []).slice(0, 5)) console.log('    ' + entry.path + (entry.line ? ':' + entry.line : '') + (entry.kind ? ' [' + entry.kind + ']' : ''));
         if (!entries?.length) console.log('    ' + (entries ? '(none found)' : '(unavailable)'));
       }
     }
     if (report.error) console.log('Error: ' + report.error);
-    console.log('\nReport: ' + join(reportDir, report.id + '.json'));
+    section('REPORT');
+    console.log('Report: ' + join(reportDir, report.id + '.json'));
   } else {
     console.log(JSON.stringify(report, null, 2));
   }
