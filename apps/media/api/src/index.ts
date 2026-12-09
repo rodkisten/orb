@@ -111,7 +111,6 @@ async function signImagor(path: string, secret: string): Promise<string> {
   return base64Url(
     new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(path))),
   );
-  return base64Url(new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(path))));
 }
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
