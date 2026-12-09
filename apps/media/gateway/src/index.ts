@@ -33,7 +33,6 @@ async function signature(secret: string, payload: string): Promise<string> {
   return hex(
     new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(payload))),
   );
-  return hex(new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(payload))));
 }
 function parseRequest(url: URL): { key: string; expires: number; sig: string } | null {
   if (url.pathname.length > 700 || !url.pathname.startsWith('/v1/media/')) return null;
