@@ -65,6 +65,8 @@ test("requires pinned image, isolation flags, and a writable pnpm task-state roo
   assert.ok(args.includes("PNPM_CONFIG_CACHE_DIR=/opt/pnpm-cache"));
   assert.ok(args.includes("npm_config_verify_deps_before_run=false"));
   assert.ok(args.includes("npm_config_offline=true"));
+  assert.ok(args.includes("PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false"));
+  assert.ok(args.includes("PNPM_CONFIG_OFFLINE=true"));
   const shell = args[args.indexOf("-c") + 1];
   assert.match(shell, /--exclude='\.\/node_modules'/);
   assert.match(shell, /mkdir -p \/scratch\/node_modules/);
