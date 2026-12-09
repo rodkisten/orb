@@ -40,3 +40,36 @@ export function normalizeNodeTests(output) {
   }
   return unifyDiagnostics(findings);
 }
+
+/** Match exact locations first, then location-independent identities conservatively. */
+export function compareUnifiedDiagnostics(before, after) {
+  const identity = d => JSON.stringify([d.engine, d.rule, d.file, d.severity, d.message]);
+  const location = d => JSON.stringify([d.line, d.column]);
+  const remaining = new Map();
+  for (const d of before) {
+    const key = identity(d);
+    if (!remaining.has(key)) remaining.set(key, []);
+    remaining.get(key).push(d);
+  }
+  const persistent = [], introduced = [], unmatched = [];
+  for (const d of after) {
+    const candidates = remaining.get(identity(d)) ?? [];
+    const index = candidates.findIndex(old => location(old) === location(d));
+    if (index >= 0) persistent.push({ before: candidates.splice(index, 1)[0], after: d, confidence: 'exact' });
+    else unmatched.push(d);
+  }
+  const ambiguous = [];
+  for (const d of unmatched) {
+    const candidates = remaining.get(identity(d)) ?? [];
+    const competing = unmatched.filter(other => identity(other) === identity(d)).length;
+    if (candidates.length === 1 && competing === 1 && d.file) {
+      persistent.push({ before: candidates.pop(), after: d, confidence: 'location-shift' });
+    } else if (candidates.length) {
+      ambiguous.push(d);
+    } else introduced.push(d);
+  }
+  const ambiguousKeys = new Set(ambiguous.map(identity));
+  const resolved = [...remaining.values()].flat().filter(d => !ambiguousKeys.has(identity(d)));
+  return { persistent, introduced, resolved, ambiguous,
+    ambiguousBefore: [...remaining.values()].flat().filter(d => ambiguousKeys.has(identity(d))) };
+}
