@@ -71,6 +71,67 @@ export function containerArguments(plan, image, name) {
   ];
 }
 
+function createContainerRemoval(name, env) {
+  let cleanup;
+  const remove = () => {
+    if (!cleanup)
+      cleanup = new Promise((resolve) => {
+        const process = spawn('/usr/bin/docker', ['rm', '-f', name], {
+          env,
+          stdio: 'ignore',
+        });
+        const timer = setTimeout(() => {
+          process.kill('SIGKILL');
+          resolve(false);
+        }, 10000);
+        process.once('error', () => {
+          clearTimeout(timer);
+          resolve(false);
+        });
+        process.once('close', (code) => {
+          clearTimeout(timer);
+          resolve(code === 0);
+        });
+      });
+    return cleanup;
+  };
+  return remove;
+}
+
+function createOutputCapture(plan, options, commandId, stop) {
+  const chunks = [];
+  const formatterChunks = [];
+  let formatterBytes = 0;
+  let bytes = 0;
+  let truncated = false;
+  const capture = (stream, chunk) => {
+    if (
+      ['format-diff', 'format-diff-oxfmt', 'format-diff-prettier'].includes(plan.task) &&
+      stream === 'stdout'
+    ) {
+      formatterBytes += chunk.length;
+      if (formatterBytes <= plan.limits.outputBytes) formatterChunks.push(chunk);
+      else truncated = true;
+      // Full file contents belong only in the authenticated result payload,
+      // never in streamed logs or the ordinary stdout diagnostic buffer.
+      return;
+    }
+    const remaining = plan.limits.outputBytes - bytes;
+    if (chunk.length > remaining) truncated = true;
+    if (remaining > 0) {
+      const part = chunk.subarray(0, remaining);
+      chunks.push(part);
+      bytes += part.length;
+      try {
+        options.onOutput?.(stream, part, { type: 'command.output', commandId });
+      } catch {
+        stop('failed');
+      }
+    }
+  };
+  return { capture, chunks, formatterChunks, get truncated() { return truncated; } };
+}
+
 export async function executePreparedImage(input, options) {
   const plan = createExecutionPlan(input, options.allowedRepositories);
   // Only trusted preparation code may resolve an image for this exact commit.
@@ -102,67 +163,16 @@ export async function executePreparedImage(input, options) {
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  const chunks = [];
-  const formatterChunks = [];
-  let formatterBytes = 0;
-  let bytes = 0;
-  let truncated = false;
   let stopReason;
-  let cleanup;
-  const remove = () => {
-    if (!cleanup)
-      cleanup = new Promise((resolve) => {
-        const process = spawn('/usr/bin/docker', ['rm', '-f', name], {
-          env,
-          stdio: 'ignore',
-        });
-        const timer = setTimeout(() => {
-          process.kill('SIGKILL');
-          resolve(false);
-        }, 10000);
-        process.once('error', () => {
-          clearTimeout(timer);
-          resolve(false);
-        });
-        process.once('close', (code) => {
-          clearTimeout(timer);
-          resolve(code === 0);
-        });
-      });
-    return cleanup;
-  };
+  const remove = createContainerRemoval(name, env);
   const stop = (reason) => {
     if (stopReason) return;
     stopReason = reason;
     void remove().finally(() => child.kill('SIGKILL'));
   };
-  const capture = (stream, chunk) => {
-    if (
-      ['format-diff', 'format-diff-oxfmt', 'format-diff-prettier'].includes(plan.task) &&
-      stream === 'stdout'
-    ) {
-      formatterBytes += chunk.length;
-      if (formatterBytes <= plan.limits.outputBytes) formatterChunks.push(chunk);
-      else truncated = true;
-      // Full file contents belong only in the authenticated result payload,
-      // never in streamed logs or the ordinary stdout diagnostic buffer.
-      return;
-    }
-    const remaining = plan.limits.outputBytes - bytes;
-    if (chunk.length > remaining) truncated = true;
-    if (remaining > 0) {
-      const part = chunk.subarray(0, remaining);
-      chunks.push(part);
-      bytes += part.length;
-      try {
-        options.onOutput?.(stream, part, { type: 'command.output', commandId });
-      } catch {
-        stop('failed');
-      }
-    }
-  };
-  child.stdout.on('data', (chunk) => capture('stdout', chunk));
-  child.stderr.on('data', (chunk) => capture('stderr', chunk));
+  const output = createOutputCapture(plan, options, commandId, stop);
+  child.stdout.on('data', (chunk) => output.capture('stdout', chunk));
+  child.stderr.on('data', (chunk) => output.capture('stderr', chunk));
   const abort = () => stop('canceled');
   options.signal?.addEventListener('abort', abort, { once: true });
   if (options.signal?.aborted) abort();
@@ -174,6 +184,7 @@ export async function executePreparedImage(input, options) {
     });
     const cleanupConfirmed =
       stopReason || result.error || result.code === 125 ? await remove() : true;
+    const { truncated, chunks, formatterChunks } = output;
     const status = stopReason ?? (result.code === 0 && !truncated ? 'succeeded' : 'failed');
     emit('command.finished', {
       status,
