@@ -1,6 +1,6 @@
 import { styleText } from 'node:util';
 import { createRepairSnapshot } from '../packages/runner-core/src/repair-snapshot.mjs';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, execFile } from 'node:child_process';
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -20,6 +20,25 @@ function run(cwd, command, args) {
   return { command, args, exitCode: result.status, durationMs: Date.now() - start,
     stdout: result.stdout ?? '', stderr: result.stderr ?? '',
     error: result.error?.message ?? null };
+}
+
+// Read-only format and lint checks can overlap; tests remain isolated in time.
+function runAsync(cwd, command, args) {
+  const start = Date.now();
+  return new Promise(resolve => {
+    execFile(command, args, { cwd, encoding: 'utf8', timeout: 600_000, maxBuffer: 32 * 1024 * 1024 }, (error, stdout, stderr) => {
+      const exitCode = error ? (typeof error.code === 'number' ? error.code : null) : 0;
+      resolve({ command, args, exitCode, durationMs: Date.now() - start,
+        stdout: stdout ?? '', stderr: stderr ?? '',
+        error: error && (exitCode === null || error.killed) ? error.message : null });
+    });
+  });
+}
+
+async function runGates(cwd, gates) {
+  const checks = await Promise.all(gates.slice(0, 2).map(args => runAsync(cwd, 'pnpm', args)));
+  for (const args of gates.slice(2)) checks.push(run(cwd, 'pnpm', args));
+  return checks;
 }
 
 function passed(step) {
@@ -48,7 +67,7 @@ export async function repairDryRun(root, reportDir) {
     mark('install');
     const execute = (command, args) => run(checkout, command, args);
     const gates = [['format:ox:check'], ['lint:ox'], ['quality:check'], ['typecheck'], ['test']];
-    report.baseline = gates.map(args => run(checkout, 'pnpm', args));
+    report.baseline = await runGates(checkout, gates);
     mark('baseline');
     const before = scanOxlint(checkout, execute);
     mark('scanBefore');
@@ -62,9 +81,7 @@ export async function repairDryRun(root, reportDir) {
       },
     });
     mark('providers');
-    for (const args of gates) {
-      report.steps.push(run(checkout, 'pnpm', args));
-    }
+    report.steps.push(...await runGates(checkout, gates));
     mark('validation');
     report.gateComparison = report.baseline.map((step, i) => ({ gate: step.args[0], before: passed(step), after: passed(report.steps[i + 1]), regression: passed(step) && !passed(report.steps[i + 1]) }));
     const after = scanOxlint(checkout, execute);
