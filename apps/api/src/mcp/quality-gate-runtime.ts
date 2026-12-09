@@ -9,7 +9,11 @@ type RunnerConfig = {
   ORB_RUNNER_ACCESS_ID?: string;
   ORB_RUNNER_ACCESS_SECRET?: string;
 };
-type Job = { name: string; task: QualityGateTask | 'format-diff'; id: string };
+type Job = {
+  name: string;
+  task: QualityGateTask | 'format-diff' | 'format-diff-oxfmt' | 'format-diff-prettier';
+  id: string;
+};
 type Row = { digest: string; commit_sha: string; jobs_json: string };
 type Status = {
   id?: string;
@@ -78,7 +82,7 @@ async function callRunner(
   body?: {
     repository: string;
     sha: string;
-    task: QualityGateTask | 'format-diff';
+    task: QualityGateTask | 'format-diff' | 'format-diff-oxfmt' | 'format-diff-prettier';
     idempotencyKey: string;
   },
 ): Promise<unknown> {
@@ -190,6 +194,12 @@ export async function candidateFormatGate(input: {
   // Validate config even when the formatter is the only selected task.
   const plan = planQualityGate(policy, input.authorizedPaths);
   if (!plan.formatter) return { state: 'skipped', changes: [] };
+  const formatTask =
+    plan.formatter === 'oxfmt-diff'
+      ? 'format-diff-oxfmt'
+      : plan.formatter === 'prettier-only-diff'
+        ? 'format-diff-prettier'
+        : 'format-diff';
   const allowed = input.authorizedPaths.filter(
     (path) => isFormatPath(path) && !input.renameTargets?.includes(path),
   );
@@ -206,7 +216,7 @@ export async function candidateFormatGate(input: {
       input.runner,
       input.repository,
       input.sha,
-      'format-diff',
+      formatTask,
       'format',
       key,
       input.digest,
@@ -221,7 +231,7 @@ export async function candidateFormatGate(input: {
         key,
         input.digest,
         input.sha,
-        JSON.stringify([{ name: 'format', task: 'format-diff', id: queued.id }]),
+        JSON.stringify([{ name: 'format', task: formatTask, id: queued.id }]),
         Date.now(),
       )
       .run();
@@ -239,7 +249,7 @@ export async function candidateFormatGate(input: {
   }
   if (
     jobs.length !== 1 ||
-    jobs[0]?.task !== 'format-diff' ||
+    jobs[0]?.task !== formatTask ||
     jobs[0]?.name !== 'format' ||
     !/^[a-f0-9-]{36}$/.test(jobs[0]?.id ?? '')
   )
@@ -253,7 +263,7 @@ export async function candidateFormatGate(input: {
       status.id !== jobId ||
       status.repository?.toLowerCase() !== input.repository.toLowerCase() ||
       status.sha !== input.sha ||
-      status.task !== 'format-diff'
+      status.task !== formatTask
     )
       fail('PROOF_MISMATCH');
     if (status.state !== 'queued' && status.state !== 'running') break;

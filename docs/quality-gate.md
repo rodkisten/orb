@@ -53,3 +53,25 @@ Existing `.orb.yml` content cannot be changed or removed through the batch tool.
 
 First call: `github_commit_batch({ operationId: 'stable-id', ...payload })`.
 Final call after successful jobs: `github_commit_batch({ operationId: 'stable-id', resumePrepared: true, ...payload })`.
+
+## Oxc and Code Standards
+
+Supported scoped formatter policies:
+
+- `auto`: detect configured workspace tools.
+- `oxfmt-diff`: require Oxfmt.
+- `prettier-only-diff`: require Prettier.
+- `prettier-diff`: legacy automatic detection.
+- `off`: disable automatic formatting.
+
+Optional quality check tasks:
+
+- `oxfmt-check`: repository formatting.
+- `oxlint`: static lint.
+- `oxlint-type-aware`: semantic lint.
+- `oxlint-type-check`: compiler diagnostics.
+- `code-standards`: full architecture checks.
+
+Tools resolve from installed dependencies.
+Explicit formatters fail closed when unavailable.
+Code Standards preserves existing baselines.

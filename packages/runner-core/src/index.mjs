@@ -13,6 +13,9 @@ const tasks = Object.freeze({
   'git-log': ['git', 'log', '-1', '--oneline', '--decorate=short'],
   'git-diff': ['git', 'diff', '--stat'],
   'format-diff': ['node', '/opt/orb-tools/format-diff.mjs'],
+  'format-diff-oxfmt': ['node', '/opt/orb-tools/format-diff.mjs', 'oxfmt'],
+  'format-diff-prettier': ['node', '/opt/orb-tools/format-diff.mjs', 'prettier'],
+
   'rust-check': ['cargo', 'check', '--locked', '--offline'],
   'rust-test': ['cargo', 'test', '--locked', '--offline'],
   'rust-build': ['cargo', 'build', '--locked', '--offline'],

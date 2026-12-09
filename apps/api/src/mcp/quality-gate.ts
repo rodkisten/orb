@@ -49,7 +49,9 @@ const schema = z
       .object({
         'pre-commit': z
           .object({
-            formatter: z.enum(['auto', 'prettier-diff', 'off']).optional(),
+            formatter: z
+              .enum(['auto', 'oxfmt-diff', 'prettier-only-diff', 'prettier-diff', 'off'])
+              .optional(),
             checks: z.record(z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/), check).optional(),
           })
           .strict()
@@ -70,7 +72,7 @@ export type QualityGatePlan = {
   configured: boolean;
   checks: QualityGateCheck[];
   skipped: string[];
-  formatter?: 'auto' | 'prettier-diff';
+  formatter?: 'auto' | 'oxfmt-diff' | 'prettier-only-diff' | 'prettier-diff';
 };
 
 const presets: Record<z.infer<typeof presetName>, Record<string, z.infer<typeof check>>> = {

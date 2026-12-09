@@ -68,7 +68,7 @@ export function createPreparationPlan(input, allowedRepositories, baseImage, loc
 
   const cacheKey = digest(
     JSON.stringify([
-      'orb-preparation-v10',
+      'orb-preparation-v11',
       input.dependencyDigest ?? null,
       dependencyFiles,
       repository,

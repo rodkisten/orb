@@ -165,3 +165,24 @@ test('Rust presets reject automatic Node formatting', () => {
     /INCOMPATIBLE_FORMATTER/,
   );
 });
+
+test('Oxc checks can be enabled explicitly', () => {
+  for (const task of [
+    'oxfmt-check',
+    'oxlint',
+    'oxlint-type-aware',
+    'oxlint-type-check',
+    'code-standards',
+  ]) {
+    const plan = planQualityGate(
+      `version: 1
+hooks:
+  pre-commit:
+    checks:
+      quality:
+        task: ${task}`,
+      ['src/index.ts'],
+    );
+    assert.equal(plan.checks[0].task, task);
+  }
+});
