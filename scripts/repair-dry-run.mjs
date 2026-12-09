@@ -2,6 +2,8 @@ import { styleText } from 'node:util';
 import { createRepairSnapshot } from '../packages/runner-core/src/repair-snapshot.mjs';
 import { spawnSync, execFile } from 'node:child_process';
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { normalizeTypeScript, unifyDiagnostics } from '../packages/runner-core/src/diagnostic-unification.mjs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
@@ -35,12 +37,22 @@ function runAsync(cwd, command, args) {
   });
 }
 
-async function runGates(cwd, gates) {
+async function runGates(cwd, gates, eventFile) {
   // Opt-in until concurrent execution is benchmarked on the VPS.
   const parallel = process.env.ORB_REPAIR_PARALLEL === '1';
   const count = parallel ? 4 : 2;
   const checks = await Promise.all(gates.slice(0, count).map(args => runAsync(cwd, 'pnpm', args)));
-  for (const args of gates.slice(count)) checks.push(run(cwd, 'pnpm', args));
+  for (const args of gates.slice(count)) {
+    if (args[0] === 'test') {
+      const step = run(cwd, 'pnpm', ['test', '--test-reporter=spec', '--test-reporter-destination=stdout',
+        '--test-reporter=./packages/runner-core/src/repair-test-reporter.mjs', '--test-reporter-destination=' + eventFile]);
+      step.args = args;
+      try {
+        step.diagnostics = readFileSync(eventFile, 'utf8').split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
+      } catch (error) { step.diagnosticCaptureError = String(error); }
+      checks.push(step);
+    } else checks.push(run(cwd, 'pnpm', args));
+  }
   return checks;
 }
 
@@ -70,7 +82,7 @@ export async function repairDryRun(root, reportDir) {
     mark('install');
     const execute = (command, args) => run(checkout, command, args);
     const gates = [['format:ox:check'], ['lint:ox'], ['quality:check'], ['typecheck'], ['test']];
-    report.baseline = await runGates(checkout, gates);
+    report.baseline = await runGates(checkout, gates, join(temp, 'baseline-tests.ndjson'));
     mark('baseline');
     const before = scanOxlint(checkout, execute);
     mark('scanBefore');
@@ -84,11 +96,17 @@ export async function repairDryRun(root, reportDir) {
       },
     });
     mark('providers');
-    report.steps.push(...await runGates(checkout, gates));
+    report.steps.push(...await runGates(checkout, gates, join(temp, 'validation-tests.ndjson')));
     mark('validation');
     report.gateComparison = report.baseline.map((step, i) => ({ gate: step.args[0], before: passed(step), after: passed(report.steps[i + 1]), regression: passed(step) && !passed(report.steps[i + 1]) }));
     const after = scanOxlint(checkout, execute);
     report.diagnostics = { before, after, comparison: compareDiagnostics(before, after) };
+    const collect = (lint, steps) => unifyDiagnostics(lint,
+      ...steps.map(step => step.args[0] === 'typecheck'
+        ? normalizeTypeScript(step.stdout + '\n' + step.stderr)
+        : step.diagnostics ?? []));
+    report.unifiedDiagnostics = { before: collect(before, report.baseline),
+      after: collect(after, report.steps.slice(1)) };
     mark('scanAfter');
     try {
       const context = createContextEngine(checkout);
