@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve, relative, isAbsolute } from 'node:path';
 
@@ -56,31 +57,64 @@ function workspaceDeclarations(dir, configOnly) {
   });
 }
 
+/**
+ * Resolve Oxc binaries supplied by the installed Code Standards package.
+ * Never depend on pnpm's internal directory layout or global executables.
+ */
+export function resolveCodeStandardsBinary(cwd, engine) {
+  if (!['oxfmt', 'oxlint', 'oxlint-tsgolint'].includes(engine)) return null;
+
+  const localRequire = createRequire(join(cwd, 'package.json'));
+  try {
+    const provider = localRequire.resolve('@rodkisten/code-standards/package.json');
+    const providerRequire = createRequire(provider);
+    const manifestPath = providerRequire.resolve(engine + '/package.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    const binName = engine === 'oxlint-tsgolint' ? 'tsgolint' : engine;
+    const entry = typeof manifest.bin === 'string' ? manifest.bin : manifest.bin?.[binName];
+
+    if (typeof entry !== 'string') return null;
+
+    const binary = resolve(dirname(manifestPath), entry);
+    const rel = relative(dirname(manifestPath), binary);
+    if (!rel || isAbsolute(rel) || rel === '..' || rel.startsWith('../'))
+      throw new Error('Invalid Code Standards binary entry');
+
+    return existsSync(binary) ? binary : null;
+  } catch (error) {
+    if (error.code === 'MODULE_NOT_FOUND' || error.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED')
+      return null;
+    throw error;
+  }
+}
+
 function installedTool(declaration, dirs) {
   const { engine, cwd } = declaration;
   const binary = dirs
     .slice(dirs.indexOf(cwd))
     .map((dir) => join(dir, 'node_modules', '.bin', engine))
     .find(existsSync);
-  return binary ? { engine, binary, cwd } : null;
+  const executable = binary ?? resolveCodeStandardsBinary(cwd, engine);
+  return executable ? { engine, binary: executable, cwd } : null;
 }
 
 function selectTool(declarations, dirs, names) {
-  for (const cwd of dirs) {
-    const candidates = declarations
-      .filter((item) => item.cwd === cwd && names.includes(item.engine))
-      .sort(
-        (a, b) =>
-          Number(b.configured) - Number(a.configured) ||
-          names.indexOf(a.engine) - names.indexOf(b.engine),
-      );
-    if (!candidates.length) continue;
-    const selected = candidates[0];
-    const tool = installedTool(selected, dirs);
-    if (!tool) throw new Error('Configured tool unavailable: ' + selected.engine);
-    return tool;
-  }
-  return null;
+  const candidates = declarations
+    .filter((item) => names.includes(item.engine))
+    .sort(
+      (a, b) =>
+        Number(b.configured) - Number(a.configured) ||
+        dirs.indexOf(a.cwd) - dirs.indexOf(b.cwd) ||
+        names.indexOf(a.engine) - names.indexOf(b.engine),
+    );
+
+  const selected = candidates[0];
+  if (!selected) return null;
+
+  const tool = installedTool(selected, dirs);
+  if (!tool) throw new Error('Configured tool unavailable: ' + selected.engine);
+
+  return tool;
 }
 
 export function resolveAutofixTools(root, file, { configOnly = false } = {}) {
