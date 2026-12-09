@@ -6,7 +6,7 @@ import { realpathSync } from 'node:fs';
 import { resolve, relative, isAbsolute } from 'node:path';
 
 export function createContextEngine(root) {
-  const require = createRequire(resolve(root, 'package.json'));
+  const require = createRequire(resolve(root, 'apps/api/package.json'));
   const ts = require('typescript');
   const cache = new Map();
   const programs = new Map();
