@@ -41,7 +41,7 @@ test("deployment binds the Worker to its checked out SHA", () => {
     "utf8",
   );
 
-  assert.match(source, /"rev-parse", "HEAD"/);
+  assert.match(source, /['"]rev-parse['"]\s*,\s*['"]HEAD['"]/);
   assert.match(source, /ORB_RELEASE_SHA:\$\{releaseSha\}/);
   assert.match(source, /result\.releaseSha === releaseSha/);
   assert.match(source, /result\.releaseConfirmed === true/);
