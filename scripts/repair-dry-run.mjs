@@ -118,6 +118,21 @@ if (process.argv[2] === '--dry-run') {
       for (const line of d.excerpt ?? [])
         console.log((line.line === d.line ? '> ' : '  ') + line.line + ' | ' + line.text);
     }
+    console.log('\n=== RELATED FILES ===');
+    for (const task of (report.aiContext ?? []).slice(0, 5)) {
+      console.log(task.diagnostic.file + ':' + task.diagnostic.line + ' ' + (task.symbol?.name ?? task.diagnostic.rule));
+      if (task.contextError) console.log('  Context error: ' + task.contextError);
+      for (const [label, entries] of [
+        ['Dependencies', task.module?.dependencies],
+        ['Consumers', task.module?.consumers],
+        ['Tests', task.module?.tests],
+        ['Symbol references', task.symbol?.consumers?.items],
+      ]) {
+        console.log('  ' + label + ':');
+        for (const entry of (entries ?? []).slice(0, 5)) console.log('    ' + entry.path + (entry.line ? ':' + entry.line : '') + (entry.kind ? ' [' + entry.kind + ']' : ''));
+        if (!entries?.length) console.log('    ' + (entries ? '(none found)' : '(unavailable)'));
+      }
+    }
     if (report.error) console.log('Error: ' + report.error);
     console.log('\nReport: ' + join(reportDir, report.id + '.json'));
   } else {
