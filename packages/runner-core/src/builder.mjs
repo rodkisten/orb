@@ -72,38 +72,47 @@ export async function discoverNestedLocks(root) {
   return { directories, digest: hash.digest("hex") };
 }
 
-// Only split installs whose dependency inputs can be enumerated conservatively.
-export async function discoverDependencyInputs(root, lockfile, nestedDirectories = []) {
-  if (nestedDirectories.length || /(?:file:|link:|workspace:|patch:|patchedDependencies:)/i.test(lockfile.toString())) return null;
-  const files = ["package.json", "pnpm-lock.yaml"];
-  const hash = createHash("sha256");
-  async function stat(name) {
+async function dependencyStat(root, name) {
     return lstat(join(root, name)).catch((error) => {
       if (error.code === "ENOENT") return null;
       throw error;
     });
   }
-  for (const name of [".dockerignore", ".pnpmfile.cjs", "pnpmfile.cjs", "patches", "node_modules"]) {
-    if (await stat(name)) return null;
-  }
-  for (const name of ["pnpm-workspace.yaml", ".npmrc"]) {
-    const info = await stat(name);
-    if (!info) continue;
-    if (!info.isFile() || info.size > 65536) return null;
+
+async function compatibleConfig(root, name) {
     const value = await readFile(join(root, name), "utf8");
     const lines = value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    if (name === "pnpm-workspace.yaml" && (lines[0] !== "minimumReleaseAgeExclude:" || lines.slice(1).some((line) => !/^- ['"]?[@a-zA-Z0-9_./*-]+['"]?$/.test(line)))) return null;
-    if (name === ".npmrc" && lines.some((line) => !/^(?:@[a-zA-Z0-9_-]+:)?registry=https:\/\/[a-zA-Z0-9.-]+\/?$/.test(line))) return null;
+    if (name === "pnpm-workspace.yaml" && (lines[0] !== "minimumReleaseAgeExclude:" || lines.slice(1).some((line) => !/^- ['"]?[@a-zA-Z0-9_./*-]+['"]?$/.test(line)))) return false;
+    if (name === ".npmrc" && lines.some((line) => !/^(?:@[a-zA-Z0-9_-]+:)?registry=https:\/\/[a-zA-Z0-9.-]+\/?$/.test(line))) return false;
+  return true;
+}
+
+function compatibleManifest(bytes) {
+      const manifest = JSON.parse(bytes.toString());
+      if (manifest.workspaces || manifest.pnpm || Object.values({...manifest.dependencies, ...manifest.devDependencies, ...manifest.optionalDependencies}).some((value) => /^(?:file:|link:|workspace:|patch:|\.\.?\/|\/)/i.test(value))) return false;
+  return true;
+}
+
+// Only split installs whose dependency inputs can be enumerated conservatively.
+export async function discoverDependencyInputs(root, lockfile, nestedDirectories = []) {
+  if (nestedDirectories.length || /(?:file:|link:|workspace:|patch:|patchedDependencies:)/i.test(lockfile.toString())) return null;
+  const files = ["package.json", "pnpm-lock.yaml"];
+  const hash = createHash("sha256");
+  for (const name of [".dockerignore", ".pnpmfile.cjs", "pnpmfile.cjs", "patches", "node_modules"]) {
+    if (await dependencyStat(root, name)) return null;
+  }
+  for (const name of ["pnpm-workspace.yaml", ".npmrc"]) {
+    const info = await dependencyStat(root, name);
+    if (!info) continue;
+    if (!info.isFile() || info.size > 65536) return null;
+    if (!(await compatibleConfig(root, name))) return null;
     files.push(name);
   }
   for (const name of files) {
-    const info = await stat(name);
+    const info = await dependencyStat(root, name);
     if (!info?.isFile()) return null;
     const bytes = await readFile(join(root, name));
-    if (name === "package.json") {
-      const manifest = JSON.parse(bytes.toString());
-      if (manifest.workspaces || manifest.pnpm || Object.values({...manifest.dependencies, ...manifest.devDependencies, ...manifest.optionalDependencies}).some((value) => /^(?:file:|link:|workspace:|patch:|\.\.?\/|\/)/i.test(value))) return null;
-    }
+    if (name === "package.json" && !compatibleManifest(bytes)) return null;
     hash.update(JSON.stringify([name, createHash("sha256").update(bytes).digest("hex")]));
   }
   return { files, digest: hash.digest("hex") };
