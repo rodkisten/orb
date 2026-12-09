@@ -2,7 +2,9 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
+import { runRepairProviders } from '../packages/runner-core/src/repair-providers.mjs';
+import { nativeRepairProviders } from '../packages/runner-core/src/repair-native.mjs';
 
 // The engine is independent of CLI, API and commit adapters.
 function run(cwd, command, args) {
@@ -19,7 +21,7 @@ function passed(step) {
   return step.exitCode === 0 && !step.error;
 }
 
-export function repairDryRun(root, reportDir) {
+export async function repairDryRun(root, reportDir) {
   const id = randomUUID();
   const report = { version: 1, id, mode: 'dry-run', source: 'HEAD',
     status: 'running', ai: { enabled: false }, steps: [], cleanup: null };
@@ -36,14 +38,22 @@ export function repairDryRun(root, reportDir) {
     const install = run(checkout, 'pnpm', ['install', '--frozen-lockfile']);
     report.steps.push(install);
     if (!passed(install)) throw new Error('Dependency installation failed');
+    report.providers = await runRepairProviders(nativeRepairProviders(), {
+      mode: 'dry-run', root: checkout,
+      execute: (command, args) => run(checkout, command, args),
+      fingerprint: () => {
+        const diff = run(checkout, 'git', ['diff', '--binary', 'HEAD']);
+        if (!passed(diff)) throw new Error('Cannot fingerprint checkout');
+        return createHash('sha256').update(diff.stdout).digest('hex');
+      },
+    });
     for (const args of [
-      ['format:ox'], ['lint:ox', '--fix'], ['format:ox'],
       ['format:ox:check'], ['lint:ox'], ['quality:check'], ['typecheck'], ['test'],
     ]) {
       report.steps.push(run(checkout, 'pnpm', args));
     }
     report.diff = run(checkout, 'git', ['diff', '--binary', 'HEAD']);
-    report.status = report.steps.slice(4).every(passed) && passed(report.diff)
+    report.status = report.steps.every(passed) && report.providers.every(p => ['changed', 'unchanged'].includes(p.status)) && passed(report.diff)
       ? 'passed' : 'unresolved';
   } catch (error) {
     report.status = 'error';
@@ -63,7 +73,7 @@ export function repairDryRun(root, reportDir) {
 if (process.argv[2] === '--dry-run') {
   const root = process.cwd();
   const reportDir = resolve(process.argv[3] ?? join(tmpdir(), 'orb-repair-reports'));
-  const report = repairDryRun(root, reportDir);
+  const report = await repairDryRun(root, reportDir);
   console.log(JSON.stringify(report, null, 2));
   process.exitCode = report.status === 'passed' ? 0 : 1;
 }
