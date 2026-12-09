@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import { runRepairProviders } from '../packages/runner-core/src/repair-providers.mjs';
+import { createModuleContext } from '../packages/file-intelligence/repair-module-context.mjs';
 import { createContextEngine } from '../packages/runner-core/src/repair-context.mjs';
 import { scanOxlint, compareDiagnostics } from '../packages/runner-core/src/repair-diagnostics.mjs';
 import { nativeRepairProviders } from '../packages/runner-core/src/repair-native.mjs';
@@ -60,8 +61,11 @@ export async function repairDryRun(root, reportDir) {
     report.diagnostics = { before, after, comparison: compareDiagnostics(before, after) };
     try {
       const context = createContextEngine(checkout);
+      let modules;
+      try { modules = createModuleContext(checkout); }
+      catch (error) { report.moduleContextError = String(error); }
       report.aiContext = after.filter(d => d.repairStrategy).slice(0, 20).map(d => {
-        try { return { diagnostic: d, symbol: context(d) }; }
+        try { return { diagnostic: d, symbol: context(d), module: modules?.(d.file) ?? null }; }
         catch (error) { return { diagnostic: d, contextError: String(error) }; }
       });
     } catch (error) { report.contextError = String(error); }
@@ -94,7 +98,7 @@ if (process.argv[2] === '--dry-run') {
   const reportDir = resolve(positional[0] ?? join(tmpdir(), 'orb-repair-reports'));
   const report = await repairDryRun(root, reportDir);
   if (ai) {
-    console.log(JSON.stringify({ schemaVersion: 1, sha: report.sha, status: report.status, contextError: report.contextError, tasks: report.aiContext ?? [], constraints: { preserveBehavior: true, preservePublicApi: true, allowRuleSuppression: false } }, null, 2));
+    console.log(JSON.stringify({ schemaVersion: 1, sha: report.sha, status: report.status, contextError: report.contextError, moduleContextError: report.moduleContextError, tasks: report.aiContext ?? [], constraints: { preserveBehavior: true, preservePublicApi: true, allowRuleSuppression: false } }, null, 2));
   } else if (summary) {
     console.log('=== ORB REPAIR ===');
     console.log('Status: ' + report.status);
