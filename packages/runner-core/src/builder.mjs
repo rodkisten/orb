@@ -100,7 +100,7 @@ function compatibleManifest(bytes) {
 
 // Only split installs whose dependency inputs can be enumerated conservatively.
 export async function discoverDependencyInputs(root, lockfile, nestedDirectories = []) {
-  if (nestedDirectories.length || /(?:file:|link:|workspace:|patch:|patchedDependencies:)/i.test(lockfile.toString())) return null;
+  if (nestedDirectories.length || /(?:^|[\s'"(])(?:file:|link:|workspace:|patch:|patchedDependencies:)/im.test(lockfile.toString())) return null;
   const files = ["package.json", "pnpm-lock.yaml"];
   const hash = createHash("sha256");
   for (const name of [".dockerignore", ".pnpmfile.cjs", "pnpmfile.cjs", "patches", "node_modules"]) {
