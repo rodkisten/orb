@@ -2,6 +2,11 @@ import { parseDocument } from 'yaml';
 import { z } from 'zod';
 
 const runnerTask = z.enum([
+  'oxfmt-check',
+  'oxlint',
+  'oxlint-type-aware',
+  'oxlint-type-check',
+  'code-standards',
   'typecheck',
   'affected-typecheck',
   'affected-test',
