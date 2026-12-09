@@ -69,7 +69,7 @@ export async function repairDryRun(root, reportDir) {
       });
     } catch (error) { report.contextError = String(error); }
     report.diff = run(checkout, 'git', ['diff', '--binary', '--no-ext-diff']);
-    report.status = report.steps.every(passed) && report.providers.every(p => ['changed', 'unchanged'].includes(p.status)) && passed(report.diff)
+    report.status = report.gateComparison.some(gate => gate.regression) ? 'regression' : report.steps.every(passed) && report.providers.every(p => ['changed', 'unchanged'].includes(p.status)) && passed(report.diff)
       ? 'passed' : 'unresolved';
   } catch (error) {
     report.status = 'error';
@@ -118,8 +118,19 @@ if (process.argv[2] === '--dry-run') {
       for (const line of d.excerpt ?? [])
         console.log((line.line === d.line ? '> ' : '  ') + line.line + ' | ' + line.text);
     }
+    for (const gate of report.gateComparison ?? []) {
+      if (!gate.regression) continue;
+      const step = report.steps.find(s => s.args[0] === gate.gate);
+      console.log('\n=== REGRESSION: ' + gate.gate + ' ===');
+      console.log((step.stdout + '\n' + step.stderr).split('\n').filter(line => /not ok|✖|AssertionError|Error:|expected|actual|failureType|location:|stack:|^\s+at /i.test(line)).slice(0, 80).join('\n'));
+    }
     console.log('\n=== RELATED FILES ===');
-    for (const task of (report.aiContext ?? []).slice(0, 5)) {
+    const related = new Map();
+    for (const task of report.aiContext ?? []) {
+      const key = task.diagnostic.file + ':' + task.diagnostic.line;
+      if (!related.has(key)) related.set(key, task);
+    }
+    for (const task of [...related.values()].slice(0, 5)) {
       console.log(task.diagnostic.file + ':' + task.diagnostic.line + ' ' + (task.symbol?.name ?? task.diagnostic.rule));
       if (task.contextError) console.log('  Context error: ' + task.contextError);
       for (const [label, entries] of [
