@@ -11,6 +11,7 @@ export function createContextEngine(root) {
   const cache = new Map();
   const programs = new Map();
   const referenceIndexes = new Map();
+  const symbolContexts = new WeakMap();
   const base = realpathSync(root);
   return diagnostic => {
     if (!diagnostic.file || !diagnostic.line) return null;
@@ -21,12 +22,13 @@ export function createContextEngine(root) {
     if (!cache.has(path)) {
       const config = ts.findConfigFile(resolve(path, '..'), ts.sys.fileExists);
       const key = config ?? path;
-      if (!programs.has(key)) {
+      if (!programs.has(key) || !programs.get(key).getSourceFile(path)) {
         const parsed = config ? ts.getParsedCommandLineOfConfigFile(config, {}, {
           ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {},
         }) : null;
         programs.set(key, ts.createProgram({
-          rootNames: [...new Set([...(parsed?.fileNames ?? []), path])],
+          rootNames: [...new Set([...(parsed?.fileNames ?? []), ...(programs.get(key)?.getRootFileNames() ?? []), path])],
+          oldProgram: programs.get(key),
           options: { ...(parsed?.options ?? {}), noEmit: true },
         }));
       }
@@ -45,6 +47,7 @@ export function createContextEngine(root) {
     }
     locate(file);
     if (!symbol) return null;
+    if (symbolContexts.has(symbol)) return symbolContexts.get(symbol);
     const decisions = [];
     const extractionCandidates = [];
     function inspect(node) {
@@ -105,7 +108,7 @@ export function createContextEngine(root) {
     const nameNode = symbol.name ?? (ts.isVariableDeclaration(symbol.parent) ? symbol.parent.name : null);
     if (!referenceIndexes.has(program)) referenceIndexes.set(program, createSymbolReferenceIndex(ts, program, base));
     const consumers = nameNode ? referenceIndexes.get(program)(nameNode) : null;
-    return { name: symbol.name?.getText(file) ?? (ts.isVariableDeclaration(symbol.parent) ? symbol.parent.name.getText(file) : null),
+    const result = { name: symbol.name?.getText(file) ?? (ts.isVariableDeclaration(symbol.parent) ? symbol.parent.name.getText(file) : null),
       kind: ts.SyntaxKind[symbol.kind],
       consumers,
       signature: file.text.slice(symbol.getStart(file), symbol.body.getStart(file)).slice(0, 1500),
@@ -113,5 +116,7 @@ export function createContextEngine(root) {
       sourceTruncated: source.length > 6000,
       decisions: decisions.slice(0, 20), decisionCount: decisions.length,
       extractionCandidates: extractionCandidates.sort((a, b) => b.statements - a.statements).slice(0, 5).map(candidate => ({ ...candidate, safety: assessExtraction(candidate) })) };
+    symbolContexts.set(symbol, result);
+    return result;
   };
 }
