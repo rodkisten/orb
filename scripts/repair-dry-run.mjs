@@ -40,6 +40,8 @@ export async function repairDryRun(root, reportDir) {
     report.steps.push(install);
     if (!passed(install)) throw new Error('Dependency installation failed');
     const execute = (command, args) => run(checkout, command, args);
+    const gates = [['format:ox:check'], ['lint:ox'], ['quality:check'], ['typecheck'], ['test']];
+    report.baseline = gates.map(args => run(checkout, 'pnpm', args));
     const before = scanOxlint(checkout, execute);
     report.providers = await runRepairProviders(nativeRepairProviders(), {
       mode: 'dry-run', root: checkout,
@@ -50,11 +52,10 @@ export async function repairDryRun(root, reportDir) {
         return createHash('sha256').update(diff.stdout).digest('hex');
       },
     });
-    for (const args of [
-      ['format:ox:check'], ['lint:ox'], ['quality:check'], ['typecheck'], ['test'],
-    ]) {
+    for (const args of gates) {
       report.steps.push(run(checkout, 'pnpm', args));
     }
+    report.gateComparison = report.baseline.map((step, i) => ({ gate: step.args[0], before: passed(step), after: passed(report.steps[i + 1]), regression: passed(step) && !passed(report.steps[i + 1]) }));
     const after = scanOxlint(checkout, execute);
     report.diagnostics = { before, after, comparison: compareDiagnostics(before, after) };
     try {
@@ -102,6 +103,9 @@ if (process.argv[2] === '--dry-run') {
       console.log(provider.id + ': ' + provider.status);
     for (const step of report.steps)
       console.log((passed(step) ? 'PASS ' : 'FAIL ') + step.args.join(' ') + ' (' + step.durationMs + 'ms)');
+    for (const gate of report.gateComparison ?? []) console.log('Gate ' + gate.gate + ': ' + (gate.before ? 'PASS' : 'FAIL') + ' -> ' + (gate.after ? 'PASS' : 'FAIL') + (gate.regression ? ' REGRESSION' : ''));
+    if (report.contextError) console.log('Context error: ' + report.contextError);
+    if (report.moduleContextError) console.log('Module context error: ' + report.moduleContextError);
     const comparison = report.diagnostics?.comparison;
     if (comparison) {
       console.log('Diagnostics: ' + comparison.before + ' -> ' + comparison.after);
