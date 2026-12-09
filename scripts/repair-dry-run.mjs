@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import { runRepairProviders } from '../packages/runner-core/src/repair-providers.mjs';
+import { scanOxlint, compareDiagnostics } from '../packages/runner-core/src/repair-diagnostics.mjs';
 import { nativeRepairProviders } from '../packages/runner-core/src/repair-native.mjs';
 
 // The engine is independent of CLI, API and commit adapters.
@@ -38,6 +39,8 @@ export async function repairDryRun(root, reportDir) {
     const install = run(checkout, 'pnpm', ['install', '--frozen-lockfile']);
     report.steps.push(install);
     if (!passed(install)) throw new Error('Dependency installation failed');
+    const execute = (command, args) => run(checkout, command, args);
+    const before = scanOxlint(checkout, execute);
     report.providers = await runRepairProviders(nativeRepairProviders(), {
       mode: 'dry-run', root: checkout,
       execute: (command, args) => run(checkout, command, args),
@@ -52,6 +55,8 @@ export async function repairDryRun(root, reportDir) {
     ]) {
       report.steps.push(run(checkout, 'pnpm', args));
     }
+    const after = scanOxlint(checkout, execute);
+    report.diagnostics = { before, after, comparison: compareDiagnostics(before, after) };
     report.diff = run(checkout, 'git', ['diff', '--binary', 'HEAD']);
     report.status = report.steps.every(passed) && report.providers.every(p => ['changed', 'unchanged'].includes(p.status)) && passed(report.diff)
       ? 'passed' : 'unresolved';
@@ -84,6 +89,7 @@ if (process.argv[2] === '--dry-run') {
     error: report.error,
     reportPath: join(reportDir, report.id + '.json'),
     providers: report.providers,
+    diagnostics: report.diagnostics?.comparison,
     steps: report.steps.map(step => ({
       task: step.args.join(' '), exitCode: step.exitCode,
       durationMs: step.durationMs, error: step.error,
