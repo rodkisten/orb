@@ -1,3 +1,4 @@
+import { createRepairSnapshot } from '../packages/runner-core/src/repair-snapshot.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -26,18 +27,15 @@ function passed(step) {
 
 export async function repairDryRun(root, reportDir) {
   const id = randomUUID();
-  const report = { version: 1, id, mode: 'dry-run', source: 'HEAD',
+  const report = { version: 1, id, mode: 'dry-run', source: 'working-directory',
     status: 'running', ai: { enabled: false }, steps: [], cleanup: null };
   const temp = mkdtempSync(join(tmpdir(), 'orb-repair-'));
   const checkout = join(temp, 'checkout');
-  let attached = false;
   try {
     const head = run(root, 'git', ['rev-parse', 'HEAD']);
     if (!passed(head)) throw new Error(head.stderr || 'Cannot resolve HEAD');
     report.sha = head.stdout.trim();
-    const add = run(root, 'git', ['worktree', 'add', '--detach', checkout, report.sha]);
-    if (!passed(add)) throw new Error(add.stderr || 'Cannot create worktree');
-    attached = true;
+    report.snapshot = createRepairSnapshot(root, checkout);
     const install = run(checkout, 'pnpm', ['install', '--frozen-lockfile']);
     report.steps.push(install);
     if (!passed(install)) throw new Error('Dependency installation failed');
@@ -47,7 +45,7 @@ export async function repairDryRun(root, reportDir) {
       mode: 'dry-run', root: checkout,
       execute: (command, args) => run(checkout, command, args),
       fingerprint: () => {
-        const diff = run(checkout, 'git', ['diff', '--binary', 'HEAD']);
+        const diff = run(checkout, 'git', ['diff', '--binary', '--no-ext-diff']);
         if (!passed(diff)) throw new Error('Cannot fingerprint checkout');
         return createHash('sha256').update(diff.stdout).digest('hex');
       },
@@ -69,18 +67,15 @@ export async function repairDryRun(root, reportDir) {
         catch (error) { return { diagnostic: d, contextError: String(error) }; }
       });
     } catch (error) { report.contextError = String(error); }
-    report.diff = run(checkout, 'git', ['diff', '--binary', 'HEAD']);
+    report.diff = run(checkout, 'git', ['diff', '--binary', '--no-ext-diff']);
     report.status = report.steps.every(passed) && report.providers.every(p => ['changed', 'unchanged'].includes(p.status)) && passed(report.diff)
       ? 'passed' : 'unresolved';
   } catch (error) {
     report.status = 'error';
     report.error = String(error);
   } finally {
-    if (attached) {
-      report.cleanup = run(root, 'git', ['worktree', 'remove', '--force', checkout]);
-      if (!passed(report.cleanup)) report.status = 'error';
-    }
-    if (!attached || passed(report.cleanup)) rmSync(temp, { recursive: true, force: true });
+    try { rmSync(temp, { recursive: true, force: true }); report.cleanup = { status: 'removed' }; }
+    catch (error) { report.cleanup = { status: 'failed', error: String(error) }; report.status = 'error'; }
     mkdirSync(reportDir, { recursive: true, mode: 0o700 });
     writeFileSync(join(reportDir, id + '.json'), JSON.stringify(report, null, 2), { mode: 0o600 });
   }
