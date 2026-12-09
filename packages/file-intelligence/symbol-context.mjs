@@ -1,3 +1,4 @@
+import { analyzeBlockUsage } from './data-flow.mjs';
 import { createSymbolReferenceIndex } from './symbol-references.mjs';
 import { createRequire } from 'node:module';
 import { realpathSync } from 'node:fs';
@@ -91,6 +92,7 @@ export function createContextEngine(root) {
           identifiers: [...identifiers].slice(0, 50),
           hazards: [...hazards],
           captures: [...captures.values()].slice(0, 50),
+          dataFlow: analyzeBlockUsage(ts, checker, node, symbol),
           source: source.length <= 3000 ? source : null,
           status: 'requires-semantic-review',
         });
