@@ -72,8 +72,28 @@ export async function repairDryRun(root, reportDir) {
 
 if (process.argv[2] === '--dry-run') {
   const root = process.cwd();
-  const reportDir = resolve(process.argv[3] ?? join(tmpdir(), 'orb-repair-reports'));
+  const args = process.argv.slice(3);
+  const summary = args.includes('--summary');
+  const positional = args.filter(arg => arg !== '--summary');
+  if (positional.length > 1 || positional.some(arg => arg.startsWith('-')))
+    throw new Error('Usage: --dry-run [--summary] [report-directory]');
+  const reportDir = resolve(positional[0] ?? join(tmpdir(), 'orb-repair-reports'));
   const report = await repairDryRun(root, reportDir);
-  console.log(JSON.stringify(report, null, 2));
+  const output = summary ? {
+    id: report.id, sha: report.sha, status: report.status,
+    error: report.error,
+    reportPath: join(reportDir, report.id + '.json'),
+    providers: report.providers,
+    steps: report.steps.map(step => ({
+      task: step.args.join(' '), exitCode: step.exitCode,
+      durationMs: step.durationMs, error: step.error,
+      ...(passed(step) ? {} : {
+        outputTail: (step.stdout + '\n' + step.stderr).trim().slice(-1200),
+      }),
+    })),
+    diffBytes: Buffer.byteLength(report.diff?.stdout ?? ''),
+    cleanup: report.cleanup ? passed(report.cleanup) : null,
+  } : report;
+  console.log(JSON.stringify(output, null, 2));
   process.exitCode = report.status === 'passed' ? 0 : 1;
 }
