@@ -38,7 +38,11 @@ function validateNestedDirectories(nestedDirectories) {
     throw new Error("Invalid nested package directories");
 }
 
-function validateDependencyFiles(dependencyFiles, profile, nestedDirectories) {
+function validateDependencyFiles(dependencyFiles, profile, nestedDirectories, dependencyDigest) {
+  if (dependencyFiles.length && !/^[a-f0-9]{64}$/.test(dependencyDigest ?? ""))
+    throw new Error("Invalid dependency fingerprint");
+  if (new Set(dependencyFiles).size !== dependencyFiles.length)
+    throw new Error("Duplicate dependency preparation inputs");
   if (dependencyFiles.length && (profile !== "typescript" || nestedDirectories.length || !dependencyFiles.includes("package.json") || !dependencyFiles.includes("pnpm-lock.yaml") || dependencyFiles.some((file) => !["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".npmrc"].includes(file))))
     throw new Error("Invalid dependency-only preparation inputs");
 }
@@ -64,12 +68,13 @@ export function createPreparationPlan(
   validateNestedDirectories(nestedDirectories);
 
   const dependencyFiles = Object.freeze([...(input.dependencyFiles ?? [])]);
-  validateDependencyFiles(dependencyFiles, profile, nestedDirectories);
+  validateDependencyFiles(dependencyFiles, profile, nestedDirectories, input.dependencyDigest);
 
   const cacheKey = digest(
     JSON.stringify([
       "orb-preparation-v9",
       input.dependencyDigest ?? null,
+      dependencyFiles,
       repository,
       baseImage,
       lockDigest,
