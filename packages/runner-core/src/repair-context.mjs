@@ -28,6 +28,7 @@ export function createContextEngine(root) {
     locate(file);
     if (!symbol) return null;
     const decisions = [];
+    const extractionCandidates = [];
     function inspect(node) {
       if (node !== symbol && ts.isFunctionLike(node)) return;
       if (ts.isIfStatement(node) || ts.isConditionalExpression(node) ||
@@ -35,6 +36,30 @@ export function createContextEngine(root) {
         const start = node.getStart(file);
         decisions.push({ kind: ts.SyntaxKind[node.kind], line: file.getLineAndCharacterOfPosition(start).line + 1,
           source: node.getText(file).slice(0, 400) });
+      }
+      if (ts.isBlock(node) && node !== symbol.body && node.statements.length >= 3) {
+        const identifiers = new Set();
+        const hazards = new Set();
+        function collect(child) {
+          if (ts.isIdentifier(child)) identifiers.add(child.text);
+          if (ts.isReturnStatement(child) || ts.isBreakStatement(child) ||
+              ts.isContinueStatement(child) || ts.isAwaitExpression(child) ||
+              ts.isYieldExpression(child) || child.kind === ts.SyntaxKind.ThisKeyword)
+            hazards.add(ts.SyntaxKind[child.kind]);
+          ts.forEachChild(child, collect);
+        }
+        collect(node);
+        const start = node.getStart(file);
+        const source = node.getText(file);
+        extractionCandidates.push({
+          line: file.getLineAndCharacterOfPosition(start).line + 1,
+          endLine: file.getLineAndCharacterOfPosition(node.end).line + 1,
+          statements: node.statements.length,
+          identifiers: [...identifiers].slice(0, 50),
+          hazards: [...hazards],
+          source: source.length <= 3000 ? source : null,
+          status: 'requires-semantic-review',
+        });
       }
       ts.forEachChild(node, inspect);
     }
@@ -45,6 +70,7 @@ export function createContextEngine(root) {
       signature: file.text.slice(symbol.getStart(file), symbol.body.getStart(file)).slice(0, 1500),
       source: source.length <= 6000 ? source : null,
       sourceTruncated: source.length > 6000,
-      decisions: decisions.slice(0, 20), decisionCount: decisions.length };
+      decisions: decisions.slice(0, 20), decisionCount: decisions.length,
+      extractionCandidates: extractionCandidates.sort((a, b) => b.statements - a.statements).slice(0, 5) };
   };
 }
