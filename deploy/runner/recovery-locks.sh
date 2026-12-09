@@ -3,7 +3,7 @@ set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 umask 077
 
-# This entrypoint performs preflight only; it never mutates the queue.
+# Read-only preflight. Offline recovery remains disabled until executor exclusion is enforced.
 [[ $EUID -eq 0 && $# -eq 0 ]] || { echo 'Root and no arguments required' >&2; exit 1; }
 cd /opt/orb-admin/source
 /opt/orb-admin/bin/supervisor-preflight.sh
@@ -19,5 +19,7 @@ exec 8<>"$lock"
 /opt/orb/runtime/bin/node --input-type=module -e '
 import { verifyStoppedRunner } from "./packages/runner-core/src/recovery-preflight.mjs";
 verifyStoppedRunner();
-console.log(JSON.stringify({ stopped: true, lifecycleLocked: true, administrativeLocked: true, mutated: false }));
+import { verifyOfflineExecutor } from "./packages/runner-core/src/recovery-offline.mjs";
+verifyOfflineExecutor();
+console.log(JSON.stringify({ stopped: true, executorOffline: true, lifecycleLocked: true, administrativeLocked: true, mutated: false }));
 '
