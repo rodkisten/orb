@@ -189,3 +189,17 @@ test("nested public installs never mount registry credentials", () => {
   assert.match(line, /--ignore-scripts/);
   assert.match(line, /--registry=https:\/\/registry\.npmjs\.org/);
 });
+
+test("dependency-first preparation preserves immutable checkout verification", () => {
+  const make = (sha, dependencyDigest) => createPreparationPlan({ repository, sha, profile: "typescript", packageManagerVersion: "12.22.0", dependencyFiles: ["package.json", "pnpm-lock.yaml"], dependencyDigest }, [repository], base, Buffer.from("lock"));
+  const a = make(sha, "a".repeat(64));
+  const b = make("c".repeat(40), "a".repeat(64));
+  assert.equal(a.cacheKey, b.cacheKey);
+  assert.notEqual(a.cacheKey, make(sha, "b".repeat(64)).cacheKey);
+  const dockerfile = preparationDockerfile(a);
+  const install = dockerfile.indexOf("pnpm install --frozen-lockfile");
+  const copy = dockerfile.indexOf("COPY --chown=10001:10001 . .");
+  assert.ok(install > 0 && copy > install);
+  assert.ok(dockerfile.indexOf("git rev-parse HEAD") > copy);
+  assert.equal(dockerfile.slice(0, copy), preparationDockerfile(b).slice(0, copy));
+});
