@@ -99,7 +99,11 @@ function compatibleManifest(bytes) {
 }
 
 // Only split installs whose dependency inputs can be enumerated conservatively.
-export async function discoverDependencyInputs(root, lockfile, nestedDirectories = []) {
+export async function isCompatibleDependencyConfig(root, name, info) {
+  return info.isFile() && info.size <= 65536 && await compatibleConfig(root, name);
+}
+
+async function discoverDependencyInputs(root, lockfile, nestedDirectories = []) {
   if (nestedDirectories.length || /(?:^|[\s'"(])(?:file:|link:|workspace:|patch:|patchedDependencies:)/im.test(lockfile.toString())) return null;
   const files = ["package.json", "pnpm-lock.yaml"];
   const hash = createHash("sha256");
@@ -109,8 +113,7 @@ export async function discoverDependencyInputs(root, lockfile, nestedDirectories
   for (const name of ["pnpm-workspace.yaml", ".npmrc"]) {
     const info = await dependencyStat(root, name);
     if (!info) continue;
-    if (!info.isFile() || info.size > 65536) return null;
-    if (!(await compatibleConfig(root, name))) return null;
+    if (!(await isCompatibleDependencyConfig(root, name, info))) return null;
     files.push(name);
   }
   for (const name of files) {
