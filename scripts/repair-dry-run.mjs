@@ -1,0 +1,69 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
+
+// The engine is independent of CLI, API and commit adapters.
+function run(cwd, command, args) {
+  const start = Date.now();
+  const result = spawnSync(command, args, {
+    cwd, encoding: 'utf8', timeout: 600_000, maxBuffer: 32 * 1024 * 1024,
+  });
+  return { command, args, exitCode: result.status, durationMs: Date.now() - start,
+    stdout: result.stdout ?? '', stderr: result.stderr ?? '',
+    error: result.error?.message ?? null };
+}
+
+function passed(step) {
+  return step.exitCode === 0 && !step.error;
+}
+
+export function repairDryRun(root, reportDir) {
+  const id = randomUUID();
+  const report = { version: 1, id, mode: 'dry-run', source: 'HEAD',
+    status: 'running', ai: { enabled: false }, steps: [], cleanup: null };
+  const temp = mkdtempSync(join(tmpdir(), 'orb-repair-'));
+  const checkout = join(temp, 'checkout');
+  let attached = false;
+  try {
+    const head = run(root, 'git', ['rev-parse', 'HEAD']);
+    if (!passed(head)) throw new Error(head.stderr || 'Cannot resolve HEAD');
+    report.sha = head.stdout.trim();
+    const add = run(root, 'git', ['worktree', 'add', '--detach', checkout, report.sha]);
+    if (!passed(add)) throw new Error(add.stderr || 'Cannot create worktree');
+    attached = true;
+    const install = run(checkout, 'pnpm', ['install', '--frozen-lockfile']);
+    report.steps.push(install);
+    if (!passed(install)) throw new Error('Dependency installation failed');
+    for (const args of [
+      ['format:ox'], ['lint:ox', '--fix'], ['format:ox'],
+      ['format:ox:check'], ['lint:ox'], ['quality:check'], ['typecheck'], ['test'],
+    ]) {
+      report.steps.push(run(checkout, 'pnpm', args));
+    }
+    report.diff = run(checkout, 'git', ['diff', '--binary', 'HEAD']);
+    report.status = report.steps.slice(4).every(passed) && passed(report.diff)
+      ? 'passed' : 'unresolved';
+  } catch (error) {
+    report.status = 'error';
+    report.error = String(error);
+  } finally {
+    if (attached) {
+      report.cleanup = run(root, 'git', ['worktree', 'remove', '--force', checkout]);
+      if (!passed(report.cleanup)) report.status = 'error';
+    }
+    if (!attached || passed(report.cleanup)) rmSync(temp, { recursive: true, force: true });
+    mkdirSync(reportDir, { recursive: true, mode: 0o700 });
+    writeFileSync(join(reportDir, id + '.json'), JSON.stringify(report, null, 2), { mode: 0o600 });
+  }
+  return report;
+}
+
+if (process.argv[2] === '--dry-run') {
+  const root = process.cwd();
+  const reportDir = resolve(process.argv[3] ?? join(tmpdir(), 'orb-repair-reports'));
+  const report = repairDryRun(root, reportDir);
+  console.log(JSON.stringify(report, null, 2));
+  process.exitCode = report.status === 'passed' ? 0 : 1;
+}
