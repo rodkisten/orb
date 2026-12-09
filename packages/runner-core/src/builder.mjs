@@ -124,6 +124,32 @@ import {
   registerPreparation,
 } from "./preparation.mjs";
 
+async function planCheckout(input, source, options) {
+  const { allowedRepositories, baseImage, baseImages } = options;
+    const nested = ["npm", "typescript"].includes(
+      source.profile ?? "typescript",
+    )
+      ? await discoverNestedLocks(source.context)
+      : null;
+    const dependencyInputs = (source.profile ?? "typescript") === "typescript"
+      ? await discoverDependencyInputs(source.context, source.lockfile, nested?.directories)
+      : null;
+    return createPreparationPlan(
+      {
+        ...input,
+        profile: source.profile,
+        nestedLockDigest: nested?.digest,
+        dependencyFiles: dependencyInputs?.files,
+        dependencyDigest: dependencyInputs?.digest,
+        nestedDirectories: nested?.directories,
+        packageManagerVersion: source.packageManagerVersion,
+      },
+      allowedRepositories,
+      baseImages?.[source.profile ?? "typescript"] ?? baseImage,
+      source.lockfile,
+    );
+}
+
 // The trusted checkout and build adapters must run in an isolated builder,
 // never inside the execution worker or with repository-controlled credentials.
 export async function prepareCommit(input, options) {
@@ -132,8 +158,6 @@ export async function prepareCommit(input, options) {
     build,
     registry,
     allowedRepositories,
-    baseImage,
-    baseImages,
     signal,
   } = options;
   signal?.throwIfAborted();
@@ -155,28 +179,7 @@ export async function prepareCommit(input, options) {
     )
       throw new Error("Checkout provenance mismatch");
 
-    const nested = ["npm", "typescript"].includes(
-      source.profile ?? "typescript",
-    )
-      ? await discoverNestedLocks(source.context)
-      : null;
-    const dependencyInputs = (source.profile ?? "typescript") === "typescript"
-      ? await discoverDependencyInputs(source.context, source.lockfile, nested?.directories)
-      : null;
-    const plan = createPreparationPlan(
-      {
-        ...input,
-        profile: source.profile,
-        nestedLockDigest: nested?.digest,
-        dependencyFiles: dependencyInputs?.files,
-        dependencyDigest: dependencyInputs?.digest,
-        nestedDirectories: nested?.directories,
-        packageManagerVersion: source.packageManagerVersion,
-      },
-      allowedRepositories,
-      baseImages?.[source.profile ?? "typescript"] ?? baseImage,
-      source.lockfile,
-    );
+    const plan = await planCheckout(input, source, options);
     await stageTrustedFormatter(source.context);
     const result = await build({
       plan,
