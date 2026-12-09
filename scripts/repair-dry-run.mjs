@@ -90,10 +90,11 @@ if (process.argv[2] === '--dry-run') {
     reportPath: join(reportDir, report.id + '.json'),
     providers: report.providers,
     diagnostics: report.diagnostics?.comparison,
+    affectedSource: report.diagnostics?.after.slice(0, 10).map(({ rule, file, line, column, message, repairStrategy, excerpt }) => ({ rule, file, line, column, message, repairStrategy, excerpt })),
     steps: report.steps.map(step => ({
       task: step.args.join(' '), exitCode: step.exitCode,
       durationMs: step.durationMs, error: step.error,
-      ...(passed(step) ? {} : {
+      ...(passed(step) || step.args[0] === 'lint:ox' ? {} : {
         outputTail: (step.stdout + '\n' + step.stderr).trim().slice(-1200),
       }),
     })),
