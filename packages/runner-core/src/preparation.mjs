@@ -3,17 +3,7 @@ import { createExecutionPlan } from "./index.mjs";
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 
-// Preparation runs outside the execution worker, on a trusted builder.
-export function createPreparationPlan(
-  input,
-  allowedRepositories,
-  baseImage,
-  lockfile,
-) {
-  const { repository, sha } = createExecutionPlan(
-    { repository: input.repository, sha: input.sha, task: "test" },
-    allowedRepositories,
-  );
+function validateBaseInputs(baseImage, lockfile) {
   if (!/^[a-z0-9][a-z0-9./:_-]*@sha256:[a-f0-9]{64}$/.test(baseImage))
     throw new Error("Digest-pinned base image required");
   if (
@@ -22,9 +12,9 @@ export function createPreparationPlan(
     lockfile.length > 8 * 1024 * 1024
   )
     throw new Error("Invalid lockfile");
-  const lockDigest = digest(lockfile);
-  const profile = input.profile ?? "typescript";
-  const packageManagerVersion = input.packageManagerVersion;
+}
+
+function validateProfile(profile, packageManagerVersion) {
   if (
     profile === "typescript" &&
     !/^\d+\.\d+\.\d+$/.test(packageManagerVersion ?? "")
@@ -32,9 +22,9 @@ export function createPreparationPlan(
     throw new Error("Exact pnpm version required");
   if (!["typescript", "rust", "python", "npm"].includes(profile))
     throw new Error("Unsupported profile");
+}
 
-  const nestedDirectories = Object.freeze([...(input.nestedDirectories ?? [])]);
-
+function validateNestedDirectories(nestedDirectories) {
   if (
     nestedDirectories.length > 64 ||
     nestedDirectories.some(
@@ -46,10 +36,35 @@ export function createPreparationPlan(
     )
   )
     throw new Error("Invalid nested package directories");
+}
 
-  const dependencyFiles = Object.freeze([...(input.dependencyFiles ?? [])]);
+function validateDependencyFiles(dependencyFiles, profile, nestedDirectories) {
   if (dependencyFiles.length && (profile !== "typescript" || nestedDirectories.length || !dependencyFiles.includes("package.json") || !dependencyFiles.includes("pnpm-lock.yaml") || dependencyFiles.some((file) => !["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".npmrc"].includes(file))))
     throw new Error("Invalid dependency-only preparation inputs");
+}
+
+// Preparation runs outside the execution worker, on a trusted builder.
+export function createPreparationPlan(
+  input,
+  allowedRepositories,
+  baseImage,
+  lockfile,
+) {
+  const { repository, sha } = createExecutionPlan(
+    { repository: input.repository, sha: input.sha, task: "test" },
+    allowedRepositories,
+  );
+  validateBaseInputs(baseImage, lockfile);
+  const lockDigest = digest(lockfile);
+  const profile = input.profile ?? "typescript";
+  const packageManagerVersion = input.packageManagerVersion;
+  validateProfile(profile, packageManagerVersion);
+  const nestedDirectories = Object.freeze([...(input.nestedDirectories ?? [])]);
+
+  validateNestedDirectories(nestedDirectories);
+
+  const dependencyFiles = Object.freeze([...(input.dependencyFiles ?? [])]);
+  validateDependencyFiles(dependencyFiles, profile, nestedDirectories);
 
   const cacheKey = digest(
     JSON.stringify([
