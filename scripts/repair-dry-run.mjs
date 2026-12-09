@@ -27,6 +27,10 @@ function passed(step) {
 }
 
 export async function repairDryRun(root, reportDir) {
+  const started = performance.now();
+  const timings = {};
+  let phaseStarted = started;
+  const mark = name => { const now = performance.now(); timings[name] = Math.round(now - phaseStarted); phaseStarted = now; };
   const id = randomUUID();
   const report = { version: 1, id, mode: 'dry-run', source: 'working-directory',
     status: 'running', ai: { enabled: false }, steps: [], cleanup: null };
@@ -37,13 +41,17 @@ export async function repairDryRun(root, reportDir) {
     if (!passed(head)) throw new Error(head.stderr || 'Cannot resolve HEAD');
     report.sha = head.stdout.trim();
     report.snapshot = createRepairSnapshot(root, checkout);
+    mark('snapshot');
     const install = run(checkout, 'pnpm', ['install', '--frozen-lockfile']);
     report.steps.push(install);
     if (!passed(install)) throw new Error('Dependency installation failed');
+    mark('install');
     const execute = (command, args) => run(checkout, command, args);
     const gates = [['format:ox:check'], ['lint:ox'], ['quality:check'], ['typecheck'], ['test']];
     report.baseline = gates.map(args => run(checkout, 'pnpm', args));
+    mark('baseline');
     const before = scanOxlint(checkout, execute);
+    mark('scanBefore');
     report.providers = await runRepairProviders(nativeRepairProviders(), {
       mode: 'dry-run', root: checkout,
       execute: (command, args) => run(checkout, command, args),
@@ -53,12 +61,15 @@ export async function repairDryRun(root, reportDir) {
         return createHash('sha256').update(diff.stdout).digest('hex');
       },
     });
+    mark('providers');
     for (const args of gates) {
       report.steps.push(run(checkout, 'pnpm', args));
     }
+    mark('validation');
     report.gateComparison = report.baseline.map((step, i) => ({ gate: step.args[0], before: passed(step), after: passed(report.steps[i + 1]), regression: passed(step) && !passed(report.steps[i + 1]) }));
     const after = scanOxlint(checkout, execute);
     report.diagnostics = { before, after, comparison: compareDiagnostics(before, after) };
+    mark('scanAfter');
     try {
       const context = createContextEngine(checkout);
       let modules;
@@ -69,6 +80,7 @@ export async function repairDryRun(root, reportDir) {
         catch (error) { return { diagnostic: d, contextError: String(error) }; }
       });
     } catch (error) { report.contextError = String(error); }
+    mark('semanticContext');
     report.diff = run(checkout, 'git', ['diff', '--binary', '--no-ext-diff']);
     report.status = report.gateComparison.some(gate => gate.regression) ? 'regression' : report.steps.every(passed) && report.providers.every(p => ['changed', 'unchanged'].includes(p.status)) && passed(report.diff)
       ? 'passed' : 'unresolved';
@@ -78,6 +90,8 @@ export async function repairDryRun(root, reportDir) {
   } finally {
     try { rmSync(temp, { recursive: true, force: true }); report.cleanup = { status: 'removed' }; }
     catch (error) { report.cleanup = { status: 'failed', error: String(error) }; report.status = 'error'; }
+    mark('finalize');
+    report.timings = { ...timings, total: Math.round(performance.now() - started) };
     mkdirSync(reportDir, { recursive: true, mode: 0o700 });
     writeFileSync(join(reportDir, id + '.json'), JSON.stringify(report, null, 2), { mode: 0o600 });
   }
@@ -155,6 +169,8 @@ if (process.argv[2] === '--dry-run') {
       }
     }
     if (report.error) console.log('Error: ' + report.error);
+    section('PERFORMANCE');
+    for (const [name, ms] of Object.entries(report.timings ?? {})) console.log(name.padEnd(20) + (ms / 1000).toFixed(3) + 's');
     section('REPORT');
     console.log('Report: ' + join(reportDir, report.id + '.json'));
   } else {
