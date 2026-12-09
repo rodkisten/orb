@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 077
+
+# This entrypoint performs preflight only; it never mutates the queue.
+[[ $EUID -eq 0 && $# -eq 0 ]] || { echo 'Root and no arguments required' >&2; exit 1; }
+cd /opt/orb-admin/source
+/opt/orb-admin/bin/supervisor-preflight.sh
+exec 9>/run/lock/orb-runner-supervisor.lock
+/usr/bin/flock -n -x 9 || { echo 'Administrative operation active' >&2; exit 1; }
+
+lock=/opt/orb/locks/runner.lifecycle.lock
+[[ -f "$lock" && ! -L "$lock" ]] || { echo 'Lifecycle lock missing or unsafe' >&2; exit 1; }
+[[ $(stat -c '%u:%h:%a' "$lock") == '0:1:660' ]] || { echo 'Unexpected lifecycle lock metadata' >&2; exit 1; }
+exec 8<>"$lock"
+/usr/bin/flock -n -x 8 || { echo 'Runner lifecycle active' >&2; exit 1; }
+
+/opt/orb/runtime/bin/node --input-type=module -e '
+import { verifyStoppedRunner } from "./packages/runner-core/src/recovery-preflight.mjs";
+verifyStoppedRunner();
+console.log(JSON.stringify({ stopped: true, lifecycleLocked: true, administrativeLocked: true, mutated: false }));
+'
