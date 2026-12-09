@@ -1,3 +1,4 @@
+import { assessExtraction } from './extraction-safety.mjs';
 import { analyzeBlockUsage } from './data-flow.mjs';
 import { createSymbolReferenceIndex } from './symbol-references.mjs';
 import { createRequire } from 'node:module';
@@ -111,6 +112,6 @@ export function createContextEngine(root) {
       source: source.length <= 6000 ? source : null,
       sourceTruncated: source.length > 6000,
       decisions: decisions.slice(0, 20), decisionCount: decisions.length,
-      extractionCandidates: extractionCandidates.sort((a, b) => b.statements - a.statements).slice(0, 5) };
+      extractionCandidates: extractionCandidates.sort((a, b) => b.statements - a.statements).slice(0, 5).map(candidate => ({ ...candidate, safety: assessExtraction(candidate) })) };
   };
 }
