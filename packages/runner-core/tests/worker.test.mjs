@@ -47,6 +47,8 @@ test("worker emits lifecycle stages to logs", async () => {
   const queue = {
     claim: () => ({
       id: "job-1",
+      created_at: 1000,
+      started_at: 1250,
       repository: "rodkisten/orb",
       sha: "a".repeat(40),
       task: "test",
@@ -71,6 +73,7 @@ test("worker emits lifecycle stages to logs", async () => {
   await worker.tick();
   const joined = events.join("");
   assert.match(joined, /resolving_image/);
+  assert.match(joined, /"queueDurationMs":250/);
   assert.match(joined, /image_ready/);
   assert.match(joined, /execution_finished/);
 });
