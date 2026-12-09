@@ -146,7 +146,7 @@ if (process.argv[2] === '--dry-run') {
       if (!gate.regression) continue;
       const step = report.steps.find(s => s.args[0] === gate.gate);
       section('REGRESSION: ' + gate.gate, 'failure');
-      console.log((step.stdout + '\n' + step.stderr).split('\n').filter(line => /not ok|✖|AssertionError|Error:|expected|actual|failureType|location:|stack:|^\s+at /i.test(line)).slice(0, 80).join('\n'));
+      console.log((step.stdout + '\n' + step.stderr).split('\n').filter(line => /not ok|✖|AssertionError|Error:|expected|actual|failureType|location:|stack:|^\s+at /i.test(line)).slice(0, 80).map(line => line.length > 350 ? line.slice(0, 350) + ' … [full output in JSON report]' : line).join('\n'));
     }
     section('RELATED FILES');
     const related = new Map();
