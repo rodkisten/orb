@@ -38,7 +38,21 @@ export function createRunnerServer({
         const url = new URL(req.url, "http://localhost");
         if (req.method === "GET" && url.pathname === "/admission") {
           req.resume();
-          return reply(200, queue.admissionStatus());
+          const admission = queue.admissionStatus();
+          const activeIds = worker.activeIds;
+          return reply(200, {
+            ...admission,
+            ...(Array.isArray(activeIds) && Number.isInteger(worker.size)
+              ? {
+                  slots: {
+                    total: worker.size,
+                    active: activeIds.length,
+                    available: Math.max(0, worker.size - activeIds.length),
+                    activeIds,
+                  },
+                }
+              : {}),
+          });
         }
         if (req.method === "GET" && url.pathname === "/info") {
           req.resume();
