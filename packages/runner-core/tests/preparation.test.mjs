@@ -203,3 +203,15 @@ test("dependency-first preparation preserves immutable checkout verification", (
   assert.ok(dockerfile.indexOf("git rev-parse HEAD") > copy);
   assert.equal(dockerfile.slice(0, copy), preparationDockerfile(b).slice(0, copy));
 });
+
+
+test("dependency-only cache rejects invalid fingerprints and duplicate inputs", () => {
+  const files = ["package.json", "pnpm-lock.yaml"];
+  const make = (dependencyFiles, dependencyDigest) => createPreparationPlan({ repository, sha, profile: "typescript", packageManagerVersion: "12.22.0", dependencyFiles, dependencyDigest }, [repository], base, Buffer.from("lock"));
+  for (const invalid of [undefined, "", "bad", "a".repeat(63)]) {
+    assert.throws(() => make(files, invalid), /Invalid dependency fingerprint/);
+  }
+  const fingerprint = "a".repeat(64);
+  assert.throws(() => make([...files, "package.json"], fingerprint), /Duplicate dependency/);
+  assert.notEqual(make(files, fingerprint).cacheKey, make([...files, ".npmrc"], fingerprint).cacheKey);
+});
