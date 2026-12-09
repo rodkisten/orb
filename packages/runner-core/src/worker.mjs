@@ -37,7 +37,10 @@ export function createWorker({
           } catch {}
         };
         try {
-          stage("resolving_image", { task: job.task });
+          stage("resolving_image", {
+            task: job.task,
+            queueDurationMs: Math.max(0, job.started_at - job.created_at),
+          });
           result = await execute(
             {
               repository: job.repository,
