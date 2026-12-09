@@ -26,3 +26,17 @@ export function unifyDiagnostics(...sources) {
   }
   return [...groups.values()];
 }
+
+/** Node's spec reporter lists failed tests with optional source locations. */
+export function normalizeNodeTests(output) {
+  const findings = [];
+  for (const raw of output.split(/\r?\n/)) {
+    const line = raw.replace(/\x1b\[[0-9;]*m/g, '').trim();
+    const match = /^(?:✖|✗)\s+(.+?)(?:\s+\([\d.]+ms\))?$/.exec(line);
+    if (!match || /^failing tests:?$/i.test(match[1])) continue;
+    findings.push({ engine: 'node-test', rule: 'test-failure', file: null,
+      line: null, column: null, severity: 'error', message: match[1],
+      status: 'pending', locationConfidence: 'unknown' });
+  }
+  return unifyDiagnostics(findings);
+}
