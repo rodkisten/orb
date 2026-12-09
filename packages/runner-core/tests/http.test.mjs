@@ -103,3 +103,41 @@ test("authenticated job submission, status, logs and cancellation", async () => 
     logs.close();
   }
 });
+
+test("admission reports live slots only to authenticated callers", async () => {
+  const queue = openQueue(":memory:", ["rodkisten/orb"]);
+  const token = "a".repeat(32);
+  const activeIds = [];
+  const server = createRunnerServer({
+    queue,
+    token,
+    worker: { size: 2, activeIds },
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const url = "http://127.0.0.1:" + server.address().port + "/admission";
+  const headers = { Authorization: "Bearer " + token };
+  try {
+    assert.equal((await fetch(url)).status, 401);
+    const id = queue.enqueue({
+      repository: "rodkisten/orb",
+      sha: "a".repeat(40),
+      task: "test",
+    });
+    queue.claim();
+    const orphan = await (await fetch(url, { headers })).json();
+    assert.equal(orphan.running, 1);
+    assert.deepEqual(orphan.slots, {
+      total: 2, active: 0, available: 2, activeIds: [],
+    });
+    activeIds.push(id);
+    const live = await (await fetch(url, { headers })).json();
+    assert.deepEqual(live.slots, {
+      total: 2, active: 1, available: 1, activeIds: [id],
+    });
+  } finally {
+    const closed = new Promise((resolve) => server.close(resolve));
+    server.closeAllConnections();
+    await closed;
+    queue.close();
+  }
+});
