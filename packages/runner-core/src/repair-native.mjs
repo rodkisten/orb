@@ -22,9 +22,10 @@ function nativeProvider(engine, args, id = engine) {
       const result = await execute(binary, args);
       const after = await fingerprint();
       return {
-        status: result.error || result.exitCode !== 0 ? 'failed' :
+        status: result.error || (result.exitCode !== 0 && !(engine === 'oxlint' && result.exitCode === 1)) ? 'failed' :
           before === after ? 'unchanged' : 'changed',
         exitCode: result.exitCode,
+        remainingDiagnostics: engine === 'oxlint' && result.exitCode === 1,
         durationMs: result.durationMs,
       };
     },
