@@ -2,7 +2,7 @@ import { createWorktreeHandler } from "./worktrees/http.mjs";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer } from "node:http";
-import { assertJobInput, supportedRecipes } from "./config.mjs";
+import { assertJobInput } from "./config.mjs";
 import { validateHostExecArgv } from "./exec-policy.mjs";
 import { handleRodlogRequest } from "./rodlog-http.mjs";
 
