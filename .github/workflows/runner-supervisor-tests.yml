@@ -22,6 +22,6 @@ jobs:
         with:
           node-version: '24'
       - name: 🧪 Validate dependency preparation
-        run: node --test packages/runner-core/tests/preparation.test.mjs packages/runner-core/tests/builder.test.mjs packages/runner-core/tests/buildkit.test.mjs packages/runner-core/tests/executor.test.mjs packages/runner-core/tests/worker.test.mjs
+        run: node --test packages/runner-core/tests/preparation.test.mjs packages/runner-core/tests/builder.test.mjs packages/runner-core/tests/buildkit.test.mjs packages/runner-core/tests/executor.test.mjs packages/runner-core/tests/worker.test.mjs packages/runner-core/tests/http.test.mjs
       - name: 🧪 Validate supervisor contract
         run: node --test deploy/runner/supervisor-contract.test.mjs
