@@ -1,28 +1,22 @@
-import { dockerEnvironment } from "./docker-env.mjs";
-import { executePreparedImage } from "./executor.mjs";
-import { readFile, stat } from "node:fs/promises";
-import { mkdir, open, unlink } from "node:fs/promises";
-import { join, isAbsolute } from "node:path";
-import { openQueue } from "./queue.mjs";
-import { openLogs } from "./logs.mjs";
-import { openPreparedImages } from "./prepared-images.mjs";
-import { createWorker } from "./worker.mjs";
-import { createRunnerServer } from "./http.mjs";
-import { prepareCommit } from "./builder.mjs";
-import { createGitCheckout } from "./git-checkout.mjs";
-import { createFileIndex } from "./file-index.mjs";
-import { createBuildkitAdapter } from "./buildkit.mjs";
-import { createImagePuller } from "./image-pull.mjs";
-import { createWorkerPool } from "./worker-pool.mjs";
-import { createPreparationCoordinator } from "./preparation-coordinator.mjs";
+import { dockerEnvironment } from './docker-env.mjs';
+import { executePreparedImage } from './executor.mjs';
+import { readFile, stat } from 'node:fs/promises';
+import { mkdir, open, unlink } from 'node:fs/promises';
+import { join, isAbsolute } from 'node:path';
+import { openQueue } from './queue.mjs';
+import { openLogs } from './logs.mjs';
+import { openPreparedImages } from './prepared-images.mjs';
+import { createWorker } from './worker.mjs';
+import { createRunnerServer } from './http.mjs';
+import { prepareCommit } from './builder.mjs';
+import { createGitCheckout } from './git-checkout.mjs';
+import { createFileIndex } from './file-index.mjs';
+import { createBuildkitAdapter } from './buildkit.mjs';
+import { createImagePuller } from './image-pull.mjs';
+import { createWorkerPool } from './worker-pool.mjs';
+import { createPreparationCoordinator } from './preparation-coordinator.mjs';
 
-export function readConfig(env) {
-  const repositories = (env.ORB_RUNNER_REPOSITORIES ?? "")
-    .split(",")
-    .map((v) => v.trim())
-    .filter(Boolean);
-  const port = Number(env.ORB_RUNNER_PORT ?? 8789);
-  const concurrency = Number(env.ORB_RUNNER_CONCURRENCY ?? 2);
+function validateConfig(env, repositories, port, concurrency) {
   if (
     !repositories.length ||
     repositories.some((v) => !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(v)) ||
@@ -32,10 +26,20 @@ export function readConfig(env) {
     concurrency > 4 ||
     port < 1 ||
     port > 65535 ||
-    !isAbsolute(env.ORB_RUNNER_DATA ?? "") ||
-    (env.ORB_RUNNER_TOKEN ?? "").length < 32
+    !isAbsolute(env.ORB_RUNNER_DATA ?? '') ||
+    (env.ORB_RUNNER_TOKEN ?? '').length < 32
   )
-    throw new Error("Invalid runner configuration");
+    throw new Error('Invalid runner configuration');
+}
+
+export function readConfig(env) {
+  const repositories = (env.ORB_RUNNER_REPOSITORIES ?? '')
+    .split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+  const port = Number(env.ORB_RUNNER_PORT ?? 8789);
+  const concurrency = Number(env.ORB_RUNNER_CONCURRENCY ?? 2);
+  validateConfig(env, repositories, port, concurrency);
   return {
     repositories,
     port,
@@ -45,79 +49,87 @@ export function readConfig(env) {
   };
 }
 
-export async function startService(env = process.env) {
-  const config = readConfig(env);
-  const releaseSha = (
-    env.ORB_RUNNER_RELEASE_SHA ??
-    (await readFile(new URL("../../../RELEASE_SHA", import.meta.url), "utf8"))
-  ).trim();
-  if (!/^[a-f0-9]{40}$/.test(releaseSha))
-    throw new Error("Invalid runner release identity");
+async function createServiceAdapters(env, config) {
   const dockerHost = env.ORB_RUNNER_DOCKER_HOST;
   const dockerConfig = env.ORB_RUNNER_DOCKER_CONFIG;
-  if (!dockerHost || !dockerConfig)
-    throw new Error("Dedicated Docker configuration required");
+  if (!dockerHost || !dockerConfig) throw new Error('Dedicated Docker configuration required');
   dockerEnvironment({ dockerHost, dockerConfig });
-  const socket = await stat(dockerHost.slice("unix://".length));
+  const socket = await stat(dockerHost.slice('unix://'.length));
   if (!socket.isSocket() || socket.uid !== process.getuid())
-    throw new Error("Runner must own its rootless Docker socket");
+    throw new Error('Runner must own its rootless Docker socket');
   const checkout = createGitCheckout({
     allowedRepositories: config.repositories,
     token: env.ORB_RUNNER_GIT_TOKEN,
   });
   const build = createBuildkitAdapter({
-    local: env.ORB_RUNNER_IMAGE_MODE === "local",
-    builder: env.ORB_RUNNER_BUILDER ?? "",
-    registryPrefix: env.ORB_RUNNER_REGISTRY ?? "",
+    local: env.ORB_RUNNER_IMAGE_MODE === 'local',
+    builder: env.ORB_RUNNER_BUILDER ?? '',
+    registryPrefix: env.ORB_RUNNER_REGISTRY ?? '',
     npmrcSecretFile: env.ORB_RUNNER_NPMRC_SECRET_FILE,
     dockerConfig,
     dockerHost,
   });
   const ensureImage = createImagePuller({ dockerConfig, dockerHost });
-  if (
-    !/^[a-z0-9][a-z0-9./:_-]*@sha256:[a-f0-9]{64}$/.test(
-      env.ORB_RUNNER_BASE_IMAGE ?? "",
-    )
-  )
-    throw new Error("Digest-pinned base image required");
+  if (!/^[a-z0-9][a-z0-9./:_-]*@sha256:[a-f0-9]{64}$/.test(env.ORB_RUNNER_BASE_IMAGE ?? ''))
+    throw new Error('Digest-pinned base image required');
   const baseImages = {
     typescript: env.ORB_RUNNER_BASE_IMAGE,
     rust: env.ORB_RUNNER_RUST_IMAGE,
     python: env.ORB_RUNNER_PYTHON_IMAGE,
     npm: env.ORB_RUNNER_NPM_IMAGE ?? env.ORB_RUNNER_BASE_IMAGE,
   };
+  return {
+    dockerHost,
+    dockerConfig,
+    checkout,
+    build,
+    ensureImage,
+    baseImages,
+  };
+}
+
+async function resolveReleaseSha(env) {
+  const releaseSha = (
+    env.ORB_RUNNER_RELEASE_SHA ??
+    (await readFile(new URL('../../../RELEASE_SHA', import.meta.url), 'utf8'))
+  ).trim();
+  if (!/^[a-f0-9]{40}$/.test(releaseSha)) throw new Error('Invalid runner release identity');
+  return releaseSha;
+}
+
+export async function startService(env = process.env) {
+  const config = readConfig(env);
+  const releaseSha = await resolveReleaseSha(env);
+  const { dockerHost, dockerConfig, checkout, build, ensureImage, baseImages } =
+    await createServiceAdapters(env, config);
   await mkdir(config.data, { recursive: true, mode: 0o700 });
-  const lockPath = join(config.data, "runner.lock");
-  const lock = await open(lockPath, "wx", 0o600);
+  const lockPath = join(config.data, 'runner.lock');
+  const lock = await open(lockPath, 'wx', 0o600);
   const resources = [];
   let server;
   let pool;
   let preparationCoordinator;
-  let stopping = false;
   let shutdown;
   const stop = () =>
     (shutdown ??= (async () => {
-      stopping = true;
       if (server?.listening) {
         const closed = new Promise((resolve) => server.close(resolve));
         server.closeAllConnections();
         await closed;
       }
-      preparationCoordinator?.stop();
+      const preparationShutdown = preparationCoordinator?.stop();
       await pool?.stop();
+      await preparationShutdown;
       for (const resource of resources.reverse()) resource.close();
       await lock.close();
       await unlink(lockPath);
     })());
   try {
-    const queue = openQueue(
-      join(config.data, "jobs.sqlite"),
-      config.repositories,
-    );
+    const queue = openQueue(join(config.data, 'jobs.sqlite'), config.repositories);
     resources.push(queue);
-    const logs = openLogs(join(config.data, "logs.sqlite"));
+    const logs = openLogs(join(config.data, 'logs.sqlite'));
     resources.push(logs);
-    const images = openPreparedImages(join(config.data, "images.sqlite"));
+    const images = openPreparedImages(join(config.data, 'images.sqlite'));
     resources.push(images);
     // Interrupted jobs require explicit operator recovery after orphan cleanup.
     preparationCoordinator = createPreparationCoordinator((input, signal) =>
@@ -144,10 +156,10 @@ export async function startService(env = process.env) {
     );
     pool = createWorkerPool({
       workers,
-      onError: () => console.error("Runner slot failed"),
+      onError: () => console.error('Runner slot failed'),
     });
     // Compiler is optional on existing runner installations; never load it from a target checkout.
-    const compiler = await import("typescript").catch(() => null);
+    const compiler = await import('typescript').catch(() => null);
     const fileIndex = compiler
       ? createFileIndex({
           checkout,
@@ -156,7 +168,7 @@ export async function startService(env = process.env) {
         })
       : undefined;
     server = createRunnerServer({
-      artifactRoot: join(config.data, "artifacts"),
+      artifactRoot: join(config.data, 'artifacts'),
       fileIndex,
       queue,
       worker: pool,
@@ -169,8 +181,8 @@ export async function startService(env = process.env) {
       },
     });
     await new Promise((resolve, reject) => {
-      server.once("error", reject);
-      server.listen(config.port, "127.0.0.1", resolve);
+      server.once('error', reject);
+      server.listen(config.port, '127.0.0.1', resolve);
     });
     pool.start();
     return { stop, address: server.address() };
