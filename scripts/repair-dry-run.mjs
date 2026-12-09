@@ -36,8 +36,11 @@ function runAsync(cwd, command, args) {
 }
 
 async function runGates(cwd, gates) {
-  const checks = await Promise.all(gates.slice(0, 2).map(args => runAsync(cwd, 'pnpm', args)));
-  for (const args of gates.slice(2)) checks.push(run(cwd, 'pnpm', args));
+  // Opt-in until concurrent execution is benchmarked on the VPS.
+  const parallel = process.env.ORB_REPAIR_PARALLEL === '1';
+  const count = parallel ? 4 : 2;
+  const checks = await Promise.all(gates.slice(0, count).map(args => runAsync(cwd, 'pnpm', args)));
+  for (const args of gates.slice(count)) checks.push(run(cwd, 'pnpm', args));
   return checks;
 }
 
