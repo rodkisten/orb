@@ -1,11 +1,12 @@
 import { createRequire } from 'node:module';
-import { readFileSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import { resolve, relative, isAbsolute } from 'node:path';
 
 export function createContextEngine(root) {
   const require = createRequire(resolve(root, 'package.json'));
   const ts = require('typescript');
   const cache = new Map();
+  const programs = new Map();
   const base = realpathSync(root);
   return diagnostic => {
     if (!diagnostic.file || !diagnostic.line) return null;
@@ -14,10 +15,23 @@ export function createContextEngine(root) {
     if (rel === '..' || rel.startsWith('../') || isAbsolute(rel)) return null;
     if (!/\.[cm]?[jt]sx?$/.test(path)) return null;
     if (!cache.has(path)) {
-      const source = readFileSync(path, 'utf8');
-      cache.set(path, ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true));
+      const config = ts.findConfigFile(resolve(path, '..'), ts.sys.fileExists);
+      const key = config ?? path;
+      if (!programs.has(key)) {
+        const parsed = config ? ts.getParsedCommandLineOfConfigFile(config, {}, {
+          ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {},
+        }) : null;
+        programs.set(key, ts.createProgram({
+          rootNames: [...new Set([...(parsed?.fileNames ?? []), path])],
+          options: { ...(parsed?.options ?? {}), noEmit: true },
+        }));
+      }
+      const program = programs.get(key);
+      const source = program.getSourceFile(path);
+      if (!source) return null;
+      cache.set(path, { source, checker: program.getTypeChecker() });
     }
-    const file = cache.get(path);
+    const { source: file, checker } = cache.get(path);
     const position = file.getPositionOfLineAndCharacter(diagnostic.line - 1, Math.max(0, (diagnostic.column ?? 1) - 1));
     let symbol;
     function locate(node) {
@@ -40,8 +54,25 @@ export function createContextEngine(root) {
       if (ts.isBlock(node) && node !== symbol.body && node.statements.length >= 3) {
         const identifiers = new Set();
         const hazards = new Set();
+        const captures = new Map();
         function collect(child) {
-          if (ts.isIdentifier(child)) identifiers.add(child.text);
+          if (ts.isIdentifier(child)) {
+            identifiers.add(child.text);
+            const binding = checker.getSymbolAtLocation(child);
+            const declarations = binding?.declarations ?? [];
+            const lexical = declarations.filter(d => ts.isVariableDeclaration(d) ||
+              ts.isParameter(d) || ts.isBindingElement(d) || ts.isFunctionDeclaration(d) ||
+              ts.isImportSpecifier(d) || ts.isImportClause(d) || ts.isNamespaceImport(d));
+            if (lexical.length && !lexical.some(d => d.getSourceFile() === file &&
+                d.pos >= node.pos && d.end <= node.end)) {
+              captures.set(child.text, {
+                name: child.text,
+                type: checker.typeToString(checker.getTypeAtLocation(child)).slice(0, 300),
+                scope: lexical.some(d => d.getSourceFile() === file && d.pos >= symbol.pos && d.end <= symbol.end)
+                  ? 'enclosing-function' : 'external',
+              });
+            }
+          }
           if (ts.isReturnStatement(child) || ts.isBreakStatement(child) ||
               ts.isContinueStatement(child) || ts.isAwaitExpression(child) ||
               ts.isYieldExpression(child) || child.kind === ts.SyntaxKind.ThisKeyword)
@@ -57,6 +88,7 @@ export function createContextEngine(root) {
           statements: node.statements.length,
           identifiers: [...identifiers].slice(0, 50),
           hazards: [...hazards],
+          captures: [...captures.values()].slice(0, 50),
           source: source.length <= 3000 ? source : null,
           status: 'requires-semantic-review',
         });
