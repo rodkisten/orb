@@ -47,9 +47,14 @@ export function createPreparationPlan(
   )
     throw new Error("Invalid nested package directories");
 
+  const dependencyFiles = Object.freeze([...(input.dependencyFiles ?? [])]);
+  if (dependencyFiles.length && (profile !== "typescript" || nestedDirectories.length || !dependencyFiles.includes("package.json") || !dependencyFiles.includes("pnpm-lock.yaml") || dependencyFiles.some((file) => !["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", ".npmrc"].includes(file))))
+    throw new Error("Invalid dependency-only preparation inputs");
+
   const cacheKey = digest(
     JSON.stringify([
-      "orb-preparation-v8",
+      "orb-preparation-v9",
+      input.dependencyDigest ?? null,
       repository,
       baseImage,
       lockDigest,
@@ -68,6 +73,7 @@ export function createPreparationPlan(
     profile,
     packageManagerVersion,
     nestedDirectories,
+    dependencyFiles,
   });
 }
 
@@ -77,6 +83,9 @@ export function preparationDockerfile(plan) {
     !/^[a-f0-9]{64}$/.test(plan.cacheKey)
   )
     throw new Error("Invalid preparation plan");
+  const split = Boolean(plan.dependencyFiles?.length);
+  const sourceCopy = "COPY --chown=10001:10001 . .";
+  const verifySha = "RUN test -d .git && test \"$(git rev-parse HEAD)\" = " + plan.sha;
   return [
     "# syntax=docker/dockerfile:1",
     "FROM " + plan.baseImage,
@@ -89,10 +98,10 @@ export function preparationDockerfile(plan) {
           "ENV PNPM_CONFIG_CACHE_DIR=/opt/pnpm-cache",
         ]
       : []),
-    "COPY --chown=10001:10001 . .",
+    ...(split ? [`COPY --chown=10001:10001 ${JSON.stringify([...plan.dependencyFiles, "./"])}`] : [sourceCopy]),
     "ENV HOME=/tmp",
     "USER 10001:10001",
-    "RUN test -d .git && test \"$(git rev-parse HEAD)\" = " + plan.sha,
+    ...(!split ? [verifySha] : []),
     ...(plan.profile === "npm"
       ? [
           "RUN --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 npm ci --ignore-scripts",
@@ -127,6 +136,7 @@ export function preparationDockerfile(plan) {
           );
         })
       : []),
+    ...(split ? [sourceCopy, verifySha] : []),
     ...[
       "format-diff",
       "autofix-tools",
