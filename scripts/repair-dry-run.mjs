@@ -84,23 +84,30 @@ if (process.argv[2] === '--dry-run') {
     throw new Error('Usage: --dry-run [--summary] [report-directory]');
   const reportDir = resolve(positional[0] ?? join(tmpdir(), 'orb-repair-reports'));
   const report = await repairDryRun(root, reportDir);
-  const output = summary ? {
-    id: report.id, sha: report.sha, status: report.status,
-    error: report.error,
-    reportPath: join(reportDir, report.id + '.json'),
-    providers: report.providers,
-    diagnostics: report.diagnostics?.comparison,
-    affectedSource: report.diagnostics?.after.slice(0, 10).map(({ rule, file, line, column, message, repairStrategy, excerpt }) => ({ rule, file, line, column, message, repairStrategy, excerpt })),
-    steps: report.steps.map(step => ({
-      task: step.args.join(' '), exitCode: step.exitCode,
-      durationMs: step.durationMs, error: step.error,
-      ...(passed(step) || step.args[0] === 'lint:ox' ? {} : {
-        outputTail: (step.stdout + '\n' + step.stderr).trim().slice(-1200),
-      }),
-    })),
-    diffBytes: Buffer.byteLength(report.diff?.stdout ?? ''),
-    cleanup: report.cleanup ? passed(report.cleanup) : null,
-  } : report;
-  console.log(JSON.stringify(output, null, 2));
+  if (summary) {
+    console.log('=== ORB REPAIR ===');
+    console.log('Status: ' + report.status);
+    console.log('SHA: ' + (report.sha ?? 'unknown'));
+    for (const provider of report.providers ?? [])
+      console.log(provider.id + ': ' + provider.status);
+    for (const step of report.steps)
+      console.log((passed(step) ? 'PASS ' : 'FAIL ') + step.args.join(' ') + ' (' + step.durationMs + 'ms)');
+    const comparison = report.diagnostics?.comparison;
+    if (comparison) {
+      console.log('Diagnostics: ' + comparison.before + ' -> ' + comparison.after);
+      for (const rule of comparison.rules.slice(0, 15))
+        console.log(rule.rule + ': ' + rule.before + ' -> ' + rule.after);
+    }
+    for (const d of report.diagnostics?.after.slice(0, 5) ?? []) {
+      console.log('\n' + d.file + ':' + d.line + ':' + d.column + ' ' + d.rule);
+      console.log(d.message);
+      for (const line of d.excerpt ?? [])
+        console.log((line.line === d.line ? '> ' : '  ') + line.line + ' | ' + line.text);
+    }
+    if (report.error) console.log('Error: ' + report.error);
+    console.log('\nReport: ' + join(reportDir, report.id + '.json'));
+  } else {
+    console.log(JSON.stringify(report, null, 2));
+  }
   process.exitCode = report.status === 'passed' ? 0 : 1;
 }
