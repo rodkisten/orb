@@ -1,3 +1,4 @@
+import { createSymbolReferenceIndex } from './symbol-references.mjs';
 import { createRequire } from 'node:module';
 import { realpathSync } from 'node:fs';
 import { resolve, relative, isAbsolute } from 'node:path';
@@ -7,6 +8,7 @@ export function createContextEngine(root) {
   const ts = require('typescript');
   const cache = new Map();
   const programs = new Map();
+  const referenceIndexes = new Map();
   const base = realpathSync(root);
   return diagnostic => {
     if (!diagnostic.file || !diagnostic.line) return null;
@@ -29,9 +31,9 @@ export function createContextEngine(root) {
       const program = programs.get(key);
       const source = program.getSourceFile(path);
       if (!source) return null;
-      cache.set(path, { source, checker: program.getTypeChecker() });
+      cache.set(path, { source, checker: program.getTypeChecker(), program });
     }
-    const { source: file, checker } = cache.get(path);
+    const { source: file, checker, program } = cache.get(path);
     const position = file.getPositionOfLineAndCharacter(diagnostic.line - 1, Math.max(0, (diagnostic.column ?? 1) - 1));
     let symbol;
     function locate(node) {
@@ -97,8 +99,12 @@ export function createContextEngine(root) {
     }
     inspect(symbol);
     const source = symbol.getText(file);
+    const nameNode = symbol.name ?? (ts.isVariableDeclaration(symbol.parent) ? symbol.parent.name : null);
+    if (!referenceIndexes.has(program)) referenceIndexes.set(program, createSymbolReferenceIndex(ts, program, base));
+    const consumers = nameNode ? referenceIndexes.get(program)(nameNode) : null;
     return { name: symbol.name?.getText(file) ?? (ts.isVariableDeclaration(symbol.parent) ? symbol.parent.name.getText(file) : null),
       kind: ts.SyntaxKind[symbol.kind],
+      consumers,
       signature: file.text.slice(symbol.getStart(file), symbol.body.getStart(file)).slice(0, 1500),
       source: source.length <= 6000 ? source : null,
       sourceTruncated: source.length > 6000,
