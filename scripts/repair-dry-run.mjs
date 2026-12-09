@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import { runRepairProviders } from '../packages/runner-core/src/repair-providers.mjs';
+import { createContextEngine } from '../packages/runner-core/src/repair-context.mjs';
 import { scanOxlint, compareDiagnostics } from '../packages/runner-core/src/repair-diagnostics.mjs';
 import { nativeRepairProviders } from '../packages/runner-core/src/repair-native.mjs';
 
@@ -57,6 +58,13 @@ export async function repairDryRun(root, reportDir) {
     }
     const after = scanOxlint(checkout, execute);
     report.diagnostics = { before, after, comparison: compareDiagnostics(before, after) };
+    try {
+      const context = createContextEngine(checkout);
+      report.aiContext = after.filter(d => d.repairStrategy).slice(0, 20).map(d => {
+        try { return { diagnostic: d, symbol: context(d) }; }
+        catch (error) { return { diagnostic: d, contextError: String(error) }; }
+      });
+    } catch (error) { report.contextError = String(error); }
     report.diff = run(checkout, 'git', ['diff', '--binary', 'HEAD']);
     report.status = report.steps.every(passed) && report.providers.every(p => ['changed', 'unchanged'].includes(p.status)) && passed(report.diff)
       ? 'passed' : 'unresolved';
@@ -79,12 +87,15 @@ if (process.argv[2] === '--dry-run') {
   const root = process.cwd();
   const args = process.argv.slice(3);
   const summary = args.includes('--summary');
-  const positional = args.filter(arg => arg !== '--summary');
+  const ai = args.includes('--ai');
+  const positional = args.filter(arg => !['--summary', '--ai', '--json'].includes(arg));
   if (positional.length > 1 || positional.some(arg => arg.startsWith('-')))
     throw new Error('Usage: --dry-run [--summary] [report-directory]');
   const reportDir = resolve(positional[0] ?? join(tmpdir(), 'orb-repair-reports'));
   const report = await repairDryRun(root, reportDir);
-  if (summary) {
+  if (ai) {
+    console.log(JSON.stringify({ schemaVersion: 1, sha: report.sha, status: report.status, contextError: report.contextError, tasks: report.aiContext ?? [], constraints: { preserveBehavior: true, preservePublicApi: true, allowRuleSuppression: false } }, null, 2));
+  } else if (summary) {
     console.log('=== ORB REPAIR ===');
     console.log('Status: ' + report.status);
     console.log('SHA: ' + (report.sha ?? 'unknown'));
