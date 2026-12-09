@@ -20,5 +20,6 @@ install -o root -g root -m 0644 "$root/deploy/runner/orb-runner-upgrade.service"
 # O helper precisa ser legível pelo usuário de serviço, fora da árvore privada.
 install -d -o root -g root -m 0755 /opt/orb/bin
 install -o root -g root -m 0644 "$root/deploy/runner/admission-control.mjs" /opt/orb/bin/orb-runner-admission.mjs
+bash "$root/deploy/runner/provision-lifecycle-lock.sh"
 systemctl daemon-reload
 echo "Supervisor installed; no runner restart performed"
