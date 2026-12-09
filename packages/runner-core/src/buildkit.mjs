@@ -129,31 +129,35 @@ export function createBuildkitAdapter({
         image: local ? digest : repository + "@" + digest,
       };
     } catch (error) {
-      const output = String(error.stderr ?? '');
-      const { category, hints, errorCodes } = classifyBuildFailure(output, error.killed);
-
-      throw Object.assign(new Error("BuildKit preparation failed"), {
-        buildDiagnostic: {
-          stage: "preparing_image",
-          category,
-          exitCode: Number.isInteger(error.code) ? error.code : null,
-          signal:
-            typeof error.signal === "string" &&
-            /^SIG[A-Z0-9]+$/.test(error.signal)
-              ? error.signal
-              : null,
-          stderrBytes: Buffer.byteLength(output),
-          hints,
-          errorCodes,
-          message:
-            hints.join("; ") ||
-            "BuildKit preparation failed; inspect trusted builder logs",
-        },
-      });
+      throw buildDiagnosticError(error);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
   };
+}
+
+function buildDiagnosticError(error) {
+  const output = String(error.stderr ?? '');
+  const { category, hints, errorCodes } = classifyBuildFailure(output, error.killed);
+
+  return Object.assign(new Error("BuildKit preparation failed"), {
+    buildDiagnostic: {
+      stage: "preparing_image",
+      category,
+      exitCode: Number.isInteger(error.code) ? error.code : null,
+      signal:
+        typeof error.signal === "string" &&
+        /^SIG[A-Z0-9]+$/.test(error.signal)
+          ? error.signal
+          : null,
+      stderrBytes: Buffer.byteLength(output),
+      hints,
+      errorCodes,
+      message:
+        hints.join("; ") ||
+        "BuildKit preparation failed; inspect trusted builder logs",
+    },
+  });
 }
 
 const diagnosticRules = [
