@@ -6,7 +6,7 @@ import { buildCompilerIndex, queryCompilerIndex } from './compiler-resolution.mj
 
 export function createModuleContext(root) {
   const base = realpathSync(root);
-  const ts = createRequire(resolve(base, 'package.json'))('typescript');
+  const ts = createRequire(resolve(base, 'apps/api/package.json'))('typescript');
   const files = Object.create(null);
   const paths = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: base, maxBuffer: 16 * 1024 * 1024 }).toString().split('\0');
   let bytes = 0;
