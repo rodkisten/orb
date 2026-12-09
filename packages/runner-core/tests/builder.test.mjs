@@ -135,7 +135,7 @@ test("Git tasks are accepted for every supported repository profile", async () =
 
 test("dependency discovery reuses source-only changes and rejects ambiguous inputs", async () => {
   const root = await mkdtemp(join(tmpdir(), "orb-dependency-inputs-"));
-  const lock = Buffer.from("lockfileVersion: 9");
+  const lock = Buffer.from("lockfileVersion: 9\nsettings:\n  excludeLinksFromLockfile: false\npackages:\n  jsonfile: 6.2.1\n");
   try {
     await writeFile(join(root, "package.json"), JSON.stringify({ dependencies: { react: "19.0.0" } }));
     await writeFile(join(root, "pnpm-lock.yaml"), lock);
@@ -145,7 +145,9 @@ test("dependency discovery reuses source-only changes and rejects ambiguous inpu
     assert.deepEqual(await discoverDependencyInputs(root, lock), first);
     await writeFile(join(root, "package.json"), JSON.stringify({ dependencies: { react: "19.1.0" } }));
     assert.notEqual((await discoverDependencyInputs(root, lock)).digest, first.digest);
-    assert.equal(await discoverDependencyInputs(root, Buffer.from("link:../local")), null);
+    for (const reference of ["link:../local", "file:../local", "workspace:*", "patch:foo", "patchedDependencies:"]) {
+      assert.equal(await discoverDependencyInputs(root, Buffer.from(`  version: '${reference}'`)), null);
+    }
     assert.equal(await discoverDependencyInputs(root, lock, ["nested"]), null);
     await writeFile(join(root, "pnpm-workspace.yaml"), "packages:\\n  - apps/*\\n".replaceAll("\\n", "\n"));
     assert.equal(await discoverDependencyInputs(root, lock), null);
