@@ -90,12 +90,16 @@ impl Access {
         let Ok(key) = DecodingKey::from_jwk(jwk) else {
             return false;
         };
+        self.verify_signature(token, &key)
+    }
+
+    fn verify_signature(&self, token: &str, key: &DecodingKey) -> bool {
         let mut validation = Validation::new(Algorithm::RS256);
         validation.set_issuer(&[&self.issuer]);
         validation.set_audience(&[&self.audience]);
         validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
         validation.leeway = 0;
         validation.validate_nbf = true;
-        decode::<Claims>(token, &key, &validation).is_ok_and(|data| !data.claims.subject.is_empty())
+        decode::<Claims>(token, key, &validation).is_ok_and(|data| !data.claims.subject.is_empty())
     }
 }
