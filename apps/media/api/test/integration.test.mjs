@@ -97,3 +97,30 @@ test('invalid client credential cannot reach source-signing gateway', async () =
   const response = await api.fetch(transformRequest(key, 'wrong-credential'), apiEnv);
   assert.equal(response.status, 401);
 });
+
+test('ambient and blur presets use distinct signed filters', async () => {
+  globalThis.fetch = async (url, init) =>
+    gateway.fetch(new Request(String(url), init), gatewayEnv);
+  for (const [preset, filter] of [['ambient', ':ambient()'], ['blur', ':blur(8)']]) {
+    const response = await api.fetch(new Request('https://api.example/v1/image/transform', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + tenantToken },
+      body: JSON.stringify({ key, preset }),
+    }), apiEnv);
+    assert.equal(response.status, 200);
+    const { url } = await response.json();
+    const [signature, ...segments] = new URL(url).pathname.slice(1).split('/');
+    const path = segments.join('/');
+    assert.ok(path.includes(filter + ':expire('));
+    assert.equal(signature, createHmac('sha256', imagorSecret).update(path).digest('base64url'));
+  }
+});
+test('rejects mixed preset and custom transform before gateway access', async () => {
+  globalThis.fetch = () => { throw Error('Unexpected gateway request'); };
+  const response = await api.fetch(new Request('https://api.example/v1/image/transform', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + tenantToken },
+    body: JSON.stringify({ key, preset: 'ambient', transform: { width: 100, height: 100 } }),
+  }), apiEnv);
+  assert.equal(response.status, 400);
+});
