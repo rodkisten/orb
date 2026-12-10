@@ -162,7 +162,7 @@ export default {
       return json({ error: "Invalid preset" }, 400);
     }
     const baseOptions = transform ? transformOptions(preset ?? input.transform) : null;
-    const options = baseOptions && input.preset === 'blur' ? baseOptions + ':blur(8)' : baseOptions;
+    const options = baseOptions && input.preset === 'ambient' ? baseOptions + ':blur(32)' : baseOptions && input.preset === 'blur' ? baseOptions + ':blur(8)' : baseOptions;
     if (transform && !options) return json({ error: 'Invalid transform' }, 400);
     if (!validKey(key, tenant.sourcePrefix)) return json({ error: 'Forbidden' }, 403);
     if (!env.MEDIA_SOURCE_TOKEN || env.MEDIA_SOURCE_TOKEN.length < 32) {
