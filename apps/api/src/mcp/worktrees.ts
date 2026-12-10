@@ -29,6 +29,9 @@ const descriptions: Record<WorktreeOperation, string> = {
   create:
     "Create an isolated remote Git worktree at the exact remote branch HEAD. Retry using the same operationId.",
   list: "List persistent worktree sessions for an authorized repository.",
+  gc_plan: "Inspect retention and protection evidence without removing worktrees.",
+  pin: "Persist a retention pin for an authorized worktree.",
+  unpin: "Release a retention pin for an authorized worktree.",
   status: "Inspect worktree state, immutable base and local changes.",
   tree: "Explore a bounded directory tree, excluding protected and ignored files.",
   search:
@@ -50,6 +53,7 @@ const descriptions: Record<WorktreeOperation, string> = {
 
 const readOnly = new Set<WorktreeOperation>([
   "list",
+  "gc_plan",
   "status",
   "tree",
   "search",
@@ -118,9 +122,10 @@ export function registerWorktrees(server: McpServer, env: McpEnv) {
           );
 
         try {
+          const route = operation === "gc_plan" ? "gc-plan" : operation;
           const response = await requestService(
             credentials,
-            `/worktrees/${operation}`,
+            `/worktrees/${route}`,
             body,
             30000,
           );
@@ -154,7 +159,7 @@ export function registerWorktrees(server: McpServer, env: McpEnv) {
 
           if (
             value.repository !== body.repository ||
-            value.operation !== operation ||
+            value.operation !== route ||
             !Object.hasOwn(value, "result")
           )
             throw new Error("WORKTREE_INVALID_RESPONSE");
