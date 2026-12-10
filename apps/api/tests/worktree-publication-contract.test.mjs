@@ -23,7 +23,7 @@ test('candidate tree must match snapshot before commit creation', () => {
 
   const remaining = source.slice(start);
   const rejection = remaining.indexOf('WORKTREE_CANDIDATE_TREE_MISMATCH');
-  const creation = remaining.indexOf('commit = await api<{ sha: string }>("/git/commits"');
+  const creation = remaining.indexOf("commit = await api<{ sha: string }>('/git/commits'");
 
   assert.ok(rejection >= 0);
   assert.ok(creation > rejection);
