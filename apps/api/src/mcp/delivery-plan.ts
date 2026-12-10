@@ -36,7 +36,7 @@ export const deliveryPlanSchema = worktreeCommitSchema
 export type DeliveryPlan = z.infer<typeof deliveryPlanSchema>;
 
 export function publicationInput(plan: DeliveryPlan) {
-  const { deployment, ...publication } = plan;
+  const { deployment, ci, ...publication } = plan;
   return worktreeCommitSchema.parse(publication);
 }
 
