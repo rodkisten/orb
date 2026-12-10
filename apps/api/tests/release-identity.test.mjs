@@ -47,12 +47,12 @@ test('deployment binds the Worker to its checked out SHA', () => {
 test('health responses expose identity without caching', () => {
   const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
 
-  const start = source.indexOf('"/health"');
+  const start = source.search(/['"]\/health['"]/);
   assert.ok(start >= 0);
 
   const health = source.slice(start, start + 1000);
 
   assert.match(health, /ORB_RELEASE_SHA/);
   assert.match(health, /releaseIdentity/);
-  assert.match(health, /"no-store"/);
+  assert.match(health, /['"]no-store['"]/);
 });
