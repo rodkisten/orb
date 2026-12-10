@@ -192,6 +192,36 @@ async function resolveSource(env: Env, key: string) {
   }
   return { signed, result };
 }
+async function signedTransform(env: Env, options: string, signed: URL, sourceExpires: number): Promise<Response> {
+  if (!env.MEDIA_IMAGOR_SECRET || env.MEDIA_IMAGOR_SECRET.length < 32) {
+    return json({ error: 'Imagor unavailable' }, 503);
+  }
+  let imagor: URL;
+  try {
+    imagor = new URL(env.MEDIA_IMAGOR_URL || '');
+    if (
+      imagor.protocol !== "https:" ||
+      imagor.username ||
+      imagor.password ||
+      imagor.search ||
+      imagor.hash ||
+      imagor.pathname !== "/"
+    )
+      throw Error("Invalid Imagor");
+  } catch {
+    return json({ error: "Imagor unavailable" }, 503);
+  }
+  const imageSource = 'b64:' + base64Url(encoder.encode(signed.toString()));
+  const expires = sourceExpires;
+  const now = Math.floor(Date.now() / 1000);
+  if (!Number.isSafeInteger(expires) || expires < now || expires > now + 60) {
+    return json({ error: 'Invalid source expiration' }, 502);
+  }
+  // Imagor expire() uses milliseconds; never exceed the source URL's lifetime.
+  const path = options + ':expire(' + expires * 1000 + ')/' + imageSource;
+  const signature = await signImagor(path, env.MEDIA_IMAGOR_SECRET);
+  return json({ url: new URL('/' + signature + '/' + path, imagor).toString(), expires });
+}
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -248,33 +278,6 @@ export default {
     if (source instanceof Response) return source;
     const { signed, result } = source;
     if (!transform) return json(result);
-    if (!env.MEDIA_IMAGOR_SECRET || env.MEDIA_IMAGOR_SECRET.length < 32) {
-      return json({ error: 'Imagor unavailable' }, 503);
-    }
-    let imagor: URL;
-    try {
-      imagor = new URL(env.MEDIA_IMAGOR_URL || '');
-      if (
-        imagor.protocol !== "https:" ||
-        imagor.username ||
-        imagor.password ||
-        imagor.search ||
-        imagor.hash ||
-        imagor.pathname !== "/"
-      )
-        throw Error("Invalid Imagor");
-    } catch {
-      return json({ error: "Imagor unavailable" }, 503);
-    }
-    const imageSource = 'b64:' + base64Url(encoder.encode(signed.toString()));
-    const expires = (result as { expires: number }).expires;
-    const now = Math.floor(Date.now() / 1000);
-    if (!Number.isSafeInteger(expires) || expires < now || expires > now + 60) {
-      return json({ error: 'Invalid source expiration' }, 502);
-    }
-    // Imagor expire() uses milliseconds; never exceed the source URL's lifetime.
-    const path = options + ':expire(' + expires * 1000 + ')/' + imageSource;
-    const signature = await signImagor(path, env.MEDIA_IMAGOR_SECRET);
-    return json({ url: new URL('/' + signature + '/' + path, imagor).toString(), expires });
+    return signedTransform(env, options!, signed, (result as { expires: number }).expires);
   },
 };
