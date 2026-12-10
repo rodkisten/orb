@@ -44,7 +44,12 @@ export function createWorktreeEngine({
     locks.add(key);
 
     try {
-      return await action();
+      if (uuidPattern.test(key)) store.touch?.(key);
+      try {
+        return await action();
+      } finally {
+        if (uuidPattern.test(key)) store.touch?.(key);
+      }
     } finally {
       locks.delete(key);
     }
