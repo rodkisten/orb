@@ -63,7 +63,12 @@ async fn admin(state: &Gateway, request: Request<Body>) -> Result<Response<Body>
                 .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
                 .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
             let allowed = state.allowed.iter().copied().collect::<BTreeSet<_>>();
-            Json(inventory::inventory(&listening, &allowed, &[state.listen_port])).into_response()
+            Json(inventory::inventory(
+                &listening,
+                &allowed,
+                &[state.listen_port],
+            ))
+            .into_response()
         }
         _ => return Err(StatusCode::NOT_FOUND),
     };
@@ -100,8 +105,10 @@ async fn main() -> std::io::Result<()> {
         .map(|s| s.trim().parse::<u16>())
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| invalid())?;
-    let port = std::env::var("MACHINE_LISTEN_PORT").unwrap_or_else(|_| "19000".into())
-        .parse::<u16>().map_err(|_| invalid())?;
+    let port = std::env::var("MACHINE_LISTEN_PORT")
+        .unwrap_or_else(|_| "19000".into())
+        .parse::<u16>()
+        .map_err(|_| invalid())?;
     let listener = TcpListener::bind(("127.0.0.1", port)).await?;
     let listen_port = listener.local_addr()?.port();
     println!("LISTEN_PORT={listen_port}");

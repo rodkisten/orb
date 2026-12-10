@@ -1,7 +1,7 @@
 //! Exercise the actual gateway binary without external authentication services.
 use std::{
-    process::{Child, Command, Stdio},
     io::{BufRead, BufReader},
+    process::{Child, Command, Stdio},
     time::Duration,
 };
 
@@ -33,12 +33,23 @@ async fn gateway_rejects_unauthorized_requests() {
         .build()
         .unwrap();
     let stdout = process.0.stdout.take().unwrap();
-    let line = tokio::time::timeout(Duration::from_secs(5), tokio::task::spawn_blocking(move || {
-        let mut line = String::new();
-        BufReader::new(stdout).read_line(&mut line).unwrap();
-        line
-    })).await.unwrap().unwrap();
-    let port = line.trim().strip_prefix("LISTEN_PORT=").unwrap().parse::<u16>().unwrap();
+    let line = tokio::time::timeout(
+        Duration::from_secs(5),
+        tokio::task::spawn_blocking(move || {
+            let mut line = String::new();
+            BufReader::new(stdout).read_line(&mut line).unwrap();
+            line
+        }),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let port = line
+        .trim()
+        .strip_prefix("LISTEN_PORT=")
+        .unwrap()
+        .parse::<u16>()
+        .unwrap();
     let url = format!("http://127.0.0.1:{port}/health");
     let mut ready = false;
     for _ in 0..50 {
