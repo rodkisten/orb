@@ -1,4 +1,6 @@
 //! Strict hostname parsing and destination policy for Machine Gateway.
+pub mod proxy;
+
 use std::net::{Ipv4Addr, SocketAddrV4};
 
 /// Reject malformed hostnames, reserved ports and recursive proxy targets.
