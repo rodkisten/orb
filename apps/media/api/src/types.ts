@@ -1,0 +1,12 @@
+export interface Tenant {
+  id: string;
+  tokenHash: string;
+  sourcePrefix: string;
+}
+export interface Env {
+  MEDIA_TENANTS_JSON: string;
+  MEDIA_SOURCE_GATEWAY_URL: string;
+  MEDIA_SOURCE_TOKEN: string;
+  MEDIA_IMAGOR_URL?: string;
+  MEDIA_IMAGOR_SECRET?: string;
+}
