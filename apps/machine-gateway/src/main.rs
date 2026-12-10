@@ -12,6 +12,7 @@ struct Gateway {
     access: Access,
     admin_access: Access,
     allowed: Vec<u16>,
+    listen_port: u16,
 }
 
 async fn dispatch(
@@ -26,7 +27,7 @@ async fn dispatch(
     if host == "machine-admin.migos.club" {
         return admin(&state, request).await;
     }
-    let target = destination(host, &[]).ok_or(StatusCode::NOT_FOUND)?;
+    let target = destination(host, &[state.listen_port]).ok_or(StatusCode::NOT_FOUND)?;
     if !state.allowed.contains(&target.port()) {
         return Err(StatusCode::FORBIDDEN);
     }
@@ -62,7 +63,7 @@ async fn admin(state: &Gateway, request: Request<Body>) -> Result<Response<Body>
                 .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
                 .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
             let allowed = state.allowed.iter().copied().collect::<BTreeSet<_>>();
-            Json(inventory::inventory(&listening, &allowed, &[])).into_response()
+            Json(inventory::inventory(&listening, &allowed, &[state.listen_port])).into_response()
         }
         _ => return Err(StatusCode::NOT_FOUND),
     };
@@ -99,12 +100,17 @@ async fn main() -> std::io::Result<()> {
         .map(|s| s.trim().parse::<u16>())
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| invalid())?;
+    let port = std::env::var("MACHINE_LISTEN_PORT").unwrap_or_else(|_| "19000".into())
+        .parse::<u16>().map_err(|_| invalid())?;
+    let listener = TcpListener::bind(("127.0.0.1", port)).await?;
+    let listen_port = listener.local_addr()?.port();
+    println!("LISTEN_PORT={listen_port}");
     let state = Arc::new(Gateway {
         access,
         admin_access,
         allowed,
+        listen_port,
     });
-    let listener = TcpListener::bind("127.0.0.1:19000").await?;
     let app = Router::new().fallback(dispatch).with_state(state);
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown())
