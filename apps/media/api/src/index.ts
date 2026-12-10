@@ -95,6 +95,13 @@ function transformOptions(value: unknown): string | null {
     ")"
   );
 }
+function presetOptions(value: unknown, preset: unknown): string | null {
+  const options = transformOptions(value);
+  if (!options) return null;
+  if (preset === 'ambient') return options + ':ambient()';
+  if (preset === 'blur') return options + ':blur(8)';
+  return options;
+}
 function base64Url(value: Uint8Array): string {
   let binary = '';
   for (const byte of value) binary += String.fromCharCode(byte);
@@ -114,6 +121,76 @@ async function signImagor(path: string, secret: string): Promise<string> {
 }
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+}
+async function resolveSource(env: Env, key: string) {
+  let origin: URL;
+  try {
+    origin = new URL(env.MEDIA_SOURCE_GATEWAY_URL);
+    if (
+      origin.protocol !== "https:" ||
+      origin.username ||
+      origin.password ||
+      origin.search ||
+      origin.hash ||
+      origin.pathname !== "/"
+    )
+      throw Error("Invalid gateway");
+  } catch {
+    return json({ error: "Unavailable" }, 503);
+  }
+  let response: Response;
+  try {
+    response = await fetch(new URL('/v1/source/sign', origin), {
+      method: 'POST',
+      headers: {
+        Authorization: "Bearer " + env.MEDIA_SOURCE_TOKEN,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ key }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    return json({ error: 'Source unavailable' }, 502);
+  }
+  if (!response.ok) return json({ error: 'Source unavailable' }, 502);
+  let result: unknown;
+  try {
+    result = await response.json();
+  } catch {
+    return json({ error: "Invalid source response" }, 502);
+  }
+  if (
+    !result ||
+    typeof result !== "object" ||
+    typeof (result as Record<string, unknown>).url !== "string" ||
+    typeof (result as Record<string, unknown>).expires !== "number"
+  ) {
+    return json({ error: 'Invalid source response' }, 502);
+  }
+  let signed: URL;
+  try {
+    signed = new URL((result as { url: string }).url);
+  } catch {
+    return json({ error: "Invalid source response" }, 502);
+  }
+  const expectedPath = '/v1/source/' + key.split('/').map(encodeURIComponent).join('/');
+  const sourceExpiry = Number(signed.searchParams.get('exp'));
+  if (
+    signed.origin !== origin.origin ||
+    signed.username ||
+    signed.password ||
+    signed.hash ||
+    signed.pathname !== expectedPath ||
+    signed.searchParams.size !== 2 ||
+    !signed.searchParams.has("sig") ||
+    !/^[a-f0-9]{64}$/.test(signed.searchParams.get("sig") || "") ||
+    !/^\d{10}$/.test(signed.searchParams.get("exp") || "") ||
+    sourceExpiry !== (result as { expires: number }).expires
+  ) {
+    return json({ error: 'Invalid source response' }, 502);
+  }
+  return { signed, result };
 }
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -161,80 +238,15 @@ export default {
     ) {
       return json({ error: "Invalid preset" }, 400);
     }
-    const baseOptions = transform ? transformOptions(preset ?? input.transform) : null;
-    const options = baseOptions && input.preset === 'ambient' ? baseOptions + ':ambient()' : baseOptions && input.preset === 'blur' ? baseOptions + ':blur(8)' : baseOptions;
+    const options = transform ? presetOptions(preset ?? input.transform, input.preset) : null;
     if (transform && !options) return json({ error: 'Invalid transform' }, 400);
     if (!validKey(key, tenant.sourcePrefix)) return json({ error: 'Forbidden' }, 403);
     if (!env.MEDIA_SOURCE_TOKEN || env.MEDIA_SOURCE_TOKEN.length < 32) {
       return json({ error: 'Unavailable' }, 503);
     }
-    let origin: URL;
-    try {
-      origin = new URL(env.MEDIA_SOURCE_GATEWAY_URL);
-      if (
-        origin.protocol !== "https:" ||
-        origin.username ||
-        origin.password ||
-        origin.search ||
-        origin.hash ||
-        origin.pathname !== "/"
-      )
-        throw Error("Invalid gateway");
-    } catch {
-      return json({ error: "Unavailable" }, 503);
-    }
-    let response: Response;
-    try {
-      response = await fetch(new URL('/v1/source/sign', origin), {
-        method: 'POST',
-        headers: {
-          Authorization: "Bearer " + env.MEDIA_SOURCE_TOKEN,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ key }),
-        redirect: 'error',
-        signal: AbortSignal.timeout(5000),
-      });
-    } catch {
-      return json({ error: 'Source unavailable' }, 502);
-    }
-    if (!response.ok) return json({ error: 'Source unavailable' }, 502);
-    let result: unknown;
-    try {
-      result = await response.json();
-    } catch {
-      return json({ error: "Invalid source response" }, 502);
-    }
-    if (
-      !result ||
-      typeof result !== "object" ||
-      typeof (result as Record<string, unknown>).url !== "string" ||
-      typeof (result as Record<string, unknown>).expires !== "number"
-    ) {
-      return json({ error: 'Invalid source response' }, 502);
-    }
-    let signed: URL;
-    try {
-      signed = new URL((result as { url: string }).url);
-    } catch {
-      return json({ error: "Invalid source response" }, 502);
-    }
-    const expectedPath = '/v1/source/' + key.split('/').map(encodeURIComponent).join('/');
-    const sourceExpiry = Number(signed.searchParams.get('exp'));
-    if (
-      signed.origin !== origin.origin ||
-      signed.username ||
-      signed.password ||
-      signed.hash ||
-      signed.pathname !== expectedPath ||
-      signed.searchParams.size !== 2 ||
-      !signed.searchParams.has("sig") ||
-      !/^[a-f0-9]{64}$/.test(signed.searchParams.get("sig") || "") ||
-      !/^\d{10}$/.test(signed.searchParams.get("exp") || "") ||
-      sourceExpiry !== (result as { expires: number }).expires
-    ) {
-      return json({ error: 'Invalid source response' }, 502);
-    }
+    const source = await resolveSource(env, key);
+    if (source instanceof Response) return source;
+    const { signed, result } = source;
     if (!transform) return json(result);
     if (!env.MEDIA_IMAGOR_SECRET || env.MEDIA_IMAGOR_SECRET.length < 32) {
       return json({ error: 'Imagor unavailable' }, 503);
