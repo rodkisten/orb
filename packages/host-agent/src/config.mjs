@@ -12,6 +12,8 @@ const recipes = new Set([
   "oxlint",
   "oxfmt",
   "oxformat",
+  "oxfmt-write",
+  "prettier-write",
   "cargo",
   "rust-test",
   "rust-check",
