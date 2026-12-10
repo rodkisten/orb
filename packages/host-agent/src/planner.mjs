@@ -305,6 +305,24 @@ export function createPlan(context, recipe) {
     return { steps, producesBuild };
   }
 
+  if (recipe === "go-format-write" || recipe === "python-format-write") {
+    const go = recipe === "go-format-write";
+    if (go && !context.go) throw new Error("Go project not detected");
+    return {
+      steps: [
+        {
+          name: recipe,
+          argv: go
+            ? ["go", "fmt", "./..."]
+            : ["python3", "-m", "ruff", "format", "."],
+        },
+        ...createPlan(context, go ? "go-format" : "python-format").steps,
+        { name: "format:diff", argv: ["git", "diff", "--stat"] },
+      ],
+      producesBuild: false,
+    };
+  }
+
   if (recipe === "oxfmt-write" || recipe === "prettier-write") {
     const tool = recipe === "oxfmt-write" ? "oxfmt" : "prettier";
     const { manager, scripts, packages } = context;
