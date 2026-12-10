@@ -136,7 +136,8 @@ export async function repairDryRun(root, reportDir) {
       const workspaces = [...new Set(report.unifiedDiagnostics.after.filter(d => d.engine === 'typescript' && d.file)
         .map(d => ['apps/api', 'apps/web', 'core', 'vps', 'mcp', 'packages/sdk', 'packages/error-catcher'].find(w => d.file.startsWith(w + '/')))
         .filter(Boolean))];
-      report.rodlog = (workspaces.length ? workspaces : ['apps/api']).map(workspace => collectRodlog(checkout, workspace, execute));
+      report.rodlog = workspaces.map(workspace => collectRodlog(checkout, workspace, execute));
+      report.rodlogStatus = workspaces.length ? 'collected' : 'skipped-no-mapped-typescript-errors';
       mark('rodlog');
     }
     report.diff = run(checkout, 'git', ['diff', '--binary', '--no-ext-diff']);
