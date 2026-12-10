@@ -463,6 +463,29 @@ export function createWorktreeEngine({
       return results;
     },
 
+    async gcApply({ inspectExternal, policy } = {}) {
+      const plan = await this.gcPlan({ inspectExternal, policy });
+      const results = [];
+      for (const candidate of plan.filter((item) => item.eligible)) {
+        try {
+          const current = session(candidate.id);
+          const refreshed = (await this.gcPlan({ inspectExternal, policy }))
+            .find((item) => item.id === candidate.id);
+          if (!refreshed?.eligible || locks.has(candidate.id) ||
+              store.get(candidate.id)?.updated_at !== current.updated_at) {
+            results.push({ id: candidate.id, removed: false, reason: 'changed' });
+            continue;
+          }
+          // Discard acquires the session lock and checks Git again.
+          await this.discard(candidate.id);
+          results.push({ id: candidate.id, removed: true });
+        } catch (error) {
+          results.push({ id: candidate.id, removed: false, reason: error.message });
+        }
+      }
+      return { plan, results };
+    },
+
     async discard(id) {
       const value = session(id);
 
