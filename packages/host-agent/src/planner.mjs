@@ -305,6 +305,49 @@ export function createPlan(context, recipe) {
     return { steps, producesBuild };
   }
 
+  if (recipe === "go-format-write" || recipe === "python-format-write") {
+    const go = recipe === "go-format-write";
+    if (go && !context.go) throw new Error("Go project not detected");
+    return {
+      steps: [
+        {
+          name: recipe,
+          argv: go
+            ? ["go", "fmt", "./..."]
+            : ["python3", "-m", "ruff", "format", "."],
+        },
+        ...createPlan(context, go ? "go-format" : "python-format").steps,
+        { name: "format:diff", argv: ["git", "diff", "--stat"] },
+      ],
+      producesBuild: false,
+    };
+  }
+
+  if (recipe === "oxfmt-write" || recipe === "prettier-write") {
+    const tool = recipe === "oxfmt-write" ? "oxfmt" : "prettier";
+    const { manager, scripts, packages } = context;
+    if (!manager) throw new Error("No Node package manager detected");
+    const centralized = tool === "oxfmt" && packages["@rodkisten/code-standards"];
+    const write = centralized && scripts["format:ox"]
+      ? script(manager, "format:ox")
+      : packages[tool]
+        ? nodeExec(manager, tool, tool === "oxfmt" ? ["."] : ["--write", "."])
+        : null;
+    if (!write) throw new Error(tool + " is not configured for writing");
+    const check = centralized && scripts["format:ox:check"]
+      ? script(manager, "format:ox:check")
+      : nodeExec(manager, tool, ["--check", "."]);
+    return {
+      steps: [
+        { name: manager + ":install", argv: install(manager) },
+        { name: recipe, argv: write },
+        { name: tool + ":check", argv: check },
+        { name: "format:diff", argv: ["git", "diff", "--stat"] },
+      ],
+      producesBuild: false,
+    };
+  }
+
   for (const tool of ["prettier", "oxlint", "oxfmt"]) {
     if (recipe !== tool) continue;
     if (!context.manager) throw new Error("No Node package manager detected");

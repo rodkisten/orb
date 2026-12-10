@@ -2,33 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { createExecutionPlan } from './index.mjs';
 
-// External callers must hold exclusive lifecycle ownership and
-// independently confirm that no executor or build remains active.
-function recoverInterruptedJobs(db) {
-  db.exec('BEGIN IMMEDIATE');
-
-  try {
-    const admission = db.prepare('SELECT draining FROM runner_admission WHERE id=1').get();
-
-    if (admission?.draining !== 1) throw new Error('Recovery requires blocked admission');
-
-    const result = db
-      .prepare("UPDATE jobs SET state='failed',finished_at=?,result=? WHERE state='running'")
-      .run(
-        Date.now(),
-        JSON.stringify({
-          status: 'failed',
-          reason: 'worker_interrupted',
-        }),
-      );
-
-    db.exec('COMMIT');
-    return result.changes;
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
-}
+import { recoverInterruptedJobs } from './recovery-transaction.mjs';
 
 function initializeQueueDatabase(filename) {
   const db = new DatabaseSync(filename);

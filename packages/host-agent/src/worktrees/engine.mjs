@@ -1,3 +1,4 @@
+import { classifyWorktree } from './gc-policy.mjs';
 import { exportChangeSet } from './changeset.mjs';
 import { createPathGuard } from './path-guard.mjs';
 import { pinSnapshot } from './pins.mjs';
@@ -38,13 +39,18 @@ export function createWorktreeEngine({
     return project;
   }
 
-  async function locked(key, action) {
+  async function locked(key, action, { touch = true } = {}) {
     if (locks.has(key)) throw new Error('WORKTREE_BUSY');
 
     locks.add(key);
 
     try {
-      return await action();
+      if (touch && uuidPattern.test(key)) store.touch?.(key);
+      try {
+        return await action();
+      } finally {
+        if (touch && uuidPattern.test(key)) store.touch?.(key);
+      }
     } finally {
       locks.delete(key);
     }
@@ -419,12 +425,110 @@ export function createWorktreeEngine({
       });
     },
 
-    async discard(id) {
+    async renewLease(id, jobId, ttlMs) {
+      return locked(id, async () => {
+        projectFor(session(id));
+        store.renewLease(id, jobId, ttlMs);
+      });
+    },
+
+    async releaseLease(id, jobId) {
+      return locked(id, async () => {
+        projectFor(session(id));
+        store.releaseLease(id, jobId);
+      });
+    },
+
+    async reconcileLeases(id, inspectJob, now = Date.now()) {
+      return locked(id, async () => {
+        projectFor(session(id));
+        const released = [];
+        for (const lease of store.leases(id)) {
+          if (lease.expires_at > now) continue;
+          const status = await inspectJob(lease.job_id);
+          if (status?.terminal !== true) continue;
+          store.releaseLease(id, lease.job_id);
+          released.push(lease.job_id);
+        }
+        return released;
+      }, { touch: false });
+    },
+
+    async setPinned(id, pinned) {
+      if (typeof pinned !== 'boolean') throw new Error('INVALID_PIN');
+      return locked(id, async () => {
+        const value = session(id);
+        projectFor(value);
+        return store.setPinned(id, pinned);
+      });
+    },
+
+    async gcPlan({ inspectExternal, now = Date.now(), policy, repository } = {}) {
+      const results = [];
+      for (const value of store.activeSessions()) {
+        if (repository && value.repository.toLowerCase() !== repository.toLowerCase()) continue;
+        const evidence = { busy: locks.has(value.id) };
+        if (value.state === 'ready' && !evidence.busy) {
+          try {
+            const project = projectFor(value);
+            await verifyOrigin(project);
+            const directory = await directoryFor(value);
+            const inventory = await runGit(project.directory, [
+              'worktree', 'list', '--porcelain', '-z',
+            ]);
+            evidence.registered = inventory.split('\0').includes('worktree ' + directory);
+            evidence.dirty = Boolean(await runGit(directory, [
+              'status', '--porcelain=v1', '-z', '--untracked-files=all',
+            ]));
+            evidence.ignored = Boolean(await runGit(directory, [
+              'ls-files', '--others', '--ignored', '--exclude-standard', '-z',
+            ]));
+            evidence.unpublished = (await runGit(directory, ['rev-parse', 'HEAD'])).trim()
+              !== value.base_sha;
+            const external = await inspectExternal?.(value);
+            evidence.pinned = value.pinned === 1 || external?.pinned === true;
+            evidence.openPr = external?.openPr;
+            evidence.merged = external?.merged;
+            evidence.busy = locks.has(value.id) || external?.busy !== false || store.leases(value.id).length > 0;
+            const current = store.get(value.id);
+            if (!current || current.updated_at !== value.updated_at ||
+                current.state !== value.state) evidence.busy = true;
+          } catch {
+            evidence.busy = true;
+          }
+        }
+        results.push(classifyWorktree(value, evidence, now, policy));
+      }
+      return results;
+    },
+
+    async gcApply({ inspectExternal, policy, repository } = {}) {
+      const plan = await this.gcPlan({ inspectExternal, policy, repository });
+      const results = [];
+      for (const candidate of plan.filter((item) => item.eligible)) {
+        try {
+          await this.discard(candidate.id, {
+            gc: true,
+            inspectExternal,
+            policy,
+          });
+          results.push({ id: candidate.id, removed: true });
+        } catch (error) {
+          results.push({ id: candidate.id, removed: false, reason: 'WORKTREE_GC_PROTECTED' });
+        }
+      }
+      return { plan, results };
+    },
+
+    async discard(id, { gc = false, inspectExternal, policy } = {}) {
       const value = session(id);
 
       if (value.state !== 'ready') throw new Error('WORKTREE_NOT_READY');
 
       return locked(id, async () => {
+        if (session(id).state !== 'ready') throw new Error('WORKTREE_NOT_READY');
+        if (store.leases(id).length > 0) throw new Error('WORKTREE_HAS_JOB_LEASES');
+        if (session(id).pinned === 1) throw new Error('WORKTREE_GC_PROTECTED');
         const project = projectFor(value);
         const directory = await directoryFor(value);
 
@@ -444,6 +548,25 @@ export function createWorktreeEngine({
 
         if (ignored.length > 0) throw new Error('WORKTREE_HAS_IGNORED_FILES');
 
+        if (gc) {
+          await verifyOrigin(project);
+          const inventory = await runGit(project.directory, [
+            'worktree', 'list', '--porcelain', '-z',
+          ]);
+          const external = await inspectExternal?.(value);
+          const decision = classifyWorktree(session(id), {
+            busy: external?.busy !== false || store.leases(id).length > 0,
+            pinned: session(id).pinned === 1 || external?.pinned === true,
+            openPr: external?.openPr,
+            merged: external?.merged,
+            registered: inventory.split('\0').includes('worktree ' + directory),
+            dirty: false,
+            ignored: false,
+            unpublished: false,
+          }, Date.now(), policy);
+          if (!decision.eligible) throw new Error('WORKTREE_GC_PROTECTED');
+        }
+
         store.transition(id, 'ready', 'discarding');
 
         try {
@@ -454,7 +577,7 @@ export function createWorktreeEngine({
           store.transition(id, 'discarding', 'recovery_required');
           throw error;
         }
-      });
+      }, { touch: !gc });
     },
   };
 }

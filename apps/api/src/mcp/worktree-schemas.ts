@@ -30,6 +30,9 @@ export const worktreeSchemas = {
     })
     .strict(),
 
+  gc_plan: z.object({ repository }).strict(),
+  pin: z.object(identity).strict(),
+  unpin: z.object(identity).strict(),
   status: z.object(identity).strict(),
 
   tree: z

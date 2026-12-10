@@ -1,20 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { loadWorker } from './load-worker.mjs';
 import { webcrypto, createHash } from 'node:crypto';
-const require = createRequire(import.meta.url);
-const ts = require('typescript');
 globalThis.crypto ??= webcrypto;
-const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
-const js = ts.transpileModule(source, {
-  compilerOptions: {
-    module: ts.ModuleKind.ESNext,
-    target: ts.ScriptTarget.ES2022,
-  },
-}).outputText;
-const api = (await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64')))
-  .default;
+const api = await loadWorker(new URL('../src/index.ts', import.meta.url));
 const token = 'client-secret-'.repeat(4);
 const env = {
   MEDIA_TENANTS_JSON: JSON.stringify([
@@ -64,9 +53,10 @@ test('rejects path traversal and encoded separators', async () => {
 });
 test('mints source URL through authenticated private gateway', async () => {
   globalThis.fetch = async (url, init) => {
-    assert.equal(String(url), 'https://media.example/v1/source/sign');
-    assert.equal(init.headers.Authorization, 'Bearer ' + env.MEDIA_SOURCE_TOKEN);
-    assert.equal(JSON.parse(init.body).key, 'originals/tenants/tenant-a/a.jpg');
+    const gatewayRequest = new Request(url, init);
+    assert.equal(gatewayRequest.url, 'https://media.example/v1/source/sign');
+    assert.equal(gatewayRequest.headers.get('Authorization'), 'Bearer ' + env.MEDIA_SOURCE_TOKEN);
+    assert.equal((await gatewayRequest.json()).key, 'originals/tenants/tenant-a/a.jpg');
     return Response.json({
       url:
         "https://media.example/v1/source/originals/tenants/tenant-a/a.jpg?exp=1234567890&sig=" +
@@ -129,11 +119,10 @@ test('generates SHA256-signed Imagor transform URL with expiring private source'
   const path = parts.join('/');
   assert.ok(path.startsWith('fit-in/400x300/filters:quality(75):format(webp):expire('));
   assert.ok(path.includes('/b64:'));
-  const expected = createHash('sha256');
   const { createHmac } = await import('node:crypto');
   const digest = createHmac('sha256', transformEnv.MEDIA_IMAGOR_SECRET)
     .update(path)
-    .digest("base64url");
+    .digest("base64url") + "=";
   assert.equal(signature, digest);
   assert.equal(result.expires, expires);
 });
