@@ -41,6 +41,9 @@ export function openHostStore(filename, projects) {
   )
     db.exec('ALTER TABLE jobs ADD COLUMN exec_payload TEXT');
   return {
+    hasActiveProjectJobs(project) {
+      return Boolean(db.prepare("SELECT 1 FROM jobs WHERE project=? AND state IN ('queued','running') LIMIT 1").get(project));
+    },
     listExec() {
       return db
         .prepare(
