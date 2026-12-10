@@ -54,8 +54,8 @@ function transformRequest(requestedKey = key, token = tenantToken) {
 }
 test('tenant API -> private gateway -> signed Imagor URL -> private R2 bytes', async () => {
   globalThis.fetch = async (url, init) => {
-    assert.equal(String(url), 'https://media.example/v1/source/sign');
-    return gateway.fetch(new Request(String(url), init), gatewayEnv);
+    assert.equal((url instanceof Request ? url.url : String(url)), 'https://media.example/v1/source/sign');
+    return gateway.fetch(new Request(url, init), gatewayEnv);
   };
   const response = await api.fetch(transformRequest(), apiEnv);
   assert.equal(response.status, 200);
@@ -65,7 +65,7 @@ test('tenant API -> private gateway -> signed Imagor URL -> private R2 bytes', a
   const segments = imagor.pathname.slice(1).split('/');
   const signature = segments.shift();
   const path = segments.join('/');
-  assert.equal(signature, createHmac('sha256', imagorSecret).update(path).digest('base64url'));
+  assert.equal(signature, createHmac('sha256', imagorSecret).update(path).digest('base64url') + '=');
   const encodedSource = path.split('/b64:')[1];
   assert.ok(encodedSource);
   const sourceUrl = Buffer.from(encodedSource, 'base64url').toString('utf8');
@@ -100,7 +100,7 @@ test('invalid client credential cannot reach source-signing gateway', async () =
 
 test('ambient and blur presets use distinct signed filters', async () => {
   globalThis.fetch = async (url, init) =>
-    gateway.fetch(new Request(String(url), init), gatewayEnv);
+    gateway.fetch(new Request(url, init), gatewayEnv);
   for (const [preset, filter] of [['ambient', ':ambient()'], ['blur', ':blur(8)']]) {
     const response = await api.fetch(new Request('https://api.example/v1/image/transform', {
       method: 'POST',
@@ -112,7 +112,7 @@ test('ambient and blur presets use distinct signed filters', async () => {
     const [signature, ...segments] = new URL(url).pathname.slice(1).split('/');
     const path = segments.join('/');
     assert.ok(path.includes(filter + ':expire('));
-    assert.equal(signature, createHmac('sha256', imagorSecret).update(path).digest('base64url'));
+    assert.equal(signature, createHmac('sha256', imagorSecret).update(path).digest('base64url') + '=');
   }
 });
 test('rejects mixed preset and custom transform before gateway access', async () => {
@@ -139,11 +139,11 @@ test('persistent derivatives reuse bytes and invalidate on source etag changes',
     async put(requested, value) { objects.set(requested, value); },
   };
   globalThis.fetch = async (url, init) => {
-    if (new URL(url).origin === 'https://imagor.example') {
+    if (new URL(url instanceof Request ? url.url : url).origin === 'https://imagor.example') {
       renders++;
       return new Response(image, { headers: { 'Content-Type': 'image/webp' } });
     }
-    return gateway.fetch(new Request(String(url), init), gatewayEnv);
+    return gateway.fetch(new Request(url, init), gatewayEnv);
   };
   async function render() {
     const request = transformRequest();
