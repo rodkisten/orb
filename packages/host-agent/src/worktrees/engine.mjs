@@ -514,7 +514,7 @@ export function createWorktreeEngine({
           });
           results.push({ id: candidate.id, removed: true });
         } catch (error) {
-          results.push({ id: candidate.id, removed: false, reason: error.message });
+          results.push({ id: candidate.id, removed: false, reason: 'WORKTREE_GC_PROTECTED' });
         }
       }
       return { plan, results };
@@ -528,6 +528,7 @@ export function createWorktreeEngine({
       return locked(id, async () => {
         if (session(id).state !== 'ready') throw new Error('WORKTREE_NOT_READY');
         if (store.leases(id).length > 0) throw new Error('WORKTREE_HAS_JOB_LEASES');
+        if (session(id).pinned === 1) throw new Error('WORKTREE_GC_PROTECTED');
         const project = projectFor(value);
         const directory = await directoryFor(value);
 
