@@ -3,18 +3,21 @@ use std::{collections::BTreeSet, io, net::Ipv4Addr};
 
 /// Return unique listening ports reachable through IPv4 loopback.
 pub fn parse_tcp(input: &str) -> BTreeSet<u16> {
-    input.lines().filter_map(|line| {
-        let mut fields = line.split_whitespace();
-        fields.next()?;
-        let (address, port) = fields.next()?.split_once(':')?;
-        fields.next()?;
-        if fields.next()? != "0A" || address.len() != 8 || port.len() != 4 {
-            return None;
-        }
-        let ip = Ipv4Addr::from(u32::from_str_radix(address, 16).ok()?.to_le_bytes());
-        let port = u16::from_str_radix(port, 16).ok()?;
-        ((ip.is_unspecified() || ip == Ipv4Addr::LOCALHOST) && port != 0).then_some(port)
-    }).collect()
+    input
+        .lines()
+        .filter_map(|line| {
+            let mut fields = line.split_whitespace();
+            fields.next()?;
+            let (address, port) = fields.next()?.split_once(':')?;
+            fields.next()?;
+            if fields.next()? != "0A" || address.len() != 8 || port.len() != 4 {
+                return None;
+            }
+            let ip = Ipv4Addr::from(u32::from_str_radix(address, 16).ok()?.to_le_bytes());
+            let port = u16::from_str_radix(port, 16).ok()?;
+            ((ip.is_unspecified() || ip == Ipv4Addr::LOCALHOST) && port != 0).then_some(port)
+        })
+        .collect()
 }
 
 /// Read the current network namespace's IPv4 socket table.
