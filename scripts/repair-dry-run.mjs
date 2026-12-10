@@ -37,11 +37,21 @@ function runAsync(cwd, command, args) {
   });
 }
 
+function captureQuality(step) {
+  try {
+    const report = JSON.parse(step.stdout);
+    if (report.schemaVersion !== 1 || !Array.isArray(report.violations) || !Array.isArray(report.errors))
+      throw new Error('Unsupported Code Standards report');
+    step.qualityReport = report;
+  } catch (error) { step.diagnosticCaptureError = String(error); }
+  return step;
+}
+
 async function runGates(cwd, gates, eventFile) {
   // Opt-in until concurrent execution is benchmarked on the VPS.
   const parallel = process.env.ORB_REPAIR_PARALLEL === '1';
   const count = parallel ? 4 : 2;
-  const checks = await Promise.all(gates.slice(0, count).map(args => runAsync(cwd, 'pnpm', args)));
+  const checks = await Promise.all(gates.slice(0, count).map(args => runAsync(cwd, 'pnpm', args[0] === 'quality:check' ? [...args, '--json'] : args)));
   for (const args of gates.slice(count)) {
     if (args[0] === 'test') {
       const step = run(cwd, 'pnpm', ['test', '--test-reporter=spec', '--test-reporter-destination=stdout',
@@ -51,9 +61,9 @@ async function runGates(cwd, gates, eventFile) {
         step.diagnostics = readFileSync(eventFile, 'utf8').split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
       } catch (error) { step.diagnosticCaptureError = String(error); }
       checks.push(step);
-    } else checks.push(run(cwd, 'pnpm', args));
+    } else checks.push(run(cwd, 'pnpm', args[0] === 'quality:check' ? [...args, '--json'] : args));
   }
-  return checks;
+  return checks.map(step => step.args[0] === 'quality:check' ? captureQuality(step) : step);
 }
 
 function passed(step) {
