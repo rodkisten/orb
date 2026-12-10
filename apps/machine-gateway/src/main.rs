@@ -42,8 +42,11 @@ async fn dispatch(
 /// Administrative reads require the same verified Access identity.
 async fn admin(state: &Gateway, request: Request<Body>) -> Result<Response<Body>, StatusCode> {
     use axum::response::IntoResponse;
-    let token = request.headers().get("cf-access-jwt-assertion")
-        .and_then(|v| v.to_str().ok()).ok_or(StatusCode::UNAUTHORIZED)?;
+    let token = request
+        .headers()
+        .get("cf-access-jwt-assertion")
+        .and_then(|v| v.to_str().ok())
+        .ok_or(StatusCode::UNAUTHORIZED)?;
     if !state.access.verify(token).await {
         return Err(StatusCode::UNAUTHORIZED);
     }
@@ -53,7 +56,8 @@ async fn admin(state: &Gateway, request: Request<Body>) -> Result<Response<Body>
     let mut response = match request.uri().path() {
         "/health" => (StatusCode::OK, "ok").into_response(),
         "/v1/services" => {
-            let listening = tokio::task::spawn_blocking(discovery::discover).await
+            let listening = tokio::task::spawn_blocking(discovery::discover)
+                .await
                 .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
                 .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
             let allowed = state.allowed.iter().copied().collect::<BTreeSet<_>>();
@@ -61,7 +65,10 @@ async fn admin(state: &Gateway, request: Request<Body>) -> Result<Response<Body>
         }
         _ => return Err(StatusCode::NOT_FOUND),
     };
-    response.headers_mut().insert("cache-control", axum::http::HeaderValue::from_static("no-store"));
+    response.headers_mut().insert(
+        "cache-control",
+        axum::http::HeaderValue::from_static("no-store"),
+    );
     Ok(response)
 }
 
@@ -88,9 +95,7 @@ async fn main() -> std::io::Result<()> {
         .map_err(|_| invalid())?;
     let state = Arc::new(Gateway { access, allowed });
     let listener = TcpListener::bind("127.0.0.1:19000").await?;
-    let app = Router::new()
-        .fallback(dispatch)
-        .with_state(state);
+    let app = Router::new().fallback(dispatch).with_state(state);
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown())
         .await
