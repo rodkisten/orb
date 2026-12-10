@@ -9,6 +9,9 @@ const repositoryPattern = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/;
 const operations = Object.freeze({
   create: ["project", "branch", "baseSha", "operationId"],
   list: [],
+  'gc-plan': [],
+  pin: [],
+  unpin: [],
   status: [],
   tree: ["path", "depth", "limit"],
   search: ["query", "path", "caseSensitive", "limit", "context"],
@@ -44,6 +47,7 @@ const publicErrors = new Set([
   "INVALID_OPERATION_ID",
   "WORKTREE_NOT_FOUND",
   "WORKTREE_NOT_READY",
+  "WORKTREE_HAS_JOB_LEASES",
   "WORKTREE_BUSY",
   "WORKTREE_OPERATION_CONFLICT",
   "WORKTREE_STATE_CONFLICT",
@@ -82,6 +86,7 @@ function statusFor(code) {
     code.includes("CHANGED") ||
     code.includes("UNPUBLISHED") ||
     code.includes("IGNORED_FILES") ||
+    code === "WORKTREE_HAS_JOB_LEASES" ||
     code === "WORKTREE_NOT_READY"
   )
     return 409;
@@ -122,10 +127,11 @@ function publicSession(value) {
     state: value.state,
     created_at: value.created_at,
     updated_at: value.updated_at,
+    pinned: value.pinned === 1,
   };
 }
 
-export function createWorktreeHandler({ engine, projects }) {
+export function createWorktreeHandler({ engine, projects, inspectExternal, gcPolicy }) {
   let active = 0;
 
   return async function handle(req, reply, url) {
@@ -218,6 +224,12 @@ export function createWorktreeHandler({ engine, projects }) {
           });
 
         result = publicSession(await engine.create(args));
+      } else if (operation === "gc-plan") {
+        const plan = await engine.gcPlan({ repository, inspectExternal, policy: gcPolicy });
+        result = { sessions: plan.filter((item) => {
+          const session = engine.lookup(item.id);
+          return session && matchingProjects.some((project) => project.name === session.project);
+        }) };
       } else if (operation === "list") {
         result = {
           sessions: engine
@@ -250,7 +262,9 @@ export function createWorktreeHandler({ engine, projects }) {
             error: "WORKTREE_NOT_FOUND",
           });
 
-        if (noInput.has(operation)) {
+        if (operation === "pin" || operation === "unpin") {
+          result = publicSession(await engine.setPinned(id, operation === "pin"));
+        } else if (noInput.has(operation)) {
           result = await engine[operation](id);
         } else {
           result = await engine[operation](id, args);
