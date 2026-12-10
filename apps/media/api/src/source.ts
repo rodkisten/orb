@@ -18,7 +18,7 @@ export async function resolveSource(env: Env, key: string) {
   }
   let response: Response;
   try {
-    response = await fetch(new URL('/v1/source/sign', origin), {
+    const request = new Request(new URL('/v1/source/sign', origin), {
       method: 'POST',
       headers: {
         Authorization: "Bearer " + env.MEDIA_SOURCE_TOKEN,
@@ -28,10 +28,15 @@ export async function resolveSource(env: Env, key: string) {
       redirect: 'error',
       signal: AbortSignal.timeout(5000),
     });
-  } catch {
+    response = await (env.MEDIA_SOURCE_GATEWAY ? env.MEDIA_SOURCE_GATEWAY.fetch(request) : fetch(request));
+  } catch (error) {
+    console.warn('media.gateway.transport', { kind: error instanceof Error ? error.name : 'UnknownError' });
     return json({ error: 'Source unavailable' }, 502);
   }
-  if (!response.ok) return json({ error: 'Source unavailable' }, 502);
+  if (!response.ok) {
+    console.warn('media.gateway.rejected', { status: response.status });
+    return json({ error: 'Source unavailable' }, 502);
+  }
   let result: unknown;
   try {
     result = await response.json();
