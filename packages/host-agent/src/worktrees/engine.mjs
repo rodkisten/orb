@@ -425,6 +425,20 @@ export function createWorktreeEngine({
       });
     },
 
+    async renewLease(id, jobId, ttlMs) {
+      return locked(id, async () => {
+        projectFor(session(id));
+        store.renewLease(id, jobId, ttlMs);
+      });
+    },
+
+    async releaseLease(id, jobId) {
+      return locked(id, async () => {
+        projectFor(session(id));
+        store.releaseLease(id, jobId);
+      });
+    },
+
     async setPinned(id, pinned) {
       if (typeof pinned !== 'boolean') throw new Error('INVALID_PIN');
       return locked(id, async () => {
@@ -459,7 +473,7 @@ export function createWorktreeEngine({
             evidence.pinned = value.pinned === 1 || external?.pinned === true;
             evidence.openPr = external?.openPr;
             evidence.merged = external?.merged;
-            evidence.busy = locks.has(value.id) || external?.busy !== false;
+            evidence.busy = locks.has(value.id) || external?.busy !== false || store.leases(value.id).length > 0;
             const current = store.get(value.id);
             if (!current || current.updated_at !== value.updated_at ||
                 current.state !== value.state) evidence.busy = true;
@@ -496,6 +510,8 @@ export function createWorktreeEngine({
       if (value.state !== 'ready') throw new Error('WORKTREE_NOT_READY');
 
       return locked(id, async () => {
+        if (session(id).state !== 'ready') throw new Error('WORKTREE_NOT_READY');
+        if (store.leases(id).length > 0) throw new Error('WORKTREE_HAS_JOB_LEASES');
         const project = projectFor(value);
         const directory = await directoryFor(value);
 
@@ -522,7 +538,7 @@ export function createWorktreeEngine({
           ]);
           const external = await inspectExternal?.(value);
           const decision = classifyWorktree(session(id), {
-            busy: external?.busy,
+            busy: external?.busy !== false || store.leases(id).length > 0,
             pinned: session(id).pinned === 1 || external?.pinned === true,
             openPr: external?.openPr,
             merged: external?.merged,
