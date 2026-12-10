@@ -11,6 +11,7 @@ const digest = (value) => createHash('sha256').update(value).digest();
 
 export function createHostServer({
   worktrees,
+  inspectWorktreeExternal,
   normalizeDiagnostics,
   store,
   worker,
@@ -33,6 +34,7 @@ export function createHostServer({
   const handleWorktree = worktrees
     ? createWorktreeHandler({
         engine: worktrees,
+        inspectExternal: inspectWorktreeExternal,
         projects,
         gcPolicy: gcPolicyFromEnv(process.env),
       })
