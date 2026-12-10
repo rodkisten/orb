@@ -41,6 +41,13 @@ export const mediaPresets = {
     format: "webp",
     fit: "cover",
   },
+  ambient: {
+    width: 192,
+    height: 192,
+    quality: 70,
+    format: "webp",
+    fit: "cover",
+  },
   placeholder: {
     width: 16,
     height: 16,
