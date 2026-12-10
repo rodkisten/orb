@@ -26,13 +26,20 @@ pub async fn forward(mut request: Request<Body>, target: SocketAddrV4)
     if !target.ip().is_loopback() || request.method() == axum::http::Method::CONNECT {
         return Err(StatusCode::FORBIDDEN);
     }
-    if request.headers().contains_key("upgrade") {
+    let websocket = request.headers().get("upgrade")
+        .is_some_and(|v| v.as_bytes().eq_ignore_ascii_case(b"websocket"));
+    if request.headers().contains_key("upgrade") && !websocket {
         return Err(StatusCode::NOT_IMPLEMENTED);
     }
+    let downstream = websocket.then(|| hyper::upgrade::on(&mut request));
     let path = request.uri().path_and_query().map(|p| p.as_str()).unwrap_or("/");
     let uri: Uri = path.parse().map_err(|_| StatusCode::BAD_REQUEST)?;
     *request.uri_mut() = uri;
     sanitize(request.headers_mut());
+    if websocket {
+        request.headers_mut().insert("connection", axum::http::HeaderValue::from_static("upgrade"));
+        request.headers_mut().insert("upgrade", axum::http::HeaderValue::from_static("websocket"));
+    }
     // Do not leak gateway session cookies to arbitrary local applications.
     request.headers_mut().remove("cookie");
     let stream = timeout(Duration::from_secs(3), TcpStream::connect(target)).await
@@ -40,10 +47,29 @@ pub async fn forward(mut request: Request<Body>, target: SocketAddrV4)
         .map_err(|_| StatusCode::BAD_GATEWAY)?;
     let (mut sender, connection) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
         .await.map_err(|_| StatusCode::BAD_GATEWAY)?;
-    tokio::spawn(async move { let _ = connection.await; });
+    tokio::spawn(async move { let _ = connection.with_upgrades().await; });
     let mut response = timeout(Duration::from_secs(30), sender.send_request(request)).await
         .map_err(|_| StatusCode::GATEWAY_TIMEOUT)?
         .map_err(|_| StatusCode::BAD_GATEWAY)?;
+    if response.status() == StatusCode::SWITCHING_PROTOCOLS {
+        let downstream = downstream.ok_or(StatusCode::BAD_GATEWAY)?;
+        if !response.headers().get("upgrade").is_some_and(|v| v.as_bytes().eq_ignore_ascii_case(b"websocket")) {
+            return Err(StatusCode::BAD_GATEWAY);
+        }
+        let upstream = hyper::upgrade::on(&mut response);
+        sanitize(response.headers_mut());
+        response.headers_mut().remove("set-cookie");
+        response.headers_mut().insert("connection", axum::http::HeaderValue::from_static("upgrade"));
+        response.headers_mut().insert("upgrade", axum::http::HeaderValue::from_static("websocket"));
+        tokio::spawn(async move {
+            if let Ok(Ok((a, b))) = timeout(Duration::from_secs(10), async {
+                tokio::try_join!(downstream, upstream)
+            }).await {
+                let _ = tokio::io::copy_bidirectional(&mut TokioIo::new(a), &mut TokioIo::new(b)).await;
+            }
+        });
+        return Ok(response.map(Body::new));
+    }
     sanitize(response.headers_mut());
     response.headers_mut().remove("set-cookie");
     response.headers_mut().insert("cache-control", axum::http::HeaderValue::from_static("no-store"));
