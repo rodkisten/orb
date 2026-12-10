@@ -49,8 +49,8 @@ function captureQuality(step) {
 }
 
 async function runGates(cwd, gates, eventFile) {
-  // Opt-in until concurrent execution is benchmarked on the VPS.
-  const parallel = process.env.ORB_REPAIR_PARALLEL === '1';
+  // Run read-only checks concurrently by default; allow serial-heavy mode for constrained hosts.
+  const parallel = process.env.ORB_REPAIR_PARALLEL !== '0';
   const count = parallel ? 4 : 2;
   const checks = await Promise.all(gates.slice(0, count).map(args => runAsync(cwd, 'pnpm', args[0] === 'quality:check' ? [...args, '--json'] : args)));
   for (const args of gates.slice(count)) {
