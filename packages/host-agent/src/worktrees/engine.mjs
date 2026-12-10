@@ -39,17 +39,17 @@ export function createWorktreeEngine({
     return project;
   }
 
-  async function locked(key, action) {
+  async function locked(key, action, { touch = true } = {}) {
     if (locks.has(key)) throw new Error('WORKTREE_BUSY');
 
     locks.add(key);
 
     try {
-      if (uuidPattern.test(key)) store.touch?.(key);
+      if (touch && uuidPattern.test(key)) store.touch?.(key);
       try {
         return await action();
       } finally {
-        if (uuidPattern.test(key)) store.touch?.(key);
+        if (touch && uuidPattern.test(key)) store.touch?.(key);
       }
     } finally {
       locks.delete(key);
@@ -468,16 +468,11 @@ export function createWorktreeEngine({
       const results = [];
       for (const candidate of plan.filter((item) => item.eligible)) {
         try {
-          const current = session(candidate.id);
-          const refreshed = (await this.gcPlan({ inspectExternal, policy }))
-            .find((item) => item.id === candidate.id);
-          if (!refreshed?.eligible || locks.has(candidate.id) ||
-              store.get(candidate.id)?.updated_at !== current.updated_at) {
-            results.push({ id: candidate.id, removed: false, reason: 'changed' });
-            continue;
-          }
-          // Discard acquires the session lock and checks Git again.
-          await this.discard(candidate.id);
+          await this.discard(candidate.id, {
+            gc: true,
+            inspectExternal,
+            policy,
+          });
           results.push({ id: candidate.id, removed: true });
         } catch (error) {
           results.push({ id: candidate.id, removed: false, reason: error.message });
@@ -486,7 +481,7 @@ export function createWorktreeEngine({
       return { plan, results };
     },
 
-    async discard(id) {
+    async discard(id, { gc = false, inspectExternal, policy } = {}) {
       const value = session(id);
 
       if (value.state !== 'ready') throw new Error('WORKTREE_NOT_READY');
@@ -511,6 +506,25 @@ export function createWorktreeEngine({
 
         if (ignored.length > 0) throw new Error('WORKTREE_HAS_IGNORED_FILES');
 
+        if (gc) {
+          await verifyOrigin(project);
+          const inventory = await runGit(project.directory, [
+            'worktree', 'list', '--porcelain', '-z',
+          ]);
+          const external = await inspectExternal?.(value);
+          const decision = classifyWorktree(session(id), {
+            busy: external?.busy,
+            pinned: external?.pinned,
+            openPr: external?.openPr,
+            merged: external?.merged,
+            registered: inventory.split('\0').includes('worktree ' + directory),
+            dirty: false,
+            ignored: false,
+            unpublished: false,
+          }, Date.now(), policy);
+          if (!decision.eligible) throw new Error('WORKTREE_GC_PROTECTED');
+        }
+
         store.transition(id, 'ready', 'discarding');
 
         try {
@@ -521,7 +535,7 @@ export function createWorktreeEngine({
           store.transition(id, 'discarding', 'recovery_required');
           throw error;
         }
-      });
+      }, { touch: !gc });
     },
   };
 }
