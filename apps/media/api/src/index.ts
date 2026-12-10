@@ -8,7 +8,7 @@ import { json } from './response';
 import { resolveSource } from './source';
 import { signedTransform } from './imagor';
 const handler = {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, coordinated = false): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/healthz') return json({ ok: true });
     const transform = url.pathname === '/v1/image/transform';
@@ -60,7 +60,7 @@ const handler = {
       return json({ error: 'Unavailable' }, 503);
     }
     if (transform && options && request.headers.get('Accept') === 'application/vnd.orb.image') {
-      if (env.MEDIA_COORDINATOR && env.MEDIA_BUCKET) {
+      if (!coordinated && env.MEDIA_COORDINATOR && env.MEDIA_BUCKET) {
         const original = await env.MEDIA_BUCKET.head(key);
         if (!original) return json({ error: 'Source not found' }, 404);
         const identity = JSON.stringify([
@@ -89,7 +89,11 @@ const handler = {
   },
 };
 
-export default handler;
+export default {
+  fetch(request: Request, env: Env): Promise<Response> {
+    return handler.fetch(request, env);
+  },
+};
 
 // Serialize rendering for each source variant with bounded admission.
 export class MediaCoordinator {
@@ -115,10 +119,7 @@ export class MediaCoordinator {
 
     try {
       await previous;
-      return await handler.fetch(request, {
-        ...this.env,
-        MEDIA_COORDINATOR: undefined,
-      });
+      return await handler.fetch(request, this.env, true);
     } finally {
       this.pending--;
       release();
