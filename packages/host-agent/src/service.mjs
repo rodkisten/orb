@@ -1,3 +1,4 @@
+import { createGcEvidence } from './worktrees/gc-evidence.mjs';
 import { openWorktreeStore } from './worktrees/store.mjs';
 import { createWorktreeEngine } from './worktrees/engine.mjs';
 import { execFile } from 'node:child_process';
@@ -229,11 +230,7 @@ export async function startHostService(env = process.env) {
 
   const server = createHostServer({
     worktrees,
-    inspectWorktreeExternal: async (session) => ({
-      busy: store.hasActiveProjectJobs(session.project),
-      // PR evidence must come from an authoritative remote source.
-      openPr: undefined,
-    }),
+    inspectWorktreeExternal: createGcEvidence({ store, projects, execute: execFileAsync }),
     normalizeDiagnostics: (text) => normalizeWithRodlog(text, { path: toolchainPath }),
     readUpdateStatus,
     store,
