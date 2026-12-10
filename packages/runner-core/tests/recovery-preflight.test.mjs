@@ -8,7 +8,9 @@ test('accepts stopped runner with empty or removed cgroup', () => {
   verifyStoppedRunner({ inspect: stopped, readEvents: () => 'populated 0\nfrozen 0\n' });
   verifyStoppedRunner({
     inspect: stopped,
-    readEvents: () => { throw Object.assign(new Error('missing'), { code: 'ENOENT' }); },
+    readEvents: () => {
+      throw Object.assign(new Error('missing'), { code: 'ENOENT' });
+    },
   });
 });
 
@@ -24,18 +26,35 @@ test('rejects active service and residual process identifiers', () => {
 
 test('rejects populated or ambiguous cgroup evidence', () => {
   for (const output of ['populated 1', '', 'populated 0\npopulated 1']) {
-    assert.throws(() => verifyStoppedRunner({
-      inspect: stopped, readEvents: () => output,
-    }), /not confirmed empty/);
+    assert.throws(
+      () =>
+        verifyStoppedRunner({
+          inspect: stopped,
+          readEvents: () => output,
+        }),
+      /not confirmed empty/,
+    );
   }
 });
 
 test('propagates inspection and permission failures', () => {
-  assert.throws(() => verifyStoppedRunner({
-    inspect: () => { throw new Error('inspection failed'); },
-  }), /inspection failed/);
-  assert.throws(() => verifyStoppedRunner({
-    inspect: stopped,
-    readEvents: () => { throw Object.assign(new Error('denied'), { code: 'EACCES' }); },
-  }), /denied/);
+  assert.throws(
+    () =>
+      verifyStoppedRunner({
+        inspect: () => {
+          throw new Error('inspection failed');
+        },
+      }),
+    /inspection failed/,
+  );
+  assert.throws(
+    () =>
+      verifyStoppedRunner({
+        inspect: stopped,
+        readEvents: () => {
+          throw Object.assign(new Error('denied'), { code: 'EACCES' });
+        },
+      }),
+    /denied/,
+  );
 });

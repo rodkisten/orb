@@ -6,13 +6,13 @@ export function planAffectedWorkspaces(workspaces, changedPaths) {
     if (
       !workspace.name ||
       !workspace.path ||
-      workspace.path === "." ||
-      workspace.path.startsWith("/") ||
-      workspace.path.split("/").some((p) => !p || p === "." || p === "..") ||
+      workspace.path === '.' ||
+      workspace.path.startsWith('/') ||
+      workspace.path.split('/').some((p) => !p || p === '.' || p === '..') ||
       names.has(workspace.name) ||
       roots.has(workspace.path)
     ) {
-      return { scope: "global", reason: "ambiguous-workspace-inventory" };
+      return { scope: 'global', reason: 'ambiguous-workspace-inventory' };
     }
     names.set(workspace.name, workspace);
     roots.add(workspace.path);
@@ -20,14 +20,14 @@ export function planAffectedWorkspaces(workspaces, changedPaths) {
   const ordered = [...workspaces].sort((a, b) => b.path.length - a.path.length);
   const affected = new Set();
   for (const path of changedPaths) {
-    const owner = ordered.find((w) => path.startsWith(w.path + "/"));
+    const owner = ordered.find((w) => path.startsWith(w.path + '/'));
     if (
       !owner ||
       /(?:^|\/)(?:package\.json|pnpm-lock\.yaml|package-lock\.json|pnpm-workspace\.yaml|tsconfig[^/]*\.json)$/.test(
         path,
       )
     ) {
-      return { scope: "global", reason: "shared-or-unmapped-change" };
+      return { scope: 'global', reason: 'shared-or-unmapped-change' };
     }
     affected.add(owner.name);
   }
@@ -48,5 +48,5 @@ export function planAffectedWorkspaces(workspaces, changedPaths) {
       }
     }
   }
-  return { scope: "affected", names: [...affected].sort() };
+  return { scope: 'affected', names: [...affected].sort() };
 }

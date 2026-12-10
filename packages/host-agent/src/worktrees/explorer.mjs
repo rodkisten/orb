@@ -1,42 +1,42 @@
-import { readdir, lstat, mkdir, realpath, open } from "node:fs/promises";
-import { constants } from "node:fs";
-import { join } from "node:path";
-import { createHash } from "node:crypto";
-import { assertFilePath } from "./files.mjs";
+import { readdir, lstat, mkdir, realpath, open } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { assertFilePath } from './files.mjs';
 
 const MAX_ENTRIES = 10000;
 const MAX_FILE_BYTES = 256 * 1024;
 const MAX_SCAN_BYTES = 16 * 1024 * 1024;
 
 const excluded = new Set([
-  ".git",
-  "node_modules",
-  ".pnpm",
-  ".next",
-  ".turbo",
-  ".cache",
-  "coverage",
-  "dist",
-  "target",
+  '.git',
+  'node_modules',
+  '.pnpm',
+  '.next',
+  '.turbo',
+  '.cache',
+  'coverage',
+  'dist',
+  'target',
 ]);
 
 function allowed(name) {
   return (
     !excluded.has(name.toLowerCase()) &&
     !/^\.env(?:\.|$)/i.test(name) &&
-    !name.startsWith(".orb-write-")
+    !name.startsWith('.orb-write-')
   );
 }
 
 function integer(value, min, max) {
   if (!Number.isSafeInteger(value) || value < min || value > max)
-    throw new Error("INVALID_EXPLORER_LIMIT");
+    throw new Error('INVALID_EXPLORER_LIMIT');
 
   return value;
 }
 
-async function directory(root, path = "") {
-  if ((await realpath(root)) !== root) throw new Error("UNSAFE_WORKTREE_ROOT");
+async function directory(root, path = '') {
+  if ((await realpath(root)) !== root) throw new Error('UNSAFE_WORKTREE_ROOT');
 
   if (!path) return root;
 
@@ -44,15 +44,14 @@ async function directory(root, path = "") {
 
   let current = root;
 
-  for (const part of path.split("/")) {
-    if (!allowed(part)) throw new Error("EXCLUDED_DIRECTORY");
+  for (const part of path.split('/')) {
+    if (!allowed(part)) throw new Error('EXCLUDED_DIRECTORY');
 
     current = join(current, part);
 
     const entry = await lstat(current);
 
-    if (entry.isSymbolicLink() || !entry.isDirectory())
-      throw new Error("UNSAFE_DIRECTORY");
+    if (entry.isSymbolicLink() || !entry.isDirectory()) throw new Error('UNSAFE_DIRECTORY');
   }
 
   return current;
@@ -79,7 +78,7 @@ async function walk(root, path, depth, limit, visible) {
 
       if (!allowed(child.name)) continue;
 
-      const relative = prefix ? prefix + "/" + child.name : child.name;
+      const relative = prefix ? prefix + '/' + child.name : child.name;
 
       try {
         assertFilePath(relative);
@@ -107,7 +106,7 @@ async function walk(root, path, depth, limit, visible) {
 
       entries.push({
         path: relative,
-        type: stat.isDirectory() ? "directory" : "file",
+        type: stat.isDirectory() ? 'directory' : 'file',
         size: stat.isFile() ? stat.size : null,
       });
 
@@ -125,17 +124,14 @@ async function walk(root, path, depth, limit, visible) {
 }
 
 async function readText(root, path) {
-  const parts = path.split("/");
+  const parts = path.split('/');
   const name = parts.pop();
 
-  const parent = await directory(root, parts.join("/"));
+  const parent = await directory(root, parts.join('/'));
 
   const file = join(parent, name);
 
-  const handle = await open(
-    file,
-    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-  );
+  const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
 
   try {
     const stat = await handle.stat();
@@ -146,12 +142,7 @@ async function readText(root, path) {
     let offset = 0;
 
     while (offset < buffer.length) {
-      const { bytesRead } = await handle.read(
-        buffer,
-        offset,
-        buffer.length - offset,
-        null,
-      );
+      const { bytesRead } = await handle.read(buffer, offset, buffer.length - offset, null);
 
       if (!bytesRead) break;
       offset += bytesRead;
@@ -165,7 +156,7 @@ async function readText(root, path) {
 
     try {
       return {
-        text: new TextDecoder("utf-8", {
+        text: new TextDecoder('utf-8', {
           fatal: true,
         }).decode(bytes),
         size: bytes.length,
@@ -180,7 +171,7 @@ async function readText(root, path) {
 
 export function createExplorer(root, { visible = async () => true } = {}) {
   return {
-    async tree({ path = "", depth = 3, limit = 500 } = {}) {
+    async tree({ path = '', depth = 3, limit = 500 } = {}) {
       integer(depth, 1, 12);
       integer(limit, 1, 2000);
 
@@ -190,46 +181,38 @@ export function createExplorer(root, { visible = async () => true } = {}) {
     async mkdir({ path }) {
       assertFilePath(path);
 
-      if ((await realpath(root)) !== root)
-        throw new Error("UNSAFE_WORKTREE_ROOT");
+      if ((await realpath(root)) !== root) throw new Error('UNSAFE_WORKTREE_ROOT');
 
       let current = root;
 
-      for (const part of path.split("/")) {
-        if (!allowed(part)) throw new Error("EXCLUDED_DIRECTORY");
+      for (const part of path.split('/')) {
+        if (!allowed(part)) throw new Error('EXCLUDED_DIRECTORY');
 
         current = join(current, part);
 
         try {
           await mkdir(current, { mode: 0o755 });
         } catch (error) {
-          if (error.code !== "EEXIST") throw error;
+          if (error.code !== 'EEXIST') throw error;
         }
 
         const stat = await lstat(current);
 
-        if (stat.isSymbolicLink() || !stat.isDirectory())
-          throw new Error("UNSAFE_DIRECTORY");
+        if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error('UNSAFE_DIRECTORY');
       }
 
       return { path, created: true };
     },
 
-    async search({
-      query,
-      path = "",
-      caseSensitive = true,
-      limit = 100,
-      context = 2,
-    }) {
+    async search({ query, path = '', caseSensitive = true, limit = 100, context = 2 }) {
       if (
-        typeof query !== "string" ||
+        typeof query !== 'string' ||
         !query ||
         query.length > 512 ||
         /[\r\n]/.test(query) ||
-        typeof caseSensitive !== "boolean"
+        typeof caseSensitive !== 'boolean'
       )
-        throw new Error("INVALID_SEARCH_QUERY");
+        throw new Error('INVALID_SEARCH_QUERY');
 
       integer(limit, 1, 200);
       integer(context, 0, 5);
@@ -244,12 +227,12 @@ export function createExplorer(root, { visible = async () => true } = {}) {
       // Preserve original UTF-16 offsets for case-insensitive
       // searches rather than indexing a transformed string.
       const pattern = new RegExp(
-        query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-        caseSensitive ? "gu" : "giu",
+        query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+        caseSensitive ? 'gu' : 'giu',
       );
 
       scan: for (const entry of inventory.entries) {
-        if (entry.type !== "file") continue;
+        if (entry.type !== 'file') continue;
         if (entry.size > MAX_FILE_BYTES) continue;
 
         if (scannedBytes + entry.size > MAX_SCAN_BYTES) {
@@ -266,7 +249,7 @@ export function createExplorer(root, { visible = async () => true } = {}) {
         scannedFiles++;
         scannedBytes += file.size;
 
-        const lines = file.text.split("\n");
+        const lines = file.text.split('\n');
 
         for (let i = 0; i < lines.length; i++) {
           pattern.lastIndex = 0;
@@ -304,10 +287,10 @@ export function createExplorer(root, { visible = async () => true } = {}) {
 }
 
 export function snapshotHash(baseSha, treeSha) {
-  return createHash("sha256")
-    .update("orb-worktree-snapshot-v1\0")
+  return createHash('sha256')
+    .update('orb-worktree-snapshot-v1\0')
     .update(baseSha)
-    .update("\0")
+    .update('\0')
     .update(treeSha)
-    .digest("hex");
+    .digest('hex');
 }

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChangeEvent } from "react";
-import RFB from "@novnc/novnc";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ChangeEvent } from 'react';
+import RFB from '@novnc/novnc';
 import {
   ArrowDownToLine,
   CircleHelp,
@@ -16,14 +16,14 @@ import {
   ShieldCheck,
   Wifi,
   WifiOff,
-} from "lucide-react";
+} from 'lucide-react';
 
-type ConnectionState = "disconnected" | "connecting" | "connected" | "error";
-type ViewMode = "fit" | "pan";
+type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'error';
+type ViewMode = 'fit' | 'pan';
 
 // Fit uses noVNC scaling. Pan preserves 1:1 pixels and drags the clipped view.
 function configureViewport(rfb: RFB, mode: ViewMode) {
-  if (mode === "fit") {
+  if (mode === 'fit') {
     rfb.dragViewport = false;
     rfb.clipViewport = false;
     rfb.scaleViewport = true;
@@ -44,8 +44,8 @@ type RemoteSession = {
 };
 
 function websocketUrl() {
-  const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-  return protocol + "//" + location.host + "/websockify";
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return protocol + '//' + location.host + '/websockify';
 }
 
 export function Monitor() {
@@ -53,11 +53,11 @@ export function Monitor() {
   const keyboardInput = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
   const active = useRef<RemoteSession | null>(null);
-  const [state, setState] = useState<ConnectionState>("disconnected");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [viewMode, setViewMode] = useState<ViewMode>("fit");
-  const [hint, setHint] = useState("");
+  const [state, setState] = useState<ConnectionState>('disconnected');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [viewMode, setViewMode] = useState<ViewMode>('fit');
+  const [hint, setHint] = useState('');
   const [showKeyboard, setShowKeyboard] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [control, setControl] = useState(true);
@@ -65,13 +65,13 @@ export function Monitor() {
   const disconnect = useCallback(() => {
     active.current?.rfb.disconnect();
     active.current = null;
-    setState("disconnected");
+    setState('disconnected');
   }, []);
 
   const connect = useCallback(() => {
     if (!screen.current || active.current || !password) return;
-    setState("connecting");
-    setError("");
+    setState('connecting');
+    setError('');
     const rfb = new RFB(screen.current, websocketUrl(), {
       credentials: { password },
     });
@@ -79,24 +79,19 @@ export function Monitor() {
     configureViewport(rfb, viewMode);
     rfb.resizeSession = false;
     rfb.viewOnly = !control;
-    rfb.background = "#09090b";
-    rfb.addEventListener("connect", () => {
-      setPassword("");
-      setState("connected");
+    rfb.background = '#09090b';
+    rfb.addEventListener('connect', () => {
+      setPassword('');
+      setState('connected');
     });
-    rfb.addEventListener("disconnect", (event) => {
+    rfb.addEventListener('disconnect', (event) => {
       if (active.current?.rfb === rfb) active.current = null;
-      const clean =
-        (event as CustomEvent<{ clean: boolean }>).detail?.clean === true;
-      setState(clean ? "disconnected" : "error");
-      if (!clean) setError("A sessão VNC foi encerrada inesperadamente.");
+      const clean = (event as CustomEvent<{ clean: boolean }>).detail?.clean === true;
+      setState(clean ? 'disconnected' : 'error');
+      if (!clean) setError('A sessão VNC foi encerrada inesperadamente.');
     });
-    rfb.addEventListener("securityfailure", () =>
-      setError("Autenticação VNC recusada."),
-    );
-    rfb.addEventListener("credentialsrequired", () =>
-      setError("A sessão exige senha VNC."),
-    );
+    rfb.addEventListener('securityfailure', () => setError('Autenticação VNC recusada.'));
+    rfb.addEventListener('credentialsrequired', () => setError('A sessão exige senha VNC.'));
   }, [password, viewMode, control]);
 
   useEffect(() => () => active.current?.rfb.disconnect(), []);
@@ -112,18 +107,18 @@ export function Monitor() {
 
   const sendCombo = (keysym: number, ctrl = false, alt = false) => {
     const rfb = active.current?.rfb;
-    if (!rfb || state !== "connected") return;
-    if (ctrl) rfb.sendKey(0xffe3, "ControlLeft", true);
-    if (alt) rfb.sendKey(0xffe9, "AltLeft", true);
+    if (!rfb || state !== 'connected') return;
+    if (ctrl) rfb.sendKey(0xffe3, 'ControlLeft', true);
+    if (alt) rfb.sendKey(0xffe9, 'AltLeft', true);
     rfb.sendKey(keysym);
-    if (alt) rfb.sendKey(0xffe9, "AltLeft", false);
-    if (ctrl) rfb.sendKey(0xffe3, "ControlLeft", false);
+    if (alt) rfb.sendKey(0xffe9, 'AltLeft', false);
+    if (ctrl) rfb.sendKey(0xffe3, 'ControlLeft', false);
   };
 
   // Mobile input events also handle paste and composed characters (iOS/IME).
   const sendText = (value: string) => {
     const rfb = active.current?.rfb;
-    if (!rfb || state !== "connected" || !control) return;
+    if (!rfb || state !== 'connected' || !control) return;
     for (const char of value) {
       const codePoint = char.codePointAt(0);
       if (codePoint !== undefined && codePoint >= 32) {
@@ -136,29 +131,27 @@ export function Monitor() {
     if (composing.current) return;
     const input = event.currentTarget;
     const native = event.nativeEvent as InputEvent;
-    if (native.inputType?.startsWith("delete")) {
+    if (native.inputType?.startsWith('delete')) {
       sendCombo(0xff08);
     } else {
       sendText(input.value);
     }
-    input.value = "";
+    input.value = '';
   };
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) {
-      void document
-        .exitFullscreen?.()
-        .catch(() => setHint("Não foi possível sair da tela cheia."));
+      void document.exitFullscreen?.().catch(() => setHint('Não foi possível sair da tela cheia.'));
       return;
     }
     if (!document.documentElement.requestFullscreen) {
       setHint(
-        "Este Safari não permite tela cheia nesta página. Use a opção Adicionar à Tela de Início.",
+        'Este Safari não permite tela cheia nesta página. Use a opção Adicionar à Tela de Início.',
       );
       return;
     }
     void document.documentElement.requestFullscreen().catch(() => {
-      setHint("Tela cheia indisponível. Experimente girar o iPhone.");
+      setHint('Tela cheia indisponível. Experimente girar o iPhone.');
     });
   };
 
@@ -174,57 +167,40 @@ export function Monitor() {
             <small>REMOTE DESKTOP</small>
           </div>
         </div>
-        <span className={"orb-status " + state}>
+        <span className={'orb-status ' + state}>
           <span className="orb-dot" />
-          {state === "connected"
-            ? "Conectado"
-            : state === "connecting"
-              ? "Conectando"
-              : state === "error"
-                ? "Erro"
-                : "Desconectado"}
+          {state === 'connected'
+            ? 'Conectado'
+            : state === 'connecting'
+              ? 'Conectando'
+              : state === 'error'
+                ? 'Erro'
+                : 'Desconectado'}
         </span>
-        <button
-          className="orb-icon"
-          aria-label="Ajuda"
-          onClick={() => setShowHelp(!showHelp)}
-        >
+        <button className="orb-icon" aria-label="Ajuda" onClick={() => setShowHelp(!showHelp)}>
           <CircleHelp size={19} />
         </button>
       </header>
       <main className="orb-main" data-view-mode={viewMode}>
         <div className="orb-canvas-wrap">
-          <div
-            ref={screen}
-            className="orb-canvas"
-            aria-label="Área de trabalho remota"
-          />
-          {state === "connected" && (
+          <div ref={screen} className="orb-canvas" aria-label="Área de trabalho remota" />
+          {state === 'connected' && (
             <span className="orb-view-label">
-              {viewMode === "pan"
-                ? "Detalhe 1:1 · arraste para explorar"
-                : "Desktop ajustado à largura"}
+              {viewMode === 'pan'
+                ? 'Detalhe 1:1 · arraste para explorar'
+                : 'Desktop ajustado à largura'}
             </span>
           )}
-          {state !== "connected" && (
+          {state !== 'connected' && (
             <div className="orb-overlay">
               <div className="orb-connect-card">
                 <div className="orb-connect-icon">
-                  {state === "error" ? (
-                    <WifiOff size={27} />
-                  ) : (
-                    <LockKeyhole size={27} />
-                  )}
+                  {state === 'error' ? <WifiOff size={27} /> : <LockKeyhole size={27} />}
                 </div>
                 <h1>
-                  {state === "error"
-                    ? "Conexão interrompida"
-                    : "Seu Chrome, em qualquer lugar"}
+                  {state === 'error' ? 'Conexão interrompida' : 'Seu Chrome, em qualquer lugar'}
                 </h1>
-                <p>
-                  Conecte-se ao desktop protegido pelo Cloudflare Access e por
-                  sua senha VNC.
-                </p>
+                <p>Conecte-se ao desktop protegido pelo Cloudflare Access e por sua senha VNC.</p>
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -247,19 +223,13 @@ export function Monitor() {
                       {error}
                     </p>
                   )}
-                  <button
-                    className="orb-primary"
-                    disabled={state === "connecting" || !password}
-                  >
-                    {state === "connecting"
-                      ? "Conectando…"
-                      : "Conectar ao Chrome"}{" "}
+                  <button className="orb-primary" disabled={state === 'connecting' || !password}>
+                    {state === 'connecting' ? 'Conectando…' : 'Conectar ao Chrome'}{' '}
                     <Wifi size={17} />
                   </button>
                 </form>
                 <div className="orb-secure">
-                  <ShieldCheck size={14} /> Senha mantida apenas durante a
-                  conexão
+                  <ShieldCheck size={14} /> Senha mantida apenas durante a conexão
                 </div>
               </div>
             </div>
@@ -270,7 +240,7 @@ export function Monitor() {
         <div className="orb-tool-group">
           <button
             onClick={() => setShowKeyboard(!showKeyboard)}
-            className={"orb-tool " + (showKeyboard ? "active" : "")}
+            className={'orb-tool ' + (showKeyboard ? 'active' : '')}
             aria-pressed={showKeyboard}
             title="Teclado"
           >
@@ -280,7 +250,7 @@ export function Monitor() {
           <button
             onClick={() => sendCombo(0xff09)}
             className="orb-tool"
-            disabled={state !== "connected"}
+            disabled={state !== 'connected'}
             title="Tab"
           >
             <Send size={17} />
@@ -289,7 +259,7 @@ export function Monitor() {
           <button
             onClick={() => sendCombo(0xff1b)}
             className="orb-tool"
-            disabled={state !== "connected"}
+            disabled={state !== 'connected'}
             title="Esc"
           >
             <ArrowDownToLine size={18} />
@@ -298,7 +268,7 @@ export function Monitor() {
           <button
             onClick={() => sendCombo(0xffc2, true)}
             className="orb-tool"
-            disabled={state !== "connected"}
+            disabled={state !== 'connected'}
             title="Atualizar"
           >
             <RefreshCcw size={18} />
@@ -307,9 +277,9 @@ export function Monitor() {
         </div>
         <div className="orb-tool-group">
           <button
-            className={"orb-tool " + (viewMode === "fit" ? "active" : "")}
-            onClick={() => setViewMode("fit")}
-            aria-pressed={viewMode === "fit"}
+            className={'orb-tool ' + (viewMode === 'fit' ? 'active' : '')}
+            onClick={() => setViewMode('fit')}
+            aria-pressed={viewMode === 'fit'}
             aria-label="Ajustar desktop à tela"
             title="Ajustar à tela"
           >
@@ -317,20 +287,16 @@ export function Monitor() {
             <span>Ajustar</span>
           </button>
           <button
-            className={"orb-tool " + (viewMode === "pan" ? "active" : "")}
-            onClick={() => setViewMode("pan")}
-            aria-pressed={viewMode === "pan"}
+            className={'orb-tool ' + (viewMode === 'pan' ? 'active' : '')}
+            onClick={() => setViewMode('pan')}
+            aria-pressed={viewMode === 'pan'}
             aria-label="Ver detalhes em resolução original e arrastar"
             title="Zoom 1:1 e arrastar"
           >
             <Move size={18} />
             <span>Explorar</span>
           </button>
-          <button
-            className="orb-tool"
-            onClick={toggleFullscreen}
-            title="Tela cheia"
-          >
+          <button className="orb-tool" onClick={toggleFullscreen} title="Tela cheia">
             <Expand size={18} />
             <span>Tela cheia</span>
           </button>
@@ -356,14 +322,10 @@ export function Monitor() {
             onCompositionEnd={(event) => {
               composing.current = false;
               sendText(event.currentTarget.value);
-              event.currentTarget.value = "";
+              event.currentTarget.value = '';
             }}
             onKeyDown={(event) => {
-              if (
-                event.key === "Enter" ||
-                event.key === "Tab" ||
-                event.key === "Escape"
-              ) {
+              if (event.key === 'Enter' || event.key === 'Tab' || event.key === 'Escape') {
                 event.preventDefault();
                 const symbols: Record<string, number> = {
                   Enter: 0xff0d,
@@ -371,10 +333,7 @@ export function Monitor() {
                   Escape: 0xff1b,
                 };
                 sendCombo(symbols[event.key]);
-              } else if (
-                event.key === "Backspace" &&
-                !event.currentTarget.value
-              ) {
+              } else if (event.key === 'Backspace' && !event.currentTarget.value) {
                 event.preventDefault();
                 sendCombo(0xff08);
               }
@@ -388,7 +347,7 @@ export function Monitor() {
       {hint && (
         <div className="orb-notice" role="status">
           <span>{hint}</span>
-          <button onClick={() => setHint("")} aria-label="Fechar aviso">
+          <button onClick={() => setHint('')} aria-label="Fechar aviso">
             ×
           </button>
         </div>
@@ -406,17 +365,17 @@ export function Monitor() {
               type="checkbox"
               checked={control}
               onChange={(e) => setControl(e.target.checked)}
-            />{" "}
+            />{' '}
             Permitir controlar o desktop
           </label>
           <p>
-            <strong>Ajustar:</strong> desktop completo em escala reduzida.{" "}
-            <strong>Explorar:</strong> pixels em tamanho real. Arraste para
-            mover a área visível; volte a Ajustar para clicar normalmente.
+            <strong>Ajustar:</strong> desktop completo em escala reduzida.{' '}
+            <strong>Explorar:</strong> pixels em tamanho real. Arraste para mover a área visível;
+            volte a Ajustar para clicar normalmente.
           </p>
           <p>
-            O servidor permanece em 1920 × 1080; esta opção não redimensiona o
-            Chrome. A senha VNC não é salva e o perfil continua persistente.
+            O servidor permanece em 1920 × 1080; esta opção não redimensiona o Chrome. A senha VNC
+            não é salva e o perfil continua persistente.
           </p>
           <button onClick={disconnect}>Desconectar</button>
         </aside>

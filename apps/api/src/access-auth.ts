@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify, errors } from "jose";
+import { createRemoteJWKSet, jwtVerify, errors } from 'jose';
 
 export type AccessBindings = {
   CF_ACCESS_TEAM_DOMAIN?: string;
@@ -7,15 +7,13 @@ export type AccessBindings = {
 
 function validTeamDomain(value: string): string | null {
   try {
-    const url = new URL(
-      value.startsWith("https://") ? value : "https://" + value,
-    );
+    const url = new URL(value.startsWith('https://') ? value : 'https://' + value);
     if (
-      url.protocol !== "https:" ||
+      url.protocol !== 'https:' ||
       url.username ||
       url.password ||
       url.port ||
-      url.pathname !== "/" ||
+      url.pathname !== '/' ||
       url.search ||
       url.hash
     )
@@ -32,7 +30,7 @@ const keySets = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 function keysFor(issuer: string) {
   let keys = keySets.get(issuer);
   if (!keys) {
-    keys = createRemoteJWKSet(new URL("/cdn-cgi/access/certs", issuer), {
+    keys = createRemoteJWKSet(new URL('/cdn-cgi/access/certs', issuer), {
       timeoutDuration: 5000,
       cacheMaxAge: 600000,
       cooldownDuration: 30000,
@@ -51,37 +49,34 @@ export async function accessIdentity(
     report(reason);
     return null;
   };
-  const issuer = validTeamDomain(env.CF_ACCESS_TEAM_DOMAIN ?? "");
+  const issuer = validTeamDomain(env.CF_ACCESS_TEAM_DOMAIN ?? '');
   const audience = env.CF_ACCESS_AUD;
-  if (!issuer || !audience) return reject("missing_or_invalid_config");
+  if (!issuer || !audience) return reject('missing_or_invalid_config');
 
   // Service bindings may omit the Access assertion header. The browser's
   // application cookie is also a signed JWT and must pass identical checks.
   const cookie = request.headers
-    .get("cookie")
-    ?.split(";")
+    .get('cookie')
+    ?.split(';')
     .map((part) => part.trim())
-    .find((part) => part.startsWith("CF_Authorization="))
-    ?.slice("CF_Authorization=".length);
-  const jwt = request.headers.get("cf-access-jwt-assertion") || cookie;
-  if (!jwt || jwt.length > 8192)
-    return reject("missing_or_oversized_assertion");
+    .find((part) => part.startsWith('CF_Authorization='))
+    ?.slice('CF_Authorization='.length);
+  const jwt = request.headers.get('cf-access-jwt-assertion') || cookie;
+  if (!jwt || jwt.length > 8192) return reject('missing_or_oversized_assertion');
   try {
     const { payload } = await jwtVerify(jwt, keysFor(issuer), {
       issuer,
       audience,
-      algorithms: ["RS256"],
-      requiredClaims: ["sub", "exp"],
+      algorithms: ['RS256'],
+      requiredClaims: ['sub', 'exp'],
     });
-    return typeof payload.sub === "string" && payload.sub.length > 0
+    return typeof payload.sub === 'string' && payload.sub.length > 0
       ? payload.sub
-      : reject("missing_subject");
+      : reject('missing_subject');
   } catch (error) {
     if (error instanceof errors.JOSEError) return reject(error.code);
     return reject(
-      error instanceof TypeError
-        ? "jwks_fetch_type_error"
-        : "jwt_validation_exception",
+      error instanceof TypeError ? 'jwks_fetch_type_error' : 'jwt_validation_exception',
     );
   }
 }

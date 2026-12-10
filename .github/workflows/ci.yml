@@ -1,5 +1,5 @@
-name: "🪐 ORB · CI"
-run-name: "🪐 ORB · CI · ${{ github.event.head_commit.message || github.event.pull_request.title || github.ref_name }}"
+name: '🪐 ORB · CI'
+run-name: '🪐 ORB · CI · ${{ github.event.head_commit.message || github.event.pull_request.title || github.ref_name }}'
 
 on:
   push:
@@ -9,12 +9,12 @@ on:
   workflow_call:
     inputs:
       targets:
-        description: "Comma-separated targets to verify (e.g. api,web)"
+        description: 'Comma-separated targets to verify (e.g. api,web)'
         required: false
         type: string
-        default: "api,web,workspace,parser"
+        default: 'api,web,workspace,parser'
       lint-advisory:
-        description: "Report lint without blocking manual deployment"
+        description: 'Report lint without blocking manual deployment'
         type: boolean
         default: false
 

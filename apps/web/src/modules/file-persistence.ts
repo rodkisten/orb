@@ -1,26 +1,15 @@
-import Dexie, { type Table } from "dexie";
-import {
-  useEffect,
-  useState,
-  useRef,
-  useCallback,
-  type SetStateAction,
-} from "react";
+import Dexie, { type Table } from 'dexie';
+import { useEffect, useState, useRef, useCallback, type SetStateAction } from 'react';
 type RecordValue = { key: string; value: unknown };
 class FileStateDatabase extends Dexie {
   values!: Table<RecordValue, string>;
   constructor() {
-    super("orb-file-explorer");
-    this.version(1).stores({ values: "key" });
+    super('orb-file-explorer');
+    this.version(1).stores({ values: 'key' });
   }
 }
 const db = new FileStateDatabase();
-export function fileStateKey(
-  repo: string,
-  ref: string,
-  kind: string,
-  path = "",
-) {
+export function fileStateKey(repo: string, ref: string, kind: string, path = '') {
   return JSON.stringify([repo, ref, kind, path]);
 }
 export function useFileState<T>(key: string, initial: T) {
@@ -55,9 +44,7 @@ export function useFileState<T>(key: string, initial: T) {
     (action: SetStateAction<T>) => {
       changed.current = true;
       const next =
-        typeof action === "function"
-          ? (action as (old: T) => T)(current.current)
-          : action;
+        typeof action === 'function' ? (action as (old: T) => T)(current.current) : action;
       current.current = next;
       setValue(next);
       void db.values.put({ key, value: next }).catch(() => {});
@@ -68,7 +55,7 @@ export function useFileState<T>(key: string, initial: T) {
 }
 export async function readScroll(key: string) {
   const row = await db.values.get(key).catch(() => undefined);
-  return typeof row?.value === "number" ? row.value : 0;
+  return typeof row?.value === 'number' ? row.value : 0;
 }
 export function saveScroll(key: string, value: number) {
   void db.values.put({ key, value }).catch(() => {});

@@ -21,7 +21,7 @@ const handler = {
     try {
       tenants = parseTenants(env.MEDIA_TENANTS_JSON);
     } catch {
-      return json({ error: "Unavailable" }, 503);
+      return json({ error: 'Unavailable' }, 503);
     }
     const hash = await sha256(auth.slice(7));
     const tenant = tenants.find((entry) => safeEqual(entry.tokenHash, hash));
@@ -34,7 +34,7 @@ const handler = {
     try {
       payload = JSON.parse(raw);
     } catch {
-      return json({ error: "Invalid JSON" }, 400);
+      return json({ error: 'Invalid JSON' }, 400);
     }
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
       return json({ error: 'Invalid request' }, 400);
@@ -42,16 +42,11 @@ const handler = {
     const input = payload as Record<string, unknown>;
     const key = input.key;
     const preset =
-      typeof input.preset === "string" &&
-      Object.hasOwn(mediaPresets, input.preset)
+      typeof input.preset === 'string' && Object.hasOwn(mediaPresets, input.preset)
         ? mediaPresets[input.preset as keyof typeof mediaPresets]
         : undefined;
-    if (
-      transform &&
-      input.preset !== undefined &&
-      (!preset || input.transform !== undefined)
-    ) {
-      return json({ error: "Invalid preset" }, 400);
+    if (transform && input.preset !== undefined && (!preset || input.transform !== undefined)) {
+      return json({ error: 'Invalid preset' }, 400);
     }
     const options = transform ? presetOptions(preset ?? input.transform, input.preset) : null;
     if (transform && !options) return json({ error: 'Invalid transform' }, 400);
@@ -63,9 +58,7 @@ const handler = {
       if (!coordinated && env.MEDIA_COORDINATOR && env.MEDIA_BUCKET) {
         const original = await env.MEDIA_BUCKET.head(key);
         if (!original) return json({ error: 'Source not found' }, 404);
-        const identity = JSON.stringify([
-          tenant.id, key, original.etag, options,
-        ]);
+        const identity = JSON.stringify([tenant.id, key, original.etag, options]);
         const id = env.MEDIA_COORDINATOR.idFromName(identity);
         return env.MEDIA_COORDINATOR.get(id).fetch(
           new Request(request.url, {
@@ -113,7 +106,7 @@ export class MediaCoordinator {
     this.pending++;
     const previous = this.tail;
     let release!: () => void;
-    this.tail = new Promise<void>(resolve => {
+    this.tail = new Promise<void>((resolve) => {
       release = resolve;
     });
 

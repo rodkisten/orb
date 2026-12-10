@@ -1,4 +1,4 @@
-import { executeHostJob } from "./executor.mjs";
+import { executeHostJob } from './executor.mjs';
 
 export function createHostWorker({
   store,
@@ -24,7 +24,7 @@ export function createHostWorker({
           {
             project: projects.get(job.project),
             recipe: job.recipe,
-            mode: job.mode ?? "synced",
+            mode: job.mode ?? 'synced',
             exec: job.exec_payload ? JSON.parse(job.exec_payload) : null,
             jobId: job.id,
           },
@@ -37,8 +37,7 @@ export function createHostWorker({
             onOutput: (stream, chunk) => store.append(job.id, stream, chunk),
           },
         );
-        if (!store.finish(job.id, result))
-          throw new Error("Job completion conflict");
+        if (!store.finish(job.id, result)) throw new Error('Job completion conflict');
         return true;
       } finally {
         active = null;

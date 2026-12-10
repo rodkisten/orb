@@ -1,47 +1,41 @@
-import test from "node:test";
-import assert from "node:assert/strict";
-import { assertJobInput } from "../src/config.mjs";
-import { createPlan } from "../src/planner.mjs";
-import { getBrowserPlan } from "../src/browser-recipe.mjs";
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { assertJobInput } from '../src/config.mjs';
+import { createPlan } from '../src/planner.mjs';
+import { getBrowserPlan } from '../src/browser-recipe.mjs';
 
 const projects = new Map([
-  ["orb", { repository: "rodkisten/orb" }],
-  ["jardim", { repository: "rodkisten/jardim" }],
+  ['orb', { repository: 'rodkisten/orb' }],
+  ['jardim', { repository: 'rodkisten/jardim' }],
 ]);
 
-test("browser admin recipes cannot target other projects", () => {
-  for (const recipe of [
-    "browser-build",
-    "browser-start",
-    "browser-stop",
-    "browser-logs",
-  ]) {
+test('browser admin recipes cannot target other projects', () => {
+  for (const recipe of ['browser-build', 'browser-start', 'browser-stop', 'browser-logs']) {
     assert.throws(
-      () => assertJobInput({ project: "jardim", recipe }, projects),
+      () => assertJobInput({ project: 'jardim', recipe }, projects),
       /requires the Orb project/,
     );
     assert.throws(
-      () => assertJobInput({ project: "orb", recipe, mode: "local" }, projects),
+      () => assertJobInput({ project: 'orb', recipe, mode: 'local' }, projects),
       /synced/,
     );
-    assert.deepEqual(assertJobInput({ project: "orb", recipe }, projects), {
-      project: "orb",
+    assert.deepEqual(assertJobInput({ project: 'orb', recipe }, projects), {
+      project: 'orb',
       recipe,
     });
   }
 });
 
-test("browser lifecycle recipes never run through arbitrary project planner", () => {
+test('browser lifecycle recipes never run through arbitrary project planner', () => {
   assert.equal(
-    getBrowserPlan("browser-config", "rodkisten/orb", "synced").steps[0]
-      .argv[1],
-    "compose",
+    getBrowserPlan('browser-config', 'rodkisten/orb', 'synced').steps[0].argv[1],
+    'compose',
   );
   assert.throws(
     () =>
       createPlan(
         { manager: null, cargo: false, go: false, scripts: {}, packages: {} },
-        "browser-start",
+        'browser-start',
       ),
     /Unsupported recipe/,
   );

@@ -1,4 +1,4 @@
-import { Activity, ExternalLink } from "lucide-react";
+import { Activity, ExternalLink } from 'lucide-react';
 export type ExecutionStep = { id: string; name: string; status: string };
 export type ExecutionJob = ExecutionStep & {
   url?: string;
@@ -61,12 +61,7 @@ export function ExecutionTracker({
               </div>
             ))}
             {job.url && (
-              <a
-                className="text-xs underline"
-                href={job.url}
-                target="_blank"
-                rel="noreferrer"
-              >
+              <a className="text-xs underline" href={job.url} target="_blank" rel="noreferrer">
                 Job logs
               </a>
             )}

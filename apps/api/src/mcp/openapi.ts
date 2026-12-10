@@ -5,45 +5,40 @@ type Tool = {
 };
 
 function group(name: string): string {
-  if (name.startsWith("github_")) {
-    const domain = name.split("_")[1] ?? "other";
-    return "GitHub · " + domain.charAt(0).toUpperCase() + domain.slice(1);
+  if (name.startsWith('github_')) {
+    const domain = name.split('_')[1] ?? 'other';
+    return 'GitHub · ' + domain.charAt(0).toUpperCase() + domain.slice(1);
   }
-  if (name.startsWith("host_")) return "Host Agent";
-  const domain = name.split("_")[0] ?? "other";
+  if (name.startsWith('host_')) return 'Host Agent';
+  const domain = name.split('_')[0] ?? 'other';
   return domain.charAt(0).toUpperCase() + domain.slice(1);
 }
 
-function exampleFor(schema: Record<string, unknown>, key = ""): unknown {
-  if ("example" in schema) return schema.example;
-  if ("default" in schema) return schema.default;
-  if ("const" in schema) return schema.const;
+function exampleFor(schema: Record<string, unknown>, key = ''): unknown {
+  if ('example' in schema) return schema.example;
+  if ('default' in schema) return schema.default;
+  if ('const' in schema) return schema.const;
   if (Array.isArray(schema.enum)) return schema.enum[0];
-  if (
-    schema.type === "object" &&
-    schema.properties &&
-    typeof schema.properties === "object"
-  ) {
+  if (schema.type === 'object' && schema.properties && typeof schema.properties === 'object') {
     const required = Array.isArray(schema.required) ? schema.required : [];
     return Object.fromEntries(
       Object.entries(schema.properties)
         .filter(
           ([name]) =>
-            required.includes(name) ||
-            ["repository", "ref", "branch", "path"].includes(name),
+            required.includes(name) || ['repository', 'ref', 'branch', 'path'].includes(name),
         )
         .flatMap(([name, value]) => {
-          if (!value || typeof value !== "object") return [];
+          if (!value || typeof value !== 'object') return [];
           const example = exampleFor(value as Record<string, unknown>, name);
           return example === undefined ? [] : [[name, example]];
         }),
     );
   }
-  if (schema.type === "string") {
-    if (key === "repository") return "rodkisten/orb";
-    if (key === "ref" || key === "branch") return "main";
-    if (key === "path") return "package.json";
-    if (schema.format === "uuid") return "00000000-0000-4000-8000-000000000000";
+  if (schema.type === 'string') {
+    if (key === 'repository') return 'rodkisten/orb';
+    if (key === 'ref' || key === 'branch') return 'main';
+    if (key === 'path') return 'package.json';
+    if (schema.format === 'uuid') return '00000000-0000-4000-8000-000000000000';
   }
   return undefined;
 }
@@ -51,7 +46,7 @@ function exampleFor(schema: Record<string, unknown>, key = ""): unknown {
 export function mcpOpenApi(tools: Tool[]) {
   const paths = Object.fromEntries(
     tools.map((tool) => [
-      "/mcp/tools/" + tool.name,
+      '/mcp/tools/' + tool.name,
       {
         post: {
           operationId: tool.name,
@@ -62,39 +57,39 @@ export function mcpOpenApi(tools: Tool[]) {
           requestBody: {
             required: true,
             content: {
-              "application/json": {
+              'application/json': {
                 schema: tool.inputSchema,
                 example: exampleFor(tool.inputSchema),
               },
             },
           },
           responses: {
-            "200": {
-              description: "Native JSON tool result",
-              content: { "application/json": { schema: {} } },
+            '200': {
+              description: 'Native JSON tool result',
+              content: { 'application/json': { schema: {} } },
             },
-            "404": { description: "Resource not found" },
-            "422": { description: "Tool execution failed" },
-            "502": { description: "Upstream protocol error" },
-            "400": { description: "Invalid JSON arguments" },
-            "401": { description: "Unauthorized" },
+            '404': { description: 'Resource not found' },
+            '422': { description: 'Tool execution failed' },
+            '502': { description: 'Upstream protocol error' },
+            '400': { description: 'Invalid JSON arguments' },
+            '401': { description: 'Unauthorized' },
           },
         },
       },
     ]),
   );
   return {
-    openapi: "3.1.0",
+    openapi: '3.1.0',
     info: {
-      title: "Orb API Reference",
-      version: "0.2.0",
+      title: 'Orb API Reference',
+      version: '0.2.0',
       description:
-        "Live tool catalog. Send tool arguments directly. Calls use the same MCP validation and authorization. Authenticate using your Access session or bearer token.",
+        'Live tool catalog. Send tool arguments directly. Calls use the same MCP validation and authorization. Authenticate using your Access session or bearer token.',
     },
     servers: [{ url: '/' }],
     tags: [...new Set(tools.map((tool) => group(tool.name)))].sort().map((name) => ({ name })),
     components: {
-      securitySchemes: { bearer: { type: "http", scheme: "bearer" } },
+      securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } },
     },
     paths,
   };
@@ -121,9 +116,9 @@ Scalar.createApiReference('#app',{url:'/mcp/openapi.json',theme:theme.value,dark
 </body></html>`,
     {
       headers: {
-        "content-type": "text/html; charset=utf-8",
-        "cache-control": "no-store",
-        "referrer-policy": "no-referrer",
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'no-store',
+        'referrer-policy': 'no-referrer',
       },
     },
   );

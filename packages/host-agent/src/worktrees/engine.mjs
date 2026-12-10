@@ -440,18 +440,22 @@ export function createWorktreeEngine({
     },
 
     async reconcileLeases(id, inspectJob, now = Date.now()) {
-      return locked(id, async () => {
-        projectFor(session(id));
-        const released = [];
-        for (const lease of store.leases(id)) {
-          if (lease.expires_at > now) continue;
-          const status = await inspectJob(lease.job_id);
-          if (status?.terminal !== true) continue;
-          store.releaseLease(id, lease.job_id);
-          released.push(lease.job_id);
-        }
-        return released;
-      }, { touch: false });
+      return locked(
+        id,
+        async () => {
+          projectFor(session(id));
+          const released = [];
+          for (const lease of store.leases(id)) {
+            if (lease.expires_at > now) continue;
+            const status = await inspectJob(lease.job_id);
+            if (status?.terminal !== true) continue;
+            store.releaseLease(id, lease.job_id);
+            released.push(lease.job_id);
+          }
+          return released;
+        },
+        { touch: false },
+      );
     },
 
     async setPinned(id, pinned) {
@@ -474,25 +478,39 @@ export function createWorktreeEngine({
             await verifyOrigin(project);
             const directory = await directoryFor(value);
             const inventory = await runGit(project.directory, [
-              'worktree', 'list', '--porcelain', '-z',
+              'worktree',
+              'list',
+              '--porcelain',
+              '-z',
             ]);
             evidence.registered = inventory.split('\0').includes('worktree ' + directory);
-            evidence.dirty = Boolean(await runGit(directory, [
-              'status', '--porcelain=v1', '-z', '--untracked-files=all',
-            ]));
-            evidence.ignored = Boolean(await runGit(directory, [
-              'ls-files', '--others', '--ignored', '--exclude-standard', '-z',
-            ]));
-            evidence.unpublished = (await runGit(directory, ['rev-parse', 'HEAD'])).trim()
-              !== value.base_sha;
+            evidence.dirty = Boolean(
+              await runGit(directory, ['status', '--porcelain=v1', '-z', '--untracked-files=all']),
+            );
+            evidence.ignored = Boolean(
+              await runGit(directory, [
+                'ls-files',
+                '--others',
+                '--ignored',
+                '--exclude-standard',
+                '-z',
+              ]),
+            );
+            evidence.unpublished =
+              (await runGit(directory, ['rev-parse', 'HEAD'])).trim() !== value.base_sha;
             const external = await inspectExternal?.(value);
             evidence.pinned = value.pinned === 1 || external?.pinned === true;
             evidence.openPr = external?.openPr;
             evidence.merged = external?.merged;
-            evidence.busy = locks.has(value.id) || external?.busy !== false || store.leases(value.id).length > 0;
+            evidence.busy =
+              locks.has(value.id) || external?.busy !== false || store.leases(value.id).length > 0;
             const current = store.get(value.id);
-            if (!current || current.updated_at !== value.updated_at ||
-                current.state !== value.state) evidence.busy = true;
+            if (
+              !current ||
+              current.updated_at !== value.updated_at ||
+              current.state !== value.state
+            )
+              evidence.busy = true;
           } catch {
             evidence.busy = true;
           }
@@ -525,59 +543,71 @@ export function createWorktreeEngine({
 
       if (value.state !== 'ready') throw new Error('WORKTREE_NOT_READY');
 
-      return locked(id, async () => {
-        if (session(id).state !== 'ready') throw new Error('WORKTREE_NOT_READY');
-        if (store.leases(id).length > 0) throw new Error('WORKTREE_HAS_JOB_LEASES');
-        if (session(id).pinned === 1) throw new Error('WORKTREE_GC_PROTECTED');
-        const project = projectFor(value);
-        const directory = await directoryFor(value);
+      return locked(
+        id,
+        async () => {
+          if (session(id).state !== 'ready') throw new Error('WORKTREE_NOT_READY');
+          if (store.leases(id).length > 0) throw new Error('WORKTREE_HAS_JOB_LEASES');
+          if (session(id).pinned === 1) throw new Error('WORKTREE_GC_PROTECTED');
+          const project = projectFor(value);
+          const directory = await directoryFor(value);
 
-        const head = (await runGit(directory, ['rev-parse', 'HEAD'])).trim();
+          const head = (await runGit(directory, ['rev-parse', 'HEAD'])).trim();
 
-        const dirty = await runGit(directory, ['status', '--porcelain', '--untracked-files=all']);
+          const dirty = await runGit(directory, ['status', '--porcelain', '--untracked-files=all']);
 
-        if (dirty || head !== value.base_sha) throw new Error('WORKTREE_HAS_UNPUBLISHED_CHANGES');
+          if (dirty || head !== value.base_sha) throw new Error('WORKTREE_HAS_UNPUBLISHED_CHANGES');
 
-        const ignored = await runGit(directory, [
-          'ls-files',
-          '--others',
-          '--ignored',
-          '--exclude-standard',
-          '-z',
-        ]);
-
-        if (ignored.length > 0) throw new Error('WORKTREE_HAS_IGNORED_FILES');
-
-        if (gc) {
-          await verifyOrigin(project);
-          const inventory = await runGit(project.directory, [
-            'worktree', 'list', '--porcelain', '-z',
+          const ignored = await runGit(directory, [
+            'ls-files',
+            '--others',
+            '--ignored',
+            '--exclude-standard',
+            '-z',
           ]);
-          const external = await inspectExternal?.(value);
-          const decision = classifyWorktree(session(id), {
-            busy: external?.busy !== false || store.leases(id).length > 0,
-            pinned: session(id).pinned === 1 || external?.pinned === true,
-            openPr: external?.openPr,
-            merged: external?.merged,
-            registered: inventory.split('\0').includes('worktree ' + directory),
-            dirty: false,
-            ignored: false,
-            unpublished: false,
-          }, Date.now(), policy);
-          if (!decision.eligible) throw new Error('WORKTREE_GC_PROTECTED');
-        }
 
-        store.transition(id, 'ready', 'discarding');
+          if (ignored.length > 0) throw new Error('WORKTREE_HAS_IGNORED_FILES');
 
-        try {
-          await runGit(project.directory, ['worktree', 'remove', directory]);
+          if (gc) {
+            await verifyOrigin(project);
+            const inventory = await runGit(project.directory, [
+              'worktree',
+              'list',
+              '--porcelain',
+              '-z',
+            ]);
+            const external = await inspectExternal?.(value);
+            const decision = classifyWorktree(
+              session(id),
+              {
+                busy: external?.busy !== false || store.leases(id).length > 0,
+                pinned: session(id).pinned === 1 || external?.pinned === true,
+                openPr: external?.openPr,
+                merged: external?.merged,
+                registered: inventory.split('\0').includes('worktree ' + directory),
+                dirty: false,
+                ignored: false,
+                unpublished: false,
+              },
+              Date.now(),
+              policy,
+            );
+            if (!decision.eligible) throw new Error('WORKTREE_GC_PROTECTED');
+          }
 
-          return store.transition(id, 'discarding', 'discarded');
-        } catch (error) {
-          store.transition(id, 'discarding', 'recovery_required');
-          throw error;
-        }
-      }, { touch: !gc });
+          store.transition(id, 'ready', 'discarding');
+
+          try {
+            await runGit(project.directory, ['worktree', 'remove', directory]);
+
+            return store.transition(id, 'discarding', 'discarded');
+          } catch (error) {
+            store.transition(id, 'discarding', 'recovery_required');
+            throw error;
+          }
+        },
+        { touch: !gc },
+      );
     },
   };
 }

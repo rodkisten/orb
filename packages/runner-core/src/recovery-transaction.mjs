@@ -24,4 +24,3 @@ export function recoverInterruptedJobs(db) {
     throw error;
   }
 }
-

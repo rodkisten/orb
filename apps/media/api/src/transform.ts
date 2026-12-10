@@ -2,9 +2,7 @@ function transformOptions(value: unknown): string | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const input = value as Record<string, unknown>;
   if (
-    Object.keys(input).some(
-      (key) => !["width", "height", "quality", "format", "fit"].includes(key),
-    )
+    Object.keys(input).some((key) => !['width', 'height', 'quality', 'format', 'fit'].includes(key))
   )
     return null;
   const { width, height, quality = 80, format = 'webp', fit = 'contain' } = input;
@@ -19,20 +17,20 @@ function transformOptions(value: unknown): string | null {
     !Number.isInteger(quality) ||
     (quality as number) < 30 ||
     (quality as number) > 95 ||
-    !["webp", "avif", "jpeg", "png"].includes(format as string) ||
-    !["contain", "cover"].includes(fit as string)
+    !['webp', 'avif', 'jpeg', 'png'].includes(format as string) ||
+    !['contain', 'cover'].includes(fit as string)
   )
     return null;
   return (
-    (fit === "contain" ? "fit-in/" : "") +
+    (fit === 'contain' ? 'fit-in/' : '') +
     width +
-    "x" +
+    'x' +
     height +
-    "/filters:quality(" +
+    '/filters:quality(' +
     quality +
-    "):format(" +
+    '):format(' +
     format +
-    ")"
+    ')'
   );
 }
 export function presetOptions(value: unknown, preset: unknown): string | null {

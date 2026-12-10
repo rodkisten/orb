@@ -15,8 +15,13 @@ export function classifyWorktree(session, evidence, now = Date.now(), policy = d
   if (evidence.openPr !== false) reasons.push('pr-or-unknown');
   if (evidence.registered !== true) reasons.push('registry-unverified');
   const ttl = evidence.merged === true ? policy.mergedMs : policy.idleMs;
-  if (!Number.isFinite(session.updated_at) || !Number.isFinite(ttl) || ttl < 0 ||
-      now - session.updated_at < ttl) reasons.push('retention');
+  if (
+    !Number.isFinite(session.updated_at) ||
+    !Number.isFinite(ttl) ||
+    ttl < 0 ||
+    now - session.updated_at < ttl
+  )
+    reasons.push('retention');
   return { id: session.id, eligible: reasons.length === 0, reasons };
 }
 

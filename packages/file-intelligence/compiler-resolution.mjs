@@ -1,25 +1,23 @@
-import { extractReferences } from "./typescript.mjs";
-import { walkDependencies, discoverTests } from "./dependencies.mjs";
+import { extractReferences } from './typescript.mjs';
+import { walkDependencies, discoverTests } from './dependencies.mjs';
 
 /** Resolve only against supplied repository files, never the host filesystem. */
 export function buildCompilerIndex(ts, files) {
-  const absolute = (name) => "/" + name.replace(/^\/+/, "");
-  const sources = new Map(
-    Object.entries(files).map(([name, value]) => [absolute(name), value]),
-  );
-  const directories = new Set(["/"]);
+  const absolute = (name) => '/' + name.replace(/^\/+/, '');
+  const sources = new Map(Object.entries(files).map(([name, value]) => [absolute(name), value]));
+  const directories = new Set(['/']);
   for (const name of sources.keys()) {
-    const parts = name.split("/");
+    const parts = name.split('/');
     while (parts.length > 1) {
       parts.pop();
-      directories.add(parts.join("/") || "/");
+      directories.add(parts.join('/') || '/');
     }
   }
   const host = {
     fileExists: (name) => sources.has(name),
     readFile: (name) => sources.get(name),
     directoryExists: (name) => directories.has(name),
-    getCurrentDirectory: () => "/",
+    getCurrentDirectory: () => '/',
     realpath: (name) => name,
     useCaseSensitiveFileNames: true,
     readDirectory: () => [],
@@ -27,11 +25,11 @@ export function buildCompilerIndex(ts, files) {
   const configs = new Map();
   const warnings = [];
   function optionsFor(name) {
-    const parts = name.split("/");
+    const parts = name.split('/');
     parts.pop();
     while (parts.length) {
-      const directory = parts.join("/") || "/";
-      const config = directory.replace(/\/$/, "") + "/tsconfig.json";
+      const directory = parts.join('/') || '/';
+      const config = directory.replace(/\/$/, '') + '/tsconfig.json';
       if (sources.has(config)) {
         if (!configs.has(config)) {
           const parsed = ts.readConfigFile(config, host.readFile);
@@ -42,11 +40,8 @@ export function buildCompilerIndex(ts, files) {
             undefined,
             config,
           );
-          for (const diagnostic of [parsed.error, ...result.errors].filter(
-            Boolean,
-          )) {
-            if (diagnostic.code !== 18003)
-              warnings.push({ path: config, code: diagnostic.code });
+          for (const diagnostic of [parsed.error, ...result.errors].filter(Boolean)) {
+            if (diagnostic.code !== 18003) warnings.push({ path: config, code: diagnostic.code });
           }
           configs.set(config, result.options);
         }
@@ -76,7 +71,7 @@ export function buildCompilerIndex(ts, files) {
         options,
         host,
       ).resolvedModule;
-      const target = resolved?.resolvedFileName.replace(/^\//, "");
+      const target = resolved?.resolvedFileName.replace(/^\//, '');
       if (!target || !incoming.has(target)) {
         unresolved.push(reference);
         continue;
@@ -92,18 +87,18 @@ export function buildCompilerIndex(ts, files) {
 
 export function queryCompilerIndex(index, path, depth = 3) {
   const { graph, evidence, unresolved, warnings } = index;
-  if (!graph.outgoing.has(path)) throw new Error("Target file unavailable");
+  if (!graph.outgoing.has(path)) throw new Error('Target file unavailable');
   return {
     path,
-    dependencies: walkDependencies(graph, path, "outgoing", depth),
-    dependents: walkDependencies(graph, path, "incoming", depth),
+    dependencies: walkDependencies(graph, path, 'outgoing', depth),
+    dependents: walkDependencies(graph, path, 'incoming', depth),
     tests: discoverTests(graph, path, depth),
     evidence,
     unresolved,
     warnings,
     complete: false,
-    scope: "provided_files",
-    resolution: "typescript_virtual_filesystem",
+    scope: 'provided_files',
+    resolution: 'typescript_virtual_filesystem',
   };
 }
 

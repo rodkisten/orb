@@ -129,7 +129,14 @@ function createOutputCapture(plan, options, commandId, stop) {
       }
     }
   };
-  return { capture, chunks, formatterChunks, get truncated() { return truncated; } };
+  return {
+    capture,
+    chunks,
+    formatterChunks,
+    get truncated() {
+      return truncated;
+    },
+  };
 }
 
 export async function executePreparedImage(input, options) {

@@ -8,9 +8,9 @@ const token = 'client-secret-'.repeat(4);
 const env = {
   MEDIA_TENANTS_JSON: JSON.stringify([
     {
-      id: "tenant-a",
-      tokenHash: createHash("sha256").update(token).digest("hex"),
-      sourcePrefix: "originals/tenants/tenant-a/",
+      id: 'tenant-a',
+      tokenHash: createHash('sha256').update(token).digest('hex'),
+      sourcePrefix: 'originals/tenants/tenant-a/',
     },
   ]),
   MEDIA_SOURCE_TOKEN: 's'.repeat(48),
@@ -29,24 +29,23 @@ function request(key, auth = token) {
 }
 test('rejects unknown client credentials', async () => {
   assert.equal(
-    (await api.fetch(request("originals/tenants/tenant-a/a.jpg", "wrong"), env))
-      .status,
+    (await api.fetch(request('originals/tenants/tenant-a/a.jpg', 'wrong'), env)).status,
     401,
   );
 });
 test('rejects cross-tenant access without contacting gateway', async () => {
   globalThis.fetch = () => {
-    throw Error("Unexpected network request");
+    throw Error('Unexpected network request');
   };
   assert.equal((await api.fetch(request('originals/tenants/tenant-b/a.jpg'), env)).status, 403);
 });
 test('rejects path traversal and encoded separators', async () => {
   globalThis.fetch = () => {
-    throw Error("Unexpected network request");
+    throw Error('Unexpected network request');
   };
   for (const key of [
-    "originals/tenants/tenant-a/../tenant-b/a.jpg",
-    "originals/tenants/tenant-a/%2e%2e/a.jpg",
+    'originals/tenants/tenant-a/../tenant-b/a.jpg',
+    'originals/tenants/tenant-a/%2e%2e/a.jpg',
   ]) {
     assert.equal((await api.fetch(request(key), env)).status, 403);
   }
@@ -59,8 +58,8 @@ test('mints source URL through authenticated private gateway', async () => {
     assert.equal((await gatewayRequest.json()).key, 'originals/tenants/tenant-a/a.jpg');
     return Response.json({
       url:
-        "https://media.example/v1/source/originals/tenants/tenant-a/a.jpg?exp=1234567890&sig=" +
-        "a".repeat(64),
+        'https://media.example/v1/source/originals/tenants/tenant-a/a.jpg?exp=1234567890&sig=' +
+        'a'.repeat(64),
       expires: 1234567890,
     });
   };
@@ -71,7 +70,7 @@ test('mints source URL through authenticated private gateway', async () => {
 test('rejects gateway URLs pointing to a different origin', async () => {
   globalThis.fetch = async () =>
     Response.json({
-      url: "https://evil.example/v1/source/originals/tenants/tenant-a/a.jpg",
+      url: 'https://evil.example/v1/source/originals/tenants/tenant-a/a.jpg',
       expires: 1234567890,
     });
   assert.equal((await api.fetch(request('originals/tenants/tenant-a/a.jpg'), env)).status, 502);
@@ -82,29 +81,29 @@ test('generates SHA256-signed Imagor transform URL with expiring private source'
   globalThis.fetch = async () =>
     Response.json({
       url:
-        "https://media.example/v1/source/originals/tenants/tenant-a/a.jpg?exp=" +
+        'https://media.example/v1/source/originals/tenants/tenant-a/a.jpg?exp=' +
         expires +
-        "&sig=" +
-        "a".repeat(64),
+        '&sig=' +
+        'a'.repeat(64),
       expires,
     });
   const transformEnv = {
     ...env,
-    MEDIA_IMAGOR_URL: "https://imagor.example/",
-    MEDIA_IMAGOR_SECRET: "i".repeat(48),
+    MEDIA_IMAGOR_URL: 'https://imagor.example/',
+    MEDIA_IMAGOR_SECRET: 'i'.repeat(48),
   };
   const response = await api.fetch(
-    new Request("https://api.example/v1/image/transform", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + token },
+    new Request('https://api.example/v1/image/transform', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token },
       body: JSON.stringify({
-        key: "originals/tenants/tenant-a/a.jpg",
+        key: 'originals/tenants/tenant-a/a.jpg',
         transform: {
           width: 400,
           height: 300,
-          format: "webp",
+          format: 'webp',
           quality: 75,
-          fit: "contain",
+          fit: 'contain',
         },
       }),
     }),
@@ -120,28 +119,27 @@ test('generates SHA256-signed Imagor transform URL with expiring private source'
   assert.ok(path.startsWith('fit-in/400x300/filters:quality(75):format(webp):expire('));
   assert.ok(path.includes('/b64:'));
   const { createHmac } = await import('node:crypto');
-  const digest = createHmac('sha256', transformEnv.MEDIA_IMAGOR_SECRET)
-    .update(path)
-    .digest("base64url") + "=";
+  const digest =
+    createHmac('sha256', transformEnv.MEDIA_IMAGOR_SECRET).update(path).digest('base64url') + '=';
   assert.equal(signature, digest);
   assert.equal(result.expires, expires);
 });
 test('rejects excessive dimensions and unsupported transforms before gateway access', async () => {
   globalThis.fetch = () => {
-    throw Error("Unexpected gateway request");
+    throw Error('Unexpected gateway request');
   };
   for (const transform of [
     { width: 5000, height: 300 },
-    { width: 400, height: 300, format: "svg" },
+    { width: 400, height: 300, format: 'svg' },
     { width: 400, height: 300, quality: 100 },
     { width: 400, height: 300, blur: 10 },
   ]) {
     const response = await api.fetch(
-      new Request("https://api.example/v1/image/transform", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + token },
+      new Request('https://api.example/v1/image/transform', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token },
         body: JSON.stringify({
-          key: "originals/tenants/tenant-a/a.jpg",
+          key: 'originals/tenants/tenant-a/a.jpg',
           transform,
         }),
       }),
@@ -153,7 +151,7 @@ test('rejects excessive dimensions and unsupported transforms before gateway acc
 
 test('gateway network errors are handled without leaking credentials', async () => {
   globalThis.fetch = async () => {
-    throw Error("network failed with secret");
+    throw Error('network failed with secret');
   };
   const response = await api.fetch(request('originals/tenants/tenant-a/a.jpg'), env);
   assert.equal(response.status, 502);
@@ -161,8 +159,8 @@ test('gateway network errors are handled without leaking credentials', async () 
 });
 test('malformed gateway JSON returns a controlled error', async () => {
   globalThis.fetch = async () =>
-    new Response("{broken", {
-      headers: { "Content-Type": "application/json" },
+    new Response('{broken', {
+      headers: { 'Content-Type': 'application/json' },
     });
   const response = await api.fetch(request('originals/tenants/tenant-a/a.jpg'), env);
   assert.equal(response.status, 502);
