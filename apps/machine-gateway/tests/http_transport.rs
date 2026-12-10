@@ -1,5 +1,10 @@
 //! Exercise the transport against a real ephemeral loopback server.
-use axum::{Router, body::{Body, to_bytes}, http::{Request, StatusCode}, routing::any};
+use axum::{
+    Router,
+    body::{Body, to_bytes},
+    http::{Request, StatusCode},
+    routing::any,
+};
 use orb_machine_gateway::proxy::forward;
 use std::net::SocketAddr;
 use tokio::net::TcpListener;
@@ -7,25 +12,36 @@ use tokio::net::TcpListener;
 #[tokio::test]
 async fn forwards_path_body_and_strips_access_credentials() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let SocketAddr::V4(target) = listener.local_addr().unwrap() else { panic!("expected IPv4") };
+    let SocketAddr::V4(target) = listener.local_addr().unwrap() else {
+        panic!("expected IPv4")
+    };
     let app = Router::new().fallback(any(|request: Request<Body>| async move {
-        assert_eq!(request.uri().path_and_query().unwrap().as_str(), "/demo?q=1");
+        assert_eq!(
+            request.uri().path_and_query().unwrap().as_str(),
+            "/demo?q=1"
+        );
         assert!(!request.headers().contains_key("cf-access-jwt-assertion"));
         assert!(!request.headers().contains_key("cookie"));
         let body = to_bytes(request.into_body(), 1024).await.unwrap();
         ([("set-cookie", "secret=value")], body)
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    let request = Request::builder().method("POST").uri("/demo?q=1")
+    let request = Request::builder()
+        .method("POST")
+        .uri("/demo?q=1")
         .header("host", "machine-3000.migos.club")
         .header("cf-access-jwt-assertion", "secret")
         .header("cookie", "CF_Authorization=secret")
-        .body(Body::from("payload")).unwrap();
+        .body(Body::from("payload"))
+        .unwrap();
     let response = forward(request, target).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     assert!(!response.headers().contains_key("set-cookie"));
     assert_eq!(response.headers()["cache-control"], "no-store");
-    assert_eq!(to_bytes(response.into_body(), 1024).await.unwrap().as_ref(), b"payload");
+    assert_eq!(
+        to_bytes(response.into_body(), 1024).await.unwrap().as_ref(),
+        b"payload"
+    );
     server.abort();
 }
 
