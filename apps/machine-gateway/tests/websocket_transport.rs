@@ -1,9 +1,17 @@
 //! Verify the upgrade bridge using real TCP connections.
-use axum::{Router, body::Body, http::{Request, Response, StatusCode}};
+use axum::{
+    Router,
+    body::Body,
+    http::{Request, Response, StatusCode},
+};
 use hyper_util::rt::TokioIo;
 use orb_machine_gateway::proxy::forward;
 use std::net::SocketAddr;
-use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::{TcpListener, TcpStream}, time::{timeout, Duration}};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::{TcpListener, TcpStream},
+    time::{Duration, timeout},
+};
 
 #[tokio::test]
 async fn bridges_upgrade_bytes_in_both_directions() {
