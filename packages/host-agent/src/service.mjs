@@ -229,6 +229,11 @@ export async function startHostService(env = process.env) {
 
   const server = createHostServer({
     worktrees,
+    inspectWorktreeExternal: async (session) => ({
+      busy: store.hasActiveProjectJobs(session.project),
+      // PR evidence must come from an authoritative remote source.
+      openPr: undefined,
+    }),
     normalizeDiagnostics: (text) => normalizeWithRodlog(text, { path: toolchainPath }),
     readUpdateStatus,
     store,
