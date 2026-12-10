@@ -16,7 +16,7 @@ async function signImagor(path: string, secret: string): Promise<string> {
   );
   return base64Url(
     new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(path))),
-  );
+  ) + '=';
 }
 export async function signedTransform(env: Env, options: string, signed: URL, sourceExpires: number): Promise<Response> {
   if (!env.MEDIA_IMAGOR_SECRET || env.MEDIA_IMAGOR_SECRET.length < 32) {
