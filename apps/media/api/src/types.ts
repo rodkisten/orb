@@ -7,6 +7,7 @@ export interface Env {
   MEDIA_BUCKET?: R2Bucket;
   MEDIA_COORDINATOR?: DurableObjectNamespace;
   MEDIA_TENANTS_JSON: string;
+  MEDIA_SOURCE_GATEWAY?: Fetcher;
   MEDIA_SOURCE_GATEWAY_URL: string;
   MEDIA_SOURCE_TOKEN: string;
   MEDIA_ACCESS_CLIENT_ID?: string;
