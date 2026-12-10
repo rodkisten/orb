@@ -1,8 +1,0 @@
-packages:
-  - api
-  - gateway
-  - video
-
-allowBuilds:
-  esbuild: true
-  workerd: true
