@@ -53,9 +53,9 @@ test('rejects path traversal and encoded separators', async () => {
 });
 test('mints source URL through authenticated private gateway', async () => {
   globalThis.fetch = async (url, init) => {
-    assert.equal(String(url), 'https://media.example/v1/source/sign');
-    assert.equal(init.headers.Authorization, 'Bearer ' + env.MEDIA_SOURCE_TOKEN);
-    assert.equal(JSON.parse(init.body).key, 'originals/tenants/tenant-a/a.jpg');
+    assert.equal((url instanceof Request ? url.url : String(url)), 'https://media.example/v1/source/sign');
+    assert.equal(new Request(url, init).headers.get('Authorization'), 'Bearer ' + env.MEDIA_SOURCE_TOKEN);
+    assert.equal((await new Request(url, init).json()).key, 'originals/tenants/tenant-a/a.jpg');
     return Response.json({
       url:
         "https://media.example/v1/source/originals/tenants/tenant-a/a.jpg?exp=1234567890&sig=" +
@@ -121,7 +121,7 @@ test('generates SHA256-signed Imagor transform URL with expiring private source'
   const { createHmac } = await import('node:crypto');
   const digest = createHmac('sha256', transformEnv.MEDIA_IMAGOR_SECRET)
     .update(path)
-    .digest("base64url");
+    .digest("base64url") + "=";
   assert.equal(signature, digest);
   assert.equal(result.expires, expires);
 });
