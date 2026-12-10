@@ -73,3 +73,24 @@ export function compareUnifiedDiagnostics(before, after) {
   return { persistent, introduced, resolved, ambiguous,
     ambiguousBefore: [...remaining.values()].flat().filter(d => ambiguousKeys.has(identity(d))) };
 }
+
+/** Worsened violations are a subset of introduced violations in schema v1. */
+export function normalizeCodeStandards(report) {
+  if (report?.schemaVersion !== 1 || !Array.isArray(report.violations) || !Array.isArray(report.errors))
+    throw new Error('Invalid Code Standards report');
+  const key = item => JSON.stringify([item.rule, item.file, item.kind, item.name, item.line, item.column, item.message]);
+  const worsened = new Map((report.worsenedViolations ?? []).map(item => [key(item), item]));
+  const normalize = (item, baselineStatus) => ({
+    ...item, engine: 'rod-standards', status: 'pending', baselineStatus,
+    line: item.line ?? null, column: item.column ?? null,
+  });
+  return [
+    ...(report.knownViolations ?? []).map(item => normalize(item, 'known')),
+    ...report.violations.map(item => {
+      const regression = worsened.get(key(item));
+      return normalize(regression ?? item, regression ? 'worsened' : report.baseline ? 'introduced' : 'unclassified');
+    }),
+    ...report.errors.map(item => ({ ...item, engine: 'rod-standards', rule: 'scanner-error',
+      severity: 'error', line: null, column: null, status: 'pending', infrastructure: true })),
+  ];
+}
