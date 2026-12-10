@@ -197,3 +197,27 @@ test("partial standards configuration preserves legacy checks", () => {
     createPlan(context, "verify").steps.some((s) => s.name === "oxlint"),
   );
 });
+
+test("explicit write recipes preserve check-only recipes", () => {
+  const context = {
+    ...nodeContext,
+    go: true,
+    packages: { ...nodeContext.packages, "@rodkisten/code-standards": "main" },
+    scripts: {
+      ...nodeContext.scripts,
+      "format:ox": "rod-standards format -c .oxfmtrc.json",
+      "format:ox:check": "rod-standards format -c .oxfmtrc.json --check",
+    },
+  };
+  assert.deepEqual(createPlan(context, "oxfmt-write").steps[1].argv,
+    ["pnpm", "run", "format:ox"]);
+  assert.deepEqual(createPlan(context, "oxfmt-write").steps[2].argv,
+    ["pnpm", "run", "format:ox:check"]);
+  assert.deepEqual(createPlan(context, "prettier-write").steps[1].argv,
+    ["pnpm", "exec", "prettier", "--write", "."]);
+  assert.deepEqual(createPlan(context, "go-format-write").steps[0].argv,
+    ["go", "fmt", "./..."]);
+  assert.deepEqual(createPlan(context, "python-format-write").steps[0].argv,
+    ["python3", "-m", "ruff", "format", "."]);
+  assert.ok(createPlan(context, "python-format").steps[0].argv.includes("--check"));
+});
