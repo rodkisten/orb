@@ -439,6 +439,21 @@ export function createWorktreeEngine({
       });
     },
 
+    async reconcileLeases(id, inspectJob, now = Date.now()) {
+      return locked(id, async () => {
+        projectFor(session(id));
+        const released = [];
+        for (const lease of store.leases(id)) {
+          if (lease.expires_at > now) continue;
+          const status = await inspectJob(lease.job_id);
+          if (status?.terminal !== true) continue;
+          store.releaseLease(id, lease.job_id);
+          released.push(lease.job_id);
+        }
+        return released;
+      }, { touch: false });
+    },
+
     async setPinned(id, pinned) {
       if (typeof pinned !== 'boolean') throw new Error('INVALID_PIN');
       return locked(id, async () => {
@@ -448,9 +463,10 @@ export function createWorktreeEngine({
       });
     },
 
-    async gcPlan({ inspectExternal, now = Date.now(), policy } = {}) {
+    async gcPlan({ inspectExternal, now = Date.now(), policy, repository } = {}) {
       const results = [];
       for (const value of store.activeSessions()) {
+        if (repository && value.repository.toLowerCase() !== repository.toLowerCase()) continue;
         const evidence = { busy: locks.has(value.id) };
         if (value.state === 'ready' && !evidence.busy) {
           try {
@@ -486,8 +502,8 @@ export function createWorktreeEngine({
       return results;
     },
 
-    async gcApply({ inspectExternal, policy } = {}) {
-      const plan = await this.gcPlan({ inspectExternal, policy });
+    async gcApply({ inspectExternal, policy, repository } = {}) {
+      const plan = await this.gcPlan({ inspectExternal, policy, repository });
       const results = [];
       for (const candidate of plan.filter((item) => item.eligible)) {
         try {
