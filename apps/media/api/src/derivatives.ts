@@ -52,10 +52,18 @@ export async function renderDerivative(env: Env, tenant: Tenant, key: string, op
     const signed = await signedTransform(env, options, source.signed, (source.result as { expires: number }).expires);
     if (!signed.ok) return signed;
     const { url } = await signed.json() as { url: string };
-    const image = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15000) });
+    const headers = new Headers();
+    if (env.MEDIA_ACCESS_CLIENT_ID && env.MEDIA_ACCESS_CLIENT_SECRET) {
+      if (new URL(url).origin !== new URL(env.MEDIA_IMAGOR_URL || '').origin) {
+        return json({ error: 'Invalid Imagor origin' }, 502);
+      }
+      headers.set('CF-Access-Client-Id', env.MEDIA_ACCESS_CLIENT_ID);
+      headers.set('CF-Access-Client-Secret', env.MEDIA_ACCESS_CLIENT_SECRET);
+    }
+    const image = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(15000) });
     if (!image.ok || image.headers.get('Content-Type')?.split(';')[0] !== type) {
       await image.body?.cancel();
-      return json({ error: 'Invalid image response' }, 502);
+      return json({ error: 'Invalid image response', upstreamStatus: image.status }, 502);
     }
     const bytes = await boundedBytes(image);
     const current = await bucket.head(key);
