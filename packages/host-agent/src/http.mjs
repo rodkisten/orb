@@ -1,3 +1,4 @@
+import { gcPolicyFromEnv } from "./worktrees/gc-policy.mjs";
 import { createWorktreeHandler } from "./worktrees/http.mjs";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
@@ -35,6 +36,7 @@ export function createHostServer({
     ? createWorktreeHandler({
         engine: worktrees,
         projects,
+        gcPolicy: gcPolicyFromEnv(process.env),
       })
     : null;
 
