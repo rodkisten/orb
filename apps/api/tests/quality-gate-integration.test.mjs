@@ -9,14 +9,14 @@ test('github_commit_batch validates the prepared candidate before its first ref 
     'const gate = await candidateQualityGate({',
     source.indexOf('lastPreparedSha = commit.sha'),
   );
-  const update = source.indexOf('await api(refPath, "PATCH", { sha: commit.sha, force: false });');
+  const update = source.indexOf("await api(refPath, 'PATCH', { sha: commit.sha, force: false });");
   assert.ok(gate > 0 && update > gate);
 });
 
 test('resumePrepared checks the candidate and never bypasses validation', () => {
-  const start = source.indexOf('if (!dryRun && existing.state === "prepared")');
+  const start = source.indexOf("if (!dryRun && existing.state === 'prepared')");
   const gate = source.indexOf('const gate = await candidateQualityGate({', start);
-  const update = source.indexOf('await api(refPath, "PATCH", {', start);
+  const update = source.indexOf("await api(refPath, 'PATCH', {", start);
   assert.ok(start > 0 && gate > start && update > gate);
 });
 
