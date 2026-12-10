@@ -103,3 +103,63 @@ impl Access {
         decode::<Claims>(token, key, &validation).is_ok_and(|data| !data.claims.subject.is_empty())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jsonwebtoken::{EncodingKey, Header, encode};
+    use serde::Serialize;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[derive(Serialize)]
+    struct TestClaims<'a> {
+        iss: &'a str,
+        aud: &'a str,
+        sub: &'a str,
+        exp: u64,
+        nbf: u64,
+    }
+
+    #[test]
+    fn signed_claims_are_scoped_and_time_checked() {
+        // Generate an ephemeral test-only key using the system OpenSSL executable.
+        let output = std::process::Command::new("openssl")
+            .args(["genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048"])
+            .output().expect("openssl is required for RSA tests");
+        assert!(output.status.success());
+        let private = output.stdout;
+        use std::io::Write;
+        use std::process::Stdio;
+        let mut child = std::process::Command::new("openssl")
+            .args(["pkey", "-pubout"])
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(&private).unwrap();
+        let public = child.wait_with_output().unwrap();
+        assert!(public.status.success());
+        let encoding = EncodingKey::from_rsa_pem(&private).unwrap();
+        let decoding = DecodingKey::from_rsa_pem(&public.stdout).unwrap();
+        let access = Access::new("example", "gateway".into()).unwrap();
+        let admin = Access::new("example", "admin".into()).unwrap();
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+        let sign = |iss, aud, sub, exp, nbf| {
+            encode(&Header::new(Algorithm::RS256), &TestClaims { iss, aud, sub, exp, nbf }, &encoding).unwrap()
+        };
+        let issuer = "https://example.cloudflareaccess.com";
+        let valid = sign(issuer, "gateway", "user", now + 120, now - 1);
+        assert!(access.verify_signature(&valid, &decoding));
+        assert!(!admin.verify_signature(&valid, &decoding));
+        for token in [
+            sign(issuer, "admin", "user", now + 120, now - 1),
+            sign("https://other.cloudflareaccess.com", "gateway", "user", now + 120, now - 1),
+            sign(issuer, "gateway", "", now + 120, now - 1),
+            sign(issuer, "gateway", "user", now - 1, now - 120),
+            sign(issuer, "gateway", "user", now + 120, now + 60),
+        ] {
+            assert!(!access.verify_signature(&token, &decoding));
+        }
+        let (payload, signature) = valid.rsplit_once('.').unwrap();
+        let replacement = if signature.starts_with('A') { "B" } else { "A" };
+        let tampered = format!("{payload}.{replacement}{}", &signature[1..]);
+        assert!(!access.verify_signature(&tampered, &decoding));
+    }
+}
