@@ -118,7 +118,7 @@ export function createHostServer({
           return reply(accepted ? 202 : 409, { accepted });
         }
         if (req.method === 'GET' && !action) {
-          const { exec_payload, result, ...job } = store.get(id);
+          const { result, ...job } = store.get(id);
           return reply(200, {
             ...job,
             result: result ? JSON.parse(result) : null,

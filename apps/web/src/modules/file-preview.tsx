@@ -150,7 +150,7 @@ function CodePreview({
       editor.destroy();
     };
     // The initial document is restored on mount; subsequent edits belong to CodeMirror.
-  }, [path, scrollKey]);
+  }, [path, scrollKey, source, base]);
 
   return (
     <div

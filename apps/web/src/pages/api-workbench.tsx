@@ -33,7 +33,7 @@ export function ApiWorkbench({ file }: { file?: OpenWorkflow } = {}) {
               }),
           }
         : null,
-    [repos.join(','), route, controller],
+    [repos.join(','), route, controller, repos],
   );
   return adapter ? (
     <div style={{ height: 'min(85dvh,1200px)', minHeight: 400 }}>

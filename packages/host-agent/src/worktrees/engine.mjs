@@ -531,7 +531,7 @@ export function createWorktreeEngine({
             policy,
           });
           results.push({ id: candidate.id, removed: true });
-        } catch (error) {
+        } catch {
           results.push({ id: candidate.id, removed: false, reason: 'WORKTREE_GC_PROTECTED' });
         }
       }

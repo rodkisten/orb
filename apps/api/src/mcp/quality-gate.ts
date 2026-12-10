@@ -186,7 +186,7 @@ function matchesGlob(pattern: string, path: string): boolean {
       expression += '[^/]';
       i++;
     } else {
-      expression += char && /[\\^$+?.()|{}\[\]]/.test(char) ? '\\' + char : char;
+      expression += char && /[\\^$+?.()|{}[\]]/.test(char) ? '\\' + char : char;
       i++;
     }
   }

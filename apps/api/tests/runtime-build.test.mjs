@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { zipSync, strToU8 } from 'fflate';
-import { BuildBroker, RuntimeError } from '../src/runtime/broker.ts';
+import { BuildBroker } from '../src/runtime/broker.ts';
 import { D1BuildStore } from '../src/runtime/store.ts';
 import { handleRuntime } from '../src/runtime/api.ts';
 const sha = 'a'.repeat(40),

@@ -111,7 +111,7 @@ export function CodeEditor({
       view.current = null;
       editor.destroy();
     };
-  }, [script, expression, ariaLabel, completionDescription]);
+  }, [script, expression, ariaLabel, completionDescription, value, placeholder, disabled]);
   useEffect(() => {
     const e = view.current;
     if (e && e.state.doc.toString() !== value)

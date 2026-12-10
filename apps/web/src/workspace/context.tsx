@@ -83,7 +83,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [route.context]);
   useEffect(() => {
     if (
       route.context &&

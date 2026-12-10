@@ -4,7 +4,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { GithubMutationDependencies } from './mutations';
 import { repositoryAllowed, reply, type RepositoryPolicy } from '../contracts';
 import { githubHeaders, githubRepositoryUrl, githubTimeout } from './github-client';
-import { repository, runId, page, annotations, writeAnnotations } from '../schemas';
+import { repository, runId, annotations, writeAnnotations } from '../schemas';
 import { mutateResource } from './mutations';
 export function registerComments(
   server: McpServer,

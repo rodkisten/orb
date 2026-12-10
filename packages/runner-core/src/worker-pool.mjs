@@ -12,7 +12,7 @@ export function createWorkerPool({
 
   let started = false;
   let stopping = false;
-  const timers = new Array(workers.length);
+  const timers = Array.from({ length: workers.length });
   const active = new Set();
 
   const runSlot = (index) => {
