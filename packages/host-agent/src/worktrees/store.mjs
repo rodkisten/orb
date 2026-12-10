@@ -101,6 +101,18 @@ export function openWorktreeStore(filename) {
         .all();
     },
 
+    touch(id) {
+      db.prepare(
+        "UPDATE worktrees SET updated_at=? WHERE id=? AND state='ready'",
+      ).run(Date.now(), id);
+    },
+
+    activeSessions() {
+      return db.prepare(
+        "SELECT * FROM worktrees WHERE state != 'discarded' ORDER BY updated_at ASC",
+      ).all();
+    },
+
     recoverable() {
       return db
         .prepare(
