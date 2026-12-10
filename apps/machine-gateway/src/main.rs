@@ -1,13 +1,12 @@
 //! Loopback-only bootstrap. Forwarding requires a verified Access token and an explicitly allowed port.
 use axum::{
-    Router,
+    Json, Router,
     body::Body,
     extract::State,
     http::{Request, Response, StatusCode},
-    routing::get,
 };
-use orb_machine_gateway::{auth::Access, destination, proxy};
-use std::sync::Arc;
+use orb_machine_gateway::{auth::Access, destination, discovery, inventory, proxy};
+use std::{collections::BTreeSet, sync::Arc};
 
 struct Gateway {
     access: Access,
@@ -23,6 +22,9 @@ async fn dispatch(
         .get("host")
         .and_then(|v| v.to_str().ok())
         .ok_or(StatusCode::BAD_REQUEST)?;
+    if host == "machine-admin.migos.club" {
+        return admin(&state, request).await;
+    }
     let target = destination(host, &[]).ok_or(StatusCode::NOT_FOUND)?;
     if !state.allowed.contains(&target.port()) {
         return Err(StatusCode::FORBIDDEN);
@@ -37,6 +39,32 @@ async fn dispatch(
     }
     proxy::forward(request, target).await
 }
+/// Administrative reads require the same verified Access identity.
+async fn admin(state: &Gateway, request: Request<Body>) -> Result<Response<Body>, StatusCode> {
+    use axum::response::IntoResponse;
+    let token = request.headers().get("cf-access-jwt-assertion")
+        .and_then(|v| v.to_str().ok()).ok_or(StatusCode::UNAUTHORIZED)?;
+    if !state.access.verify(token).await {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    if request.method() != axum::http::Method::GET {
+        return Err(StatusCode::METHOD_NOT_ALLOWED);
+    }
+    let mut response = match request.uri().path() {
+        "/health" => (StatusCode::OK, "ok").into_response(),
+        "/v1/services" => {
+            let listening = tokio::task::spawn_blocking(discovery::discover).await
+                .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+                .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+            let allowed = state.allowed.iter().copied().collect::<BTreeSet<_>>();
+            Json(inventory::inventory(&listening, &allowed, &[])).into_response()
+        }
+        _ => return Err(StatusCode::NOT_FOUND),
+    };
+    response.headers_mut().insert("cache-control", axum::http::HeaderValue::from_static("no-store"));
+    Ok(response)
+}
+
 use tokio::net::TcpListener;
 
 /// Start the authenticated loopback gateway.
@@ -61,7 +89,6 @@ async fn main() -> std::io::Result<()> {
     let state = Arc::new(Gateway { access, allowed });
     let listener = TcpListener::bind("127.0.0.1:19000").await?;
     let app = Router::new()
-        .route("/health", get(|| async { (StatusCode::OK, "bootstrap") }))
         .fallback(dispatch)
         .with_state(state);
     axum::serve(listener, app)
