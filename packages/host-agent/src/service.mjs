@@ -1,3 +1,4 @@
+import { startGcScheduler } from './worktrees/gc-scheduler.mjs';
 import { createGcEvidence } from './worktrees/gc-evidence.mjs';
 import { openWorktreeStore } from './worktrees/store.mjs';
 import { createWorktreeEngine } from './worktrees/engine.mjs';
@@ -228,9 +229,10 @@ export async function startHostService(env = process.env) {
     return { configured: true };
   };
 
+  const inspectWorktreeExternal = createGcEvidence({ store, projects, execute: execFileAsync });
   const server = createHostServer({
     worktrees,
-    inspectWorktreeExternal: createGcEvidence({ store, projects, execute: execFileAsync }),
+    inspectWorktreeExternal,
     normalizeDiagnostics: (text) => normalizeWithRodlog(text, { path: toolchainPath }),
     readUpdateStatus,
     store,
@@ -261,6 +263,7 @@ export async function startHostService(env = process.env) {
     server.listen(config.port, '127.0.0.1', resolve);
   });
   tick();
+  const gc = startGcScheduler({ engine: worktrees, inspectExternal: inspectWorktreeExternal, env });
 
   return {
     address: server.address(),
@@ -275,6 +278,7 @@ export async function startHostService(env = process.env) {
         await closed;
       }
       await active;
+      await gc.stop();
       worktreeStore.close();
       store.close();
     },
