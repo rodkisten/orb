@@ -40,6 +40,8 @@ export const hostRecipe = z.enum([
   'oxlint',
   'oxfmt',
   'oxformat',
+  'oxfmt-write',
+  'prettier-write',
   'cargo',
   'rust-test',
   'rust-check',
