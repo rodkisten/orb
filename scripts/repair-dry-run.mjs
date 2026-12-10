@@ -3,7 +3,7 @@ import { createRepairSnapshot } from '../packages/runner-core/src/repair-snapsho
 import { spawnSync, execFile } from 'node:child_process';
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { readFileSync } from 'node:fs';
-import { normalizeTypeScript, unifyDiagnostics, compareUnifiedDiagnostics } from '../packages/runner-core/src/diagnostic-unification.mjs';
+import { normalizeTypeScript, unifyDiagnostics, compareUnifiedDiagnostics, normalizeCodeStandards } from '../packages/runner-core/src/diagnostic-unification.mjs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
@@ -114,7 +114,7 @@ export async function repairDryRun(root, reportDir) {
     const collect = (lint, steps) => unifyDiagnostics(lint,
       ...steps.map(step => step.args[0] === 'typecheck'
         ? normalizeTypeScript(step.stdout + '\n' + step.stderr)
-        : step.diagnostics ?? []));
+        : step.qualityReport ? normalizeCodeStandards(step.qualityReport) : step.diagnostics ?? []));
     report.unifiedDiagnostics = { before: collect(before, report.baseline),
       after: collect(after, report.steps.slice(1)) };
     report.unifiedDiagnostics.comparison = compareUnifiedDiagnostics(
