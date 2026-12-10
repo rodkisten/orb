@@ -1,3 +1,4 @@
+import { classifyWorktree } from './gc-policy.mjs';
 import { exportChangeSet } from './changeset.mjs';
 import { createPathGuard } from './path-guard.mjs';
 import { pinSnapshot } from './pins.mjs';
@@ -422,6 +423,44 @@ export function createWorktreeEngine({
             .filter(Boolean),
         };
       });
+    },
+
+    async gcPlan({ inspectExternal, now = Date.now(), policy } = {}) {
+      const results = [];
+      for (const value of store.activeSessions()) {
+        const evidence = { busy: locks.has(value.id) };
+        if (value.state === 'ready' && !evidence.busy) {
+          try {
+            const project = projectFor(value);
+            await verifyOrigin(project);
+            const directory = await directoryFor(value);
+            const inventory = await runGit(project.directory, [
+              'worktree', 'list', '--porcelain', '-z',
+            ]);
+            evidence.registered = inventory.split('\0').includes('worktree ' + directory);
+            evidence.dirty = Boolean(await runGit(directory, [
+              'status', '--porcelain=v1', '-z', '--untracked-files=all',
+            ]));
+            evidence.ignored = Boolean(await runGit(directory, [
+              'ls-files', '--others', '--ignored', '--exclude-standard', '-z',
+            ]));
+            evidence.unpublished = (await runGit(directory, ['rev-parse', 'HEAD'])).trim()
+              !== value.base_sha;
+            const external = await inspectExternal?.(value);
+            evidence.pinned = external?.pinned;
+            evidence.openPr = external?.openPr;
+            evidence.merged = external?.merged;
+            evidence.busy = locks.has(value.id) || external?.busy !== false;
+            const current = store.get(value.id);
+            if (!current || current.updated_at !== value.updated_at ||
+                current.state !== value.state) evidence.busy = true;
+          } catch {
+            evidence.busy = true;
+          }
+        }
+        results.push(classifyWorktree(value, evidence, now, policy));
+      }
+      return results;
     },
 
     async discard(id) {
