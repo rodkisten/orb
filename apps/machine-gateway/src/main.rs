@@ -10,6 +10,7 @@ use std::{collections::BTreeSet, sync::Arc};
 
 struct Gateway {
     access: Access,
+    admin_access: Access,
     allowed: Vec<u16>,
 }
 
@@ -39,7 +40,7 @@ async fn dispatch(
     }
     proxy::forward(request, target).await
 }
-/// Administrative reads require the same verified Access identity.
+/// Administrative reads require a separate Access application audience.
 async fn admin(state: &Gateway, request: Request<Body>) -> Result<Response<Body>, StatusCode> {
     use axum::response::IntoResponse;
     let token = request
@@ -47,7 +48,7 @@ async fn admin(state: &Gateway, request: Request<Body>) -> Result<Response<Body>
         .get("cf-access-jwt-assertion")
         .and_then(|v| v.to_str().ok())
         .ok_or(StatusCode::UNAUTHORIZED)?;
-    if !state.access.verify(token).await {
+    if !state.admin_access.verify(token).await {
         return Err(StatusCode::UNAUTHORIZED);
     }
     if request.method() != axum::http::Method::GET {
@@ -85,7 +86,12 @@ async fn main() -> std::io::Result<()> {
     };
     let team = std::env::var("MACHINE_ACCESS_TEAM").map_err(|_| invalid())?;
     let audience = std::env::var("MACHINE_ACCESS_AUDIENCE").map_err(|_| invalid())?;
+    let admin_audience = std::env::var("MACHINE_ADMIN_ACCESS_AUDIENCE").map_err(|_| invalid())?;
+    if audience == admin_audience {
+        return Err(invalid());
+    }
     let access = Access::new(&team, audience).ok_or_else(invalid)?;
+    let admin_access = Access::new(&team, admin_audience).ok_or_else(invalid)?;
     let allowed = std::env::var("MACHINE_ALLOWED_PORTS").unwrap_or_default();
     let allowed = allowed
         .split(',')
@@ -93,7 +99,7 @@ async fn main() -> std::io::Result<()> {
         .map(|s| s.trim().parse::<u16>())
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| invalid())?;
-    let state = Arc::new(Gateway { access, allowed });
+    let state = Arc::new(Gateway { access, admin_access, allowed });
     let listener = TcpListener::bind("127.0.0.1:19000").await?;
     let app = Router::new().fallback(dispatch).with_state(state);
     axum::serve(listener, app)
