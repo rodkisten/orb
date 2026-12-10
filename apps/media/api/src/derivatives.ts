@@ -48,9 +48,15 @@ export async function renderDerivative(env: Env, tenant: Tenant, key: string, op
     const cached = await bucket.get(cacheKey);
     if (cached) return imageResponse(cached.body, type, true);
     const source = await resolveSource(env, key);
-    if (source instanceof Response) return source;
+    if (source instanceof Response) {
+      console.warn('media.source.failed', { status: source.status });
+      return source;
+    }
     const signed = await signedTransform(env, options, source.signed, (source.result as { expires: number }).expires);
-    if (!signed.ok) return signed;
+    if (!signed.ok) {
+      console.warn('media.sign.failed', { status: signed.status });
+      return signed;
+    }
     const { url } = await signed.json() as { url: string };
     const headers = new Headers();
     if (env.MEDIA_ACCESS_CLIENT_ID && env.MEDIA_ACCESS_CLIENT_SECRET) {
@@ -62,6 +68,7 @@ export async function renderDerivative(env: Env, tenant: Tenant, key: string, op
     }
     const image = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(15000) });
     if (!image.ok || image.headers.get('Content-Type')?.split(';')[0] !== type) {
+      console.warn('media.imagor.failed', { status: image.status, contentType: image.headers.get('Content-Type') });
       await image.body?.cancel();
       return json({ error: 'Invalid image response', upstreamStatus: image.status }, 502);
     }
@@ -69,8 +76,10 @@ export async function renderDerivative(env: Env, tenant: Tenant, key: string, op
     const current = await bucket.head(key);
     if (current?.etag !== original.etag) return json({ error: 'Source changed' }, 409);
     await bucket.put(cacheKey, bytes, { onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: type } });
+    console.info('media.derivative.rendered', { bytes: bytes.byteLength, type });
     return imageResponse(bytes, type, false);
-  } catch {
+  } catch (error) {
+    console.warn('media.derivative.failed', { kind: error instanceof Error ? error.name : 'UnknownError' });
     return json({ error: 'Derivative unavailable' }, 502);
   }
 }
