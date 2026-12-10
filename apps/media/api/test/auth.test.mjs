@@ -1,20 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { loadWorker } from './load-worker.mjs';
 import { webcrypto, createHash } from 'node:crypto';
-const require = createRequire(import.meta.url);
-const ts = require('typescript');
 globalThis.crypto ??= webcrypto;
-const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
-const js = ts.transpileModule(source, {
-  compilerOptions: {
-    module: ts.ModuleKind.ESNext,
-    target: ts.ScriptTarget.ES2022,
-  },
-}).outputText;
-const api = (await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64')))
-  .default;
+const api = await loadWorker(new URL('../src/index.ts', import.meta.url));
 const token = 'client-secret-'.repeat(4);
 const env = {
   MEDIA_TENANTS_JSON: JSON.stringify([
@@ -129,7 +118,6 @@ test('generates SHA256-signed Imagor transform URL with expiring private source'
   const path = parts.join('/');
   assert.ok(path.startsWith('fit-in/400x300/filters:quality(75):format(webp):expire('));
   assert.ok(path.includes('/b64:'));
-  const expected = createHash('sha256');
   const { createHmac } = await import('node:crypto');
   const digest = createHmac('sha256', transformEnv.MEDIA_IMAGOR_SECRET)
     .update(path)
