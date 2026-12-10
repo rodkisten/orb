@@ -22,6 +22,16 @@ async fn forwards_path_body_and_strips_access_credentials() {
         );
         assert!(!request.headers().contains_key("cf-access-jwt-assertion"));
         assert!(!request.headers().contains_key("cookie"));
+        assert!(!request.headers().contains_key("cf-connecting-ip"));
+        assert!(!request.headers().contains_key("cf-access-client-secret"));
+        assert!(!request.headers().contains_key("x-forwarded-for"));
+        assert!(!request.headers().contains_key("x-forwarded-host"));
+        assert!(!request.headers().contains_key("x-forwarded-proto"));
+        assert!(!request.headers().contains_key("forwarded"));
+        assert!(!request.headers().contains_key("x-real-ip"));
+        assert!(!request.headers().contains_key("true-client-ip"));
+        assert!(!request.headers().contains_key("x-original-url"));
+        assert!(!request.headers().contains_key("x-rewrite-url"));
         let body = to_bytes(request.into_body(), 1024).await.unwrap();
         ([("set-cookie", "secret=value")], body)
     }));
@@ -32,6 +42,16 @@ async fn forwards_path_body_and_strips_access_credentials() {
         .header("host", "machine-3000.migos.club")
         .header("cf-access-jwt-assertion", "secret")
         .header("cookie", "CF_Authorization=secret")
+        .header("cf-connecting-ip", "untrusted")
+        .header("cf-access-client-secret", "untrusted")
+        .header("x-forwarded-for", "untrusted")
+        .header("x-forwarded-host", "untrusted")
+        .header("x-forwarded-proto", "untrusted")
+        .header("forwarded", "untrusted")
+        .header("x-real-ip", "untrusted")
+        .header("true-client-ip", "untrusted")
+        .header("x-original-url", "untrusted")
+        .header("x-rewrite-url", "untrusted")
         .body(Body::from("payload"))
         .unwrap();
     let response = forward(request, target).await.unwrap();
