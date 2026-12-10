@@ -72,11 +72,24 @@ pub async fn forward(
     // Do not leak gateway session cookies to arbitrary local applications.
     request.headers_mut().remove("cookie");
     // Never trust client-supplied proxy identity or Cloudflare credentials.
-    let untrusted: Vec<_> = request.headers().keys().filter(|name| {
-        let name = name.as_str();
-        name.starts_with("cf-") || name.starts_with("x-forwarded-")
-            || matches!(name, "forwarded" | "x-real-ip" | "true-client-ip" | "x-original-url" | "x-rewrite-url")
-    }).cloned().collect();
+    let untrusted: Vec<_> = request
+        .headers()
+        .keys()
+        .filter(|name| {
+            let name = name.as_str();
+            name.starts_with("cf-")
+                || name.starts_with("x-forwarded-")
+                || matches!(
+                    name,
+                    "forwarded"
+                        | "x-real-ip"
+                        | "true-client-ip"
+                        | "x-original-url"
+                        | "x-rewrite-url"
+                )
+        })
+        .cloned()
+        .collect();
     for name in untrusted {
         request.headers_mut().remove(name);
     }
