@@ -1,25 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { loadWorker } from './load-worker.mjs';
 import { webcrypto, createHash, createHmac } from 'node:crypto';
 
-const require = createRequire(import.meta.url);
-const ts = require('typescript');
 globalThis.crypto ??= webcrypto;
-async function load(path) {
-  const source = readFileSync(new URL(path, import.meta.url), 'utf8');
-  const js = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  return (
-    await import(
-      "data:text/javascript;base64," + Buffer.from(js).toString("base64")
-    )
-  ).default;
-}
-const api = await load('../src/index.ts');
-const gateway = await load('../../gateway/src/index.ts');
+const api = await loadWorker(new URL('../src/index.ts', import.meta.url));
+const gateway = await loadWorker(new URL('../../gateway/src/index.ts', import.meta.url));
 const tenantToken = 'tenant-test-secret-'.repeat(3);
 const gatewayToken = 'gateway-source-secret-'.repeat(3);
 const signingKey = 'gateway-signing-secret-'.repeat(3);
