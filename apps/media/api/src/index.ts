@@ -1,3 +1,4 @@
+import { renderDerivative } from './derivatives';
 import { mediaPresets } from './presets';
 import type { Env, Tenant } from './types';
 export type { Env, Tenant } from './types';
@@ -57,6 +58,9 @@ export default {
     if (!validKey(key, tenant.sourcePrefix)) return json({ error: 'Forbidden' }, 403);
     if (!env.MEDIA_SOURCE_TOKEN || env.MEDIA_SOURCE_TOKEN.length < 32) {
       return json({ error: 'Unavailable' }, 503);
+    }
+    if (transform && options && request.headers.get('Accept') === 'application/vnd.orb.image') {
+      return renderDerivative(env, tenant, key, options);
     }
     const source = await resolveSource(env, key);
     if (source instanceof Response) return source;
