@@ -124,3 +124,42 @@ test('rejects mixed preset and custom transform before gateway access', async ()
   }), apiEnv);
   assert.equal(response.status, 400);
 });
+
+test('persistent derivatives reuse bytes and invalidate on source etag changes', async () => {
+  const objects = new Map();
+  let etag = 'original-v1';
+  let renders = 0;
+  const image = new Uint8Array([1, 2, 3, 4]);
+  const bucket = {
+    async head(requested) { return requested === key ? { etag } : null; },
+    async get(requested) {
+      const value = objects.get(requested);
+      return value ? { body: value.slice(0) } : null;
+    },
+    async put(requested, value) { objects.set(requested, value); },
+  };
+  globalThis.fetch = async (url, init) => {
+    if (new URL(url).origin === 'https://imagor.example') {
+      renders++;
+      return new Response(image, { headers: { 'Content-Type': 'image/webp' } });
+    }
+    return gateway.fetch(new Request(String(url), init), gatewayEnv);
+  };
+  async function render() {
+    const request = transformRequest();
+    request.headers.set('Accept', 'application/vnd.orb.image');
+    return api.fetch(request, { ...apiEnv, MEDIA_BUCKET: bucket });
+  }
+  for (const expected of ['MISS', 'HIT']) {
+    const response = await render();
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('X-Orb-Media-Cache'), expected);
+    assert.deepEqual(new Uint8Array(await response.arrayBuffer()), image);
+  }
+  assert.equal(renders, 1);
+  etag = 'original-v2';
+  assert.equal((await render()).headers.get('X-Orb-Media-Cache'), 'MISS');
+  assert.equal(renders, 2);
+  assert.equal(objects.size, 2);
+  assert.ok([...objects.keys()].every(value => value.startsWith('derived/client-a/v1/')));
+});
