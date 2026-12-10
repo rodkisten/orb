@@ -99,7 +99,11 @@ async fn main() -> std::io::Result<()> {
         .map(|s| s.trim().parse::<u16>())
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| invalid())?;
-    let state = Arc::new(Gateway { access, admin_access, allowed });
+    let state = Arc::new(Gateway {
+        access,
+        admin_access,
+        allowed,
+    });
     let listener = TcpListener::bind("127.0.0.1:19000").await?;
     let app = Router::new().fallback(dispatch).with_state(state);
     axum::serve(listener, app)
