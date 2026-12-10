@@ -1,3 +1,4 @@
+import { collectRodlog } from '../packages/runner-core/src/repair-rodlog.mjs';
 import { styleText } from 'node:util';
 import { createRepairSnapshot } from '../packages/runner-core/src/repair-snapshot.mjs';
 import { spawnSync, execFile } from 'node:child_process';
@@ -131,6 +132,13 @@ export async function repairDryRun(root, reportDir) {
       });
     } catch (error) { report.contextError = String(error); }
     mark('semanticContext');
+    if (process.env.ORB_REPAIR_RODLOG === '1') {
+      const workspaces = [...new Set(report.unifiedDiagnostics.after.filter(d => d.engine === 'typescript' && d.file)
+        .map(d => ['apps/api', 'apps/web', 'core', 'vps', 'mcp', 'packages/sdk', 'packages/error-catcher'].find(w => d.file.startsWith(w + '/')))
+        .filter(Boolean))];
+      report.rodlog = (workspaces.length ? workspaces : ['apps/api']).map(workspace => collectRodlog(checkout, workspace, execute));
+      mark('rodlog');
+    }
     report.diff = run(checkout, 'git', ['diff', '--binary', '--no-ext-diff']);
     report.status = report.gateComparison.some(gate => gate.regression) ? 'regression' : report.steps.every(passed) && report.providers.every(p => ['changed', 'unchanged'].includes(p.status)) && passed(report.diff)
       ? 'passed' : 'unresolved';
