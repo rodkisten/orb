@@ -425,6 +425,15 @@ export function createWorktreeEngine({
       });
     },
 
+    async setPinned(id, pinned) {
+      if (typeof pinned !== 'boolean') throw new Error('INVALID_PIN');
+      return locked(id, async () => {
+        const value = session(id);
+        projectFor(value);
+        return store.setPinned(id, pinned);
+      });
+    },
+
     async gcPlan({ inspectExternal, now = Date.now(), policy } = {}) {
       const results = [];
       for (const value of store.activeSessions()) {
@@ -447,7 +456,7 @@ export function createWorktreeEngine({
             evidence.unpublished = (await runGit(directory, ['rev-parse', 'HEAD'])).trim()
               !== value.base_sha;
             const external = await inspectExternal?.(value);
-            evidence.pinned = external?.pinned;
+            evidence.pinned = value.pinned === 1 || external?.pinned === true;
             evidence.openPr = external?.openPr;
             evidence.merged = external?.merged;
             evidence.busy = locks.has(value.id) || external?.busy !== false;
@@ -514,7 +523,7 @@ export function createWorktreeEngine({
           const external = await inspectExternal?.(value);
           const decision = classifyWorktree(session(id), {
             busy: external?.busy,
-            pinned: external?.pinned,
+            pinned: session(id).pinned === 1 || external?.pinned === true,
             openPr: external?.openPr,
             merged: external?.merged,
             registered: inventory.split('\0').includes('worktree ' + directory),
