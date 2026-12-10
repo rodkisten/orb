@@ -1,5 +1,6 @@
 //! Strict hostname parsing and destination policy for Machine Gateway.
 pub mod auth;
+pub mod discovery;
 pub mod proxy;
 
 use std::net::{Ipv4Addr, SocketAddrV4};
