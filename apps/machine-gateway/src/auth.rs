@@ -16,6 +16,7 @@ pub struct Access {
     audience: String,
     client: reqwest::Client,
     keys: Mutex<Option<(Instant, JwkSet)>>,
+    last_refresh: Mutex<Option<Instant>>,
 }
 
 impl Access {
@@ -37,6 +38,7 @@ impl Access {
                 .build()
                 .ok()?,
             keys: Mutex::new(None),
+            last_refresh: Mutex::new(None),
         })
     }
 
@@ -55,10 +57,14 @@ impl Access {
             return false;
         };
         let mut cache = self.keys.lock().await;
-        if cache
-            .as_ref()
-            .is_none_or(|(at, _)| at.elapsed() >= Duration::from_secs(300))
-        {
+        if cache.as_ref().is_none_or(|(at, keys)| {
+            at.elapsed() >= Duration::from_secs(300) || keys.find(&kid).is_none()
+        }) {
+            let mut last = self.last_refresh.lock().await;
+            if last.is_some_and(|at| at.elapsed() < Duration::from_secs(10)) {
+                return false;
+            }
+            *last = Some(Instant::now());
             let Ok(response) = self
                 .client
                 .get(format!("{}/cdn-cgi/access/certs", self.issuer))
@@ -89,6 +95,7 @@ impl Access {
         validation.set_audience(&[&self.audience]);
         validation.set_required_spec_claims(&["exp", "iss", "aud", "sub"]);
         validation.leeway = 0;
+        validation.validate_nbf = true;
         decode::<Claims>(token, &key, &validation).is_ok_and(|data| !data.claims.subject.is_empty())
     }
 }
