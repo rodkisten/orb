@@ -2,6 +2,7 @@ packages:
   - apps/*
   - apps/media/api
   - apps/media/gateway
+  - apps/media/video
   - packages/*
   - core
   - mcp
