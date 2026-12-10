@@ -1,5 +1,7 @@
 packages:
   - apps/*
+  - apps/media/api
+  - apps/media/gateway
   - packages/*
   - core
   - mcp
