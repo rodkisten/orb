@@ -28,6 +28,10 @@ export function openWorktreeStore(filename) {
     db.exec("ALTER TABLE worktrees ADD COLUMN operation_id TEXT");
   }
 
+  if (!columns.some((column) => column.name === "pinned")) {
+    db.exec("ALTER TABLE worktrees ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0");
+  }
+
   db.exec(`
     CREATE UNIQUE INDEX IF NOT EXISTS worktrees_operation
     ON worktrees(project, operation_id)
@@ -99,6 +103,14 @@ export function openWorktreeStore(filename) {
       `,
         )
         .all();
+    },
+
+    setPinned(id, pinned) {
+      const result = db.prepare(
+        "UPDATE worktrees SET pinned=?, updated_at=? WHERE id=? AND state='ready'",
+      ).run(pinned ? 1 : 0, Date.now(), id);
+      if (result.changes !== 1) throw new Error("WORKTREE_NOT_READY");
+      return this.get(id);
     },
 
     touch(id) {
