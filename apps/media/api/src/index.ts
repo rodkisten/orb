@@ -7,7 +7,7 @@ import { presetOptions } from './transform';
 import { json } from './response';
 import { resolveSource } from './source';
 import { signedTransform } from './imagor';
-export default {
+const handler = {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/healthz') return json({ ok: true });
@@ -60,6 +60,25 @@ export default {
       return json({ error: 'Unavailable' }, 503);
     }
     if (transform && options && request.headers.get('Accept') === 'application/vnd.orb.image') {
+      if (env.MEDIA_COORDINATOR && env.MEDIA_BUCKET) {
+        const original = await env.MEDIA_BUCKET.head(key);
+        if (!original) return json({ error: 'Source not found' }, 404);
+        const identity = JSON.stringify([
+          tenant.id, key, original.etag, options,
+        ]);
+        const id = env.MEDIA_COORDINATOR.idFromName(identity);
+        return env.MEDIA_COORDINATOR.get(id).fetch(
+          new Request(request.url, {
+            method: 'POST',
+            headers: {
+              Authorization: auth,
+              'Content-Type': 'application/json',
+              Accept: 'application/vnd.orb.image',
+            },
+            body: raw,
+          }),
+        );
+      }
       return renderDerivative(env, tenant, key, options);
     }
     const source = await resolveSource(env, key);
@@ -69,3 +88,40 @@ export default {
     return signedTransform(env, options!, signed, (result as { expires: number }).expires);
   },
 };
+
+export default handler;
+
+// Serialize rendering for each source variant with bounded admission.
+export class MediaCoordinator {
+  private tail: Promise<void> = Promise.resolve();
+  private pending = 0;
+
+  constructor(
+    _state: DurableObjectState,
+    private env: Env,
+  ) {}
+
+  async fetch(request: Request): Promise<Response> {
+    if (this.pending >= 16) {
+      return json({ error: 'Coordinator busy' }, 429);
+    }
+
+    this.pending++;
+    const previous = this.tail;
+    let release!: () => void;
+    this.tail = new Promise<void>(resolve => {
+      release = resolve;
+    });
+
+    try {
+      await previous;
+      return await handler.fetch(request, {
+        ...this.env,
+        MEDIA_COORDINATOR: undefined,
+      });
+    } finally {
+      this.pending--;
+      release();
+    }
+  }
+}

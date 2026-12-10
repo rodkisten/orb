@@ -18,3 +18,7 @@ function compile(url) {
 export async function loadWorker(url) {
   return (await import(compile(url))).default;
 }
+
+export async function loadModule(url) {
+  return import(compile(url));
+}

@@ -5,6 +5,7 @@ export interface Tenant {
 }
 export interface Env {
   MEDIA_BUCKET?: R2Bucket;
+  MEDIA_COORDINATOR?: DurableObjectNamespace;
   MEDIA_TENANTS_JSON: string;
   MEDIA_SOURCE_GATEWAY_URL: string;
   MEDIA_SOURCE_TOKEN: string;
