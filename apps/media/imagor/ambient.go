@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"image/png"
+	"strconv"
 
 	"github.com/cshum/imagor"
 	vips "github.com/cshum/vipsgen/v2/vips818"
@@ -13,8 +14,16 @@ import (
 
 // ambientFilter replaces a bounded static image with its palette backdrop.
 func ambientFilter(ctx context.Context, img *vips.Image, _ imagor.LoadFunc, args ...string) (bool, error) {
-	if len(args) > 1 || (len(args) == 1 && args[0] != "") {
-		return false, fmt.Errorf("ambient takes no arguments")
+	var seed int64
+	if len(args) > 1 {
+		return false, fmt.Errorf("ambient takes at most one seed")
+	}
+	if len(args) == 1 && args[0] != "" {
+		value, err := strconv.ParseInt(args[0], 10, 64)
+		if err != nil || value < 0 || value > 7 {
+			return false, fmt.Errorf("ambient seed must be between 0 and 7")
+		}
+		seed = value
 	}
 	if err := ctx.Err(); err != nil {
 		return false, err
@@ -43,7 +52,7 @@ func ambientFilter(ctx context.Context, img *vips.Image, _ imagor.LoadFunc, args
 		return false, err
 	}
 	var output bytes.Buffer
-	if err := png.Encode(&output, filters.Ambient(source, w, h)); err != nil {
+	if err := png.Encode(&output, filters.AmbientVariant(source, w, h, seed)); err != nil {
 		return false, err
 	}
 	overlay, err := vips.NewPngloadBuffer(output.Bytes(), nil)
