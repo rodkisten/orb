@@ -1,0 +1,38 @@
+name: 💿 Vinyl · Render tests
+on:
+  pull_request:
+    paths: ['apps/media/vinyl/**', '.github/workflows/vinyl-tests.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vinyl-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/media/vinyl
+    steps:
+      - name: 📦 Checkout
+        uses: actions/checkout@v4
+      - name: 🐹 Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: 🧹 Format check
+        run: test -z "$(gofmt -l .)"
+      - name: 🧪 Test and vet
+        run: |
+          go mod tidy
+          go vet ./...
+          go test -race ./...
+      - name: 💿 Render example
+        run: go run ./cmd/vinyl -input examples/vinyl.json -output vinyl.png
+      - name: 🎨 Example artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vinyl-example
+          path: apps/media/vinyl/vinyl.png
