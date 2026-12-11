@@ -42,7 +42,6 @@ Pause admission and wait for jobs to finish before manual cleanup. Inspect the d
 
 Thresholds and retention are configurable defaults, not yet workload validated on the VPS. The collector implementation is separate from deployment. Keep separate from PhotoIntel recovery PR #265 in rodverse/rodverse. Incident mitigated manually; do not treat this document as deployed functionality.
 
-
 ## 2026-12-11 — automatic storage lifecycle
 
 The service now runs a shared storage maintenance lease at startup and periodically
