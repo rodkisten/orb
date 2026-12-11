@@ -33,10 +33,11 @@ function transformOptions(value: unknown): string | null {
     ')'
   );
 }
-export function presetOptions(value: unknown, preset: unknown): string | null {
+export function presetOptions(value: unknown, preset: unknown, seed?: unknown): string | null {
   const options = transformOptions(value);
   if (!options) return null;
-  if (preset === 'ambient') return options + ':ambient()';
+  if (seed !== undefined && (preset !== 'ambient' || typeof seed !== 'number' || !Number.isInteger(seed) || seed < 0 || seed > 7)) return null;
+  if (preset === 'ambient') return options + (seed ? ':ambient(' + seed + ')' : ':ambient()');
   if (preset === 'blur') return options + ':blur(8)';
   return options;
 }
