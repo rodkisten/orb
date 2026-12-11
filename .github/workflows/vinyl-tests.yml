@@ -33,9 +33,13 @@ jobs:
           go vet -mod=readonly ./...
           go test -mod=readonly -race ./...
       - name: 💿 Render example
-        run: go run -mod=readonly ./cmd/vinyl -input examples/vinyl.json -output vinyl.png
+        run: |
+          go run -mod=readonly ./cmd/vinyl -input examples/vinyl.json -output vinyl.png
+          go run -mod=readonly ./cmd/vinyl -input examples/cover.vinyl -output cover.png
       - name: 🎨 Example artifact
         uses: actions/upload-artifact@v4
         with:
           name: vinyl-example
-          path: apps/media/vinyl/vinyl.png
+          path: |
+            apps/media/vinyl/vinyl.png
+            apps/media/vinyl/cover.png
