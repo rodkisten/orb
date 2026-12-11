@@ -38,6 +38,7 @@ export function presetOptions(value: unknown, preset: unknown, seed?: unknown): 
   if (!options) return null;
   if (seed !== undefined && (preset !== 'ambient' || typeof seed !== 'number' || !Number.isInteger(seed) || seed < 0 || seed > 7)) return null;
   if (preset === 'ambient') return options + (seed ? ':ambient(' + seed + ')' : ':ambient()');
+  if (preset === 'palette') return options + ':palette()';
   if (preset === 'blur') return options + ':blur(8)';
   return options;
 }
