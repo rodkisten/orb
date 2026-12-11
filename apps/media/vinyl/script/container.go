@@ -1,0 +1,115 @@
+package script
+
+import (
+	"fmt"
+	"strconv"
+
+	"github.com/rodkisten/orb/apps/media/vinyl"
+)
+
+func isContainer(n Node) bool { return n.Kind == "row" || n.Kind == "column" }
+
+func geometry(n Node, key string, fallback float64) (float64, error) {
+	t, ok := n.Properties[key]
+	if !ok {
+		return fallback, nil
+	}
+	v, err := strconv.ParseFloat(t.Text, 64)
+	if err != nil || t.Kind != "number" || v < 0 || v > vinyl.MaxDimension {
+		return 0, fmt.Errorf("byte %d: invalid %s", t.Offset, key)
+	}
+	return v, nil
+}
+
+func lowerContainer(n Node, box layoutBox) ([]vinyl.Layer, error) {
+	if n.Argument != "" || len(n.Children) == 0 {
+		return nil, fmt.Errorf("byte %d: container requires children and no argument", n.Offset)
+	}
+	var padding, gap float64
+	var align, justify string
+	for _, key := range propertyKeys(n) {
+		t := n.Properties[key]
+		switch key {
+		case "x", "y", "width", "height":
+			if _, err := geometry(n, key, 0); err != nil {
+				return nil, err
+			}
+		case "padding", "gap":
+			v, err := geometry(n, key, 0)
+			if err != nil {
+				return nil, err
+			}
+			if key == "padding" {
+				padding = v
+			} else {
+				gap = v
+			}
+		case "align", "justify":
+			if t.Kind != "identifier" {
+				return nil, fmt.Errorf("byte %d: expected alignment", t.Offset)
+			}
+			if key == "align" {
+				align = t.Text
+			} else {
+				justify = t.Text
+			}
+		default:
+			return nil, fmt.Errorf("byte %d: unknown container property %q", t.Offset, key)
+		}
+	}
+	sizes := make([][2]float64, 0, len(n.Children))
+	for _, child := range n.Children {
+		for _, key := range []string{"x", "y"} {
+			if _, ok := child.Properties[key]; ok {
+				return nil, fmt.Errorf("byte %d: layout child cannot set %s", child.Offset, key)
+			}
+		}
+		w, err := geometry(child, "width", 0)
+		if err != nil {
+			return nil, err
+		}
+		h, err := geometry(child, "height", 0)
+		if err != nil {
+			return nil, err
+		}
+		sizes = append(sizes, [2]float64{w, h})
+	}
+	boxes, err := linearLayout(box, sizes, n.Kind == "column", padding, gap, align, justify)
+	if err != nil {
+		return nil, fmt.Errorf("byte %d: %w", n.Offset, err)
+	}
+	var layers []vinyl.Layer
+	for i, child := range n.Children {
+		b := boxes[i]
+		if isContainer(child) {
+			nested, err := lowerContainer(child, b)
+			if err != nil {
+				return nil, err
+			}
+			layers = append(layers, nested...)
+			continue
+		}
+		layer, err := compileLayer(child)
+		if err != nil {
+			return nil, err
+		}
+		layer.X, layer.Y = b.x, b.y
+		layers = append(layers, layer)
+	}
+	return layers, nil
+}
+
+func rootContainer(n Node, width, height float64) ([]vinyl.Layer, error) {
+	values := []float64{0, 0, width, height}
+	for i, key := range []string{"x", "y", "width", "height"} {
+		v, err := geometry(n, key, values[i])
+		if err != nil {
+			return nil, err
+		}
+		values[i] = v
+	}
+	if values[2] <= 0 || values[3] <= 0 || values[0]+values[2] > width || values[1]+values[3] > height {
+		return nil, fmt.Errorf("byte %d: container exceeds canvas", n.Offset)
+	}
+	return lowerContainer(n, layoutBox{values[0], values[1], values[2], values[3]})
+}
