@@ -8,7 +8,7 @@ import (
 	"github.com/rodkisten/orb/apps/media/vinyl"
 )
 
-// Compile lowers absolute-positioned primitives into the renderer IR.
+// Compile lowers primitives and layout containers into the renderer IR.
 func Compile(source string) (vinyl.Scene, error) {
 	doc, err := Parse(source)
 	if err != nil {
@@ -23,6 +23,14 @@ func Compile(source string) (vinyl.Scene, error) {
 		scene.Background = t.Text
 	}
 	for _, node := range doc.Root.Children {
+		if isContainer(node) {
+			layers, err := rootContainer(node, float64(doc.Width), float64(doc.Height))
+			if err != nil {
+				return vinyl.Scene{}, err
+			}
+			scene.Layers = append(scene.Layers, layers...)
+			continue
+		}
 		layer, err := compileLayer(node)
 		if err != nil {
 			return vinyl.Scene{}, err
