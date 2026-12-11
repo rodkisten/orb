@@ -3,17 +3,17 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tool-registry.test.mjs telemetry/pulse.test.mjs transport/service-http.test.mjs"
+  },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "jose": "6.2.18",
-    "zod": "^3.25.76",
-    "@modelcontextprotocol/sdk": "^1.32.2"
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^5.9.3"
-  },
-  "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tool-registry.test.mjs telemetry/pulse.test.mjs transport/service-http.test.mjs"
   }
 }

@@ -1,9 +1,9 @@
-import type { OrbEvent } from "./events";
-import { dedupeKey } from "./events";
+import type { OrbEvent } from './events';
+import { dedupeKey } from './events';
 
 export type EventRecord = {
   id: string;
-  status: "pending" | "queued" | "processed" | "failed";
+  status: 'pending' | 'queued' | 'processed' | 'failed';
 };
 
 export async function persistEvent(
@@ -36,13 +36,11 @@ export async function persistEvent(
     .run();
 
   const record = await db
-    .prepare(
-      "SELECT id, status FROM events WHERE dedupe_key = ? OR id = ? LIMIT 1",
-    )
+    .prepare('SELECT id, status FROM events WHERE dedupe_key = ? OR id = ? LIMIT 1')
     .bind(dedupeKey(event), event.id)
     .first<EventRecord>();
 
-  if (!record) throw new Error("Event could not be read after insertion");
+  if (!record) throw new Error('Event could not be read after insertion');
   return { record, created: (result.meta.changes ?? 0) > 0 };
 }
 

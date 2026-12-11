@@ -1,11 +1,7 @@
-import { githubFetch } from "./github-client";
-import type { GithubTransport } from "./github-client";
-import {
-  githubHeaders,
-  githubRepositoryUrl,
-  githubTimeout,
-} from "./github-client";
-import { repositoryAllowed, reply, type RepositoryPolicy } from "../contracts";
+import { githubFetch } from './github-client';
+import type { GithubTransport } from './github-client';
+import { githubHeaders, githubRepositoryUrl, githubTimeout } from './github-client';
+import { repositoryAllowed, reply, type RepositoryPolicy } from '../contracts';
 
 export interface GithubMutationDependencies {
   transport: GithubTransport;
@@ -17,33 +13,23 @@ export async function mutateResource(
   dependencies: GithubMutationDependencies,
   repo: string,
   path: string,
-  method: "POST" | "PATCH" | "PUT",
+  method: 'POST' | 'PATCH' | 'PUT',
   body: unknown,
 ) {
-  if (!repositoryAllowed(env, repo))
-    return reply({ error: "Repository unavailable" }, true);
-  if (dependencies.authMode() !== "app")
-    return reply({ error: "GitHub App required" }, true);
+  if (!repositoryAllowed(env, repo)) return reply({ error: 'Repository unavailable' }, true);
+  if (dependencies.authMode() !== 'app') return reply({ error: 'GitHub App required' }, true);
   try {
     const token = await dependencies.token();
-    const response = await githubFetch(
-      dependencies.transport,
-      githubRepositoryUrl(repo) + path,
-      {
-        method,
-        headers: githubHeaders(token, "2022-11-28", true),
-        body: JSON.stringify(body),
-        signal: githubTimeout(15000),
-      },
-    );
+    const response = await githubFetch(dependencies.transport, githubRepositoryUrl(repo) + path, {
+      method,
+      headers: githubHeaders(token, '2022-11-28', true),
+      body: JSON.stringify(body),
+      signal: githubTimeout(15000),
+    });
     if (!response.ok)
-      return reply(
-        { error: "GitHub rejected operation", status: response.status },
-        true,
-      );
+      return reply({ error: 'GitHub rejected operation', status: response.status }, true);
     const raw: unknown = await response.json().catch(() => null);
-    const data =
-      raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+    const data = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
     return reply({
       accepted: true,
       id: data?.id,
@@ -52,9 +38,6 @@ export async function mutateResource(
       name: data?.name,
     });
   } catch {
-    return reply(
-      { error: "Write not confirmed; inspect resource before retrying" },
-      true,
-    );
+    return reply({ error: 'Write not confirmed; inspect resource before retrying' }, true);
   }
 }

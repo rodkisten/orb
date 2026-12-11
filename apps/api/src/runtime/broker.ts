@@ -1,14 +1,13 @@
-import { unzipSync } from "fflate";
+import { unzipSync } from 'fflate';
 import {
   buildRequestSchema,
   buildResultSchema,
   brokerPolicySchema,
   type BuildTarget,
-  type BuildRequest,
   type BuildResult,
   type PublicBuild,
-} from "@rodverse/runtime-contracts";
-import type { BuildStore, BuildRecord } from "./store.ts";
+} from '@rodverse/runtime-contracts';
+import type { BuildStore, BuildRecord } from './store.ts';
 export class RuntimeError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -16,15 +15,12 @@ export class RuntimeError extends Error {
     this.status = status;
   }
 }
-export type GitHubRequest = (
-  path: string,
-  init?: RequestInit,
-) => Promise<Response>;
+export type GitHubRequest = (path: string, init?: RequestInit) => Promise<Response>;
 function api(target: BuildTarget) {
-  return "/repos/" + target.repository;
+  return '/repos/' + target.repository;
 }
 function file(target: BuildTarget) {
-  return target.workflowFile.split("/").at(-1)!;
+  return target.workflowFile.split('/').at(-1)!;
 }
 export function publicBuild(record: BuildRecord): PublicBuild {
   return {
@@ -36,15 +32,12 @@ export function publicBuild(record: BuildRecord): PublicBuild {
     status: record.status,
     runId: record.runId,
     runUrl: record.runId
-      ? "https://github.com/" +
-        record.target.repository +
-        "/actions/runs/" +
-        record.runId
+      ? 'https://github.com/' + record.target.repository + '/actions/runs/' + record.runId
       : null,
     runsUrl:
-      "https://github.com/" +
+      'https://github.com/' +
       record.target.repository +
-      "/actions/workflows/" +
+      '/actions/workflows/' +
       file(record.target),
     error: record.error,
     result: record.result,
@@ -53,49 +46,31 @@ export function publicBuild(record: BuildRecord): PublicBuild {
   };
 }
 export function runtimePolicy(raw: string | undefined) {
-  if (!raw)
-    throw new RuntimeError(503, "Runtime build policy is not configured");
+  if (!raw) throw new RuntimeError(503, 'Runtime build policy is not configured');
   try {
     return brokerPolicySchema.parse(JSON.parse(raw));
   } catch {
-    throw new RuntimeError(503, "Runtime build policy is invalid");
+    throw new RuntimeError(503, 'Runtime build policy is invalid');
   }
 }
-export function targetFor(
-  targets: BuildTarget[],
-  actor: string,
-  workspace: string,
-  id: string,
-) {
+export function targetFor(targets: BuildTarget[], actor: string, workspace: string, id: string) {
   const target = targets.find(
-    (t) =>
-      t.workspaceId === workspace && t.id === id && t.subjects.includes(actor),
+    (t) => t.workspaceId === workspace && t.id === id && t.subjects.includes(actor),
   );
-  if (!target) throw new RuntimeError(404, "Runtime target unavailable");
+  if (!target) throw new RuntimeError(404, 'Runtime target unavailable');
   return target;
 }
-async function json<T>(
-  request: GitHubRequest,
-  path: string,
-  init?: RequestInit,
-): Promise<T> {
+async function json<T>(request: GitHubRequest, path: string, init?: RequestInit): Promise<T> {
   const response = await request(path, init);
   if (!response.ok)
-    throw new RuntimeError(
-      response.status === 429 ? 429 : 502,
-      "GitHub runtime request failed",
-    );
+    throw new RuntimeError(response.status === 429 ? 429 : 502, 'GitHub runtime request failed');
   return response.json() as Promise<T>;
 }
 export class BuildBroker {
   private store: BuildStore;
   private github: GitHubRequest;
   private download: typeof fetch;
-  constructor(
-    store: BuildStore,
-    github: GitHubRequest,
-    download: typeof fetch = fetch,
-  ) {
+  constructor(store: BuildStore, github: GitHubRequest, download: typeof fetch = fetch) {
     this.store = store;
     this.github = github;
     this.download = download;
@@ -105,62 +80,50 @@ export class BuildBroker {
       target = targetFor(targets, actor, request.workspaceId, request.targetId);
     const hash = Array.from(
       new Uint8Array(
-        await crypto.subtle.digest(
-          "SHA-256",
-          new TextEncoder().encode(JSON.stringify(request)),
-        ),
+        await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(request))),
       ),
     )
-      .map((v) => v.toString(16).padStart(2, "0"))
-      .join("");
+      .map((v) => v.toString(16).padStart(2, '0'))
+      .join('');
     const reservation = await this.store.reserve(request, actor, target, hash),
       record = reservation.record;
     if (record.requestHash !== hash)
-      throw new RuntimeError(
-        409,
-        "Idempotency key already used for another build",
-      );
+      throw new RuntimeError(409, 'Idempotency key already used for another build');
     if (!reservation.created) return publicBuild(record);
     try {
       const definition = await json<{ sha: string }>(
         this.github,
         api(target) +
-          "/contents/" +
+          '/contents/' +
           target.workflowFile +
-          "?ref=" +
+          '?ref=' +
           encodeURIComponent(target.workflowRef),
       );
       if (definition.sha !== target.workflowBlobSha)
-        throw new RuntimeError(409, "Approved build workflow changed");
+        throw new RuntimeError(409, 'Approved build workflow changed');
       const comparison = await json<{ status: string }>(
         this.github,
         api(target) +
-          "/compare/" +
+          '/compare/' +
           encodeURIComponent(target.workflowRef) +
-          "..." +
+          '...' +
           request.sourceSha,
       );
-      if (!["identical", "behind"].includes(comparison.status))
-        throw new RuntimeError(
-          422,
-          "Source must be committed in the approved branch",
-        );
+      if (!['identical', 'behind'].includes(comparison.status))
+        throw new RuntimeError(422, 'Source must be committed in the approved branch');
     } catch (error) {
       await this.store.update(record.id, {
-        status: "failed",
-        error:
-          error instanceof RuntimeError
-            ? error.message
-            : "Build preflight failed",
+        status: 'failed',
+        error: error instanceof RuntimeError ? error.message : 'Build preflight failed',
       });
       throw error;
     }
     // Reserve before dispatch; an ambiguous response never automatically retries a costly build.
     try {
       const response = await this.github(
-        api(target) + "/actions/workflows/" + file(target) + "/dispatches",
+        api(target) + '/actions/workflows/' + file(target) + '/dispatches',
         {
-          method: "POST",
+          method: 'POST',
           body: JSON.stringify({
             ref: target.workflowRef,
             inputs: {
@@ -173,28 +136,21 @@ export class BuildBroker {
         },
       );
       if (!response.ok) {
-        const definite = [400, 401, 403, 404, 422, 429].includes(
-          response.status,
-        );
+        const definite = [400, 401, 403, 404, 422, 429].includes(response.status);
         return publicBuild(
           await this.store.update(record.id, {
-            status: definite ? "failed" : "dispatch_unknown",
+            status: definite ? 'failed' : 'dispatch_unknown',
             error: definite
-              ? "GitHub rejected build dispatch"
-              : "Dispatch outcome unknown; inspect the linked workflow before retrying",
+              ? 'GitHub rejected build dispatch'
+              : 'Dispatch outcome unknown; inspect the linked workflow before retrying',
           }),
         );
       }
-      const details = await response
-          .json<{ workflow_run_id?: number }>()
-          .catch(() => null),
+      const details = await response.json<{ workflow_run_id?: number }>().catch(() => null),
         runId = details?.workflow_run_id;
       return publicBuild(
         await this.store.update(record.id, {
-          status:
-            Number.isSafeInteger(runId) && runId! > 0
-              ? "accepted"
-              : "dispatch_unknown",
+          status: Number.isSafeInteger(runId) && runId! > 0 ? 'accepted' : 'dispatch_unknown',
           runId: Number.isSafeInteger(runId) && runId! > 0 ? runId! : null,
           error: null,
         }),
@@ -202,29 +158,22 @@ export class BuildBroker {
     } catch {
       return publicBuild(
         await this.store.update(record.id, {
-          status: "dispatch_unknown",
-          error:
-            "Dispatch outcome unknown; inspect the linked workflow before retrying",
+          status: 'dispatch_unknown',
+          error: 'Dispatch outcome unknown; inspect the linked workflow before retrying',
         }),
       );
     }
   }
   async get(id: string, actor: string, targets: BuildTarget[]) {
     let record = await this.store.get(id);
-    if (!record) throw new RuntimeError(404, "Build unavailable");
-    const currentTarget = targetFor(
-      targets,
-      actor,
-      record.workspaceId,
-      record.targetId,
-    );
+    if (!record) throw new RuntimeError(404, 'Build unavailable');
+    const currentTarget = targetFor(targets, actor, record.workspaceId, record.targetId);
     if (
       currentTarget.repository !== record.target.repository ||
       currentTarget.imageRepository !== record.target.imageRepository
     )
-      throw new RuntimeError(404, "Build unavailable");
-    if (record.status === "succeeded" || record.status === "failed")
-      return publicBuild(record);
+      throw new RuntimeError(404, 'Build unavailable');
+    if (record.status === 'succeeded' || record.status === 'failed') return publicBuild(record);
     if (!record.runId) {
       const runs = await json<{
         workflow_runs: Array<{
@@ -235,19 +184,19 @@ export class BuildBroker {
       }>(
         this.github,
         api(record.target) +
-          "/actions/workflows/" +
+          '/actions/workflows/' +
           file(record.target) +
-          "/runs?event=workflow_dispatch&per_page=100",
+          '/runs?event=workflow_dispatch&per_page=100',
       );
       const matches = runs.workflow_runs.filter(
         (run) =>
-          run.event === "workflow_dispatch" &&
-          run.display_title === "RodSandbox build " + record!.id,
+          run.event === 'workflow_dispatch' &&
+          run.display_title === 'RodSandbox build ' + record!.id,
       );
       if (matches.length !== 1) return publicBuild(record);
       record = await this.store.update(record.id, {
         runId: matches[0]!.id,
-        status: "accepted",
+        status: 'accepted',
         error: null,
       });
     }
@@ -261,31 +210,29 @@ export class BuildBroker {
       conclusion: string | null;
       run_attempt: number;
       repository: { full_name: string };
-    }>(this.github, api(target) + "/actions/runs/" + record.runId);
+    }>(this.github, api(target) + '/actions/runs/' + record.runId);
     if (
       run.id !== record.runId ||
-      run.event !== "workflow_dispatch" ||
-      run.path.split("@")[0] !== target.workflowFile ||
+      run.event !== 'workflow_dispatch' ||
+      run.path.split('@')[0] !== target.workflowFile ||
       run.repository.full_name.toLowerCase() !== target.repository
     )
-      throw new RuntimeError(502, "Build run provenance mismatch");
-    if (run.status !== "completed")
-      return publicBuild(
-        await this.store.update(record.id, { status: "running" }),
-      );
-    if (run.conclusion !== "success")
+      throw new RuntimeError(502, 'Build run provenance mismatch');
+    if (run.status !== 'completed')
+      return publicBuild(await this.store.update(record.id, { status: 'running' }));
+    if (run.conclusion !== 'success')
       return publicBuild(
         await this.store.update(record.id, {
-          status: "failed",
-          error: "GitHub build " + run.conclusion,
+          status: 'failed',
+          error: 'GitHub build ' + run.conclusion,
         }),
       );
     const definition = await json<{ sha: string }>(
       this.github,
-      api(target) + "/contents/" + target.workflowFile + "?ref=" + run.head_sha,
+      api(target) + '/contents/' + target.workflowFile + '?ref=' + run.head_sha,
     );
     if (definition.sha !== target.workflowBlobSha)
-      throw new RuntimeError(502, "Build workflow provenance mismatch");
+      throw new RuntimeError(502, 'Build workflow provenance mismatch');
     const artifacts = await json<{
       artifacts: Array<{
         id: number;
@@ -293,43 +240,37 @@ export class BuildBroker {
         size_in_bytes: number;
         expired: boolean;
       }>;
-    }>(
-      this.github,
-      api(target) + "/actions/runs/" + record.runId + "/artifacts?per_page=100",
-    );
+    }>(this.github, api(target) + '/actions/runs/' + record.runId + '/artifacts?per_page=100');
     const candidates = artifacts.artifacts.filter(
       (a) =>
-        a.name === "rod-build-" + record!.id + "-attempt-" + run.run_attempt &&
+        a.name === 'rod-build-' + record!.id + '-attempt-' + run.run_attempt &&
         !a.expired &&
         a.size_in_bytes < 1048576,
     );
-    if (candidates.length !== 1)
-      throw new RuntimeError(502, "Build result artifact unavailable");
+    if (candidates.length !== 1) throw new RuntimeError(502, 'Build result artifact unavailable');
     const artifact = await this.github(
-      api(target) + "/actions/artifacts/" + candidates[0]!.id + "/zip",
-      { redirect: "manual" },
+      api(target) + '/actions/artifacts/' + candidates[0]!.id + '/zip',
+      { redirect: 'manual' },
     );
-    const location = artifact.headers.get("location");
+    const location = artifact.headers.get('location');
     await artifact.body?.cancel();
     if (artifact.status !== 302 || !location)
-      throw new RuntimeError(502, "Build artifact redirect unavailable");
+      throw new RuntimeError(502, 'Build artifact redirect unavailable');
     const url = new URL(location);
     if (
-      url.protocol !== "https:" ||
+      url.protocol !== 'https:' ||
       url.username ||
       url.password ||
       url.port ||
-      !/\.(?:blob\.core\.windows\.net|actions\.githubusercontent\.com)$/.test(
-        url.hostname,
-      )
+      !/\.(?:blob\.core\.windows\.net|actions\.githubusercontent\.com)$/.test(url.hostname)
     )
-      throw new RuntimeError(502, "Untrusted artifact download origin");
+      throw new RuntimeError(502, 'Untrusted artifact download origin');
     const response = await this.download(url, {
-      redirect: "error",
+      redirect: 'error',
       signal: AbortSignal.timeout(15000),
     });
     if (!response.ok || !response.body)
-      throw new RuntimeError(502, "Build artifact download failed");
+      throw new RuntimeError(502, 'Build artifact download failed');
     const reader = response.body.getReader(),
       chunks: Uint8Array[] = [];
     let size = 0;
@@ -340,7 +281,7 @@ export class BuildBroker {
         size += value.length;
         if (size > 1048576) {
           await reader.cancel();
-          throw new RuntimeError(502, "Build artifact too large");
+          throw new RuntimeError(502, 'Build artifact too large');
         }
         chunks.push(value);
       }
@@ -357,21 +298,14 @@ export class BuildBroker {
     try {
       const archive = unzipSync(bytes, {
         filter: (entry) =>
-          entry.name === "runtime-build-result.json" &&
-          entry.originalSize <= 65536,
+          entry.name === 'runtime-build-result.json' && entry.originalSize <= 65536,
       });
-      if (
-        Object.keys(archive).length !== 1 ||
-        !archive["runtime-build-result.json"]
-      )
-        throw Error();
+      if (Object.keys(archive).length !== 1 || !archive['runtime-build-result.json']) throw Error();
       result = buildResultSchema.parse(
-        JSON.parse(
-          new TextDecoder().decode(archive["runtime-build-result.json"]),
-        ),
+        JSON.parse(new TextDecoder().decode(archive['runtime-build-result.json'])),
       );
     } catch {
-      throw new RuntimeError(502, "Invalid build result artifact");
+      throw new RuntimeError(502, 'Invalid build result artifact');
     }
     if (
       result.requestId !== record.id ||
@@ -384,12 +318,12 @@ export class BuildBroker {
       result.runId !== run.id ||
       result.runAttempt !== run.run_attempt ||
       result.imageRepository !== target.imageRepository ||
-      result.platforms.join(",") !== target.platforms.join(",")
+      result.platforms.join(',') !== target.platforms.join(',')
     )
-      throw new RuntimeError(502, "Build result provenance mismatch");
+      throw new RuntimeError(502, 'Build result provenance mismatch');
     return publicBuild(
       await this.store.update(record.id, {
-        status: "succeeded",
+        status: 'succeeded',
         result,
         error: null,
       }),

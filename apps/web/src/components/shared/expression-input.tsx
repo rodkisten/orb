@@ -1,11 +1,11 @@
-import { CodeEditor } from "./code-editor";
+import { CodeEditor } from './code-editor';
 export function ExpressionInput({
   value,
   onChange,
   suggestions = [],
   disabled = false,
-  label = "Expression",
-  placeholder = "",
+  label = 'Expression',
+  placeholder = '',
 }: {
   value: string;
   onChange: (value: string) => void;

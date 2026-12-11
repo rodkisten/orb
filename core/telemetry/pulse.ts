@@ -1,10 +1,9 @@
-import { AsyncLocalStorage } from "node:async_hooks";
+import { AsyncLocalStorage } from 'node:async_hooks';
 
-export type PulseStage =
-  "mcp.transport" | "github.transport" | "mcp.tool" | "github.auth";
+export type PulseStage = 'mcp.transport' | 'github.transport' | 'mcp.tool' | 'github.auth';
 
 export interface PulseEvent {
-  component: "orb.pulse";
+  component: 'orb.pulse';
   stage: PulseStage;
   operation: string;
   traceId?: string;
@@ -27,10 +26,7 @@ export function createPulse(sink: PulseSink) {
   const context = new AsyncLocalStorage<PulseContext>();
 
   function withTrace<T>(run: () => T): T {
-    return context.run(
-      { traceId: crypto.randomUUID(), spanId: crypto.randomUUID() },
-      run,
-    );
+    return context.run({ traceId: crypto.randomUUID(), spanId: crypto.randomUUID() }, run);
   }
 
   function withSpan<T>(run: () => T): T {
@@ -49,9 +45,9 @@ export function createPulse(sink: PulseSink) {
     operation: string = stage,
   ): void {
     const active = context.getStore();
-    const nested = stage === "github.transport" || stage === "github.auth";
+    const nested = stage === 'github.transport' || stage === 'github.auth';
     const event: PulseEvent = {
-      component: "orb.pulse",
+      component: 'orb.pulse',
       stage,
       operation,
       traceId: active?.traceId,

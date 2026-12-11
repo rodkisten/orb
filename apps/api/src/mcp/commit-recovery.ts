@@ -12,22 +12,18 @@ type Compare = {
 };
 
 const trustedBots = new Set([
-  "github-actions[bot]",
-  "dependabot[bot]",
-  "renovate[bot]",
-  "botdorod[bot]",
-  "orbot[bot]",
+  'github-actions[bot]',
+  'dependabot[bot]',
+  'renovate[bot]',
+  'botdorod[bot]',
+  'orbot[bot]',
 ]);
 
 export function isTrustedAutomationCommit(
-  commit: NonNullable<Compare["commits"]>[number],
+  commit: NonNullable<Compare['commits']>[number],
 ): boolean {
   const account = commit.author ?? commit.committer;
-  if (
-    !account ||
-    account.type !== "Bot" ||
-    !trustedBots.has(account.login?.toLowerCase() ?? "")
-  )
+  if (!account || account.type !== 'Bot' || !trustedBots.has(account.login?.toLowerCase() ?? ''))
     return false;
   return true;
 }
@@ -38,11 +34,9 @@ export async function isBotOnlyAdvance(
   head: string,
 ): Promise<boolean> {
   if (base === head) return true;
-  const comparison = await api<Compare>(
-    "/compare/" + base + "..." + head + "?per_page=100",
-  );
+  const comparison = await api<Compare>('/compare/' + base + '...' + head + '?per_page=100');
   if (
-    comparison.status !== "ahead" ||
+    comparison.status !== 'ahead' ||
     !comparison.commits?.length ||
     comparison.total_commits !== comparison.commits.length ||
     comparison.commits.length > 100

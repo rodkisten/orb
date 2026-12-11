@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { repository } from "./shared";
+import { z } from 'zod';
+import { repository } from './shared';
 
 const path = z.string().min(1).max(512);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
@@ -30,6 +30,9 @@ export const worktreeSchemas = {
     })
     .strict(),
 
+  gc_plan: z.object({ repository }).strict(),
+  pin: z.object(identity).strict(),
+  unpin: z.object(identity).strict(),
   status: z.object(identity).strict(),
 
   tree: z

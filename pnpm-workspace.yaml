@@ -1,5 +1,8 @@
 packages:
   - apps/*
+  - apps/media/api
+  - apps/media/gateway
+  - apps/media/video
   - packages/*
   - core
   - mcp
@@ -10,8 +13,8 @@ allowBuilds:
   workerd: true
 
 minimumReleaseAgeExclude:
-  - "@rodkisten/code-standards"
+  - '@rodkisten/code-standards'
   - knip@6.52.0
 
 overrides:
-  "@code/workflow-core": file:vendor/code-workflow-core-0.2.0.tgz
+  '@code/workflow-core': file:vendor/code-workflow-core-0.2.0.tgz

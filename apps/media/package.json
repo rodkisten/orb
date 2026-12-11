@@ -1,9 +1,9 @@
 {
   "name": "@orb/media",
   "private": true,
-  "packageManager": "pnpm@12.22.0",
   "scripts": {
     "media:typecheck": "pnpm -r typecheck",
     "media:test": "pnpm -r test"
-  }
+  },
+  "packageManager": "pnpm@12.22.0"
 }

@@ -1,7 +1,6 @@
 {
   "name": "orb",
   "private": true,
-  "packageManager": "pnpm@12.22.0",
   "scripts": {
     "dev:api": "pnpm --filter @orb/api dev",
     "build:api": "pnpm --filter @orb/api build",
@@ -10,7 +9,7 @@
     "build": "pnpm -r --if-present build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test packages/runner-core/tests/*.test.mjs packages/host-agent/tests/*.test.mjs packages/file-intelligence/*.test.mjs deploy/runner/supervisor-contract.test.mjs",
+    "test": "node --test packages/runner-core/tests/*.test.mjs packages/host-agent/tests/*.test.mjs packages/file-intelligence/*.test.mjs deploy/runner/supervisor-contract.test.mjs && pnpm test:media",
     "test:host": "node --test packages/host-agent/tests/*.test.mjs",
     "quality:check": "rod-standards . --full --baseline .rod-baseline.json",
     "quality:report": "rod-standards . --full --report-only",
@@ -18,14 +17,18 @@
     "quality:tighten": "rod-standards . --full --update-baseline .rod-baseline.json",
     "lint:ox": "rod-standards lint",
     "format:ox": "rod-standards format -c .oxfmtrc.json",
-    "format:ox:check": "rod-standards format -c .oxfmtrc.json --check"
-  },
-  "engines": {
-    "node": ">=22"
+    "format:ox:check": "rod-standards format -c .oxfmtrc.json --check",
+    "repair": "node scripts/repair-dry-run.mjs --dry-run",
+    "test:media": "pnpm --filter @orb/media-api --filter @orb/media-gateway test"
   },
   "devDependencies": {
     "@rodkisten/code-standards": "main",
     "prettier": "^3.6.2",
-    "typescript": "7.1.1-rc"
-  }
+    "typescript": "7.1.1-rc",
+    "typescript-legacy": "npm:typescript@6.0.3"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.22.0"
 }

@@ -1,9 +1,9 @@
-import { failureEvidence } from "./failure-evidence";
-import { githubFetch } from "./github-client";
-import { redactDiagnostic } from "./redaction";
-import { githubToken } from "../github-auth";
-import { githubHeaders, githubRepositoryUrl } from "./github-client";
-import { repositoryAllowed, reply, type McpEnv } from "./shared";
+import { failureEvidence } from './failure-evidence';
+import { githubFetch } from './github-client';
+import { redactDiagnostic } from './redaction';
+import { githubToken } from '../github-auth';
+import { githubHeaders, githubRepositoryUrl } from './github-client';
+import { repositoryAllowed, reply, type McpEnv } from './shared';
 
 export async function readJobLogs(
   env: McpEnv,
@@ -14,33 +14,28 @@ export async function readJobLogs(
   deadline?: AbortSignal,
   tail = false,
 ) {
-  if (!repositoryAllowed(env, repo))
-    return reply({ error: "Repository unavailable" }, true);
+  if (!repositoryAllowed(env, repo)) return reply({ error: 'Repository unavailable' }, true);
   try {
     const token = await githubToken(env);
     const signal = deadline ?? AbortSignal.timeout(20000);
     const endpoint =
       githubRepositoryUrl(repo) +
-      "/actions/jobs/" +
+      '/actions/jobs/' +
       jobId +
-      (stepNumber ? "/steps/" + stepNumber : "") +
-      "/logs";
+      (stepNumber ? '/steps/' + stepNumber : '') +
+      '/logs';
     const response = await githubFetch(endpoint, {
-      headers: githubHeaders(token, "2026-03-10", false),
-      redirect: "manual",
+      headers: githubHeaders(token, '2026-03-10', false),
+      redirect: 'manual',
       signal,
     });
     if (response.status !== 302)
-      return reply(
-        { error: "Job logs unavailable", status: response.status },
-        true,
-      );
-    const location = response.headers.get("location");
-    if (!location)
-      return reply({ error: "Missing log download location" }, true);
+      return reply({ error: 'Job logs unavailable', status: response.status }, true);
+    const location = response.headers.get('location');
+    if (!location) return reply({ error: 'Missing log download location' }, true);
     const url = new URL(location);
     if (
-      url.protocol !== "https:" ||
+      url.protocol !== 'https:' ||
       url.username ||
       url.password ||
       url.port ||
@@ -48,33 +43,26 @@ export async function readJobLogs(
         url.hostname,
       )
     )
-      return reply({ error: "Unrecognized log storage host" }, true);
+      return reply({ error: 'Unrecognized log storage host' }, true);
     // The signed URL is used once, without GitHub credentials, and is never returned.
     const download = await fetch(url.toString(), {
-      redirect: "manual",
+      redirect: 'manual',
       signal,
     });
     if (!download.ok || !download.body)
-      return reply(
-        { error: "Log download failed", status: download.status },
-        true,
-      );
+      return reply({ error: 'Log download failed', status: download.status }, true);
     const reader = download.body.getReader();
     const decoder = new TextDecoder();
-    let logs = "",
+    let logs = '',
       bytes = 0,
       truncated = false;
     let scanned = 0;
     let scanLimitReached = false;
-    let carry = "";
-    const evidence = new Map<
-      string,
-      ReturnType<typeof failureEvidence>[number]
-    >();
+    let carry = '';
+    const evidence = new Map<string, ReturnType<typeof failureEvidence>[number]>();
     function collect(text: string) {
       for (const item of failureEvidence(redactDiagnostic(text, [token]))) {
-        if (evidence.size < 32 || evidence.has(item.message))
-          evidence.set(item.message, item);
+        if (evidence.size < 32 || evidence.has(item.message)) evidence.set(item.message, item);
       }
     }
     try {
@@ -87,7 +75,7 @@ export async function readJobLogs(
           scanned += part.byteLength;
           const decoded = decoder.decode(part, { stream: true });
           const window = carry + decoded;
-          const boundary = window.lastIndexOf("\n");
+          const boundary = window.lastIndexOf('\n');
           if (boundary >= 0) {
             collect(window.slice(0, boundary));
             carry = window.slice(Math.max(0, boundary - 2048));
@@ -122,7 +110,7 @@ export async function readJobLogs(
       await reader.cancel().catch(() => {});
     }
     logs = redactDiagnostic(logs, [token]);
-    if (tail) collect(carry + "\n" + logs);
+    if (tail) collect(carry + '\n' + logs);
     return reply({
       jobId,
       stepNumber,
@@ -140,6 +128,6 @@ export async function readJobLogs(
         : {}),
     });
   } catch {
-    return reply({ error: "Unable to retrieve job logs" }, true);
+    return reply({ error: 'Unable to retrieve job logs' }, true);
   }
 }

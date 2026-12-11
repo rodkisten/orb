@@ -13,12 +13,12 @@ hooks:
       test:
         task: test
         when:
-          files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs"]
+          files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.mjs']
 ```
 
 Supported presets: `orb:typescript/pnpm`, `orb:typescript/npm`, `orb:rust/cargo`. Only the existing, fixed runner task identifiers are accepted, never shell commands. Checks can be overridden by name. Matching uses repository-relative glob patterns. An edit to `.orb.yml` selects **all** checks. Unmatched checks are reported as skipped. Parsing and schema errors fail closed.
 
-The TS preset selects typecheck and unit tests, including dependency lockfile changes. Whole-tree Prettier task identifiers are rejected in pre-commit policies; it intentionally **does not** invoke the current whole-repository Prettier task. Diff-only Prettier is enabled by default for TypeScript presets only. Set `hooks.pre-commit.formatter: off` to disable it, or `prettier-diff` to opt in for custom policies with a compatible Node Runner. Rust presets reject Prettier opt-in and retain their native format check.
+The TS preset selects typecheck and unit tests, including dependency lockfile changes. Whole-tree Prettier task identifiers are rejected in pre-commit policies; it intentionally **does not** invoke the current whole-repository Prettier task. Automatic diff-only formatting is enabled by default for TypeScript presets. The Runner resolves installed workspace tools, including Oxfmt, Biome, Prettier, Oxlint and ESLint. Set `hooks.pre-commit.formatter: off` to disable it, or `auto` to opt in for custom policies. `prettier-diff` remains a backward-compatible legacy selector with automatic tool resolution. Rust presets reject Node formatter opt-in and retain their native format check.
 
 ## Implementation requirements and remaining deployment conditions
 
@@ -53,3 +53,25 @@ Existing `.orb.yml` content cannot be changed or removed through the batch tool.
 
 First call: `github_commit_batch({ operationId: 'stable-id', ...payload })`.
 Final call after successful jobs: `github_commit_batch({ operationId: 'stable-id', resumePrepared: true, ...payload })`.
+
+## Oxc and Code Standards
+
+Supported scoped formatter policies:
+
+- `auto`: detect configured workspace tools.
+- `oxfmt-diff`: require Oxfmt.
+- `prettier-only-diff`: require Prettier.
+- `prettier-diff`: legacy automatic detection.
+- `off`: disable automatic formatting.
+
+Optional quality check tasks:
+
+- `oxfmt-check`: repository formatting.
+- `oxlint`: static lint.
+- `oxlint-type-aware`: semantic lint.
+- `oxlint-type-check`: compiler diagnostics.
+- `code-standards`: full architecture checks.
+
+Tools resolve from installed dependencies.
+Explicit formatters fail closed when unavailable.
+Code Standards preserves existing baselines.

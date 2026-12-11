@@ -2,8 +2,9 @@ name: 🪐 ORB · Runner Supervisor Tests
 on:
   push:
     paths:
-      - "deploy/runner/**"
-      - ".github/workflows/runner-supervisor-tests.yml"
+      - 'deploy/runner/**'
+      - 'packages/runner-core/**'
+      - '.github/workflows/runner-supervisor-tests.yml'
   workflow_dispatch:
 permissions:
   packages: read
@@ -17,5 +18,12 @@ jobs:
     steps:
       - name: 📦 Checkout
         uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: 🧪 Validate dependency preparation
+        run: node --test packages/runner-core/tests/preparation.test.mjs packages/runner-core/tests/builder.test.mjs packages/runner-core/tests/buildkit.test.mjs packages/runner-core/tests/abortable-process.test.mjs packages/runner-core/tests/recovery-guard.test.mjs packages/runner-core/tests/lifecycle-lock.test.mjs packages/runner-core/tests/recovery-inspector.test.mjs packages/runner-core/tests/recovery-collector.test.mjs packages/runner-core/tests/recovery-orchestrator.test.mjs packages/runner-core/tests/recovery-database.test.mjs packages/runner-core/tests/recovery-preflight.test.mjs packages/runner-core/tests/recovery-offline.test.mjs packages/runner-core/tests/queue.test.mjs packages/runner-core/tests/executor.test.mjs packages/runner-core/tests/worker.test.mjs packages/runner-core/tests/preparation-coordinator.test.mjs packages/runner-core/tests/http.test.mjs packages/runner-core/tests/storage-gc.test.mjs
+      - name: 🔒 Validate recovery shell syntax
+        run: bash -n deploy/runner/recovery-locks.sh
       - name: 🧪 Validate supervisor contract
         run: node --test deploy/runner/supervisor-contract.test.mjs

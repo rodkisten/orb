@@ -1,31 +1,31 @@
-import { z } from "zod";
-import { ciTargetSchema } from "./delivery-ci";
-import { worktreeCommitSchema } from "./worktree-publication";
-import { deliveryDigest } from "./delivery-coordinator";
+import { z } from 'zod';
+import { ciTargetSchema } from './delivery-ci';
+import { worktreeCommitSchema } from './worktree-publication';
+import { deliveryDigest } from './delivery-coordinator';
 
-export const deploymentPolicySchema = z.discriminatedUnion("mode", [
+export const deploymentPolicySchema = z.discriminatedUnion('mode', [
   z
     .object({
-      mode: z.literal("ci-only"),
+      mode: z.literal('ci-only'),
     })
     .strict(),
   z
     .object({
-      mode: z.literal("deploy"),
+      mode: z.literal('deploy'),
       workflow: ciTargetSchema.shape.workflow,
       requiredJobs: z
         .array(z.string().min(1).max(200))
         .min(1)
         .max(20)
         .refine((jobs) => new Set(jobs).size === jobs.length),
-      runtime: z.literal("orb-api"),
+      runtime: z.literal('orb-api'),
     })
     .strict(),
 ]);
 
 export const deliveryPlanSchema = worktreeCommitSchema
   .extend({
-    deployment: deploymentPolicySchema.default({ mode: "ci-only" }),
+    deployment: deploymentPolicySchema.default({ mode: 'ci-only' }),
     ci: ciTargetSchema.pick({
       branch: true,
       workflow: true,
@@ -36,7 +36,7 @@ export const deliveryPlanSchema = worktreeCommitSchema
 export type DeliveryPlan = z.infer<typeof deliveryPlanSchema>;
 
 export function publicationInput(plan: DeliveryPlan) {
-  const { ci, deployment, ...publication } = plan;
+  const { deployment, ci, ...publication } = plan;
   return worktreeCommitSchema.parse(publication);
 }
 
@@ -72,7 +72,7 @@ export class DeliveryPlanStore {
     const existing = await this.get(repository, plan.operationId);
 
     if (!existing || JSON.stringify(existing) !== canonical) {
-      throw new Error("DELIVERY_PLAN_CONFLICT");
+      throw new Error('DELIVERY_PLAN_CONFLICT');
     }
 
     return existing;

@@ -1,5 +1,5 @@
-import { DatabaseSync } from "node:sqlite";
-import { randomUUID } from "node:crypto";
+import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
 
 export function openHostStore(filename, projects) {
   const db = new DatabaseSync(filename);
@@ -28,19 +28,22 @@ export function openHostStore(filename, projects) {
   `);
   if (
     !db
-      .prepare("PRAGMA table_info(jobs)")
+      .prepare('PRAGMA table_info(jobs)')
       .all()
-      .some((column) => column.name === "mode")
+      .some((column) => column.name === 'mode')
   )
     db.exec("ALTER TABLE jobs ADD COLUMN mode TEXT NOT NULL DEFAULT 'synced'");
   if (
     !db
-      .prepare("PRAGMA table_info(jobs)")
+      .prepare('PRAGMA table_info(jobs)')
       .all()
-      .some((column) => column.name === "exec_payload")
+      .some((column) => column.name === 'exec_payload')
   )
-    db.exec("ALTER TABLE jobs ADD COLUMN exec_payload TEXT");
+    db.exec('ALTER TABLE jobs ADD COLUMN exec_payload TEXT');
   return {
+    hasActiveProjectJobs(project) {
+      return Boolean(db.prepare("SELECT 1 FROM jobs WHERE project=? AND state IN ('queued','running') LIMIT 1").get(project));
+    },
     listExec() {
       return db
         .prepare(
@@ -49,7 +52,7 @@ export function openHostStore(filename, projects) {
         .all();
     },
     enqueue(input) {
-      if (!projects.has(input.project)) throw new Error("Project not allowed");
+      if (!projects.has(input.project)) throw new Error('Project not allowed');
       const id = randomUUID();
       db.prepare(
         "INSERT INTO jobs(id,project,recipe,state,created_at,mode,exec_payload) VALUES(?,?,?,'queued',?,?,?)",
@@ -58,7 +61,7 @@ export function openHostStore(filename, projects) {
         input.project,
         input.recipe,
         Date.now(),
-        input.mode ?? "synced",
+        input.mode ?? 'synced',
         input.exec ? JSON.stringify(input.exec) : null,
       );
       return id;
@@ -73,16 +76,13 @@ export function openHostStore(filename, projects) {
       );
     },
     finish(id, result) {
-      if (!["succeeded", "failed", "canceled"].includes(result.status))
-        throw new Error("Invalid terminal state");
+      if (!['succeeded', 'failed', 'canceled'].includes(result.status))
+        throw new Error('Invalid terminal state');
       const payload = JSON.stringify(result);
-      if (Buffer.byteLength(payload) > 1024 * 1024)
-        throw new Error("Result too large");
+      if (Buffer.byteLength(payload) > 1024 * 1024) throw new Error('Result too large');
       return (
         db
-          .prepare(
-            "UPDATE jobs SET state=?,result=?,finished_at=? WHERE id=? AND state='running'",
-          )
+          .prepare("UPDATE jobs SET state=?,result=?,finished_at=? WHERE id=? AND state='running'")
           .run(result.status, payload, Date.now(), id).changes === 1
       );
     },
@@ -95,8 +95,8 @@ export function openHostStore(filename, projects) {
           .run(
             Date.now(),
             JSON.stringify({
-              status: "canceled",
-              reason: "canceled_while_queued",
+              status: 'canceled',
+              reason: 'canceled_while_queued',
             }),
             id,
           ).changes === 1
@@ -104,36 +104,37 @@ export function openHostStore(filename, projects) {
     },
     recoverInterrupted() {
       return db
-        .prepare(
-          "UPDATE jobs SET state='failed',finished_at=?,result=? WHERE state='running'",
-        )
+        .prepare("UPDATE jobs SET state='failed',finished_at=?,result=? WHERE state='running'")
         .run(
           Date.now(),
           JSON.stringify({
-            status: "failed",
-            reason: "host_agent_interrupted",
+            status: 'failed',
+            reason: 'host_agent_interrupted',
           }),
         ).changes;
     },
     append(id, stream, chunk) {
       const data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
-      db.prepare(
-        "INSERT INTO logs(job_id,stream,data,created_at) VALUES(?,?,?,?)",
-      ).run(id, stream, data, Date.now());
+      db.prepare('INSERT INTO logs(job_id,stream,data,created_at) VALUES(?,?,?,?)').run(
+        id,
+        stream,
+        data,
+        Date.now(),
+      );
     },
     readLogs(id, after = 0, limit = 64) {
       const bounded = Math.min(Math.max(limit, 1), 128);
       const rows = db
         .prepare(
-          "SELECT seq,stream,data,created_at FROM logs WHERE job_id=? AND seq>? ORDER BY seq LIMIT ?",
+          'SELECT seq,stream,data,created_at FROM logs WHERE job_id=? AND seq>? ORDER BY seq LIMIT ?',
         )
         .all(id, after, bounded);
       return {
         events: rows.map((row) => ({
           seq: row.seq,
           stream: row.stream,
-          encoding: "base64",
-          data: Buffer.from(row.data).toString("base64"),
+          encoding: 'base64',
+          data: Buffer.from(row.data).toString('base64'),
           createdAt: row.created_at,
         })),
         nextCursor: rows.length ? rows.at(-1).seq : after,
@@ -141,7 +142,7 @@ export function openHostStore(filename, projects) {
       };
     },
     get(id) {
-      return db.prepare("SELECT * FROM jobs WHERE id=?").get(id) ?? null;
+      return db.prepare('SELECT * FROM jobs WHERE id=?').get(id) ?? null;
     },
     close() {
       db.close();

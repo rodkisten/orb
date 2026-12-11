@@ -1,26 +1,20 @@
-import { copyFile, mkdir, lstat, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { copyFile, mkdir, lstat, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 
 export async function stageTrustedFormatter(context) {
-  const dir = join(context, ".orb-trusted-format");
+  const dir = join(context, '.orb-trusted-format');
   try {
     await lstat(dir);
-    throw new Error("Reserved formatter directory exists in candidate");
+    throw new Error('Reserved formatter directory exists in candidate');
   } catch (error) {
-    if (error.code !== "ENOENT") throw error;
+    if (error.code !== 'ENOENT') throw error;
   }
   await mkdir(dir, { mode: 0o700 });
   try {
-    await copyFile(
-      new URL("./rod-format-diff.mjs", import.meta.url),
-      join(dir, "format-diff.mjs"),
-    );
-    await copyFile(
-      new URL("./autofix-tools.mjs", import.meta.url),
-      join(dir, "autofix-tools.mjs"),
-    );
-    for (const file of ["affected-workspaces.mjs", "affected-check.mjs"])
-      await copyFile(new URL("./" + file, import.meta.url), join(dir, file));
+    await copyFile(new URL('./rod-format-diff.mjs', import.meta.url), join(dir, 'format-diff.mjs'));
+    await copyFile(new URL('./autofix-tools.mjs', import.meta.url), join(dir, 'autofix-tools.mjs'));
+    for (const file of ['affected-workspaces.mjs', 'affected-check.mjs', 'oxc-check.mjs'])
+      await copyFile(new URL('./' + file, import.meta.url), join(dir, file));
   } catch (error) {
     await rm(dir, { recursive: true, force: true });
     throw error;

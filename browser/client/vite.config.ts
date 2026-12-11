@@ -1,9 +1,9 @@
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
-import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  base: "/desktop/",
-  build: { outDir: "../web/desktop", emptyOutDir: true, target: "es2022" },
+  base: '/desktop/',
+  build: { outDir: '../web/desktop', emptyOutDir: true, target: 'es2022' },
 });

@@ -2,85 +2,85 @@
 
 export const RUNTIME_EXECUTABLES = Object.freeze([
   // Shell (apenas execução de scripts locais do repositório, nunca -c)
-  "bash",
-  "zsh",
-  "sh",
+  'bash',
+  'zsh',
+  'sh',
   // JavaScript / TypeScript
-  "node",
-  "deno",
-  "bun",
-  "tsc",
-  "tsx",
-  "eslint",
-  "prettier",
-  "vitest",
-  "jest",
+  'node',
+  'deno',
+  'bun',
+  'tsc',
+  'tsx',
+  'eslint',
+  'prettier',
+  'vitest',
+  'jest',
   // Python
-  "python3",
-  "pytest",
-  "ruff",
-  "mypy",
+  'python3',
+  'pytest',
+  'ruff',
+  'mypy',
   // Rust
-  "rustc",
-  "rustfmt",
+  'rustc',
+  'rustfmt',
   // Go
-  "gofmt",
+  'gofmt',
 ]);
 
 export const SUBCOMMAND_EXECUTABLES = Object.freeze([
   // Package Managers & Build Systems
-  "npm",
-  "pnpm",
-  "yarn",
-  "cargo",
-  "go",
-  "uv",
-  "pip",
+  'npm',
+  'pnpm',
+  'yarn',
+  'cargo',
+  'go',
+  'uv',
+  'pip',
   // VCS (apenas leitura/diagnóstico)
-  "git",
+  'git',
 ]);
 
 export const INSPECTION_EXECUTABLES = Object.freeze([
   // Navegação e listagem
-  "ls",
-  "pwd",
-  "tree",
-  "find",
-  "fd",
+  'ls',
+  'pwd',
+  'tree',
+  'find',
+  'fd',
   // Leitura e busca
-  "cat",
-  "head",
-  "tail",
-  "bat",
-  "rg",
-  "grep",
+  'cat',
+  'head',
+  'tail',
+  'bat',
+  'rg',
+  'grep',
   // Processamento de texto e dados estruturados
-  "wc",
-  "sort",
-  "uniq",
-  "cut",
-  "tr",
-  "diff",
-  "jq",
-  "yq",
+  'wc',
+  'sort',
+  'uniq',
+  'cut',
+  'tr',
+  'diff',
+  'jq',
+  'yq',
   // Metadados, integridade e compressão (leitura)
-  "stat",
-  "file",
-  "sha256sum",
-  "md5sum",
-  "realpath",
-  "dirname",
-  "basename",
+  'stat',
+  'file',
+  'sha256sum',
+  'md5sum',
+  'realpath',
+  'dirname',
+  'basename',
   // Telemetria do sistema e processos
-  "uname",
-  "uptime",
-  "df",
-  "du",
-  "free",
-  "ps",
-  "lscpu",
-  "which",
-  "env",
+  'uname',
+  'uptime',
+  'df',
+  'du',
+  'free',
+  'ps',
+  'lscpu',
+  'which',
+  'env',
 ]);
 
 export const HOST_EXECUTABLES = Object.freeze([
@@ -99,17 +99,17 @@ const inspectionSet = new Set(INSPECTION_EXECUTABLES);
 const runtimePolicies = Object.freeze({
   // Shells: proibido -c, -s, -i. Exige exatamente 1 script local + args seguros.
   bash: {
-    flags: new Set(["-e", "-u", "-x", "-o", "pipefail"]),
+    flags: new Set(['-e', '-u', '-x', '-o', 'pipefail']),
     maxArgs: 16,
     requireScriptFirst: true,
   },
   zsh: {
-    flags: new Set(["-e", "-u", "-x", "--errexit", "--nounset"]),
+    flags: new Set(['-e', '-u', '-x', '--errexit', '--nounset']),
     maxArgs: 16,
     requireScriptFirst: true,
   },
   sh: {
-    flags: new Set(["-e", "-u", "-x"]),
+    flags: new Set(['-e', '-u', '-x']),
     maxArgs: 16,
     requireScriptFirst: true,
   },
@@ -117,106 +117,80 @@ const runtimePolicies = Object.freeze({
   // JS/TS: proibido -e, --eval, -p, --print, -c, -r, --require, --import
   node: {
     flags: new Set([
-      "--check",
-      "--test",
-      "--no-warnings",
-      "--enable-source-maps",
-      "--watch",
-      "--version",
+      '--check',
+      '--test',
+      '--no-warnings',
+      '--enable-source-maps',
+      '--watch',
+      '--version',
     ]),
     maxArgs: 16,
     requireScriptFirst: true,
   },
   tsx: {
-    flags: new Set(["--no-cache"]),
+    flags: new Set(['--no-cache']),
     maxArgs: 16,
     requireScriptFirst: true,
   },
   tsc: {
-    flags: new Set([
-      "--noEmit",
-      "--pretty",
-      "--listFiles",
-      "--showConfig",
-      "--watch",
-    ]),
+    flags: new Set(['--noEmit', '--pretty', '--listFiles', '--showConfig', '--watch']),
     maxArgs: 8,
   },
   eslint: {
-    flags: new Set([
-      "--quiet",
-      "--max-warnings",
-      "0",
-      "--format",
-      "json",
-      "stylish",
-    ]),
+    flags: new Set(['--quiet', '--max-warnings', '0', '--format', 'json', 'stylish']),
     maxArgs: 16,
   },
-  prettier: { flags: new Set(["--check", "--list-different"]), maxArgs: 16 }, // Apenas leitura (--write bloqueado)
+  prettier: { flags: new Set(['--check', '--list-different']), maxArgs: 16 }, // Apenas leitura (--write bloqueado)
   vitest: {
-    flags: new Set(["run", "--reporter", "json", "verbose", "--bail"]),
+    flags: new Set(['run', '--reporter', 'json', 'verbose', '--bail']),
     maxArgs: 16,
   },
   jest: {
-    flags: new Set(["--json", "--bail", "--runInBand", "--listTests"]),
+    flags: new Set(['--json', '--bail', '--runInBand', '--listTests']),
     maxArgs: 16,
   },
-  deno: { flags: new Set(["check", "lint", "fmt", "--check"]), maxArgs: 16 },
-  bun: { flags: new Set(["test", "--bail"]), maxArgs: 16 },
+  deno: { flags: new Set(['check', 'lint', 'fmt', '--check']), maxArgs: 16 },
+  bun: { flags: new Set(['test', '--bail']), maxArgs: 16 },
 
   // Python: proibido -c, -m (evita -m http.server / -m pip / -m os), -i
   python3: {
-    flags: new Set(["-B", "-u", "-v", "-W", "ignore", "default"]),
+    flags: new Set(['-B', '-u', '-v', '-W', 'ignore', 'default']),
     maxArgs: 16,
     requireScriptFirst: true,
   },
   pytest: {
     flags: new Set([
-      "-v",
-      "-vv",
-      "-q",
-      "-x",
-      "-s",
-      "--tb=short",
-      "--tb=line",
-      "--collect-only",
-      "--maxfail=1",
+      '-v',
+      '-vv',
+      '-q',
+      '-x',
+      '-s',
+      '--tb=short',
+      '--tb=line',
+      '--collect-only',
+      '--maxfail=1',
     ]),
     maxArgs: 16,
   },
   ruff: {
-    flags: new Set([
-      "check",
-      "format",
-      "--check",
-      "--diff",
-      "--output-format",
-      "json",
-      "concise",
-    ]),
+    flags: new Set(['check', 'format', '--check', '--diff', '--output-format', 'json', 'concise']),
     maxArgs: 16,
   },
   mypy: {
-    flags: new Set([
-      "--strict",
-      "--ignore-missing-imports",
-      "--no-error-summary",
-      "--pretty",
-    ]),
+    flags: new Set(['--strict', '--ignore-missing-imports', '--no-error-summary', '--pretty']),
     maxArgs: 16,
   },
 
   // Rust & Go (ferramentas isoladas)
   rustc: {
-    flags: new Set(["--version", "--print", "cfg", "target-list"]),
+    flags: new Set(['--version', '--print', 'cfg', 'target-list']),
     maxArgs: 4,
   },
   rustfmt: {
-    flags: new Set(["--check", "--edition", "2021", "2024"]),
+    flags: new Set(['--check', '--edition', '2021', '2024']),
     maxArgs: 16,
   },
-  gofmt: { flags: new Set(["-l", "-d", "-e"]), maxArgs: 16 }, // -w (write) bloqueado
+  gofmt: { flags: new Set(['-l', '-d', '-e']), maxArgs: 16 }, // -w (write) bloqueado
 });
 
 // ============================================================================
@@ -225,173 +199,138 @@ const runtimePolicies = Object.freeze({
 const subcommandPolicies = Object.freeze({
   git: {
     allowedSubcommands: new Set([
-      "status",
-      "diff",
-      "log",
-      "show",
-      "branch",
-      "tag",
-      "rev-parse",
-      "ls-files",
-      "ls-tree",
-      "blame",
-      "grep",
-      "shortlog",
-      "describe",
+      'status',
+      'diff',
+      'log',
+      'show',
+      'branch',
+      'tag',
+      'rev-parse',
+      'ls-files',
+      'ls-tree',
+      'blame',
+      'grep',
+      'shortlog',
+      'describe',
     ]),
     flags: new Set([
-      "--oneline",
-      "--stat",
-      "--short",
-      "--porcelain",
-      "--name-only",
-      "--name-status",
-      "--cached",
-      "--staged",
-      "--graph",
-      "--decorate",
-      "--all",
-      "--abbrev-commit",
-      "-n",
-      "-p",
-      "-u",
-      "-v",
-      "--no-pager",
+      '--oneline',
+      '--stat',
+      '--short',
+      '--porcelain',
+      '--name-only',
+      '--name-status',
+      '--cached',
+      '--staged',
+      '--graph',
+      '--decorate',
+      '--all',
+      '--abbrev-commit',
+      '-n',
+      '-p',
+      '-u',
+      '-v',
+      '--no-pager',
     ]),
     maxArgs: 16,
   },
   cargo: {
     allowedSubcommands: new Set([
-      "check",
-      "test",
-      "build",
-      "clippy",
-      "fmt",
-      "tree",
-      "metadata",
-      "doc",
+      'check',
+      'test',
+      'build',
+      'clippy',
+      'fmt',
+      'tree',
+      'metadata',
+      'doc',
     ]),
     flags: new Set([
-      "--release",
-      "--all-targets",
-      "--all-features",
-      "--no-default-features",
-      "--workspace",
-      "--locked",
-      "--offline",
-      "--check",
-      "--quiet",
-      "--verbose",
-      "--message-format=json",
-      "--no-run",
-      "--lib",
-      "--bins",
-      "--manifest-path",
+      '--release',
+      '--all-targets',
+      '--all-features',
+      '--no-default-features',
+      '--workspace',
+      '--locked',
+      '--offline',
+      '--check',
+      '--quiet',
+      '--verbose',
+      '--message-format=json',
+      '--no-run',
+      '--lib',
+      '--bins',
+      '--manifest-path',
     ]),
     maxArgs: 16,
   },
   go: {
-    allowedSubcommands: new Set([
-      "test",
-      "build",
-      "vet",
-      "fmt",
-      "list",
-      "mod",
-      "version",
-      "env",
-    ]),
+    allowedSubcommands: new Set(['test', 'build', 'vet', 'fmt', 'list', 'mod', 'version', 'env']),
     // Sub-subcomandos seguros para 'go mod'
-    nestedSubcommands: new Set(["verify", "graph", "why"]),
+    nestedSubcommands: new Set(['verify', 'graph', 'why']),
     flags: new Set([
-      "-v",
-      "-race",
-      "-cover",
-      "-short",
-      "-json",
-      "-count=1",
-      "-mod=readonly",
-      "-n",
-      "-x",
+      '-v',
+      '-race',
+      '-cover',
+      '-short',
+      '-json',
+      '-count=1',
+      '-mod=readonly',
+      '-n',
+      '-x',
     ]),
     maxArgs: 16,
   },
   npm: {
     allowedSubcommands: new Set([
-      "test",
-      "run",
-      "ls",
-      "list",
-      "outdated",
-      "audit",
-      "explain",
-      "why",
+      'test',
+      'run',
+      'ls',
+      'list',
+      'outdated',
+      'audit',
+      'explain',
+      'why',
     ]),
     flags: new Set([
-      "--json",
-      "--silent",
-      "--if-present",
-      "--workspace",
-      "--workspaces",
-      "--depth=0",
-      "--depth=1",
+      '--json',
+      '--silent',
+      '--if-present',
+      '--workspace',
+      '--workspaces',
+      '--depth=0',
+      '--depth=1',
     ]),
     maxArgs: 12,
   },
   pnpm: {
-    allowedSubcommands: new Set([
-      "test",
-      "run",
-      "list",
-      "ls",
-      "outdated",
-      "audit",
-      "why",
-    ]),
+    allowedSubcommands: new Set(['test', 'run', 'list', 'ls', 'outdated', 'audit', 'why']),
     flags: new Set([
-      "--json",
-      "--silent",
-      "--if-present",
-      "--filter",
-      "--recursive",
-      "--depth",
-      "0",
-      "1",
+      '--json',
+      '--silent',
+      '--if-present',
+      '--filter',
+      '--recursive',
+      '--depth',
+      '0',
+      '1',
     ]),
     maxArgs: 12,
   },
   yarn: {
-    allowedSubcommands: new Set([
-      "test",
-      "run",
-      "list",
-      "info",
-      "why",
-      "audit",
-    ]),
-    flags: new Set(["--json", "--silent", "--depth=0", "--depth=1"]),
+    allowedSubcommands: new Set(['test', 'run', 'list', 'info', 'why', 'audit']),
+    flags: new Set(['--json', '--silent', '--depth=0', '--depth=1']),
     maxArgs: 12,
   },
   uv: {
-    allowedSubcommands: new Set(["run", "pip", "tree", "lock"]),
-    nestedSubcommands: new Set(["list", "show", "check", "--check"]),
-    flags: new Set([
-      "--locked",
-      "--offline",
-      "--no-sync",
-      "--quiet",
-      "--verbose",
-    ]),
+    allowedSubcommands: new Set(['run', 'pip', 'tree', 'lock']),
+    nestedSubcommands: new Set(['list', 'show', 'check', '--check']),
+    flags: new Set(['--locked', '--offline', '--no-sync', '--quiet', '--verbose']),
     maxArgs: 12,
   },
   pip: {
-    allowedSubcommands: new Set(["list", "show", "check", "freeze"]),
-    flags: new Set([
-      "--format=json",
-      "--outdated",
-      "--uptodate",
-      "--not-required",
-    ]),
+    allowedSubcommands: new Set(['list', 'show', 'check', 'freeze']),
+    flags: new Set(['--format=json', '--outdated', '--uptodate', '--not-required']),
     maxArgs: 6,
   },
 });
@@ -402,33 +341,33 @@ const subcommandPolicies = Object.freeze({
 const inspectionPolicies = Object.freeze({
   ls: {
     flags: new Set([
-      "-a",
-      "-l",
-      "-h",
-      "-la",
-      "-al",
-      "-lah",
-      "-lha",
-      "-1",
-      "-R",
-      "-t",
-      "-S",
-      "--all",
-      "--long",
-      "--human-readable",
+      '-a',
+      '-l',
+      '-h',
+      '-la',
+      '-al',
+      '-lah',
+      '-lha',
+      '-1',
+      '-R',
+      '-t',
+      '-S',
+      '--all',
+      '--long',
+      '--human-readable',
     ]),
     allowPositional: true,
     allowPattern: false,
     maxArgs: 6,
   },
   pwd: {
-    flags: new Set(["-L", "-P"]),
+    flags: new Set(['-L', '-P']),
     allowPositional: false,
     allowPattern: false,
     maxArgs: 2,
   },
   tree: {
-    flags: new Set(["-a", "-d", "-f", "-L", "--dirsfirst", "--noreport", "-I"]),
+    flags: new Set(['-a', '-d', '-f', '-L', '--dirsfirst', '--noreport', '-I']),
     allowPositional: true,
     allowPattern: true, // Para -L <nivel> ou -I <glob>
     maxArgs: 6,
@@ -436,15 +375,15 @@ const inspectionPolicies = Object.freeze({
   find: {
     // Proibido explicitamente: -exec, -execdir, -ok, -okdir, -delete, -fprint, -fls
     flags: new Set([
-      "-name",
-      "-iname",
-      "-type",
-      "-maxdepth",
-      "-mindepth",
-      "-not",
-      "-and",
-      "-or",
-      "-empty",
+      '-name',
+      '-iname',
+      '-type',
+      '-maxdepth',
+      '-mindepth',
+      '-not',
+      '-and',
+      '-or',
+      '-empty',
     ]),
     allowPositional: true,
     allowPattern: true,
@@ -453,43 +392,43 @@ const inspectionPolicies = Object.freeze({
   fd: {
     // Proibido explicitamente: -x, --exec, -X, --exec-batch
     flags: new Set([
-      "-H",
-      "--hidden",
-      "-I",
-      "--no-ignore",
-      "-t",
-      "--type",
-      "-e",
-      "--extension",
-      "-d",
-      "--max-depth",
-      "-p",
-      "--full-path",
+      '-H',
+      '--hidden',
+      '-I',
+      '--no-ignore',
+      '-t',
+      '--type',
+      '-e',
+      '--extension',
+      '-d',
+      '--max-depth',
+      '-p',
+      '--full-path',
     ]),
     allowPositional: true,
     allowPattern: true,
     maxArgs: 10,
   },
   cat: {
-    flags: new Set(["-n", "-b", "-s", "-A", "-E", "-T"]),
+    flags: new Set(['-n', '-b', '-s', '-A', '-E', '-T']),
     allowPositional: true,
     allowPattern: false,
     maxArgs: 8,
   },
   bat: {
-    flags: new Set(["-n", "--number", "-p", "--plain", "--style=plain"]),
+    flags: new Set(['-n', '--number', '-p', '--plain', '--style=plain']),
     allowPositional: true,
     allowPattern: false,
     maxArgs: 8,
   },
   head: {
-    flags: new Set(["-q", "-v", "-n", "-c"]),
+    flags: new Set(['-q', '-v', '-n', '-c']),
     allowPositional: true,
     allowPattern: true,
     maxArgs: 6,
   },
   tail: {
-    flags: new Set(["-q", "-v", "-n", "-c"]),
+    flags: new Set(['-q', '-v', '-n', '-c']),
     allowPositional: true,
     allowPattern: true,
     maxArgs: 6,
@@ -497,26 +436,26 @@ const inspectionPolicies = Object.freeze({
   rg: {
     // Proibido: --pre, -z/--search-zip (evita descompressão zip-bomb)
     flags: new Set([
-      "-n",
-      "-i",
-      "-l",
-      "-c",
-      "-F",
-      "-S",
-      "-w",
-      "-v",
-      "-A",
-      "-B",
-      "-C",
-      "--files",
-      "--hidden",
-      "--no-ignore",
-      "--json",
-      "--stats",
-      "-t",
-      "--type",
-      "-g",
-      "--glob",
+      '-n',
+      '-i',
+      '-l',
+      '-c',
+      '-F',
+      '-S',
+      '-w',
+      '-v',
+      '-A',
+      '-B',
+      '-C',
+      '--files',
+      '--hidden',
+      '--no-ignore',
+      '--json',
+      '--stats',
+      '-t',
+      '--type',
+      '-g',
+      '--glob',
     ]),
     allowPositional: true,
     allowPattern: true,
@@ -524,58 +463,58 @@ const inspectionPolicies = Object.freeze({
   },
   grep: {
     flags: new Set([
-      "-n",
-      "-i",
-      "-l",
-      "-c",
-      "-F",
-      "-E",
-      "-w",
-      "-v",
-      "-r",
-      "-R",
-      "-H",
-      "-h",
-      "-A",
-      "-B",
-      "-C",
+      '-n',
+      '-i',
+      '-l',
+      '-c',
+      '-F',
+      '-E',
+      '-w',
+      '-v',
+      '-r',
+      '-R',
+      '-H',
+      '-h',
+      '-A',
+      '-B',
+      '-C',
     ]),
     allowPositional: true,
     allowPattern: true,
     maxArgs: 10,
   },
   wc: {
-    flags: new Set(["-l", "-w", "-c", "-m", "-L"]),
+    flags: new Set(['-l', '-w', '-c', '-m', '-L']),
     allowPositional: true,
     allowPattern: false,
     maxArgs: 8,
   },
   sort: {
-    flags: new Set(["-r", "-n", "-u", "-f", "-h", "-k", "-t"]),
+    flags: new Set(['-r', '-n', '-u', '-f', '-h', '-k', '-t']),
     allowPositional: true,
     allowPattern: true,
     maxArgs: 8,
   }, // -o bloqueado
   uniq: {
-    flags: new Set(["-c", "-d", "-u", "-i"]),
+    flags: new Set(['-c', '-d', '-u', '-i']),
     allowPositional: true,
     allowPattern: false,
     maxArgs: 4,
   },
   cut: {
-    flags: new Set(["-d", "-f", "-c", "-s"]),
+    flags: new Set(['-d', '-f', '-c', '-s']),
     allowPositional: true,
     allowPattern: true,
     maxArgs: 6,
   },
   tr: {
-    flags: new Set(["-d", "-s", "-c"]),
+    flags: new Set(['-d', '-s', '-c']),
     allowPositional: false,
     allowPattern: true,
     maxArgs: 4,
   },
   diff: {
-    flags: new Set(["-u", "-q", "-w", "-b", "-B", "-i", "-r", "--color=never"]),
+    flags: new Set(['-u', '-q', '-w', '-b', '-B', '-i', '-r', '--color=never']),
     allowPositional: true,
     allowPattern: false,
     maxArgs: 6,
@@ -583,54 +522,54 @@ const inspectionPolicies = Object.freeze({
   jq: {
     // Proibido: -f/--from-file, --rawfile, --slurpfile (evita leitura arbitrária fora do escopo)
     flags: new Set([
-      "-r",
-      "--raw-output",
-      "-c",
-      "--compact-output",
-      "-e",
-      "--exit-status",
-      "-S",
-      "--sort-keys",
-      "-M",
-      "--monochrome-output",
-      "--tab",
+      '-r',
+      '--raw-output',
+      '-c',
+      '--compact-output',
+      '-e',
+      '--exit-status',
+      '-S',
+      '--sort-keys',
+      '-M',
+      '--monochrome-output',
+      '--tab',
     ]),
     allowPositional: true,
     allowPattern: true, // Filtro jq
     maxArgs: 8,
   },
   yq: {
-    flags: new Set(["-r", "-o=json", "-o=yaml", "-P", "--prettyPrint", "-e"]),
+    flags: new Set(['-r', '-o=json', '-o=yaml', '-P', '--prettyPrint', '-e']),
     allowPositional: true,
     allowPattern: true,
     maxArgs: 8,
   },
   stat: {
-    flags: new Set(["-c", "--format", "-L"]),
+    flags: new Set(['-c', '--format', '-L']),
     allowPositional: true,
     allowPattern: true,
     maxArgs: 6,
   },
   file: {
-    flags: new Set(["-b", "-i", "--mime-type", "--mime-encoding"]),
+    flags: new Set(['-b', '-i', '--mime-type', '--mime-encoding']),
     allowPositional: true,
     allowPattern: false,
     maxArgs: 8,
   },
   sha256sum: {
-    flags: new Set(["-c", "--check"]),
+    flags: new Set(['-c', '--check']),
     allowPositional: true,
     allowPattern: false,
     maxArgs: 8,
   },
   md5sum: {
-    flags: new Set(["-c", "--check"]),
+    flags: new Set(['-c', '--check']),
     allowPositional: true,
     allowPattern: false,
     maxArgs: 8,
   },
   realpath: {
-    flags: new Set(["-e", "--relative-to"]),
+    flags: new Set(['-e', '--relative-to']),
     allowPositional: true,
     allowPattern: false,
     maxArgs: 4,
@@ -648,49 +587,49 @@ const inspectionPolicies = Object.freeze({
     maxArgs: 2,
   },
   uname: {
-    flags: new Set(["-a", "-s", "-r", "-m", "-n", "-p"]),
+    flags: new Set(['-a', '-s', '-r', '-m', '-n', '-p']),
     allowPositional: false,
     allowPattern: false,
     maxArgs: 3,
   },
   uptime: {
-    flags: new Set(["-p", "-s"]),
+    flags: new Set(['-p', '-s']),
     allowPositional: false,
     allowPattern: false,
     maxArgs: 2,
   },
   df: {
-    flags: new Set(["-h", "-T", "-P"]),
+    flags: new Set(['-h', '-T', '-P']),
     allowPositional: false,
     allowPattern: false,
     maxArgs: 3,
   },
   du: {
-    flags: new Set(["-h", "-s", "-sh", "-d", "--max-depth=1", "--max-depth=2"]),
+    flags: new Set(['-h', '-s', '-sh', '-d', '--max-depth=1', '--max-depth=2']),
     allowPositional: true,
     allowPattern: false,
     maxArgs: 4,
   },
   free: {
-    flags: new Set(["-h", "-m", "-g"]),
+    flags: new Set(['-h', '-m', '-g']),
     allowPositional: false,
     allowPattern: false,
     maxArgs: 2,
   },
   ps: {
-    flags: new Set(["-e", "-f", "-ef", "-u", "aux"]),
+    flags: new Set(['-e', '-f', '-ef', '-u', 'aux']),
     allowPositional: false,
     allowPattern: false,
     maxArgs: 3,
   },
   lscpu: {
-    flags: new Set(["-J", "--json"]),
+    flags: new Set(['-J', '--json']),
     allowPositional: false,
     allowPattern: false,
     maxArgs: 2,
   },
   which: {
-    flags: new Set(["-a"]),
+    flags: new Set(['-a']),
     allowPositional: false,
     allowPattern: true,
     maxArgs: 4,
@@ -709,20 +648,19 @@ const inspectionPolicies = Object.freeze({
 
 // Garante que caminhos apontem estritamente para dentro do diretório atual (checkout)
 export function safePath(value) {
-  if (typeof value !== "string" || value.length === 0) return false;
-  if (value === "-") return false; // Bloqueia leitura/escrita via stdin/stdout implícito
-  if (value.startsWith("/") || value.startsWith("~") || value.startsWith("-"))
-    return false;
-  if (value.includes("\\") || value.includes("://")) return false; // Bloqueia Windows paths e URIs (file://, http://)
+  if (typeof value !== 'string' || value.length === 0) return false;
+  if (value === '-') return false; // Bloqueia leitura/escrita via stdin/stdout implícito
+  if (value.startsWith('/') || value.startsWith('~') || value.startsWith('-')) return false;
+  if (value.includes('\\') || value.includes('://')) return false; // Bloqueia Windows paths e URIs (file://, http://)
 
-  const parts = value.split("/");
-  return parts.every((part) => part !== ".." && part !== "\0");
+  const parts = value.split('/');
+  return parts.every((part) => part !== '..' && part !== '\0');
 }
 
 // Valida tokens genéricos (flags com '=' como --max-depth=2, números, nomes de scripts/tests)
 function isSafeScalarToken(value) {
   if (/^[0-9]+$/.test(value)) return true;
-  if (/^[a-zA-Z0-9_.:@/-]+$/.test(value) && !value.includes("..")) return true;
+  if (/^[a-zA-Z0-9_.:@/-]+$/.test(value) && !value.includes('..')) return true;
   return false;
 }
 
@@ -731,9 +669,9 @@ function isSafePattern(value) {
   if (value.length === 0 || value.length > 512) return false;
   // Um padrão ainda pode ocupar a posição de um path em ferramentas como rg.
   // Bloqueia segmentos de traversal sem proibir regexes legítimas como "a..b".
-  if (value.split("/").some((part) => part === "..")) return false;
+  if (value.split('/').some((part) => part === '..')) return false;
   // Bloqueia backticks e substituição de comando caso algum wrapper invoque shell por engano.
-  if (value.includes("`") || value.includes("$(")) return false;
+  if (value.includes('`') || value.includes('$(')) return false;
   return true;
 }
 
@@ -742,23 +680,19 @@ function validateRuntime(executable, args) {
   if (!policy || args.length > policy.maxArgs) return false;
 
   // Consultar a versão não abre REPL nem executa código do checkout.
-  if (
-    args.length === 1 &&
-    args[0] === "--version" &&
-    policy.flags.has("--version")
-  ) {
+  if (args.length === 1 && args[0] === '--version' && policy.flags.has('--version')) {
     return true;
   }
 
   let foundScript = false;
 
   for (const arg of args) {
-    if (arg.startsWith("-")) {
+    if (arg.startsWith('-')) {
       // Suporte a flags compostas com '=' apenas se a chave base estiver permitida
-      const flagBase = arg.includes("=") ? arg.split("=")[0] : arg;
+      const flagBase = arg.includes('=') ? arg.split('=')[0] : arg;
       if (!policy.flags.has(arg) && !policy.flags.has(flagBase)) return false;
-      if (arg.includes("=")) {
-        const val = arg.slice(arg.indexOf("=") + 1);
+      if (arg.includes('=')) {
+        const val = arg.slice(arg.indexOf('=') + 1);
         if (!isSafeScalarToken(val)) return false;
       }
     } else if (!foundScript) {
@@ -784,31 +718,26 @@ function validateRuntime(executable, args) {
 
 function validateSubcommand(executable, args) {
   const policy = subcommandPolicies[executable];
-  if (!policy || args.length === 0 || args.length > policy.maxArgs)
-    return false;
+  if (!policy || args.length === 0 || args.length > policy.maxArgs) return false;
 
   // Package managers e toolchains podem expor sua versão sem escolher subcomando.
-  if (args.length === 1 && args[0] === "--version") return true;
+  if (args.length === 1 && args[0] === '--version') return true;
 
   const [subcmd, ...rest] = args;
   if (!policy.allowedSubcommands.has(subcmd)) return false;
 
   // Bloqueio específico para 'git': impede 'git branch -D' ou 'git tag -d' (deleção)
-  if (
-    executable === "git" &&
-    (subcmd === "branch" || subcmd === "tag") &&
-    rest.length > 0
-  ) {
+  if (executable === 'git' && (subcmd === 'branch' || subcmd === 'tag') && rest.length > 0) {
     const allowedReadOnly = new Set([
-      "-l",
-      "--list",
-      "-a",
-      "--all",
-      "-r",
-      "--remotes",
-      "-v",
-      "--verbose",
-      "--contains",
+      '-l',
+      '--list',
+      '-a',
+      '--all',
+      '-r',
+      '--remotes',
+      '-v',
+      '--verbose',
+      '--contains',
     ]);
     if (!rest.every((r) => allowedReadOnly.has(r))) return false;
   }
@@ -817,19 +746,15 @@ function validateSubcommand(executable, args) {
     const arg = rest[i];
 
     // Sub-subcomandos (ex: 'go mod verify', 'uv pip list')
-    if (
-      i === 0 &&
-      policy.nestedSubcommands &&
-      policy.nestedSubcommands.has(arg)
-    ) {
+    if (i === 0 && policy.nestedSubcommands && policy.nestedSubcommands.has(arg)) {
       continue;
     }
 
-    if (arg.startsWith("-")) {
-      const flagBase = arg.includes("=") ? arg.split("=")[0] : arg;
+    if (arg.startsWith('-')) {
+      const flagBase = arg.includes('=') ? arg.split('=')[0] : arg;
       if (!policy.flags.has(arg) && !policy.flags.has(flagBase)) return false;
-      if (arg.includes("=")) {
-        const val = arg.slice(arg.indexOf("=") + 1);
+      if (arg.includes('=')) {
+        const val = arg.slice(arg.indexOf('=') + 1);
         if (!isSafeScalarToken(val)) return false;
       }
     } else {
@@ -847,15 +772,14 @@ function validateInspection(executable, args) {
 
   // Processadores estruturados não podem cair em stdin implícito no Host Agent.
   // Exige ao menos filtro/formato + um arquivo local explícito.
-  if ((executable === "jq" || executable === "yq") && args.length < 2)
-    return false;
+  if ((executable === 'jq' || executable === 'yq') && args.length < 2) return false;
 
   return args.every((arg) => {
-    if (arg.startsWith("-")) {
-      const flagBase = arg.includes("=") ? arg.split("=")[0] : arg;
+    if (arg.startsWith('-')) {
+      const flagBase = arg.includes('=') ? arg.split('=')[0] : arg;
       if (!policy.flags.has(arg) && !policy.flags.has(flagBase)) return false;
-      if (arg.includes("=")) {
-        const val = arg.slice(arg.indexOf("=") + 1);
+      if (arg.includes('=')) {
+        const val = arg.slice(arg.indexOf('=') + 1);
         return isSafeScalarToken(val);
       }
       return true;
@@ -865,9 +789,9 @@ function validateInspection(executable, args) {
     if (policy.allowPositional && safePath(arg)) return true;
     if (
       policy.allowPattern &&
-      !arg.startsWith("/") &&
-      !arg.startsWith("~") &&
-      !arg.split("/").includes("..") &&
+      !arg.startsWith('/') &&
+      !arg.startsWith('~') &&
+      !arg.split('/').includes('..') &&
       isSafePattern(arg)
     )
       return true;
@@ -884,7 +808,7 @@ export function validateHostExecArgv(argv) {
   // Sanitização global contra bytes nulos, caracteres de controle ASCII e payloads gigantes
   const encoder = new TextEncoder();
   for (const a of argv) {
-    if (typeof a !== "string" || a.length === 0) return false;
+    if (typeof a !== 'string' || a.length === 0) return false;
     if (encoder.encode(a).length > 2048) return false;
     if (/[\x00-\x1f\x7f]/.test(a)) return false;
   }
@@ -892,13 +816,9 @@ export function validateHostExecArgv(argv) {
   const [executable, ...args] = argv;
 
   // Garante que o executável seja apenas o nome base (nunca './malicious.sh' ou '/bin/rm')
-  if (executable.includes("/") || executable.includes("\\")) return false;
+  if (executable.includes('/') || executable.includes('\\')) return false;
 
-  if (
-    ["node", "cargo"].includes(executable) &&
-    args.length === 1 &&
-    args[0] === "--version"
-  )
+  if (['node', 'cargo'].includes(executable) && args.length === 1 && args[0] === '--version')
     return true;
 
   if (runtimeSet.has(executable)) {

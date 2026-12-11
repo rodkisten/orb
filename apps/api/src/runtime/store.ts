@@ -5,7 +5,7 @@ import {
   type BuildTarget,
   type PublicBuild,
   type BuildResult,
-} from "@rodverse/runtime-contracts";
+} from '@rodverse/runtime-contracts';
 export interface BuildRecord {
   id: string;
   workspaceId: string;
@@ -14,7 +14,7 @@ export interface BuildRecord {
   actor: string;
   target: BuildTarget;
   sourceSha: string;
-  status: PublicBuild["status"];
+  status: PublicBuild['status'];
   runId: number | null;
   error: string | null;
   result: BuildResult | null;
@@ -31,7 +31,7 @@ export interface BuildStore {
   get(id: string): Promise<BuildRecord | null>;
   update(
     id: string,
-    fields: Partial<Pick<BuildRecord, "status" | "runId" | "error" | "result">>,
+    fields: Partial<Pick<BuildRecord, 'status' | 'runId' | 'error' | 'result'>>,
   ): Promise<BuildRecord>;
   list(workspace: string, target: string): Promise<BuildRecord[]>;
 }
@@ -43,7 +43,7 @@ type Row = {
   actor: string;
   target_json: string;
   source_sha: string;
-  status: BuildRecord["status"];
+  status: BuildRecord['status'];
   run_id: number | null;
   error: string | null;
   result_json: string | null;
@@ -62,9 +62,7 @@ function record(row: Row): BuildRecord {
     status: row.status,
     runId: row.run_id,
     error: row.error,
-    result: row.result_json
-      ? buildResultSchema.parse(JSON.parse(row.result_json))
-      : null,
+    result: row.result_json ? buildResultSchema.parse(JSON.parse(row.result_json)) : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -74,12 +72,7 @@ export class D1BuildStore implements BuildStore {
   constructor(db: D1Database) {
     this.db = db;
   }
-  async reserve(
-    request: BuildRequest,
-    actor: string,
-    target: BuildTarget,
-    hash: string,
-  ) {
+  async reserve(request: BuildRequest, actor: string, target: BuildTarget, hash: string) {
     const id = crypto.randomUUID(),
       now = new Date().toISOString();
     const result = await this.db
@@ -101,41 +94,41 @@ export class D1BuildStore implements BuildStore {
       .run();
     const row = await this.db
       .prepare(
-        "SELECT * FROM runtime_builds WHERE workspace_id=? AND target_id=? AND request_key=?",
+        'SELECT * FROM runtime_builds WHERE workspace_id=? AND target_id=? AND request_key=?',
       )
       .bind(request.workspaceId, request.targetId, request.idempotencyKey)
       .first<Row>();
-    if (!row) throw Error("Build reservation unavailable");
+    if (!row) throw Error('Build reservation unavailable');
     return { record: record(row), created: (result.meta.changes ?? 0) > 0 };
   }
   async get(id: string) {
     const row = await this.db
-      .prepare("SELECT * FROM runtime_builds WHERE id=?")
+      .prepare('SELECT * FROM runtime_builds WHERE id=?')
       .bind(id)
       .first<Row>();
     return row ? record(row) : null;
   }
   async update(
     id: string,
-    fields: Partial<Pick<BuildRecord, "status" | "runId" | "error" | "result">>,
+    fields: Partial<Pick<BuildRecord, 'status' | 'runId' | 'error' | 'result'>>,
   ) {
     const columns = {
-      status: "status",
-      runId: "run_id",
-      error: "error",
-      result: "result_json",
+      status: 'status',
+      runId: 'run_id',
+      error: 'error',
+      result: 'result_json',
     } as const;
     const entries = Object.entries(fields) as [keyof typeof columns, unknown][];
     if (entries.length)
       await this.db
         .prepare(
-          "UPDATE runtime_builds SET " +
-            entries.map(([key]) => columns[key] + "=?").join(",") +
-            ",updated_at=? WHERE id=?",
+          'UPDATE runtime_builds SET ' +
+            entries.map(([key]) => columns[key] + '=?').join(',') +
+            ',updated_at=? WHERE id=?',
         )
         .bind(
           ...entries.map(([key, value]) =>
-            key === "result" && value !== null
+            key === 'result' && value !== null
               ? JSON.stringify(value)
               : (value as string | number | null),
           ),
@@ -144,13 +137,13 @@ export class D1BuildStore implements BuildStore {
         )
         .run();
     const next = await this.get(id);
-    if (!next) throw Error("Build record unavailable");
+    if (!next) throw Error('Build record unavailable');
     return next;
   }
   async list(workspace: string, target: string) {
     const result = await this.db
       .prepare(
-        "SELECT * FROM runtime_builds WHERE workspace_id=? AND target_id=? ORDER BY created_at DESC LIMIT 30",
+        'SELECT * FROM runtime_builds WHERE workspace_id=? AND target_id=? ORDER BY created_at DESC LIMIT 30',
       )
       .bind(workspace, target)
       .all<Row>();

@@ -1,6 +1,6 @@
-import { z } from "zod";
-import { repository } from "./shared";
-import { commitBatchSchema } from "./commit-batch-schema";
+import { z } from 'zod';
+import { repository } from './shared';
+import { commitBatchSchema } from './commit-batch-schema';
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const fingerprint = z.string().regex(/^[a-f0-9]{64}$/);
@@ -56,27 +56,22 @@ const changeSetSchema = z
 const envelopeSchema = z
   .object({
     repository,
-    operation: z.literal("changeset"),
+    operation: z.literal('changeset'),
     result: changeSetSchema,
   })
   .strict();
 
 export async function publicationFingerprint(baseSha: string, treeSha: string) {
-  const bytes = new TextEncoder().encode(
-    `orb-worktree-snapshot-v1\0${baseSha}\0${treeSha}`,
-  );
+  const bytes = new TextEncoder().encode(`orb-worktree-snapshot-v1\0${baseSha}\0${treeSha}`);
 
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
 
   return Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
 }
 
-export async function prepareWorktreePublication(
-  input: WorktreeCommitInput,
-  response: unknown,
-) {
+export async function prepareWorktreePublication(input: WorktreeCommitInput, response: unknown) {
   const envelope = envelopeSchema.parse(response);
   const value = envelope.result;
 
@@ -85,16 +80,13 @@ export async function prepareWorktreePublication(
     value.id !== input.id ||
     value.fingerprint !== input.fingerprint
   ) {
-    throw new Error("WORKTREE_PUBLICATION_IDENTITY_MISMATCH");
+    throw new Error('WORKTREE_PUBLICATION_IDENTITY_MISMATCH');
   }
 
-  const actualFingerprint = await publicationFingerprint(
-    value.baseSha,
-    value.treeSha,
-  );
+  const actualFingerprint = await publicationFingerprint(value.baseSha, value.treeSha);
 
   if (actualFingerprint !== input.fingerprint) {
-    throw new Error("WORKTREE_PUBLICATION_FINGERPRINT_MISMATCH");
+    throw new Error('WORKTREE_PUBLICATION_FINGERPRINT_MISMATCH');
   }
 
   const bytes = new TextEncoder();
@@ -104,28 +96,27 @@ export async function prepareWorktreePublication(
     value.empty !== (value.files.length === 0) ||
     value.payloadBytes !== bytes.encode(JSON.stringify(value.files)).length
   ) {
-    throw new Error("WORKTREE_PUBLICATION_INVALID_CHANGESET");
+    throw new Error('WORKTREE_PUBLICATION_INVALID_CHANGESET');
   }
 
   if (value.empty) {
-    throw new Error("WORKTREE_PUBLICATION_EMPTY");
+    throw new Error('WORKTREE_PUBLICATION_EMPTY');
   }
 
   const seen = new Set<string>();
 
   for (const file of value.files) {
     if (seen.has(file.path)) {
-      throw new Error("WORKTREE_PUBLICATION_DUPLICATE_PATH");
+      throw new Error('WORKTREE_PUBLICATION_DUPLICATE_PATH');
     }
 
     seen.add(file.path);
 
     if (
-      "content" in file &&
-      (file.content.includes("\0") ||
-        bytes.encode(file.content).length > 262144)
+      'content' in file &&
+      (file.content.includes('\0') || bytes.encode(file.content).length > 262144)
     ) {
-      throw new Error("WORKTREE_PUBLICATION_INVALID_CONTENT");
+      throw new Error('WORKTREE_PUBLICATION_INVALID_CONTENT');
     }
   }
 

@@ -20,6 +20,7 @@ test -f "$root/apps/api/node_modules/typescript/lib/typescript.js" || {
 }
 compiler=$(realpath "$root/apps/api/node_modules/typescript")
 /opt/orb/runtime/bin/node -e 'const p=require(process.argv[1]); if(p.name!=="typescript" || p.version!=="5.9.3") process.exit(1)' "$compiler/package.json"
+bash "$root/deploy/runner/provision-lifecycle-lock.sh"
 install -d -m 0755 /opt/orb/packages/runner-core
 install -d -m 0755 /opt/orb/packages/file-intelligence /opt/orb/node_modules
 rm -rf /opt/orb/node_modules/typescript /opt/orb/packages/file-intelligence

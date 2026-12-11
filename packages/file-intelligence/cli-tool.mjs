@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import ts from "typescript";
+import ts from "./legacy-compiler.mjs";
 import { planNativeMigration } from "./cli-migration.mjs";
 import { inspectCli } from "./cli-discovery.mjs";
 import { buildCliIR } from "./cli-ir.mjs";

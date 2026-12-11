@@ -1,15 +1,8 @@
 {
   "schemaVersion": 2,
   "scope": {
-    "paths": [
-      "."
-    ],
-    "scanners": [
-      "ast",
-      "dependency-cruiser",
-      "jscpd",
-      "workflow-policy"
-    ],
+    "paths": ["."],
+    "scanners": ["ast", "dependency-cruiser", "jscpd", "workflow-policy"],
     "policyVersion": 1
   },
   "violations": [

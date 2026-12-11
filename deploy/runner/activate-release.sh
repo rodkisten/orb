@@ -70,6 +70,7 @@ rollback() {
 # Uma atualização de código não depende de build, registry ou GHCR.
 # O snapshot do ambiente é preservado para o rollback de ativação.
 
+bash "$root/deploy/runner/provision-lifecycle-lock.sh"
 trap rollback ERR
 systemctl stop orb-runner
 swap "$candidate"

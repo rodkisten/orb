@@ -15,8 +15,17 @@ const baseRoutes = {
 export function planAccess(tokenId) {
   if (!uid.test(tokenId ?? '')) throw new Error('Invalid dedicated token identifier');
   return {
-    application: { name: 'Rod Terminal Gateway', domain: TERMINAL_HOST, type: 'self_hosted', session_duration: '1h' },
-    policy: { name: 'Manage gateway service identity', decision: 'non_identity', include: [{ service_token: { token_id: tokenId } }] },
+    application: {
+      name: 'Rod Terminal Gateway',
+      domain: TERMINAL_HOST,
+      type: 'self_hosted',
+      session_duration: '1h',
+    },
+    policy: {
+      name: 'Manage gateway service identity',
+      decision: 'non_identity',
+      include: [{ service_token: { token_id: tokenId } }],
+    },
   };
 }
 
@@ -27,22 +36,39 @@ export function planIngress(snapshot, aud) {
     throw new Error('Invalid Access audience or tunnel revision');
   const config = snapshot.config;
   const ingress = config?.ingress;
-  if (!Array.isArray(ingress) || ingress.length !== 3 ||
-      JSON.stringify(ingress.at(-1)) !== JSON.stringify({ service: 'http_status:404' }))
+  if (
+    !Array.isArray(ingress) ||
+    ingress.length !== 3 ||
+    JSON.stringify(ingress.at(-1)) !== JSON.stringify({ service: 'http_status:404' })
+  )
     throw new Error('Unexpected tunnel ingress; reconcile before applying');
   const names = new Set();
   for (const entry of ingress.slice(0, -1)) {
     const access = entry?.originRequest?.access;
-    if (!Object.hasOwn(baseRoutes, entry?.hostname) || names.has(entry.hostname) ||
-        entry.service !== baseRoutes[entry.hostname] || entry.path || access?.required !== true ||
-        access?.teamName !== 'photointel' || !Array.isArray(access.audTag) || !access.audTag.length ||
-        !access.audTag.every(tag => audience.test(tag)) || access.audTag.includes(aud))
+    if (
+      !Object.hasOwn(baseRoutes, entry?.hostname) ||
+      names.has(entry.hostname) ||
+      entry.service !== baseRoutes[entry.hostname] ||
+      entry.path ||
+      access?.required !== true ||
+      access?.teamName !== 'photointel' ||
+      !Array.isArray(access.audTag) ||
+      !access.audTag.length ||
+      !access.audTag.every((tag) => audience.test(tag)) ||
+      access.audTag.includes(aud)
+    )
       throw new Error('Unexpected existing route or Access configuration');
     names.add(entry.hostname);
   }
-  if (config['warp-routing']?.enabled !== false) throw new Error('Unexpected WARP routing configuration');
-  const rule = { hostname: TERMINAL_HOST, service: 'http://127.0.0.1:8791',
-    originRequest: { access: { required: true, teamName: 'photointel', audTag: [aud] } } };
+  if (config['warp-routing']?.enabled !== false)
+    throw new Error('Unexpected WARP routing configuration');
+  const rule = {
+    hostname: TERMINAL_HOST,
+    service: 'http://127.0.0.1:8791',
+    originRequest: {
+      access: { required: true, teamName: 'photointel', audTag: [aud] },
+    },
+  };
   const desired = structuredClone(config);
   desired.ingress.splice(-1, 0, rule);
   return { expectedVersion: snapshot.version, config: desired };
@@ -52,16 +78,29 @@ export function verifyPolicy(policies, tokenId) {
   if (!uid.test(tokenId ?? '') || !Array.isArray(policies) || policies.length !== 1)
     throw new Error('Access policies require reconciliation');
   const p = policies[0];
-  if (p?.decision !== 'non_identity' || !Array.isArray(p.include) || p.include.length !== 1 ||
-      p.include[0]?.service_token?.token_id !== tokenId || Object.keys(p.include[0]).length !== 1 ||
-      (p.exclude?.length ?? 0) !== 0 || (p.require?.length ?? 0) !== 0)
+  if (
+    p?.decision !== 'non_identity' ||
+    !Array.isArray(p.include) ||
+    p.include.length !== 1 ||
+    p.include[0]?.service_token?.token_id !== tokenId ||
+    Object.keys(p.include[0]).length !== 1 ||
+    (p.exclude?.length ?? 0) !== 0 ||
+    (p.require?.length ?? 0) !== 0
+  )
     throw new Error('Access policy must restrict to dedicated service identity');
   return true;
 }
 
 export function planDns(records) {
-  if (!Array.isArray(records) || records.length !== 0) throw new Error('Existing DNS requires reconciliation');
-  return { type: 'CNAME', name: TERMINAL_HOST, content: TERMINAL_TUNNEL + '.cfargotunnel.com', proxied: true, ttl: 1 };
+  if (!Array.isArray(records) || records.length !== 0)
+    throw new Error('Existing DNS requires reconciliation');
+  return {
+    type: 'CNAME',
+    name: TERMINAL_HOST,
+    content: TERMINAL_TUNNEL + '.cfargotunnel.com',
+    proxied: true,
+    ttl: 1,
+  };
 }
 
 export function edgePaths() {

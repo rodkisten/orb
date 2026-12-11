@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 const positiveId = z.number().int().positive().safe();
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
@@ -16,11 +16,9 @@ export const deployTargetSchema = z
     requiredJobs: z.array(z.string().min(1).max(200)).min(1).max(20),
   })
   .strict()
-  .refine(
-    (target) =>
-      new Set(target.requiredJobs).size === target.requiredJobs.length,
-    { message: "Duplicate required jobs" },
-  );
+  .refine((target) => new Set(target.requiredJobs).size === target.requiredJobs.length, {
+    message: 'Duplicate required jobs',
+  });
 
 export type DeployTarget = z.infer<typeof deployTargetSchema>;
 
@@ -44,8 +42,8 @@ export function classifyDeployJobs(input: DeployTarget, payload: unknown) {
 
   if (!parsed.success) {
     return {
-      state: "unconfirmed",
-      reason: "DEPLOY_INVALID_INVENTORY",
+      state: 'unconfirmed',
+      reason: 'DEPLOY_INVALID_INVENTORY',
     } as const;
   }
 
@@ -54,32 +52,27 @@ export function classifyDeployJobs(input: DeployTarget, payload: unknown) {
   if (
     total_count !== jobs.length ||
     new Set(jobs.map((job) => job.id)).size !== jobs.length ||
-    jobs.some(
-      (job) =>
-        job.run_id !== target.runId || job.run_attempt !== target.attempt,
-    )
+    jobs.some((job) => job.run_id !== target.runId || job.run_attempt !== target.attempt)
   ) {
     return {
-      state: "unconfirmed",
-      reason: "DEPLOY_INVENTORY_MISMATCH",
+      state: 'unconfirmed',
+      reason: 'DEPLOY_INVENTORY_MISMATCH',
     } as const;
   }
 
-  const required = target.requiredJobs.map((name) =>
-    jobs.filter((job) => job.name === name),
-  );
+  const required = target.requiredJobs.map((name) => jobs.filter((job) => job.name === name));
 
   if (required.some((matches) => matches.length > 1)) {
     return {
-      state: "unconfirmed",
-      reason: "DEPLOY_AMBIGUOUS_JOB",
+      state: 'unconfirmed',
+      reason: 'DEPLOY_AMBIGUOUS_JOB',
     } as const;
   }
 
   if (required.some((matches) => matches.length === 0)) {
     return {
-      state: "pending",
-      reason: "DEPLOY_REQUIRED_JOB_NOT_FOUND",
+      state: 'pending',
+      reason: 'DEPLOY_REQUIRED_JOB_NOT_FOUND',
     } as const;
   }
 
@@ -89,9 +82,7 @@ export function classifyDeployJobs(input: DeployTarget, payload: unknown) {
     sha: target.sha,
     runId: target.runId,
     attempt: target.attempt,
-    url:
-      `https://github.com/${target.repository}` +
-      `/actions/runs/${target.runId}`,
+    url: `https://github.com/${target.repository}` + `/actions/runs/${target.runId}`,
     jobs: selected.map((job) => ({
       id: job.id,
       name: job.name,
@@ -100,14 +91,10 @@ export function classifyDeployJobs(input: DeployTarget, payload: unknown) {
     })),
   };
 
-  if (
-    selected.some(
-      (job) => job.status !== "completed" && job.conclusion !== null,
-    )
-  ) {
+  if (selected.some((job) => job.status !== 'completed' && job.conclusion !== null)) {
     return {
-      state: "unconfirmed",
-      reason: "DEPLOY_CONTRADICTORY_JOB",
+      state: 'unconfirmed',
+      reason: 'DEPLOY_CONTRADICTORY_JOB',
       evidence,
     } as const;
   }
@@ -115,39 +102,31 @@ export function classifyDeployJobs(input: DeployTarget, payload: unknown) {
   if (
     selected.some(
       (job) =>
-        job.status === "completed" &&
+        job.status === 'completed' &&
         [
-          "failure",
-          "cancelled",
-          "timed_out",
-          "action_required",
-          "startup_failure",
-          "stale",
-        ].includes(job.conclusion ?? ""),
+          'failure',
+          'cancelled',
+          'timed_out',
+          'action_required',
+          'startup_failure',
+          'stale',
+        ].includes(job.conclusion ?? ''),
     )
   ) {
-    return { state: "failed", evidence } as const;
+    return { state: 'failed', evidence } as const;
   }
 
-  if (
-    selected.some(
-      (job) => job.status === "completed" && job.conclusion !== "success",
-    )
-  ) {
+  if (selected.some((job) => job.status === 'completed' && job.conclusion !== 'success')) {
     return {
-      state: "unconfirmed",
-      reason: "DEPLOY_JOB_NOT_EXECUTED",
+      state: 'unconfirmed',
+      reason: 'DEPLOY_JOB_NOT_EXECUTED',
       evidence,
     } as const;
   }
 
-  if (
-    selected.every(
-      (job) => job.status === "completed" && job.conclusion === "success",
-    )
-  ) {
+  if (selected.every((job) => job.status === 'completed' && job.conclusion === 'success')) {
     return {
-      state: "succeeded",
+      state: 'succeeded',
       evidence,
     } as const;
   }
@@ -155,27 +134,20 @@ export function classifyDeployJobs(input: DeployTarget, payload: unknown) {
   if (
     selected.some(
       (job) =>
-        ![
-          "completed",
-          "queued",
-          "pending",
-          "waiting",
-          "requested",
-          "in_progress",
-        ].includes(job.status),
+        !['completed', 'queued', 'pending', 'waiting', 'requested', 'in_progress'].includes(
+          job.status,
+        ),
     )
   ) {
     return {
-      state: "unconfirmed",
-      reason: "DEPLOY_UNKNOWN_JOB_STATE",
+      state: 'unconfirmed',
+      reason: 'DEPLOY_UNKNOWN_JOB_STATE',
       evidence,
     } as const;
   }
 
   return {
-    state: selected.some((job) => job.status === "in_progress")
-      ? "running"
-      : "pending",
+    state: selected.some((job) => job.status === 'in_progress') ? 'running' : 'pending',
     evidence,
   } as const;
 }
@@ -188,15 +160,14 @@ export async function observeDeployJobs(
 
   try {
     const payload = await read(
-      `/actions/runs/${target.runId}` +
-        `/attempts/${target.attempt}/jobs?per_page=100`,
+      `/actions/runs/${target.runId}` + `/attempts/${target.attempt}/jobs?per_page=100`,
     );
 
     return classifyDeployJobs(target, payload);
   } catch {
     return {
-      state: "unconfirmed",
-      reason: "DEPLOY_OBSERVATION_UNAVAILABLE",
+      state: 'unconfirmed',
+      reason: 'DEPLOY_OBSERVATION_UNAVAILABLE',
     } as const;
   }
 }

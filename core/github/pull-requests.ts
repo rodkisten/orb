@@ -1,15 +1,11 @@
-import { githubFetch } from "./github-client";
-import { z } from "zod";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { GithubMutationDependencies } from "./mutations";
-import { repositoryAllowed, reply, type RepositoryPolicy } from "../contracts";
-import {
-  githubHeaders,
-  githubRepositoryUrl,
-  githubTimeout,
-} from "./github-client";
-import { repository, runId, annotations, writeAnnotations } from "../schemas";
-import { mutateResource } from "./mutations";
+import { githubFetch } from './github-client';
+import { z } from 'zod';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { GithubMutationDependencies } from './mutations';
+import { repositoryAllowed, reply, type RepositoryPolicy } from '../contracts';
+import { githubHeaders, githubRepositoryUrl, githubTimeout } from './github-client';
+import { repository, runId, annotations, writeAnnotations } from '../schemas';
+import { mutateResource } from './mutations';
 export function registerPullRequests(
   server: McpServer,
   env: RepositoryPolicy,
@@ -18,52 +14,37 @@ export function registerPullRequests(
   async function pullOperation(
     repo: string,
     pr: number,
-    action: "sync" | "checks",
+    action: 'sync' | 'checks',
     expectedHead?: string,
   ) {
-    if (!repositoryAllowed(env, repo))
-      return reply({ error: "Repository unavailable" }, true);
-    if (action === "sync" && dependencies.authMode() !== "app")
-      return reply({ error: "GitHub App required" }, true);
+    if (!repositoryAllowed(env, repo)) return reply({ error: 'Repository unavailable' }, true);
+    if (action === 'sync' && dependencies.authMode() !== 'app')
+      return reply({ error: 'GitHub App required' }, true);
     try {
       const token = await dependencies.token();
       const base = githubRepositoryUrl(repo);
-      const headers = githubHeaders(token, "2022-11-28", true);
+      const headers = githubHeaders(token, '2022-11-28', true);
       const signal = githubTimeout(15000);
-      const request = await githubFetch(
-        dependencies.transport,
-        base + "/pulls/" + pr,
-        {
-          headers,
-          signal,
-        },
-      );
+      const request = await githubFetch(dependencies.transport, base + '/pulls/' + pr, {
+        headers,
+        signal,
+      });
       if (!request.ok)
-        return reply(
-          { error: "Pull request unavailable", status: request.status },
-          true,
-        );
+        return reply({ error: 'Pull request unavailable', status: request.status }, true);
       const pull = (await request.json()) as {
         state: string;
         merged: boolean;
         head: { sha: string };
         base: { ref: string };
       };
-      if (action === "sync") {
-        if (
-          pull.state !== "open" ||
-          pull.merged ||
-          pull.head.sha !== expectedHead
-        )
-          return reply(
-            { error: "PR closed or head changed; refresh before syncing" },
-            true,
-          );
+      if (action === 'sync') {
+        if (pull.state !== 'open' || pull.merged || pull.head.sha !== expectedHead)
+          return reply({ error: 'PR closed or head changed; refresh before syncing' }, true);
         const response = await githubFetch(
           dependencies.transport,
-          base + "/pulls/" + pr + "/update-branch",
+          base + '/pulls/' + pr + '/update-branch',
           {
-            method: "PUT",
+            method: 'PUT',
             headers,
             signal,
             body: JSON.stringify({ expected_head_sha: expectedHead }),
@@ -76,27 +57,19 @@ export function registerPullRequests(
       }
       const sha = encodeURIComponent(pull.head.sha);
       const [checks, statuses] = await Promise.all([
-        githubFetch(
-          dependencies.transport,
-          base + "/commits/" + sha + "/check-runs?per_page=30",
-          {
-            headers,
-            signal,
-          },
-        ),
-        githubFetch(
-          dependencies.transport,
-          base + "/commits/" + sha + "/status?per_page=30",
-          {
-            headers,
-            signal,
-          },
-        ),
+        githubFetch(dependencies.transport, base + '/commits/' + sha + '/check-runs?per_page=30', {
+          headers,
+          signal,
+        }),
+        githubFetch(dependencies.transport, base + '/commits/' + sha + '/status?per_page=30', {
+          headers,
+          signal,
+        }),
       ]);
       if (!checks.ok || !statuses.ok)
         return reply(
           {
-            error: "Checks unavailable",
+            error: 'Checks unavailable',
             checksStatus: checks.status,
             commitStatus: statuses.status,
           },
@@ -139,19 +112,19 @@ export function registerPullRequests(
       return reply(
         {
           error:
-            action === "sync"
-              ? "Sync not confirmed; inspect PR before retrying"
-              : "GitHub request failed",
+            action === 'sync'
+              ? 'Sync not confirmed; inspect PR before retrying'
+              : 'GitHub request failed',
         },
         true,
       );
     }
   }
   server.registerTool(
-    "github_pr_sync",
+    'github_pr_sync',
     {
       description:
-        "Request GitHub to update an open PR from its base branch. Requires the current expected head SHA.",
+        'Request GitHub to update an open PR from its base branch. Requires the current expected head SHA.',
       inputSchema: {
         repository,
         prNumber: runId,
@@ -159,31 +132,25 @@ export function registerPullRequests(
       },
       annotations: writeAnnotations,
     },
-    async (args) =>
-      pullOperation(
-        args.repository,
-        args.prNumber,
-        "sync",
-        args.expectedHeadSha,
-      ),
+    async (args) => pullOperation(args.repository, args.prNumber, 'sync', args.expectedHeadSha),
   );
   server.registerTool(
-    "github_pr_checks",
+    'github_pr_checks',
     {
       description:
-        "Inspect current PR head check runs and commit statuses. Does not determine branch protection requirements.",
+        'Inspect current PR head check runs and commit statuses. Does not determine branch protection requirements.',
       inputSchema: { repository, prNumber: runId },
       annotations,
     },
-    async (args) => pullOperation(args.repository, args.prNumber, "checks"),
+    async (args) => pullOperation(args.repository, args.prNumber, 'checks'),
   );
   const title = z.string().min(1).max(256);
   const bodyText = z.string().max(60000);
   const refName = z.string().min(1).max(255);
   server.registerTool(
-    "github_pr_create",
+    'github_pr_create',
     {
-      description: "Create a pull request from an existing branch.",
+      description: 'Create a pull request from an existing branch.',
       annotations: writeAnnotations,
       inputSchema: {
         repository,
@@ -195,13 +162,12 @@ export function registerPullRequests(
       },
     },
     async ({ repository: repo, ...body }) =>
-      mutateResource(env, dependencies, repo, "/pulls", "POST", body),
+      mutateResource(env, dependencies, repo, '/pulls', 'POST', body),
   );
   server.registerTool(
-    "github_pr_edit",
+    'github_pr_edit',
     {
-      description:
-        "Edit PR title, description or base branch. Does not merge or close the PR.",
+      description: 'Edit PR title, description or base branch. Does not merge or close the PR.',
       annotations: writeAnnotations,
       inputSchema: {
         repository,
@@ -212,13 +178,6 @@ export function registerPullRequests(
       },
     },
     async ({ repository: repo, prNumber, ...body }) =>
-      mutateResource(
-        env,
-        dependencies,
-        repo,
-        "/pulls/" + prNumber,
-        "PATCH",
-        body,
-      ),
+      mutateResource(env, dependencies, repo, '/pulls/' + prNumber, 'PATCH', body),
   );
 }

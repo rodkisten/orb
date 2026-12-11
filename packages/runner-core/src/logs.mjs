@@ -1,4 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync } from 'node:sqlite';
 
 const MAX_BYTES = 1024 * 1024;
 const CHUNK_BYTES = 4096;
@@ -16,33 +16,25 @@ export function openLogs(filename) {
   `);
   // Additive migration: existing logs remain readable across upgrades.
   try {
-    db.exec("ALTER TABLE log_chunks ADD COLUMN command_event TEXT");
+    db.exec('ALTER TABLE log_chunks ADD COLUMN command_event TEXT');
   } catch (error) {
-    if (!String(error.message).includes("duplicate column name")) throw error;
+    if (!String(error.message).includes('duplicate column name')) throw error;
   }
-  const metadata = (row) =>
-    row.command_event ? JSON.parse(row.command_event) : {};
+  const metadata = (row) => (row.command_event ? JSON.parse(row.command_event) : {});
   const insert = db.prepare(
-    "INSERT INTO log_chunks(job_id,stream,data,created_at,command_event) VALUES(?,?,?,?,?)",
+    'INSERT INTO log_chunks(job_id,stream,data,created_at,command_event) VALUES(?,?,?,?,?)',
   );
   return {
     command(jobId, event) {
-      insert.run(
-        jobId,
-        "stderr",
-        Buffer.alloc(0),
-        Date.now(),
-        JSON.stringify(event),
-      );
+      insert.run(jobId, 'stderr', Buffer.alloc(0), Date.now(), JSON.stringify(event));
     },
     append(jobId, stream, chunk, event) {
-      if (!["stdout", "stderr"].includes(stream) || !Buffer.isBuffer(chunk))
-        throw new Error("Invalid log chunk");
-      db.exec("BEGIN IMMEDIATE");
+      if (!['stdout', 'stderr'].includes(stream) || !Buffer.isBuffer(chunk))
+        throw new Error('Invalid log chunk');
+      db.exec('BEGIN IMMEDIATE');
       try {
         const used =
-          db.prepare("SELECT bytes FROM log_budget WHERE job_id=?").get(jobId)
-            ?.bytes ?? 0;
+          db.prepare('SELECT bytes FROM log_budget WHERE job_id=?').get(jobId)?.bytes ?? 0;
         const data = chunk.subarray(0, Math.max(0, MAX_BYTES - used));
         for (let offset = 0; offset < data.length; offset += CHUNK_BYTES)
           insert.run(
@@ -53,12 +45,12 @@ export function openLogs(filename) {
             event ? JSON.stringify(event) : null,
           );
         db.prepare(
-          "INSERT INTO log_budget VALUES(?,?) ON CONFLICT(job_id) DO UPDATE SET bytes=excluded.bytes",
+          'INSERT INTO log_budget VALUES(?,?) ON CONFLICT(job_id) DO UPDATE SET bytes=excluded.bytes',
         ).run(jobId, used + data.length);
-        db.exec("COMMIT");
+        db.exec('COMMIT');
         return { accepted: data.length, truncated: data.length < chunk.length };
       } catch (error) {
-        db.exec("ROLLBACK");
+        db.exec('ROLLBACK');
         throw error;
       }
     },
@@ -70,25 +62,20 @@ export function openLogs(filename) {
         limit < 1 ||
         limit > 64
       )
-        throw new Error("Invalid cursor or limit");
+        throw new Error('Invalid cursor or limit');
       const rows =
         after === 0
-          ? db
-              .prepare("SELECT * FROM log_chunks ORDER BY seq DESC LIMIT ?")
-              .all(limit)
-              .reverse()
+          ? db.prepare('SELECT * FROM log_chunks ORDER BY seq DESC LIMIT ?').all(limit).reverse()
           : db
-              .prepare(
-                "SELECT * FROM log_chunks WHERE seq>? ORDER BY seq LIMIT ?",
-              )
+              .prepare('SELECT * FROM log_chunks WHERE seq>? ORDER BY seq LIMIT ?')
               .all(after, limit + 1);
       const events = rows.slice(0, limit).map((row) => ({
         ...metadata(row),
         seq: row.seq,
         jobId: row.job_id,
         stream: row.stream,
-        encoding: "base64",
-        data: Buffer.from(row.data).toString("base64"),
+        encoding: 'base64',
+        data: Buffer.from(row.data).toString('base64'),
         createdAt: row.created_at,
       }));
       return {
@@ -105,10 +92,10 @@ export function openLogs(filename) {
         limit < 1 ||
         limit > 64
       )
-        throw new Error("Invalid cursor or limit");
+        throw new Error('Invalid cursor or limit');
       const rows = db
         .prepare(
-          "SELECT seq,job_id,stream,data,created_at,command_event FROM log_chunks WHERE job_id=? AND seq>? ORDER BY seq LIMIT ?",
+          'SELECT seq,job_id,stream,data,created_at,command_event FROM log_chunks WHERE job_id=? AND seq>? ORDER BY seq LIMIT ?',
         )
         .all(jobId, after, limit + 1);
       const events = rows.slice(0, limit).map((row) => ({
@@ -116,8 +103,8 @@ export function openLogs(filename) {
         seq: row.seq,
         jobId: row.job_id,
         stream: row.stream,
-        encoding: "base64",
-        data: Buffer.from(row.data).toString("base64"),
+        encoding: 'base64',
+        data: Buffer.from(row.data).toString('base64'),
         createdAt: row.created_at,
       }));
       return {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import ts from "typescript";
+import ts from "./legacy-compiler.mjs";
 import { inspectCli } from "./cli-discovery.mjs";
 
 test("tracks direct CLI calls and ignores unrelated arrays", () => {

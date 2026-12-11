@@ -12,7 +12,7 @@ on:
       sha:
         description: Commit SHA to publish
         type: string
-        default: ""
+        default: ''
 
 permissions:
   contents: read

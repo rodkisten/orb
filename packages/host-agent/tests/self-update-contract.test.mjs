@@ -1,31 +1,16 @@
-import test from "node:test";
-import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 
-test("Host Agent self-update stays inside the rod user boundary", async () => {
+test('Host Agent self-update stays inside the rod user boundary', async () => {
   const [executor, updater, unit, installer] = await Promise.all([
-    readFile(
-      new URL("../../../packages/host-agent/src/executor.mjs", import.meta.url),
-      "utf8",
-    ),
-    readFile(
-      new URL("../../../deploy/host-agent/self-update.sh", import.meta.url),
-      "utf8",
-    ),
-    readFile(
-      new URL(
-        "../../../deploy/host-agent/orb-host-agent.service",
-        import.meta.url,
-      ),
-      "utf8",
-    ),
-    readFile(
-      new URL("../../../deploy/host-agent/install.sh", import.meta.url),
-      "utf8",
-    ),
+    readFile(new URL('../../../packages/host-agent/src/executor.mjs', import.meta.url), 'utf8'),
+    readFile(new URL('../../../deploy/host-agent/self-update.sh', import.meta.url), 'utf8'),
+    readFile(new URL('../../../deploy/host-agent/orb-host-agent.service', import.meta.url), 'utf8'),
+    readFile(new URL('../../../deploy/host-agent/install.sh', import.meta.url), 'utf8'),
   ]);
 
-  assert.match(executor, /argv: \["orb-host-agent-refresh"\]/);
+  assert.match(executor, /argv:\s*\[\s*(["\x27])orb-host-agent-refresh\1\s*\]/);
   assert.doesNotMatch(updater, /\bsudo\b/);
   assert.match(updater, /systemd-run[\s\\]+--user/);
   assert.match(updater, /--collect/);
