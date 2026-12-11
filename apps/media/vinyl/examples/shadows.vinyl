@@ -1,4 +1,6 @@
 canvas 800x800 {
   background: #191b24
-  rect { x: 80; y: 80; width: 640; height: 640; radius: 32; fill: #303342; shadow: "{\"x\":0,\"y\":12,\"blur\":24,\"color\":\"#00000080\"}" }
+  rect { x: 80; y: 160; width: 640; height: 480; radius: 48; fill: gradient(135deg, #404354, #292b39); shadow: "{\"x\":0,\"y\":24,\"blur\":24,\"color\":\"#000000a6\"}" }
+  text "Elevation" { x: 100; y: 310; width: 600; height: 100; size: 76; font: bold; align: center; valign: center; color: #ffffff }
+  text "VINYL DESIGN ENGINE" { x: 100; y: 420; width: 600; height: 50; size: 28; align: center; valign: center; color: #a5a8bd }
 }
