@@ -10,8 +10,8 @@ import (
 
 // Token carries a lexical value and its byte offset.
 type Token struct {
-	Kind string
-	Text string
+	Kind   string
+	Text   string
 	Offset int
 }
 
