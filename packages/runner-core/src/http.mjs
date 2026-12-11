@@ -8,7 +8,16 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 
 const digest = (value) => createHash('sha256').update(value).digest();
 
-export function createRunnerServer({ queue, worker, logs, token, info, fileIndex, artifactRoot }) {
+export function createRunnerServer({
+  queue,
+  worker,
+  logs,
+  token,
+  info,
+  fileIndex,
+  artifactRoot,
+  storageStatus,
+}) {
   if (typeof token !== 'string' || token.length < 32)
     throw new Error('Runner token must contain at least 32 characters');
   const expected = digest('Bearer ' + token);
@@ -46,7 +55,7 @@ export function createRunnerServer({ queue, worker, logs, token, info, fileIndex
       }
       if (req.method === 'GET' && url.pathname === '/info') {
         req.resume();
-        return reply(200, info);
+        return reply(200, { ...info, ...(storageStatus ? { storage: storageStatus() } : {}) });
       }
       if (req.method === 'POST' && url.pathname === '/v1/files/context') {
         if (!fileIndex) {
@@ -160,6 +169,12 @@ export function createRunnerServer({ queue, worker, logs, token, info, fileIndex
     } catch (error) {
       if (error?.code === 'IDEMPOTENCY_CONFLICT')
         return reply(409, { error: 'Idempotency key already used' });
+      if (error?.code === 'RUNNER_STORAGE_MAINTENANCE')
+        return reply(503, {
+          error: 'Runner storage maintenance',
+          code: 'storage_maintenance',
+          retryable: true,
+        });
       if (error?.code === 'RUNNER_DRAINING')
         return reply(503, {
           error: 'Runner is draining',

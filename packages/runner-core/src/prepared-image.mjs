@@ -1,5 +1,5 @@
 export async function resolvePreparedImage(
-  { images, prepare, ensureImage, stage, signal },
+  { images, prepare, ensureImage, stage, signal, assertCapacity = () => {} },
   repo,
   sha,
 ) {
@@ -13,6 +13,7 @@ export async function resolvePreparedImage(
     cacheHit = false;
     const preparationStarted = performance.now();
     stage('preparing_image');
+    assertCapacity();
     await prepare({ repository: repo, sha }, signal);
     image = images.resolve(repo, sha);
     stage('image_prepared', {
@@ -23,6 +24,7 @@ export async function resolvePreparedImage(
   const ensureStarted = performance.now();
   stage('ensuring_image', { cacheHit });
   try {
+    assertCapacity();
     await ensureImage?.(image, signal);
   } catch (error) {
     signal.throwIfAborted();
@@ -36,10 +38,15 @@ export async function resolvePreparedImage(
     cacheHit = false;
     images.invalidateLocal(repo, sha, image);
     stage('rebuilding_local_image');
+    assertCapacity();
     await prepare({ repository: repo, sha }, signal);
     image = images.resolve(repo, sha);
+    assertCapacity();
     await ensureImage?.(image, signal);
   }
+  try {
+    images.touch?.(repo, sha);
+  } catch {}
   stage('image_ready', {
     cacheHit,
     ensureDurationMs: Math.round(performance.now() - ensureStarted),

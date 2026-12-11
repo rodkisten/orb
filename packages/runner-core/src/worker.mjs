@@ -10,6 +10,7 @@ export function createWorker({
   allowedRepositories,
   prepare,
   ensureImage,
+  assertCapacity = () => {},
   execute = executePreparedImage,
 }) {
   let active = null;
@@ -33,6 +34,7 @@ export function createWorker({
           } catch {}
         };
         try {
+          assertCapacity();
           stage('resolving_image', {
             task: job.task,
             queueDurationMs: Math.max(0, job.started_at - job.created_at),
@@ -52,6 +54,7 @@ export function createWorker({
                     images,
                     prepare,
                     ensureImage,
+                    assertCapacity,
                     stage,
                     signal: controller.signal,
                   },
@@ -76,7 +79,11 @@ export function createWorker({
                 Buffer.from('[orb-runner] ' + JSON.stringify(diagnostic) + '\n'),
               );
             } catch {}
-            result = { status: 'failed', reason: diagnostic.code };
+            result = {
+              status: 'failed',
+              reason: diagnostic.code,
+              ...(diagnostic.retryable ? { retryable: true, storage: diagnostic.storage } : {}),
+            };
           }
         }
         if (!queue.finish(job.id, result)) {

@@ -11,7 +11,25 @@ export function openPreparedImages(filename) {
       lock_digest TEXT NOT NULL, created_at INTEGER NOT NULL,
       PRIMARY KEY(repository,sha)
     );`);
+  db.exec(`CREATE TABLE IF NOT EXISTS prepared_image_usage (
+      image TEXT PRIMARY KEY, last_used INTEGER NOT NULL
+    );`);
   return {
+    list() {
+      return db
+        .prepare(`SELECT p.*, COALESCE(u.last_used,p.created_at) AS last_used
+        FROM prepared_images_v3 p LEFT JOIN prepared_image_usage u ON p.image=u.image`)
+        .all();
+    },
+    touch(repository, sha) {
+      db.prepare(`INSERT INTO prepared_image_usage(image,last_used)
+        SELECT image,? FROM prepared_images_v3 WHERE repository=? AND sha=?
+        ON CONFLICT(image) DO UPDATE SET last_used=excluded.last_used`).run(
+        Date.now(),
+        repository.toLowerCase(),
+        sha,
+      );
+    },
     register({ repository, sha, image, lockDigest }) {
       if (
         !/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repository) ||
@@ -30,11 +48,14 @@ export function openPreparedImages(filename) {
     },
     invalidateLocal(repository, sha, image) {
       if (!/^sha256:[a-f0-9]{64}$/.test(image)) return false;
-      return (
+      const removed =
         db
           .prepare('DELETE FROM prepared_images_v3 WHERE repository=? AND sha=? AND image=?')
-          .run(repository.toLowerCase(), sha, image).changes === 1
-      );
+          .run(repository.toLowerCase(), sha, image).changes === 1;
+      if (removed)
+        db.prepare(`DELETE FROM prepared_image_usage WHERE image=?
+        AND NOT EXISTS(SELECT 1 FROM prepared_images_v3 WHERE image=?)`).run(image, image);
+      return removed;
     },
     resolve(repository, sha) {
       const row = db

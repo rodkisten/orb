@@ -31,7 +31,7 @@ function initializeQueueDatabase(filename) {
   return db;
 }
 
-function enqueueJob(db, allowedRepositories, input) {
+function enqueueJob(db, allowedRepositories, input, canEnqueue) {
   const plan = createExecutionPlan(input, allowedRepositories);
   const key = input.idempotencyKey;
   const cliArgs = input.args === undefined ? null : JSON.stringify(input.args);
@@ -62,6 +62,10 @@ function enqueueJob(db, allowedRepositories, input) {
         return existing.id;
       }
     }
+    if (!canEnqueue())
+      throw Object.assign(new Error('Runner storage maintenance'), {
+        code: 'RUNNER_STORAGE_MAINTENANCE',
+      });
     const id = randomUUID();
     const inserted = db
       .prepare(
@@ -83,7 +87,7 @@ function enqueueJob(db, allowedRepositories, input) {
   }
 }
 
-export function openQueue(filename, allowedRepositories) {
+export function openQueue(filename, allowedRepositories, { canEnqueue = () => true } = {}) {
   const db = initializeQueueDatabase(filename);
   return {
     setDraining(value) {
@@ -96,8 +100,13 @@ export function openQueue(filename, allowedRepositories) {
         )
         .get();
     },
+    pendingCommits() {
+      return db
+        .prepare("SELECT DISTINCT repository,sha FROM jobs WHERE state IN ('queued','running')")
+        .all();
+    },
     enqueue(input) {
-      return enqueueJob(db, allowedRepositories, input);
+      return enqueueJob(db, allowedRepositories, input, canEnqueue);
     },
     claim() {
       return (

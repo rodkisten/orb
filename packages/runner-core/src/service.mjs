@@ -14,6 +14,9 @@ import { createFileIndex } from './file-index.mjs';
 import { createBuildkitAdapter } from './buildkit.mjs';
 import { createImagePuller } from './image-pull.mjs';
 import { createWorkerPool } from './worker-pool.mjs';
+import { readStorageConfig } from './storage-policy.mjs';
+import { createStorageDocker } from './storage-docker.mjs';
+import { createStorageCollector, createStorageGate } from './storage-gc.mjs';
 import { createPreparationCoordinator } from './preparation-coordinator.mjs';
 
 function validateConfig(env, repositories, port, concurrency) {
@@ -46,6 +49,7 @@ export function readConfig(env) {
     data: env.ORB_RUNNER_DATA,
     token: env.ORB_RUNNER_TOKEN,
     concurrency,
+    storage: readStorageConfig(env),
   };
 }
 
@@ -125,12 +129,34 @@ export async function startService(env = process.env) {
       await unlink(lockPath);
     })());
   try {
-    const queue = openQueue(join(config.data, 'jobs.sqlite'), config.repositories);
+    let storage;
+    const queue = openQueue(join(config.data, 'jobs.sqlite'), config.repositories, {
+      canEnqueue: () => !storage?.admissionBlocked,
+    });
     resources.push(queue);
     const logs = openLogs(join(config.data, 'logs.sqlite'));
     resources.push(logs);
     const images = openPreparedImages(join(config.data, 'images.sqlite'));
     resources.push(images);
+    storage = createStorageGate({
+      config: config.storage,
+      collector: createStorageCollector({
+        config: config.storage,
+        path: config.data,
+        docker: createStorageDocker({
+          dockerHost,
+          dockerConfig,
+          data: config.data,
+          builder: env.ORB_RUNNER_BUILDER ?? '',
+        }),
+        registry: images,
+        queue,
+        pinned: Object.values(baseImages).filter(Boolean),
+        prefix: env.ORB_RUNNER_REGISTRY,
+        repositories: config.repositories,
+      }),
+      report: (result) => console.log('[orb-runner-storage] ' + JSON.stringify(result)),
+    });
     // Interrupted jobs require explicit operator recovery after orphan cleanup.
     preparationCoordinator = createPreparationCoordinator((input, signal) =>
       prepareCommit(input, {
@@ -149,6 +175,7 @@ export async function startService(env = process.env) {
         images,
         allowedRepositories: config.repositories,
         ensureImage,
+        assertCapacity: () => storage.assertCapacity(),
         execute: (input, options) =>
           executePreparedImage(input, { ...options, dockerHost, dockerConfig }),
         prepare: (input, signal) => preparationCoordinator.run(input, signal),
@@ -156,6 +183,7 @@ export async function startService(env = process.env) {
     );
     pool = createWorkerPool({
       workers,
+      storage,
       onError: () => console.error('Runner slot failed'),
     });
     // Compiler is optional on existing runner installations; never load it from a target checkout.
@@ -174,6 +202,7 @@ export async function startService(env = process.env) {
       worker: pool,
       logs,
       token: config.token,
+      storageStatus: () => storage.status(),
       info: {
         releaseSha,
         concurrency: config.concurrency,

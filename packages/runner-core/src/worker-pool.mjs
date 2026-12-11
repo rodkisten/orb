@@ -1,5 +1,6 @@
 export function createWorkerPool({
   workers,
+  storage,
   intervalMs = 250,
   onError = () => {},
   setTimer = setTimeout,
@@ -19,7 +20,7 @@ export function createWorkerPool({
     if (stopping) return;
     let task;
     task = Promise.resolve()
-      .then(() => workers[index].tick())
+      .then(() => (storage ? storage.run(() => workers[index].tick()) : workers[index].tick()))
       .catch((error) => onError(error, index))
       .finally(() => {
         active.delete(task);
@@ -50,6 +51,7 @@ export function createWorkerPool({
       for (const timer of timers) if (timer) clearTimer(timer);
       for (const worker of workers) worker.stop();
       await Promise.allSettled(active);
+      await storage?.stop();
     },
     get size() {
       return workers.length;
