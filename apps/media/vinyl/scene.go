@@ -36,6 +36,7 @@ type Layer struct {
 	Fill         string        `json:"fill"`
 	FillEnd      string        `json:"fillEnd,omitempty"`
 	GradientSpec *GradientSpec `json:"gradientSpec,omitempty"`
+	Shadow       *ShadowSpec   `json:"shadow,omitempty"`
 	Gradient     string        `json:"gradient,omitempty"`
 	Angle        float64       `json:"angle,omitempty"`
 	FillMiddle   string        `json:"fillMiddle,omitempty"`
@@ -99,6 +100,9 @@ func (l Layer) validate() error {
 		if _, err := parseColor(l.FillEnd); err != nil {
 			return err
 		}
+	}
+	if err := l.validateShadow(); err != nil {
+		return err
 	}
 	if err := l.validateGradientSpec(); err != nil {
 		return err

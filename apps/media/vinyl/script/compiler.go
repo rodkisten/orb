@@ -104,6 +104,12 @@ func applyProperty(l *vinyl.Layer, key string, t Token) error {
 		return nil
 	}
 	switch {
+	case key == "shadow" && l.Type != "text" && t.Kind == "string":
+		var s vinyl.ShadowSpec
+		if err := json.Unmarshal([]byte(t.Text), &s); err != nil {
+			return err
+		}
+		l.Shadow = &s
 	case key == "fill" && l.Type != "text" && t.Kind == "gradient":
 		var g vinyl.GradientSpec
 		if err := json.Unmarshal([]byte(t.Text), &g); err != nil {

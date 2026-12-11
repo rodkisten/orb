@@ -56,6 +56,9 @@ func paintLayer(dc *gg.Context, l Layer) error {
 	if l.Type == "text" {
 		return paintText(dc, l)
 	}
+	if l.Shadow != nil {
+		paintShadow(dc, l)
+	}
 	if l.GradientSpec != nil {
 		paintGradientSpec(dc, l)
 	} else if l.FillEnd != "" {
