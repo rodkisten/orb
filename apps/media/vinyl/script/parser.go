@@ -122,7 +122,7 @@ func (p *parser) property(n *Node, key Token) error {
 	p.pos++
 	value := p.peek()
 	switch value.Kind {
-	case "number", "string", "identifier", "color":
+	case "number", "length", "string", "identifier", "color":
 	default:
 		return fmt.Errorf("byte %d: expected property value", value.Offset)
 	}

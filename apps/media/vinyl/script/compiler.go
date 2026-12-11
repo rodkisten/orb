@@ -23,6 +23,10 @@ func Compile(source string) (vinyl.Scene, error) {
 		scene.Background = t.Text
 	}
 	for _, node := range doc.Root.Children {
+		node, err := resolveLengths(node, float64(doc.Width), float64(doc.Height), false)
+		if err != nil {
+			return vinyl.Scene{}, err
+		}
 		if isContainer(node) {
 			layers, err := rootContainer(node, float64(doc.Width), float64(doc.Height))
 			if err != nil {

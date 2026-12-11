@@ -10,7 +10,8 @@ VinylScript (.vinyl) is a declarative, bounded design language compiled into the
 document = "canvas" integer "x" integer block EOF ;
 block = "{" { statement } "}" ;
 statement = identifier ":" value [ ";" ] | identifier [ string ] block ;
-value = number | color | string | identifier ;
+value = number | length | color | string | identifier ;
+length = number ( "px" | "%" ) ;
 ```
 
 Whitespace separates tokens; semicolons are optional between properties. Strings use JSON escaping. Colors are #RRGGBB or #RRGGBBAA. MVP nodes: rect, ellipse, text. Canvas accepts background. Layer properties map to existing Scene fields; text accepts a string argument, size maps to fontSize, color maps to fill. Unknown or duplicate properties are errors. Dimensions and resource budgets are validated by Scene.Validate.
@@ -32,6 +33,21 @@ canvas 800x800 {
 }
 ```
 
+## Lengths and relative geometry
+
+Bare geometry numbers and explicit `px` are equivalent. The suffix must be attached to the number.
+Percentages (0–100) apply to `x`, `y`, `width`, and `height`. Horizontal values resolve
+against the containing box width, vertical values against its height. At the root,
+the containing box is the canvas. In rows and columns, sizes are relative to the
+parent's content box after padding, before gap and flex adjustment. In stacks,
+coordinates are local to the stack. Grid children fill their tracks; use a nested
+stack to position relative to a cell, rather than percentage dimensions on a direct grid child.
+
+`padding`, `gap`, `radius` and text `size` accept pixels only. Canvas dimensions,
+grid counts, flex factors and line spacing remain unitless. Other suffixes are rejected.
+Resolution uses the existing SCKelemen/units v1.2.1 dependency behind a DSL adapter;
+the layout engine and Scene IR still receive pixels. See `examples/relative.vinyl`.
+
 ## Typography
 
 Text supports embedded Go font variants: `regular` (default), `bold`, `italic` and `bold-italic`.
@@ -48,7 +64,7 @@ Lexer with source spans; recursive descent parser; typed AST; semantic validatio
 
 ## Future extensions (not MVP)
 
-- Relative units and expanded layout controls.
+- Expanded layout controls and further length units.
 - Gradient functions, borders, strokes, shadows and transforms.
 - Typed template parameters, variables and reusable components without unbounded recursion.
 - Trusted asset IDs and font registry.

@@ -65,6 +65,13 @@ func Lex(source string) ([]Token, error) {
 			for i < len(source) && (digit(source[i]) || source[i] == '.') {
 				i++
 			}
+			if i < len(source) && source[i] == '%' {
+				kind = "length"
+				i++
+			} else if strings.HasPrefix(source[i:], "px") {
+				kind = "length"
+				i += 2
+			}
 		case letter(c):
 			kind = "identifier"
 			i++

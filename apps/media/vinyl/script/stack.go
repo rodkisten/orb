@@ -17,6 +17,10 @@ func lowerStack(n Node, box layoutBox) ([]vinyl.Layer, error) {
 	}
 	var layers []vinyl.Layer
 	for _, child := range n.Children {
+		child, err := resolveLengths(child, box.width, box.height, false)
+		if err != nil {
+			return nil, err
+		}
 		values := []float64{0, 0, box.width, box.height}
 		for i, key := range []string{"x", "y", "width", "height"} {
 			v, err := geometry(child, key, values[i])

@@ -78,7 +78,13 @@ func lowerContainer(n Node, box layoutBox) ([]vinyl.Layer, error) {
 	}
 	sizes := make([][2]float64, 0, len(n.Children))
 	factors := make([][2]float64, 0, len(n.Children))
+	children := make([]Node, 0, len(n.Children))
 	for _, child := range n.Children {
+		child, err := resolveLengths(child, box.width-2*padding, box.height-2*padding, n.Kind == "grid")
+		if err != nil {
+			return nil, err
+		}
+		children = append(children, child)
 		for _, key := range []string{"x", "y"} {
 			if _, ok := child.Properties[key]; ok {
 				return nil, fmt.Errorf("byte %d: layout child cannot set %s", child.Offset, key)
@@ -117,7 +123,7 @@ func lowerContainer(n Node, box layoutBox) ([]vinyl.Layer, error) {
 		return nil, fmt.Errorf("byte %d: layout returned unexpected child count", n.Offset)
 	}
 	var layers []vinyl.Layer
-	for i, child := range n.Children {
+	for i, child := range children {
 		b := boxes[i]
 		props := make(map[string]Token, len(child.Properties))
 		for key, value := range child.Properties {
