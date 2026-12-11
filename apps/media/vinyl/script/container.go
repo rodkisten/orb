@@ -108,6 +108,9 @@ func lowerContainer(n Node, box layoutBox) ([]vinyl.Layer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("byte %d: %w", n.Offset, err)
 	}
+	if len(boxes) != len(n.Children) {
+		return nil, fmt.Errorf("byte %d: layout returned unexpected child count", n.Offset)
+	}
 	var layers []vinyl.Layer
 	for i, child := range n.Children {
 		b := boxes[i]
