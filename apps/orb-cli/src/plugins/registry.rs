@@ -19,7 +19,48 @@ pub fn discover(root: &Path) -> io::Result<Vec<Installed>> {
     for entry in entries {
         let entry = entry?;
         if !entry.file_type()?.is_dir() || entry.file_name().to_string_lossy().starts_with('.') { continue; }
-        let registration = entry.path().canonicalize()?;
+        let Some(plugin) = load_registration(
+            &entry.path(),
+            &entry.file_name(),
+        )? else { continue; };
+        if !names.insert(plugin.manifest.name.clone()) {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "duplicate installed plugin"));
+        }
+        plugins.push(plugin);
+    }
+    plugins.sort_by(|a,b| a.manifest.name.cmp(&b.manifest.name));
+    Ok(plugins)
+}
+
+
+/// Resolve one explicitly registered plugin.
+pub fn resolve(root: &Path, name: &str) -> io::Result<Option<Installed>> {
+    if name.is_empty()
+        || name.starts_with('.')
+        || !name.bytes().all(|b| {
+            b.is_ascii_alphanumeric() || b == b'-' || b == b'_'
+        })
+    {
+        return Ok(None);
+    }
+
+    load_registration(&root.join(name), std::ffi::OsStr::new(name))
+}
+
+/// Load a registration using the same checks as global discovery.
+fn load_registration(
+    registration: &Path,
+    name: &std::ffi::OsStr,
+) -> io::Result<Option<Installed>> {
+    match fs::symlink_metadata(registration) {
+        Ok(metadata) if metadata.file_type().is_dir() => {}
+        Ok(_) => return Ok(None),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return Ok(None);
+        }
+        Err(error) => return Err(error),
+    }
+        let registration = registration.canonicalize()?;
         let link = registration.join(".orb-link");
         let linked = link.is_file();
         let directory = if linked {
@@ -28,22 +69,17 @@ pub fn discover(root: &Path) -> io::Result<Vec<Installed>> {
             target.canonicalize()?
         } else { registration };
         let path = directory.join("orb.plugin.json");
-        if !path.is_file() { continue; }
+        if !path.is_file() { return Ok(None); }
         let manifest = manifest::load(&path)?;
         let executable = directory.join(&manifest.entrypoint).canonicalize()?;
         if !executable.starts_with(&directory) || !executable.is_file() {
             return Err(io::Error::new(io::ErrorKind::InvalidData, "plugin entrypoint escapes installation"));
         }
-        if entry.file_name() != std::ffi::OsStr::new(&manifest.name) {
+        if name != std::ffi::OsStr::new(&manifest.name) {
             return Err(io::Error::other("plugin name differs from registration"));
         }
-        if !names.insert(manifest.name.clone()) {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "duplicate installed plugin"));
-        }
-        plugins.push(Installed { manifest, executable, linked });
-    }
-    plugins.sort_by(|a,b| a.manifest.name.cmp(&b.manifest.name));
-    Ok(plugins)
+
+    Ok(Some(Installed { manifest, executable, linked }))
 }
 
 pub fn root() -> Option<PathBuf> {

@@ -5,7 +5,7 @@ typeset -g _orb_cache_key=''
 typeset -g _orb_cache_values=''
 typeset -g _orb_static_script=''
 typeset -gF _orb_cache_at=0
-typeset -gF _orb_static_at=0
+
 
 _orb_contextual() {
   local -a candidates descriptions plugin_args lines
@@ -59,14 +59,12 @@ _orb_contextual() {
     fi
   fi
 
-  if [[ -z "$_orb_static_script" ]] ||
-     (( EPOCHREALTIME - _orb_static_at > 2.0 )); then
+  if [[ -z "$_orb_static_script" ]]; then
 
     script="$(command orb completion zsh --static-script)" ||
       return 1
 
     _orb_static_script="$script"
-    _orb_static_at=$EPOCHREALTIME
   fi
 
   eval "$_orb_static_script"
@@ -76,3 +74,11 @@ _orb_contextual() {
 }
 
 compdef _orb_contextual orb
+
+# Refresh after plugin installation, removal or update.
+orb-completion-refresh() {
+  _orb_cache_key=''
+  _orb_cache_values=''
+  _orb_cache_at=0
+  _orb_static_script=''
+}

@@ -70,7 +70,126 @@ fn main() -> ExitCode {
     }
 }
 
+/// Execute native commands without discovering unrelated plugins.
+fn native_fast_path() -> Option<io::Result<ExitCode>> {
+    if std::env::var_os("COMPLETE").is_some() {
+        return None;
+    }
+
+    let argv: Vec<_> = std::env::args_os().collect();
+    let command = argv.get(1)?.to_str()?;
+
+    match command {
+        "complete-plugin" => Some(
+            complete_plugin(Cli::parse().command)
+                .map(|()| ExitCode::SUCCESS)
+        ),
+        "--version" | "-V" => {
+            let _ = Cli::parse();
+            None
+        }
+        "run" | "watch" => Some(
+            execute_native(Cli::parse().command)
+        ),
+        "completion"
+            if argv.len() == 3
+                && argv[2] == "zsh" =>
+        {
+            print!("{}", include_str!("plugins/completion.zsh"));
+            Some(Ok(ExitCode::SUCCESS))
+        }
+        _ => None,
+    }
+}
+
+
+/// Query only the requested plugin without building the global CLI.
+fn complete_plugin(command: Commands) -> io::Result<()> {
+    match command {
+        Commands::CompletePlugin {
+            plugin, cursor, prefix, args, format,
+        } => {
+            let request = plugins::completion::Request {
+                protocol: 1,
+                method: "complete",
+                args: &args,
+                cursor,
+                prefix: &prefix,
+            };
+
+            let installed = match plugins::registry::root() {
+                Some(root) => plugins::registry::resolve(&root, &plugin)?,
+                None => None,
+            };
+
+            let items = installed.as_ref()
+                .map(|p| plugins::completion::query(p, &request))
+                .unwrap_or_default();
+
+            match format {
+                CompletionFormat::Plain => {
+                    for item in items {
+                        println!("{}", item.value);
+                    }
+                }
+                CompletionFormat::Json => {
+                    println!("{}", serde_json::json!({
+                        "items": items
+                    }));
+                }
+                CompletionFormat::Tsv => {
+                    for item in items {
+                        println!(
+                            "{}\t{}\t{}",
+                            item.value,
+                            completion_field(item.description.as_deref()),
+                            completion_field(item.kind.as_deref()),
+                        );
+                    }
+                }
+            }
+
+            Ok(())
+        },
+
+        _ => unreachable!("expected completion command"),
+    }
+}
+
+
+/// Share native execution between fast and full parsing paths.
+fn execute_native(command: Commands) -> io::Result<ExitCode> {
+    match command {
+        Commands::Run { target, args } => run::execute(target, args),
+        Commands::Watch {
+            job_id,
+            repo,
+            task,
+            failed,
+            running,
+        } => watch::run(
+            job_id.as_deref(),
+            watch::Filters {
+                repo,
+                task,
+                state: if failed {
+                    Some("failed".into())
+                } else if running {
+                    Some("running".into())
+                } else {
+                    None
+                },
+            },
+        ).map(|()| ExitCode::SUCCESS),
+        _ => unreachable!("expected native command"),
+    }
+}
+
 fn run() -> io::Result<ExitCode> {
+    if let Some(result) = native_fast_path() {
+        return result;
+    }
+
     // Management must remain accessible even if an installed manifest is broken.
     if std::env::var_os("COMPLETE").is_none() && std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("plugins")) {
         if let Commands::Plugins { action } = Cli::parse().command {
@@ -104,7 +223,10 @@ fn run() -> io::Result<ExitCode> {
     }
     let cli = Cli::from_arg_matches(&matches).map_err(io::Error::other)?;
     let result: io::Result<()> = match cli.command {
-        Commands::Run { target, args } => return run::execute(target, args),
+        command @ Commands::Run { .. } => {
+            return execute_native(command);
+        },
+
         Commands::Completion { shell, static_script } => {
             if static_script {
                 clap_complete::generate(shell, &mut app, "orb", &mut io::stdout());
@@ -116,46 +238,8 @@ fn run() -> io::Result<ExitCode> {
             }
             Ok(())
         },
-        Commands::CompletePlugin {
-            plugin, cursor, prefix, args, format,
-        } => {
-            let request = plugins::completion::Request {
-                protocol: 1,
-                method: "complete",
-                args: &args,
-                cursor,
-                prefix: &prefix,
-            };
-
-            let items = installed.iter()
-                .find(|p| p.manifest.name == plugin)
-                .map(|p| plugins::completion::query(p, &request))
-                .unwrap_or_default();
-
-            match format {
-                CompletionFormat::Plain => {
-                    for item in items {
-                        println!("{}", item.value);
-                    }
-                }
-                CompletionFormat::Json => {
-                    println!("{}", serde_json::json!({
-                        "items": items
-                    }));
-                }
-                CompletionFormat::Tsv => {
-                    for item in items {
-                        println!(
-                            "{}\t{}\t{}",
-                            item.value,
-                            completion_field(item.description.as_deref()),
-                            completion_field(item.kind.as_deref()),
-                        );
-                    }
-                }
-            }
-
-            Ok(())
+        command @ Commands::CompletePlugin { .. } => {
+            complete_plugin(command)
         },
         Commands::Plugins { action } => plugins::manager::run(action),
         Commands::Ls => {
@@ -169,26 +253,10 @@ fn run() -> io::Result<ExitCode> {
             }
             Ok(())
         },
-        Commands::Watch {
-            job_id,
-            repo,
-            task,
-            failed,
-            running,
-        } => watch::run(
-            job_id.as_deref(),
-            watch::Filters {
-                repo,
-                task,
-                state: if failed {
-                    Some("failed".into())
-                } else if running {
-                    Some("running".into())
-                } else {
-                    None
-                },
-            },
-        ),
+        command @ Commands::Watch { .. } => {
+            return execute_native(command);
+        },
+
     };
     result.map(|()| ExitCode::SUCCESS)
 }

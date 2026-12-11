@@ -85,16 +85,36 @@ pub fn load(path: &Path) -> io::Result<Manifest> {
     parse(&bytes)
 }
 
+/// Compile the embedded schema once per process.
+fn schema_validator() -> io::Result<&'static jsonschema::Validator> {
+    static VALIDATOR: std::sync::OnceLock<
+        Result<jsonschema::Validator, String>,
+    > = std::sync::OnceLock::new();
+
+    VALIDATOR
+        .get_or_init(|| {
+            let schema: Value = serde_json::from_str(SCHEMA)
+                .map_err(|error| error.to_string())?;
+
+            jsonschema::options()
+                .with_pattern_options(
+                    jsonschema::PatternOptions::regex()
+                )
+                .build(&schema)
+                .map_err(|error| error.to_string())
+        })
+        .as_ref()
+        .map_err(invalid)
+}
+
 pub fn parse(bytes: &[u8]) -> io::Result<Manifest> {
     if bytes.len() as u64 > MAX_BYTES {
         return Err(invalid("plugin manifest exceeds 1 MiB"));
     }
     let value: Value = serde_json::from_slice(bytes).map_err(invalid)?;
-    let schema: Value = serde_json::from_str(SCHEMA).map_err(invalid)?;
-    let validator = jsonschema::validator_for(&schema).map_err(invalid)?;
-    validator.validate(&value).map_err(invalid)?;
+    schema_validator()?.validate(&value).map_err(invalid)?;
     let manifest: Manifest = serde_json::from_value(value).map_err(invalid)?;
-    if ["ls", "watch", "jobs", "config", "plugins", "worktree", "doctor", "completion", "help", "__orb"].contains(&manifest.name.as_str()) {
+    if ["run", "complete-plugin", "ls", "watch", "jobs", "config", "plugins", "worktree", "doctor", "completion", "help", "__orb"].contains(&manifest.name.as_str()) {
         return Err(invalid("reserved plugin name"));
     }
     validate_commands(&manifest.commands, 0)?;
@@ -154,5 +174,110 @@ mod tests {
         value["name"] = Value::String("rodtui".into());
         value["unknown"] = Value::Bool(true);
         assert!(parse(&serde_json::to_vec(&value).unwrap()).is_err());
+    }
+}
+
+#[cfg(test)]
+mod performance {
+    use super::*;
+    use std::time::Instant;
+
+    #[test]
+    #[ignore]
+    fn profile_real_manifest() {
+        let path = std::env::var("ORB_BENCH_MANIFEST")
+            .expect("manifest path");
+
+        let bytes = std::fs::read(path).unwrap();
+
+        let start = Instant::now();
+        let validator = schema_validator().unwrap();
+        println!("Schema compile: {:?}", start.elapsed());
+
+        let start = Instant::now();
+        let value: Value = serde_json::from_slice(&bytes).unwrap();
+        println!("JSON decode: {:?}", start.elapsed());
+
+        let start = Instant::now();
+        validator.validate(&value).unwrap();
+        println!("Schema validation: {:?}", start.elapsed());
+
+        let start = Instant::now();
+        let manifest: Manifest =
+            serde_json::from_value(value).unwrap();
+        println!("Deserialize: {:?}", start.elapsed());
+
+        let start = Instant::now();
+        validate_commands(&manifest.commands, 0).unwrap();
+        println!("Semantic validation: {:?}", start.elapsed());
+
+        let start = Instant::now();
+        crate::plugins::builder::build(&manifest).unwrap();
+        println!("Clap builder: {:?}", start.elapsed());
+
+        let start = Instant::now();
+        for _ in 0..20 {
+            parse(&bytes).unwrap();
+        }
+        println!("Warm parse mean: {:?}", start.elapsed() / 20);
+    }
+}
+
+#[cfg(test)]
+mod validator_parity {
+    use super::*;
+
+    #[test]
+    fn optimized_engine_preserves_schema_contract() {
+        let schema: Value = serde_json::from_str(SCHEMA).unwrap();
+
+        let reference =
+            jsonschema::validator_for(&schema).unwrap();
+
+        let optimized = schema_validator().unwrap();
+
+        let fixture: Value = serde_json::from_str(
+            include_str!(
+                "../../../../schemas/plugin/fixtures/rodtui.json"
+            )
+        ).unwrap();
+
+        assert!(reference.is_valid(&fixture));
+        assert!(optimized.is_valid(&fixture));
+
+        for name in [
+            "rodtui", "RodTUI", "a", "a-b", "a_b",
+            "123", "", "-abc", "_abc", "a/b",
+            "../abc", "ação", "a b", "a\n",
+            "a\t", "a\r", "a.b", "a\\b",
+            "a\u{0000}", "a\u{2028}",
+        ] {
+            let mut value = fixture.clone();
+            value["name"] = serde_json::json!(name);
+
+            assert_eq!(
+                reference.is_valid(&value),
+                optimized.is_valid(&value),
+                "plugin name: {name:?}"
+            );
+        }
+
+        for key in [
+            "apiVersion", "kind", "name",
+            "version", "entrypoint",
+            "compatibility", "commands",
+        ] {
+            let mut value = fixture.clone();
+            value.as_object_mut().unwrap().remove(key);
+
+            assert!(!reference.is_valid(&value));
+            assert!(!optimized.is_valid(&value));
+        }
+
+        let mut value = fixture.clone();
+        value["unexpected"] = serde_json::json!(true);
+
+        assert!(!reference.is_valid(&value));
+        assert!(!optimized.is_valid(&value));
     }
 }
