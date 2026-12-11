@@ -28,7 +28,7 @@ async function requestPublication(
   try {
     const response = await service.fetch('https://jardim.migos.club/v2/publications/' + publicationKey, {
       method: entry ? 'PUT' : 'GET',
-      redirect: 'error',
+      redirect: 'manual',
       headers: {
         authorization: 'Bearer ' + token,
         'content-type': 'application/json',
@@ -57,7 +57,10 @@ async function requestPublication(
     return reply(receipt.data);
   } catch (error) {
     const kind = error instanceof Error ? error.name : 'UnknownError';
-    return reply({ error: 'Jardim request not confirmed; retry identical request', stage, kind }, true);
+    const reason = error instanceof Error ? error.message : '';
+    const diagnostic = /redirect/i.test(reason) ? 'redirect' : /illegal invocation/i.test(reason) ? 'invocation' : /fetch|network|connect/i.test(reason) ? 'network' : /request|url|header/i.test(reason) ? 'request' : 'other';
+    console.error('jardim.publication.transport', { stage, kind, diagnostic });
+    return reply({ error: 'Jardim request not confirmed; retry identical request', stage, kind, diagnostic }, true);
   }
 }
 
