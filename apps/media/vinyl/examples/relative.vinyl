@@ -1,0 +1,18 @@
+canvas 1080x1080 {
+  background: #14151c
+  stack {
+    x: 5%; y: 5%; width: 90%; height: 90%
+    rect { radius: 40px; fill: #1d2030; fillEnd: #27283d }
+    rect { x: 5%; y: 5%; width: 90%; height: 1%; radius: 4px; fill: #b6f09c }
+    text "VINYL / 03" { x: 5%; y: 9%; width: 90%; height: 7%; size: 34px; font: bold; color: #b6f09c }
+    text "Proportion." { x: 5%; y: 17%; width: 90%; height: 18%; size: 100px; font: bold-italic; valign: center; color: #f6f2ed }
+    stack {
+      x: 5%; y: 40%; width: 90%; height: 42%
+      rect { radius: 24px; fill: #30334b }
+      rect { x: 5%; y: 10%; width: 90%; height: 20%; radius: 16px; fill: #525774 }
+      rect { x: 5%; y: 40%; width: 65%; height: 20%; radius: 16px; fill: #9c9fce }
+      rect { x: 5%; y: 70%; width: 35%; height: 20%; radius: 16px; fill: #b6f09c }
+    }
+    text "Relative by design." { x: 5%; y: 85%; width: 90%; height: 10%; size: 42px; color: #b9b9d4; valign: center }
+  }
+}

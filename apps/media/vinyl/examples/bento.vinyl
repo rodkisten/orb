@@ -1,0 +1,29 @@
+canvas 1080x1080 {
+  background: #101018
+  grid {
+    rows: 2; columns: 2; padding: 48; gap: 24
+    stack {
+      rect { fill: #312e81; fillEnd: #6d28d9; radius: 32 }
+      ellipse { x: 120; y: 48; width: 240; height: 240; fill: #c4b5fd }
+      text "ORBIT" { x: 24; y: 320; width: 432; height: 100; size: 64; font: bold; color: #ffffff; align: center }
+    }
+    stack {
+      rect { fill: #831843; fillEnd: #be185d; radius: 32 }
+      text "02" { x: 32; y: 40; width: 416; height: 260; size: 200; font: bold; color: #fbcfe8; align: center }
+      text "STUDIES" { x: 24; y: 320; width: 432; height: 100; size: 52; color: #ffffff; align: center }
+    }
+    stack {
+      rect { fill: #134e4a; fillEnd: #0f766e; radius: 32 }
+      rect { x: 64; y: 64; width: 352; height: 40; radius: 20; fill: #99f6e4 }
+      rect { x: 64; y: 128; width: 260; height: 40; radius: 20; fill: #5eead4 }
+      rect { x: 64; y: 192; width: 180; height: 40; radius: 20; fill: #2dd4bf }
+      text "RHYTHM" { x: 24; y: 320; width: 432; height: 100; size: 52; color: #ffffff; align: center }
+    }
+    stack {
+      rect { fill: #78350f; fillEnd: #b45309; radius: 32 }
+      ellipse { x: 80; y: 48; width: 320; height: 240; fill: #fcd34d }
+      ellipse { x: 160; y: 108; width: 160; height: 120; fill: #92400e }
+      text "VINYL" { x: 24; y: 320; width: 432; height: 100; size: 64; font: bold; color: #ffffff; align: center }
+    }
+  }
+}

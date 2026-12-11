@@ -1,0 +1,25 @@
+canvas 1080x1080 {
+  background: #17141c
+  stack {
+    rect { x: 48; y: 48; width: 984; height: 984; radius: 44; fill: #24202d; fillEnd: #18141e }
+    rect { x: 96; y: 96; width: 888; height: 8; radius: 4; fill: #d7fa82 }
+    text "VINYL / TYPE STUDIES" {
+      x: 100; y: 130; width: 880; height: 64
+      size: 32; font: bold; color: #d7fa82
+    }
+    text "Words in\nmotion." {
+      x: 96; y: 210; width: 888; height: 440
+      size: 152; font: bold-italic; lineSpacing: 0.9
+      valign: center; color: #faf7f0
+    }
+    rect { x: 96; y: 690; width: 888; height: 2; fill: #544c61 }
+    text "Design as code.\nRhythm, contrast and space." {
+      x: 100; y: 728; width: 880; height: 180
+      size: 42; lineSpacing: 1.45; font: regular; color: #c4b9d4
+    }
+    text "VOL. 01  /  2026" {
+      x: 100; y: 922; width: 880; height: 62
+      size: 30; font: bold; align: right; valign: bottom; color: #d7fa82
+    }
+  }
+}

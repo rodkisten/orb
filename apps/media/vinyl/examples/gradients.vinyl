@@ -1,0 +1,10 @@
+canvas 800x800 {
+  background: #171923
+  grid {
+    rows: 2; columns: 2; padding: 32; gap: 24
+    rect { radius: 24; gradient: linear; angle: 135; fill: #171923; fillMiddle: #7048b8; fillEnd: #e8a4ce }
+    rect { radius: 24; gradient: radial; fill: #fff0b5; fillMiddle: #e27983; fillEnd: #37214c }
+    rect { radius: 24; gradient: linear; angle: 90; fill: #174b49; fillEnd: #b6f09c }
+    rect { radius: 24; gradient: linear; angle: 180; fill: #aac6ff; fillMiddle: #4656a0; fillEnd: #171923 }
+  }
+}
