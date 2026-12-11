@@ -85,6 +85,7 @@ func applyProperty(l *vinyl.Layer, key string, t Token) error {
 	numbers := map[string]*float64{"x": &l.X, "y": &l.Y, "width": &l.Width, "height": &l.Height}
 	if l.Type != "text" {
 		numbers["strokeWidth"] = &l.StrokeWidth
+		numbers["angle"] = &l.Angle
 	}
 	if l.Type == "rect" {
 		numbers["radius"] = &l.Radius
@@ -102,6 +103,10 @@ func applyProperty(l *vinyl.Layer, key string, t Token) error {
 		return nil
 	}
 	switch {
+	case key == "gradient" && l.Type != "text" && t.Kind == "identifier":
+		l.Gradient = t.Text
+	case key == "fillMiddle" && l.Type != "text" && t.Kind == "color":
+		l.FillMiddle = t.Text
 	case key == "stroke" && l.Type != "text" && t.Kind == "color":
 		l.Stroke = t.Text
 	case key == "fill" && l.Type != "text" && t.Kind == "color":

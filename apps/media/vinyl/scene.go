@@ -35,6 +35,9 @@ type Layer struct {
 	Height      float64 `json:"height"`
 	Fill        string  `json:"fill"`
 	FillEnd     string  `json:"fillEnd,omitempty"`
+	Gradient    string  `json:"gradient,omitempty"`
+	Angle       float64 `json:"angle,omitempty"`
+	FillMiddle  string  `json:"fillMiddle,omitempty"`
 	Stroke      string  `json:"stroke,omitempty"`
 	StrokeWidth float64 `json:"strokeWidth,omitempty"`
 	Radius      float64 `json:"radius,omitempty"`
@@ -95,6 +98,9 @@ func (l Layer) validate() error {
 		if _, err := parseColor(l.FillEnd); err != nil {
 			return err
 		}
+	}
+	if err := l.validateGradient(); err != nil {
+		return err
 	}
 	if l.Stroke != "" || l.StrokeWidth != 0 {
 		if l.Type == "text" || l.StrokeWidth <= 0 || l.StrokeWidth > math.Min(l.Width, l.Height)/2 {

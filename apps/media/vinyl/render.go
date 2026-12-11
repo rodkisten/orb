@@ -58,8 +58,12 @@ func paintLayer(dc *gg.Context, l Layer) error {
 	}
 	if l.FillEnd != "" {
 		end, _ := parseColor(l.FillEnd)
-		gradient := gg.NewLinearGradient(l.X, l.Y, l.X+l.Width, l.Y+l.Height)
+		gradient := shapeGradient(l)
 		gradient.AddColorStop(0, fill)
+		if l.FillMiddle != "" {
+			middle, _ := parseColor(l.FillMiddle)
+			gradient.AddColorStop(0.5, middle)
+		}
 		gradient.AddColorStop(1, end)
 		dc.SetFillStyle(gradient)
 	}
