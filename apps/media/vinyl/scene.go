@@ -28,26 +28,26 @@ type Scene struct {
 
 // Layer describes a bounded shape or text box in pixel coordinates.
 type Layer struct {
-	Type          string        `json:"type"`
-	X             float64       `json:"x"`
-	Y             float64       `json:"y"`
-	Width         float64       `json:"width"`
-	Height        float64       `json:"height"`
-	Fill          string        `json:"fill"`
-	FillEnd       string        `json:"fillEnd,omitempty"`
-	GradientSpec  *GradientSpec `json:"gradientSpec,omitempty"`
-	Gradient      string        `json:"gradient,omitempty"`
-	Angle         float64       `json:"angle,omitempty"`
-	FillMiddle    string        `json:"fillMiddle,omitempty"`
-	Stroke        string        `json:"stroke,omitempty"`
-	StrokeWidth   float64       `json:"strokeWidth,omitempty"`
-	Radius        float64       `json:"radius,omitempty"`
-	Text          string        `json:"text,omitempty"`
-	FontSize      float64       `json:"fontSize,omitempty"`
-	Font          string        `json:"font,omitempty"`
-	Align         string        `json:"align,omitempty"`
-	Valign        string        `json:"valign,omitempty"`
-	LineSpacing   float64       `json:"lineSpacing,omitempty"`
+	Type         string        `json:"type"`
+	X            float64       `json:"x"`
+	Y            float64       `json:"y"`
+	Width        float64       `json:"width"`
+	Height       float64       `json:"height"`
+	Fill         string        `json:"fill"`
+	FillEnd      string        `json:"fillEnd,omitempty"`
+	GradientSpec *GradientSpec `json:"gradientSpec,omitempty"`
+	Gradient     string        `json:"gradient,omitempty"`
+	Angle        float64       `json:"angle,omitempty"`
+	FillMiddle   string        `json:"fillMiddle,omitempty"`
+	Stroke       string        `json:"stroke,omitempty"`
+	StrokeWidth  float64       `json:"strokeWidth,omitempty"`
+	Radius       float64       `json:"radius,omitempty"`
+	Text         string        `json:"text,omitempty"`
+	FontSize     float64       `json:"fontSize,omitempty"`
+	Font         string        `json:"font,omitempty"`
+	Align        string        `json:"align,omitempty"`
+	Valign       string        `json:"valign,omitempty"`
+	LineSpacing  float64       `json:"lineSpacing,omitempty"`
 }
 
 // Validate rejects unbounded or unsupported compositions before allocation.
