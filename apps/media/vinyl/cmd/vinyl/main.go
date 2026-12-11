@@ -14,6 +14,15 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "preview" {
+		if len(os.Args) != 3 {
+			log.Fatal("usage: vinyl preview <file>")
+		}
+		if err := preview(os.Args[2]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	input := flag.String("input", "", "scene JSON or VinylScript file")
 	output := flag.String("output", "output.png", "PNG output file")
 	flag.Parse()
