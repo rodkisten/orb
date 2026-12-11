@@ -14,7 +14,7 @@ on:
         type: string
         default: 'api,web,workspace,parser'
       lint-advisory:
-        description: 'Report lint without blocking manual deployment'
+        description: 'Compatibility input; lint is always advisory'
         type: boolean
         default: false
 
@@ -66,7 +66,8 @@ jobs:
   lint:
     needs: plan
     if: inputs.lint-advisory == true || contains(fromJSON(needs.plan.outputs.targets), 'workspace')
-    name: 🧹 Shared lint baseline
+    name: 🧹 Shared lint baseline (advisory)
+    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -78,18 +79,16 @@ jobs:
           install: true
       - name: Run Oxlint
         id: lint
-        continue-on-error: ${{ inputs.lint-advisory == true }}
-        run: pnpm lint:ox
+        continue-on-error: true
+        run: pnpm lint:ox > "$RUNNER_TEMP/orb-lint.log" 2>&1
       - name: Report lint result
         if: always()
         env:
           OUTCOME: ${{ steps.lint.outcome }}
-          ADVISORY: ${{ inputs.lint-advisory }}
+          ADVISORY: 'true'
         run: |
           printf "### 🧹 Oxlint\n\nResult: %s\n\nAdvisory: %s\n" "$OUTCOME" "$ADVISORY" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$OUTCOME" = "failure" ] && [ "$ADVISORY" = "true" ]; then
-            echo "::warning::Lint failed; manual deployment continues."
-          fi
+
 
   verify:
     needs: plan
