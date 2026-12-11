@@ -1,0 +1,22 @@
+{
+  "name": "@rodkisten/orb-plugin-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "commander": ">=12 <15"
+  },
+  "devDependencies": {
+    "commander": "^14.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0",
+    "@types/node": "^24.0.0"
+  }
+}

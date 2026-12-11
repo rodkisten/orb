@@ -20,3 +20,5 @@ coverage/
 .parser-probe/
 
 /apps/orb-cli/target/
+
+/sdks/rust/target/

@@ -1,0 +1,41 @@
+{
+  "apiVersion": "orb.dev/v1",
+  "kind": "Plugin",
+  "name": "rodtui",
+  "version": "1.2.0",
+  "description": "Terminal UI toolkit",
+  "entrypoint": "bin/orb-rodtui",
+  "compatibility": {
+    "protocol": 1,
+    "orb": ">=0.9.0"
+  },
+  "commands": [
+    {
+      "name": "spinner",
+      "description": "Render an animated spinner",
+      "args": [
+        {
+          "name": "text",
+          "long": "text",
+          "short": "t",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "style",
+          "long": "style",
+          "type": "enum",
+          "values": [
+            "dots",
+            "pulse",
+            "orbit"
+          ],
+          "default": "dots"
+        }
+      ]
+    }
+  ],
+  "capabilities": [
+    "completion"
+  ]
+}
