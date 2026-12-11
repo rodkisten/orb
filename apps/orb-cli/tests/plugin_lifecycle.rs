@@ -485,3 +485,62 @@ fn static_completion_includes_installed_plugin() {
     assert!(completion.contains("saturn"));
     assert!(completion.contains("render"));
 }
+
+#[test]
+fn completion_supports_json_output() {
+    let s = Sandbox::new();
+    s.install();
+
+    let output = s.success(&[
+        "complete-plugin",
+        "saturn",
+        "--format",
+        "json",
+        "--cursor",
+        "0",
+        "--prefix",
+        "sat",
+    ]);
+
+    let result: serde_json::Value = serde_json::from_str(&output).unwrap();
+
+    assert_eq!(result["items"][0]["value"], "saturn");
+    assert_eq!(result["items"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn completion_supports_tsv_output() {
+    let s = Sandbox::new();
+    s.install();
+
+    let output = s.success(&[
+        "complete-plugin",
+        "saturn",
+        "--format",
+        "tsv",
+        "--cursor",
+        "0",
+        "--prefix",
+        "sat",
+    ]);
+
+    assert_eq!(output, "saturn\t\t\n");
+}
+
+#[test]
+fn missing_plugin_returns_empty_json_candidates() {
+    let s = Sandbox::new();
+
+    let output = s.success(&[
+        "complete-plugin",
+        "nonexistent",
+        "--format",
+        "json",
+        "--cursor",
+        "0",
+    ]);
+
+    let result: serde_json::Value = serde_json::from_str(&output).unwrap();
+
+    assert_eq!(result["items"], serde_json::json!([]));
+}

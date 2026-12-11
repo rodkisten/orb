@@ -22,7 +22,10 @@ enum Commands {
     Completion { shell: clap_complete::Shell, #[arg(long)] static_script: bool },
     /// Query contextual completion candidates for a trusted plugin.
     #[command(hide = true)]
-    CompletePlugin { plugin: String, #[arg(long)] cursor: usize, #[arg(long, default_value = "", allow_hyphen_values = true)] prefix: String, #[arg(last = true)] args: Vec<String> },
+    CompletePlugin {
+        #[arg(long, value_enum, default_value = "plain")]
+        format: CompletionFormat,
+        plugin: String, #[arg(long)] cursor: usize, #[arg(long, default_value = "", allow_hyphen_values = true)] prefix: String, #[arg(last = true)] args: Vec<String> },
     /// Manage installed plugins.
     Plugins { #[command(subcommand)] action: plugins::manager::Action },
     /// List native and installed plugin commands.
@@ -39,6 +42,22 @@ enum Commands {
         #[arg(long)]
         running: bool,
     },
+}
+
+/// Output encoding for contextual completion consumers.
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum CompletionFormat {
+    Plain,
+    Json,
+    Tsv,
+}
+
+/// Keep shell completion metadata on a single safe line.
+fn completion_field(value: Option<&str>) -> String {
+    value.unwrap_or_default()
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect()
 }
 
 fn main() -> ExitCode {
@@ -97,13 +116,45 @@ fn run() -> io::Result<ExitCode> {
             }
             Ok(())
         },
-        Commands::CompletePlugin { plugin, cursor, prefix, args } => {
-            if let Some(installed) = installed.iter().find(|p| p.manifest.name == plugin) {
-                let request = plugins::completion::Request { protocol: 1, method: "complete", args: &args, cursor, prefix: &prefix };
-                for item in plugins::completion::query(installed, &request) {
-                    println!("{}", item.value);
+        Commands::CompletePlugin {
+            plugin, cursor, prefix, args, format,
+        } => {
+            let request = plugins::completion::Request {
+                protocol: 1,
+                method: "complete",
+                args: &args,
+                cursor,
+                prefix: &prefix,
+            };
+
+            let items = installed.iter()
+                .find(|p| p.manifest.name == plugin)
+                .map(|p| plugins::completion::query(p, &request))
+                .unwrap_or_default();
+
+            match format {
+                CompletionFormat::Plain => {
+                    for item in items {
+                        println!("{}", item.value);
+                    }
+                }
+                CompletionFormat::Json => {
+                    println!("{}", serde_json::json!({
+                        "items": items
+                    }));
+                }
+                CompletionFormat::Tsv => {
+                    for item in items {
+                        println!(
+                            "{}\t{}\t{}",
+                            item.value,
+                            completion_field(item.description.as_deref()),
+                            completion_field(item.kind.as_deref()),
+                        );
+                    }
                 }
             }
+
             Ok(())
         },
         Commands::Plugins { action } => plugins::manager::run(action),
