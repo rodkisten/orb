@@ -7,7 +7,7 @@ import (
 	"github.com/rodkisten/orb/apps/media/vinyl"
 )
 
-func isContainer(n Node) bool { return n.Kind == "row" || n.Kind == "column" || n.Kind == "grid" }
+func isContainer(n Node) bool { return n.Kind == "row" || n.Kind == "column" || n.Kind == "grid" || n.Kind == "stack" }
 
 func geometry(n Node, key string, fallback float64) (float64, error) {
 	t, ok := n.Properties[key]
@@ -24,6 +24,9 @@ func geometry(n Node, key string, fallback float64) (float64, error) {
 func lowerContainer(n Node, box layoutBox) ([]vinyl.Layer, error) {
 	if n.Argument != "" || len(n.Children) == 0 {
 		return nil, fmt.Errorf("byte %d: container requires children and no argument", n.Offset)
+	}
+	if n.Kind == "stack" {
+		return lowerStack(n, box)
 	}
 	var padding, gap float64
 	rows, columns := 1, 1
