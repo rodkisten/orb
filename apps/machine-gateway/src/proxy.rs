@@ -36,6 +36,48 @@ fn sanitize(headers: &mut HeaderMap) {
     }
 }
 
+/// Only the trusted Jardim development endpoint may exchange its host-only session.
+fn jardim_cookie_policy(target: SocketAddrV4, headers: &HeaderMap) -> bool {
+    target.port() == 5173
+        && std::env::var("MACHINE_JARDIM_COOKIES").as_deref() == Ok("1")
+        && headers.get("host").is_some_and(|v| v.as_bytes() == b"machine-5173.migos.club")
+}
+
+fn request_cookies(headers: &mut HeaderMap, allowed: bool) {
+    let cookies: Vec<String> = headers.get_all("cookie").iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
+        .map(str::trim)
+        .filter(|v| v.starts_with("__Host-jardim="))
+        .map(str::to_owned)
+        .collect();
+    headers.remove("cookie");
+    if allowed && cookies.len() == 1 {
+        if let Ok(value) = cookies[0].parse::<axum::http::HeaderValue>() {
+            headers.insert("cookie", value);
+        }
+    }
+}
+
+fn response_cookies(headers: &mut HeaderMap, allowed: bool) {
+    let cookies: Vec<_> = headers.get_all("set-cookie").iter().filter(|v| {
+        let Ok(value) = v.to_str() else { return false };
+        let mut parts = value.split(';').map(str::trim);
+        if !parts.next().is_some_and(|p| p.starts_with("__Host-jardim=")) {
+            return false;
+        }
+        let attrs: Vec<_> = parts.map(str::to_ascii_lowercase).collect();
+        attrs.iter().any(|a| a == "secure")
+            && attrs.iter().any(|a| a == "httponly")
+            && attrs.iter().any(|a| a == "path=/")
+            && !attrs.iter().any(|a| a.split('=').next().is_some_and(|n| n.trim() == "domain"))
+    }).cloned().collect();
+    headers.remove("set-cookie");
+    if allowed && cookies.len() == 1 {
+        headers.append("set-cookie", cookies[0].clone());
+    }
+}
+
 /// Forward an HTTP request to a validated loopback address without buffering its body.
 pub async fn forward(
     mut request: Request<Body>,
@@ -59,6 +101,7 @@ pub async fn forward(
         .unwrap_or("/");
     let uri: Uri = path.parse().map_err(|_| StatusCode::BAD_REQUEST)?;
     *request.uri_mut() = uri;
+    let allow_cookies = jardim_cookie_policy(target, request.headers());
     sanitize(request.headers_mut());
     if websocket {
         request.headers_mut().insert(
@@ -70,7 +113,7 @@ pub async fn forward(
             .insert("upgrade", axum::http::HeaderValue::from_static("websocket"));
     }
     // Do not leak gateway session cookies to arbitrary local applications.
-    request.headers_mut().remove("cookie");
+    request_cookies(request.headers_mut(), allow_cookies);
     // Never trust client-supplied proxy identity or Cloudflare credentials.
     let untrusted: Vec<_> = request
         .headers()
@@ -139,10 +182,38 @@ pub async fn forward(
         return Ok(response.map(Body::new));
     }
     sanitize(response.headers_mut());
-    response.headers_mut().remove("set-cookie");
+    response_cookies(response.headers_mut(), allow_cookies);
     response.headers_mut().insert(
         "cache-control",
         axum::http::HeaderValue::from_static("no-store"),
     );
     Ok(response.map(Body::new))
+}
+
+#[cfg(test)]
+mod cookie_tests {
+    use super::*;
+
+    #[test]
+    fn only_jardim_session_is_forwarded() {
+        let mut headers = HeaderMap::new();
+        headers.insert("cookie", "CF_Authorization=secret; __Host-jardim=token; other=x".parse().unwrap());
+        request_cookies(&mut headers, true);
+        assert_eq!(headers["cookie"], "__Host-jardim=token");
+        request_cookies(&mut headers, false);
+        assert!(!headers.contains_key("cookie"));
+    }
+
+    #[test]
+    fn only_secure_host_cookie_is_returned() {
+        let mut headers = HeaderMap::new();
+        headers.append("set-cookie", "__Host-jardim=token; Path=/; Secure; HttpOnly; SameSite=Lax".parse().unwrap());
+        headers.append("set-cookie", "__Host-jardim=bad; Path=/; Secure; HttpOnly; Domain=migos.club".parse().unwrap());
+        headers.append("set-cookie", "CF_Authorization=bad; Path=/; Secure; HttpOnly".parse().unwrap());
+        response_cookies(&mut headers, true);
+        assert_eq!(headers.get_all("set-cookie").iter().count(), 1);
+        assert!(headers["set-cookie"].to_str().unwrap().starts_with("__Host-jardim=token;"));
+        response_cookies(&mut headers, false);
+        assert!(!headers.contains_key("set-cookie"));
+    }
 }
