@@ -3,6 +3,8 @@ package script
 import (
 	"fmt"
 	"math"
+
+	"github.com/SCKelemen/layout"
 )
 
 // layoutBox describes the available pixel rectangle.
@@ -10,65 +12,54 @@ type layoutBox struct {
 	x, y, width, height float64
 }
 
-// linearLayout positions fixed-size children along a single axis.
+// linearLayout delegates positioning to the external flexbox engine.
 func linearLayout(box layoutBox, sizes [][2]float64, vertical bool, padding, gap float64, align, justify string) ([]layoutBox, error) {
-	if padding < 0 || gap < 0 || math.IsNaN(padding) || math.IsNaN(gap) {
+	alignments := map[string]layout.AlignItems{
+		"": layout.AlignItemsFlexStart, "start": layout.AlignItemsFlexStart,
+		"center": layout.AlignItemsCenter, "end": layout.AlignItemsFlexEnd,
+	}
+	justifications := map[string]layout.JustifyContent{
+		"": layout.JustifyContentFlexStart, "start": layout.JustifyContentFlexStart,
+		"center": layout.JustifyContentCenter, "end": layout.JustifyContentFlexEnd,
+		"space-between": layout.JustifyContentSpaceBetween,
+	}
+	a, ok := alignments[align]
+	if !ok {
+		return nil, fmt.Errorf("unsupported alignment %q", align)
+	}
+	j, ok := justifications[justify]
+	if !ok {
+		return nil, fmt.Errorf("unsupported justification %q", justify)
+	}
+	if padding < 0 || gap < 0 || 2*padding > min(box.width, box.height) {
 		return nil, fmt.Errorf("invalid layout spacing")
 	}
-	main, cross := box.width-2*padding, box.height-2*padding
+	root := &layout.Node{Style: layout.Style{
+		Display: layout.DisplayFlex, Width: layout.Px(box.width), Height: layout.Px(box.height),
+		FlexDirection: layout.FlexDirectionRow, AlignItems: a, JustifyContent: j,
+		Padding: layout.Uniform(layout.Px(padding)), FlexGap: layout.Px(gap),
+	}}
 	if vertical {
-		main, cross = cross, main
+		root.Style.FlexDirection = layout.FlexDirectionColumn
 	}
-	if main < 0 || cross < 0 {
-		return nil, fmt.Errorf("padding exceeds layout bounds")
-	}
-	used := gap * float64(max(0, len(sizes)-1))
 	for _, size := range sizes {
-		m, c := size[0], size[1]
-		if vertical {
-			m, c = c, m
+		if size[0] <= 0 || size[1] <= 0 || math.IsNaN(size[0]) || math.IsNaN(size[1]) {
+			return nil, fmt.Errorf("invalid child dimensions")
 		}
-		if m <= 0 || c <= 0 || c > cross || math.IsNaN(m) || math.IsNaN(c) {
+		child := layout.Fixed(size[0], size[1])
+		child.Style.FlexShrink = 0
+		root.Children = append(root.Children, child)
+	}
+	layout.LayoutSimple(root, layout.Tight(box.width, box.height))
+	result := make([]layoutBox, 0, len(sizes))
+	const epsilon = 0.0001
+	for i, child := range root.Children {
+		r := child.Rect
+		if math.IsNaN(r.X+r.Y+r.Width+r.Height) || math.Abs(r.Width-sizes[i][0]) > epsilon || math.Abs(r.Height-sizes[i][1]) > epsilon ||
+			r.X < padding-epsilon || r.Y < padding-epsilon || r.X+r.Width > box.width-padding+epsilon || r.Y+r.Height > box.height-padding+epsilon {
 			return nil, fmt.Errorf("child exceeds layout bounds")
 		}
-		used += m
-	}
-	if used > main {
-		return nil, fmt.Errorf("children exceed layout bounds")
-	}
-	cursor, err := layoutOffset(justify, main-used)
-	if err != nil {
-		return nil, err
-	}
-	result := make([]layoutBox, 0, len(sizes))
-	for _, size := range sizes {
-		m, c := size[0], size[1]
-		if vertical {
-			m, c = c, m
-		}
-		offset, err := layoutOffset(align, cross-c)
-		if err != nil {
-			return nil, err
-		}
-		x, y := cursor, offset
-		if vertical {
-			x, y = offset, cursor
-		}
-		result = append(result, layoutBox{box.x + padding + x, box.y + padding + y, size[0], size[1]})
-		cursor += m + gap
+		result = append(result, layoutBox{box.x + r.X, box.y + r.Y, r.Width, r.Height})
 	}
 	return result, nil
-}
-
-func layoutOffset(alignment string, free float64) (float64, error) {
-	switch alignment {
-	case "", "start":
-		return 0, nil
-	case "center":
-		return free / 2, nil
-	case "end":
-		return free, nil
-	default:
-		return 0, fmt.Errorf("unsupported layout alignment %q", alignment)
-	}
 }
