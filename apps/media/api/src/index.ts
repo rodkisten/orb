@@ -1,3 +1,4 @@
+import { decodePalette } from './palette';
 import { renderDerivative } from './derivatives';
 import { mediaPresets } from './presets';
 import type { Env, Tenant } from './types';
@@ -72,7 +73,14 @@ const handler = {
           }),
         );
       }
-      return renderDerivative(env, tenant, key, options);
+      const rendered = await renderDerivative(env, tenant, key, options);
+      if (input.preset !== 'palette' || !rendered.ok) return rendered;
+      try {
+        const palette = await decodePalette(await rendered.arrayBuffer());
+        return json({ palette });
+      } catch {
+        return json({ error: 'Palette unavailable' }, 502);
+      }
     }
     const source = await resolveSource(env, key);
     if (source instanceof Response) return source;
