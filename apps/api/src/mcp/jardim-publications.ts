@@ -16,14 +16,16 @@ const snapshot = z.object({
 });
 
 async function requestPublication(
+  service: Fetcher | undefined,
   token: string | undefined,
   publicationKey: string,
   entry?: unknown,
 ) {
+  if (!service) return reply({ error: 'Jardim service binding not configured' }, true);
   if (!token) return reply({ error: 'Jardim publication not configured' }, true);
 
   try {
-    const response = await fetch('https://jardim.migos.club/v2/publications/' + publicationKey, {
+    const response = await service.fetch('https://jardim.migos.club/v2/publications/' + publicationKey, {
       method: entry ? 'PUT' : 'GET',
       redirect: 'error',
       signal: AbortSignal.timeout(15000),
@@ -57,7 +59,7 @@ async function requestPublication(
   }
 }
 
-export function registerJardimPublications(server: McpServer, token?: string) {
+export function registerJardimPublications(server: McpServer, token?: string, service?: Fetcher) {
   server.registerTool(
     'jardim_publish',
     {
@@ -74,7 +76,7 @@ export function registerJardimPublications(server: McpServer, token?: string) {
         tags: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
       },
     },
-    async ({ key: publicationKey, ...entry }) => requestPublication(token, publicationKey, entry),
+    async ({ key: publicationKey, ...entry }) => requestPublication(service, token, publicationKey, entry),
   );
   server.registerTool(
     'jardim_get',
@@ -84,6 +86,6 @@ export function registerJardimPublications(server: McpServer, token?: string) {
       annotations: { readOnlyHint: true },
       inputSchema: { key },
     },
-    async ({ key: publicationKey }) => requestPublication(token, publicationKey),
+    async ({ key: publicationKey }) => requestPublication(service, token, publicationKey),
   );
 }
