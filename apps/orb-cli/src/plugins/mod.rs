@@ -6,3 +6,5 @@ pub mod dispatcher;
 pub mod manager;
 
 pub mod completion;
+
+mod validation;

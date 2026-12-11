@@ -4,6 +4,7 @@ use serde_json::Value;
 use std::{fs::File, io::{self, Read}, path::Path};
 
 const MAX_BYTES: u64 = 1024 * 1024;
+#[cfg(test)]
 const SCHEMA: &str = include_str!("../../../../schemas/plugin/v1.json");
 
 #[derive(Debug, Deserialize)]
@@ -86,6 +87,7 @@ pub fn load(path: &Path) -> io::Result<Manifest> {
 }
 
 /// Compile the embedded schema once per process.
+#[cfg(test)]
 fn schema_validator() -> io::Result<&'static jsonschema::Validator> {
     static VALIDATOR: std::sync::OnceLock<
         Result<jsonschema::Validator, String>,
@@ -112,7 +114,7 @@ pub fn parse(bytes: &[u8]) -> io::Result<Manifest> {
         return Err(invalid("plugin manifest exceeds 1 MiB"));
     }
     let value: Value = serde_json::from_slice(bytes).map_err(invalid)?;
-    schema_validator()?.validate(&value).map_err(invalid)?;
+    super::validation::validate(&value)?;
     let manifest: Manifest = serde_json::from_value(value).map_err(invalid)?;
     if ["run", "complete-plugin", "ls", "watch", "jobs", "config", "plugins", "worktree", "doctor", "completion", "help", "__orb"].contains(&manifest.name.as_str()) {
         return Err(invalid("reserved plugin name"));
@@ -227,6 +229,11 @@ mod performance {
 mod validator_parity {
     use super::*;
 
+    fn specialized_is_valid(value: &Value) -> bool {
+        super::super::validation::validate(value).is_ok()
+    }
+
+
     #[test]
     fn optimized_engine_preserves_schema_contract() {
         let schema: Value = serde_json::from_str(SCHEMA).unwrap();
@@ -234,7 +241,7 @@ mod validator_parity {
         let reference =
             jsonschema::validator_for(&schema).unwrap();
 
-        let optimized = schema_validator().unwrap();
+
 
         let fixture: Value = serde_json::from_str(
             include_str!(
@@ -243,7 +250,7 @@ mod validator_parity {
         ).unwrap();
 
         assert!(reference.is_valid(&fixture));
-        assert!(optimized.is_valid(&fixture));
+        assert!(specialized_is_valid(&fixture));
 
         for name in [
             "rodtui", "RodTUI", "a", "a-b", "a_b",
@@ -257,7 +264,7 @@ mod validator_parity {
 
             assert_eq!(
                 reference.is_valid(&value),
-                optimized.is_valid(&value),
+                specialized_is_valid(&value),
                 "plugin name: {name:?}"
             );
         }
@@ -271,13 +278,13 @@ mod validator_parity {
             value.as_object_mut().unwrap().remove(key);
 
             assert!(!reference.is_valid(&value));
-            assert!(!optimized.is_valid(&value));
+            assert!(!specialized_is_valid(&value));
         }
 
         let mut value = fixture.clone();
         value["unexpected"] = serde_json::json!(true);
 
         assert!(!reference.is_valid(&value));
-        assert!(!optimized.is_valid(&value));
+        assert!(!specialized_is_valid(&value));
     }
 }
