@@ -12,6 +12,7 @@ require (
 require (
 	github.com/SCKelemen/text v1.2.0 // indirect
 	github.com/SCKelemen/unicode/v6 v6.2.0 // indirect
+	github.com/disintegration/imaging v1.6.2 // indirect
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0 // indirect
 	golang.org/x/exp v0.0.0-20251017212417-90e834f514db // indirect
 	golang.org/x/sys v0.47.0 // indirect
