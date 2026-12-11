@@ -44,7 +44,17 @@ func AmbientVariant(src image.Image, width, height int, seed int64) *image.NRGBA
 			}
 			// Darken the lower edge while retaining the original hue.
 			scale := (0.68 - 0.28*v) / total
-			out.SetNRGBA(x, y, color.NRGBA{R: uint8(r*scale), G: uint8(g*scale), B: uint8(b*scale), A: 255})
+			// Subtle monochromatic grain, stable across renders and independent of iteration order.
+			noise := 0.0
+			if seed != 0 {
+				n := uint32(x)*374761393 + uint32(y)*668265263 + uint32(seed)*2246822519
+				n = (n ^ (n >> 13)) * 1274126177
+				noise = (float64((n^(n>>16))&255)/255 - 0.5) * 5
+			}
+			channel := func(value float64) uint8 {
+				return uint8(math.Max(0, math.Min(255, value*scale+noise)))
+			}
+			out.SetNRGBA(x, y, color.NRGBA{R: channel(r), G: channel(g), B: channel(b), A: 255})
 		}
 	}
 	return out
