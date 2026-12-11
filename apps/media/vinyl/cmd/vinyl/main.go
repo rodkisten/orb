@@ -4,14 +4,17 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
+	"path/filepath"
 
 	"github.com/rodkisten/orb/apps/media/vinyl"
+	"github.com/rodkisten/orb/apps/media/vinyl/script"
 )
 
 func main() {
-	input := flag.String("input", "", "scene JSON file")
+	input := flag.String("input", "", "scene JSON or VinylScript file")
 	output := flag.String("output", "output.png", "PNG output file")
 	flag.Parse()
 	if err := run(*input, *output); err != nil {
@@ -35,7 +38,16 @@ func run(input, output string) error {
 	if !info.Mode().IsRegular() || info.Size() > vinyl.MaxBodyBytes {
 		return fmt.Errorf("input must be a bounded regular file")
 	}
-	scene, err := vinyl.Decode(data)
+	var scene vinyl.Scene
+	if filepath.Ext(input) == ".vinyl" {
+		var source []byte
+		source, err = io.ReadAll(io.LimitReader(data, vinyl.MaxBodyBytes+1))
+		if err == nil {
+			scene, err = script.Compile(string(source))
+		}
+	} else {
+		scene, err = vinyl.Decode(data)
+	}
 	if err != nil {
 		return err
 	}
