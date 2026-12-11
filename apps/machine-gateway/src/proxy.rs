@@ -52,10 +52,10 @@ fn request_cookies(headers: &mut HeaderMap, allowed: bool) {
         .map(str::to_owned)
         .collect();
     headers.remove("cookie");
-    if allowed && cookies.len() == 1 {
-        if let Ok(value) = cookies[0].parse::<axum::http::HeaderValue>() {
-            headers.insert("cookie", value);
-        }
+    if allowed && cookies.len() == 1
+        && let Ok(value) = cookies[0].parse::<axum::http::HeaderValue>()
+    {
+        headers.insert("cookie", value);
     }
 }
 
