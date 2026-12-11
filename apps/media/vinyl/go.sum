@@ -1,3 +1,11 @@
+github.com/SCKelemen/layout v1.4.0 h1:Jh/OmWzaT/YZ9ABNKnGkXftFWAlE3I4znXuKNgytTc4=
+github.com/SCKelemen/layout v1.4.0/go.mod h1:Z8u+Zc2bgevfrCvbMZ9UMTkj7p3zUyjwPrLZmBQZdD4=
+github.com/SCKelemen/text v1.2.0 h1:vP+CmmQN9k0F6kF3Nzjd08r+5gfSKMmkM7HJOQojY/4=
+github.com/SCKelemen/text v1.2.0/go.mod h1:ErYskoMJmr0dvHLZAENO5UOj32NCS+HbWE0/sMFSwDc=
+github.com/SCKelemen/unicode/v6 v6.2.0 h1:E/i39vZQgN275s0DW8uVKtgBIUjiGvugDfDmw4vLqJM=
+github.com/SCKelemen/unicode/v6 v6.2.0/go.mod h1:o2ycPy2R5EoDxPhZlyYD/34YEH8g700jbNcA6pixUSs=
+github.com/SCKelemen/units v1.2.1 h1:+0oTQfNEzftHLe+6Y1TAJazJuZR/rRS2keAn9UJsmyo=
+github.com/SCKelemen/units v1.2.1/go.mod h1:kgbJAQ+0m29oq171mOI4STRfOaTYij9rl9J4xOq1H7s=
 github.com/fogleman/gg v1.3.0 h1:/7zJX8F6AaYQc57WQCyN9cAIz+4bCJGO9B+dyW29am8=
 github.com/fogleman/gg v1.3.0/go.mod h1:R/bRT+9gY/C5z7JzPU0zXsXHKM4/ayA+zqcVNZzPa1k=
 github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0 h1:DACJavvAHhabrF08vX0COfcOBJRhZ8lUbR+ZWIs0Y5g=
