@@ -7,7 +7,7 @@ import (
 	"github.com/rodkisten/orb/apps/media/vinyl"
 )
 
-func isContainer(n Node) bool { return n.Kind == "row" || n.Kind == "column" }
+func isContainer(n Node) bool { return n.Kind == "row" || n.Kind == "column" || n.Kind == "grid" }
 
 func geometry(n Node, key string, fallback float64) (float64, error) {
 	t, ok := n.Properties[key]
@@ -26,6 +26,7 @@ func lowerContainer(n Node, box layoutBox) ([]vinyl.Layer, error) {
 		return nil, fmt.Errorf("byte %d: container requires children and no argument", n.Offset)
 	}
 	var padding, gap float64
+	rows, columns := 1, 1
 	var align, justify string
 	for _, key := range propertyKeys(n) {
 		t := n.Properties[key]
@@ -44,7 +45,20 @@ func lowerContainer(n Node, box layoutBox) ([]vinyl.Layer, error) {
 			} else {
 				gap = v
 			}
+		case "rows", "columns":
+			v, err := geometry(n, key, 0)
+			if n.Kind != "grid" || err != nil || v < 1 || v > 128 || v != float64(int(v)) {
+				return nil, fmt.Errorf("byte %d: invalid grid track count", t.Offset)
+			}
+			if key == "rows" {
+				rows = int(v)
+			} else {
+				columns = int(v)
+			}
 		case "align", "justify":
+			if n.Kind == "grid" {
+				return nil, fmt.Errorf("byte %d: grid alignment is not supported yet", t.Offset)
+			}
 			if t.Kind != "identifier" {
 				return nil, fmt.Errorf("byte %d: expected alignment", t.Offset)
 			}
@@ -74,7 +88,13 @@ func lowerContainer(n Node, box layoutBox) ([]vinyl.Layer, error) {
 		}
 		sizes = append(sizes, [2]float64{w, h})
 	}
-	boxes, err := linearLayout(box, sizes, n.Kind == "column", padding, gap, align, justify)
+	var boxes []layoutBox
+	var err error
+	if n.Kind == "grid" {
+		boxes, err = gridLayout(box, rows, columns, len(n.Children), padding, gap)
+	} else {
+		boxes, err = linearLayout(box, sizes, n.Kind == "column", padding, gap, align, justify)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("byte %d: %w", n.Offset, err)
 	}
@@ -94,6 +114,9 @@ func lowerContainer(n Node, box layoutBox) ([]vinyl.Layer, error) {
 			return nil, err
 		}
 		layer.X, layer.Y = b.x, b.y
+		if n.Kind == "grid" {
+			layer.Width, layer.Height = b.width, b.height
+		}
 		layers = append(layers, layer)
 	}
 	return layers, nil
