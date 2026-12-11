@@ -26,7 +26,7 @@ func gridLayout(box layoutBox, rows, columns, count int, padding, gap float64) (
 		child.Style.GridRowEnd = -1
 		child.Style.GridColumnStart = -1
 		child.Style.GridColumnEnd = -1
-		root.AddChild(child)
+		root.Children = append(root.Children, child)
 	}
 	layout.LayoutSimple(root, layout.Tight(box.width, box.height))
 	result := make([]layoutBox, 0, count)
