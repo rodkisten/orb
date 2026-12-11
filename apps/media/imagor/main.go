@@ -7,7 +7,7 @@ import (
 )
 
 func main() {
-	server := config.CreateServer(os.Args[1:], withNativeFilter("ambient", ambientFilter))
+	server := config.CreateServer(os.Args[1:], withNativeFilter("ambient", ambientFilter), withNativeFilter("palette", paletteFilter))
 	if server != nil {
 		server.Run()
 	}
