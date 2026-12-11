@@ -6,7 +6,7 @@ import (
 )
 
 func TestGridCompile(t *testing.T) {
-	scene, err := Compile([]byte(`canvas 220x220 {
+	scene, err := Compile(`canvas 220x220 {
 		grid {
 			rows: 2; columns: 2; padding: 10; gap: 20
 			rect { fill: #ff0000 }
@@ -14,7 +14,7 @@ func TestGridCompile(t *testing.T) {
 			rect { fill: #0000ff }
 			rect { fill: #ffffff }
 		}
-	}`))
+	}`)
 	if err != nil {
 		t.Fatal(err)
 	}
