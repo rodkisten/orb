@@ -1,0 +1,13 @@
+canvas 1080x1080 {
+  background: #11111b
+  grid {
+    rows: 2
+    columns: 2
+    padding: 48
+    gap: 24
+    rect { fill: #312e81; fillEnd: #8b5cf6; radius: 32 }
+    rect { fill: #831843; fillEnd: #ec4899; radius: 32 }
+    rect { fill: #134e4a; fillEnd: #14b8a6; radius: 32 }
+    rect { fill: #78350f; fillEnd: #f59e0b; radius: 32 }
+  }
+}
