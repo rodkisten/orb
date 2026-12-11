@@ -8,6 +8,8 @@ import (
 
 	"github.com/fogleman/gg"
 	"golang.org/x/image/font/gofont/gobold"
+	"golang.org/x/image/font/gofont/gobolditalic"
+	"golang.org/x/image/font/gofont/goitalic"
 	"golang.org/x/image/font/gofont/goregular"
 	"golang.org/x/image/font/opentype"
 )
@@ -72,8 +74,13 @@ func paintLayer(dc *gg.Context, l Layer) error {
 
 func paintText(dc *gg.Context, l Layer) error {
 	data := goregular.TTF
-	if l.Font == "bold" {
+	switch l.Font {
+	case "bold":
 		data = gobold.TTF
+	case "italic":
+		data = goitalic.TTF
+	case "bold-italic":
+		data = gobolditalic.TTF
 	}
 	parsed, err := opentype.Parse(data)
 	if err != nil {
@@ -93,7 +100,23 @@ func paintText(dc *gg.Context, l Layer) error {
 	} else if l.Align == "right" {
 		align = gg.AlignRight
 	}
-	dc.DrawStringWrapped(l.Text, l.X, l.Y, 0, 0, l.Width, 1.15, align)
+	spacing := l.LineSpacing
+	if spacing == 0 {
+		spacing = 1.15
+	}
+	y := l.Y
+	if l.Valign == "center" || l.Valign == "bottom" {
+		lines := dc.WordWrap(l.Text, l.Width)
+		if len(lines) > 0 {
+			height := dc.FontHeight() * (1 + float64(len(lines)-1)*spacing)
+			free := max(0, l.Height-height)
+			if l.Valign == "center" {
+				free /= 2
+			}
+			y += free
+		}
+	}
+	dc.DrawStringWrapped(l.Text, l.X, y, 0, 0, l.Width, spacing, align)
 	dc.ResetClip()
 	return nil
 }

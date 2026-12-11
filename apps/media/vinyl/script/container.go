@@ -7,7 +7,9 @@ import (
 	"github.com/rodkisten/orb/apps/media/vinyl"
 )
 
-func isContainer(n Node) bool { return n.Kind == "row" || n.Kind == "column" || n.Kind == "grid" || n.Kind == "stack" }
+func isContainer(n Node) bool {
+	return n.Kind == "row" || n.Kind == "column" || n.Kind == "grid" || n.Kind == "stack"
+}
 
 func geometry(n Node, key string, fallback float64) (float64, error) {
 	t, ok := n.Properties[key]

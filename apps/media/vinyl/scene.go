@@ -28,18 +28,20 @@ type Scene struct {
 
 // Layer describes a bounded shape or text box in pixel coordinates.
 type Layer struct {
-	Type     string  `json:"type"`
-	X        float64 `json:"x"`
-	Y        float64 `json:"y"`
-	Width    float64 `json:"width"`
-	Height   float64 `json:"height"`
-	Fill     string  `json:"fill"`
-	FillEnd  string  `json:"fillEnd,omitempty"`
-	Radius   float64 `json:"radius,omitempty"`
-	Text     string  `json:"text,omitempty"`
-	FontSize float64 `json:"fontSize,omitempty"`
-	Font     string  `json:"font,omitempty"`
-	Align    string  `json:"align,omitempty"`
+	Type        string  `json:"type"`
+	X           float64 `json:"x"`
+	Y           float64 `json:"y"`
+	Width       float64 `json:"width"`
+	Height      float64 `json:"height"`
+	Fill        string  `json:"fill"`
+	FillEnd     string  `json:"fillEnd,omitempty"`
+	Radius      float64 `json:"radius,omitempty"`
+	Text        string  `json:"text,omitempty"`
+	FontSize    float64 `json:"fontSize,omitempty"`
+	Font        string  `json:"font,omitempty"`
+	Align       string  `json:"align,omitempty"`
+	Valign      string  `json:"valign,omitempty"`
+	LineSpacing float64 `json:"lineSpacing,omitempty"`
 }
 
 // Validate rejects unbounded or unsupported compositions before allocation.
@@ -109,11 +111,17 @@ func (l Layer) validateText() error {
 	if l.FontSize < 8 || l.FontSize > 256 || l.FillEnd != "" {
 		return fmt.Errorf("invalid text style")
 	}
-	if l.Font != "" && l.Font != "regular" && l.Font != "bold" {
+	if l.Font != "" && l.Font != "regular" && l.Font != "bold" && l.Font != "italic" && l.Font != "bold-italic" {
 		return fmt.Errorf("unsupported font")
 	}
 	if l.Align != "" && l.Align != "left" && l.Align != "center" && l.Align != "right" {
 		return fmt.Errorf("unsupported alignment")
+	}
+	if l.Valign != "" && l.Valign != "top" && l.Valign != "center" && l.Valign != "bottom" {
+		return fmt.Errorf("unsupported vertical alignment")
+	}
+	if math.IsNaN(l.LineSpacing) || math.IsInf(l.LineSpacing, 0) || (l.LineSpacing != 0 && (l.LineSpacing < 0.8 || l.LineSpacing > 3)) {
+		return fmt.Errorf("invalid line spacing")
 	}
 	return nil
 }

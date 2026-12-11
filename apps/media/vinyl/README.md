@@ -11,7 +11,9 @@ go test -mod=readonly ./...
 go run -mod=readonly ./cmd/vinyl -input examples/vinyl.json -output vinyl.png
 ```
 
-The v1 scene contract uses pixel coordinates and ordered layers: `rect` (including rounded corners), `ellipse`, and `text` (wrapped and clipped to its box). Shapes accept a solid `fill` or a diagonal gradient with `fillEnd`. Colors use #RRGGBB or #RRGGBBAA. Text uses embedded Go regular or bold fonts and left, center or right alignment. No external files or URLs are accepted by the renderer.
+The v1 scene contract uses pixel coordinates and ordered layers: `rect` (including rounded corners), `ellipse`, and `text` (wrapped and clipped to its box). Shapes accept a solid `fill` or a diagonal gradient with `fillEnd`. Colors use #RRGGBB or #RRGGBBAA. Text uses embedded Go regular, bold, italic or bold-italic fonts, horizontal and vertical alignment, and configurable line spacing. No external files or URLs are accepted by the renderer.
+
+Preview the typography example with the existing CLI: `go run ./cmd/vinyl preview examples/typography.vinyl`.
 
 ## Private service
 
@@ -19,7 +21,7 @@ The v1 scene contract uses pixel coordinates and ordered layers: `rect` (includi
 docker build -t orb-vinyl .
 docker run --rm --env VINYL_TOKEN -p 127.0.0.1:8010:8010 \
   --memory=384m --cpus=1.5 --cap-drop=ALL --security-opt=no-new-privileges orb-vinyl
-curl --fail -H "Authorization: Bearer $VINYL_TOKEN" \
+curl --fail -H "Authorization: [REDACTED] $VINYL_TOKEN" \
   -H "Content-Type: application/json" -d @examples/vinyl.json \
   http://127.0.0.1:8010/v1/render -o vinyl.png
 ```

@@ -84,6 +84,7 @@ func applyProperty(l *vinyl.Layer, key string, t Token) error {
 	}
 	if l.Type == "text" {
 		numbers["size"] = &l.FontSize
+		numbers["lineSpacing"] = &l.LineSpacing
 	}
 	if dst, ok := numbers[key]; ok {
 		n, err := strconv.ParseFloat(t.Text, 64)
@@ -104,6 +105,8 @@ func applyProperty(l *vinyl.Layer, key string, t Token) error {
 		l.Font = t.Text
 	case key == "align" && l.Type == "text" && t.Kind == "identifier":
 		l.Align = t.Text
+	case key == "valign" && l.Type == "text" && t.Kind == "identifier":
+		l.Valign = t.Text
 	default:
 		return invalid
 	}
