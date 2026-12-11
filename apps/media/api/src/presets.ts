@@ -48,6 +48,13 @@ export const mediaPresets = {
     format: 'webp',
     fit: 'cover',
   },
+  palette: {
+    width: 64,
+    height: 64,
+    quality: 95,
+    format: 'png',
+    fit: 'cover',
+  },
   placeholder: {
     width: 16,
     height: 16,
