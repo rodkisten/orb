@@ -1,8 +1,10 @@
 FROM golang:1.26-bookworm AS build
 WORKDIR /src
-COPY . .
 ENV CGO_ENABLED=0
-RUN go mod tidy && go test ./... && go build -trimpath -ldflags="-s -w" -o /out/vinyl-server ./cmd/vinyl-server
+COPY go.mod go.sum ./
+RUN go mod download && go mod verify
+COPY . .
+RUN go test -mod=readonly ./... && go build -mod=readonly -trimpath -ldflags="-s -w" -o /out/vinyl-server ./cmd/vinyl-server
 
 FROM scratch
 COPY --from=build /out/vinyl-server /vinyl-server

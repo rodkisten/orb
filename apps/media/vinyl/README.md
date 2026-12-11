@@ -6,9 +6,9 @@ Vinyl is Orb Media's declarative image creation engine. Imagor remains responsib
 
 ```sh
 cd apps/media/vinyl
-go mod tidy
-go test ./...
-go run ./cmd/vinyl -input examples/vinyl.json -output vinyl.png
+go mod download
+go test -mod=readonly ./...
+go run -mod=readonly ./cmd/vinyl -input examples/vinyl.json -output vinyl.png
 ```
 
 The v1 scene contract uses pixel coordinates and ordered layers: `rect` (including rounded corners), `ellipse`, and `text` (wrapped and clipped to its box). Shapes accept a solid `fill` or a diagonal gradient with `fillEnd`. Colors use #RRGGBB or #RRGGBBAA. Text uses embedded Go regular or bold fonts and left, center or right alignment. No external files or URLs are accepted by the renderer.

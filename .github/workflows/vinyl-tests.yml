@@ -25,17 +25,15 @@ jobs:
       - name: 🧹 Format check
         run: |
           gofmt -d .
-          gofmt -w .
+          test -z "$(gofmt -l .)"
       - name: 🧪 Test and vet
         run: |
-          go mod tidy
-          cat go.mod go.sum
-          go vet ./...
-          go test -race ./...
+          go mod tidy -diff
+          go mod verify
+          go vet -mod=readonly ./...
+          go test -mod=readonly -race ./...
       - name: 💿 Render example
-        run: go run ./cmd/vinyl -input examples/vinyl.json -output vinyl.png
-      - name: 🧹 Enforce checked-in format
-        run: git diff --exit-code -- '*.go'
+        run: go run -mod=readonly ./cmd/vinyl -input examples/vinyl.json -output vinyl.png
       - name: 🎨 Example artifact
         uses: actions/upload-artifact@v4
         with:
