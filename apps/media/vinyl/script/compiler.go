@@ -83,6 +83,9 @@ func compileLayer(node Node) (vinyl.Layer, error) {
 func applyProperty(l *vinyl.Layer, key string, t Token) error {
 	invalid := fmt.Errorf("byte %d: invalid property %q for %s", t.Offset, key, l.Type)
 	numbers := map[string]*float64{"x": &l.X, "y": &l.Y, "width": &l.Width, "height": &l.Height}
+	if l.Type != "text" {
+		numbers["strokeWidth"] = &l.StrokeWidth
+	}
 	if l.Type == "rect" {
 		numbers["radius"] = &l.Radius
 	}
@@ -99,6 +102,8 @@ func applyProperty(l *vinyl.Layer, key string, t Token) error {
 		return nil
 	}
 	switch {
+	case key == "stroke" && l.Type != "text" && t.Kind == "color":
+		l.Stroke = t.Text
 	case key == "fill" && l.Type != "text" && t.Kind == "color":
 		l.Fill = t.Text
 	case key == "color" && l.Type == "text" && t.Kind == "color":

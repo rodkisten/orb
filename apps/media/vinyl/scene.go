@@ -35,6 +35,8 @@ type Layer struct {
 	Height      float64 `json:"height"`
 	Fill        string  `json:"fill"`
 	FillEnd     string  `json:"fillEnd,omitempty"`
+	Stroke      string  `json:"stroke,omitempty"`
+	StrokeWidth float64 `json:"strokeWidth,omitempty"`
 	Radius      float64 `json:"radius,omitempty"`
 	Text        string  `json:"text,omitempty"`
 	FontSize    float64 `json:"fontSize,omitempty"`
@@ -78,7 +80,7 @@ func (s Scene) Validate() error {
 }
 
 func (l Layer) validate() error {
-	for _, value := range []float64{l.X, l.Y, l.Width, l.Height, l.Radius, l.FontSize} {
+	for _, value := range []float64{l.X, l.Y, l.Width, l.Height, l.Radius, l.FontSize, l.StrokeWidth} {
 		if math.IsNaN(value) || math.IsInf(value, 0) || math.Abs(value) > MaxDimension {
 			return fmt.Errorf("invalid geometry")
 		}
@@ -91,6 +93,14 @@ func (l Layer) validate() error {
 	}
 	if l.FillEnd != "" {
 		if _, err := parseColor(l.FillEnd); err != nil {
+			return err
+		}
+	}
+	if l.Stroke != "" || l.StrokeWidth != 0 {
+		if l.Type == "text" || l.StrokeWidth <= 0 || l.StrokeWidth > math.Min(l.Width, l.Height)/2 {
+			return fmt.Errorf("invalid stroke width or type")
+		}
+		if _, err := parseColor(l.Stroke); err != nil {
 			return err
 		}
 	}

@@ -33,7 +33,7 @@ func resolveLengths(n Node, width, height float64, gridChild bool) (Node, error)
 func resolveLength(t Token, key string, width, height float64, gridChild bool) (float64, error) {
 	invalid := fmt.Errorf("byte %d: invalid length %q for %s", t.Offset, t.Text, key)
 	switch key {
-	case "x", "y", "width", "height", "padding", "gap", "radius", "size":
+	case "x", "y", "width", "height", "padding", "gap", "radius", "size", "strokeWidth":
 	default:
 		return 0, invalid
 	}

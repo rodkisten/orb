@@ -69,6 +69,9 @@ func paintLayer(dc *gg.Context, l Layer) error {
 		dc.DrawRoundedRectangle(l.X, l.Y, l.Width, l.Height, l.Radius)
 	}
 	dc.Fill()
+	if l.StrokeWidth > 0 {
+		paintStroke(dc, l)
+	}
 	return nil
 }
 

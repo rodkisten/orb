@@ -1,0 +1,10 @@
+canvas 800x800 {
+  background: #171923
+  stack {
+    x: 5%; y: 5%; width: 90%; height: 90%
+    rect { radius: 32px; fill: #242433; stroke: #b6f09c; strokeWidth: 3px }
+    ellipse { x: 20%; y: 10%; width: 60%; height: 60%; fill: #00000000; stroke: #b6f09c; strokeWidth: 12px }
+    ellipse { x: 30%; y: 20%; width: 40%; height: 40%; fill: #00000000; stroke: #a9a5df; strokeWidth: 3px }
+    text "OUTLINE" { x: 5%; y: 76%; width: 90%; height: 15%; size: 72px; font: bold; align: center; color: #ffffff }
+  }
+}
