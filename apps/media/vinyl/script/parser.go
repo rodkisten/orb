@@ -121,6 +121,9 @@ func (p *parser) block(name Token, argument string, depth int) (Node, error) {
 func (p *parser) property(n *Node, key Token) error {
 	p.pos++
 	value := p.peek()
+	if key.Text == "fill" && value.Kind == "identifier" && (value.Text == "gradient" || value.Text == "radial") {
+		return p.gradientProperty(n, key)
+	}
 	switch value.Kind {
 	case "number", "length", "string", "identifier", "color":
 	default:

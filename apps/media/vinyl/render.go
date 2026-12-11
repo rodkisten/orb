@@ -56,7 +56,9 @@ func paintLayer(dc *gg.Context, l Layer) error {
 	if l.Type == "text" {
 		return paintText(dc, l)
 	}
-	if l.FillEnd != "" {
+	if l.GradientSpec != nil {
+		paintGradientSpec(dc, l)
+	} else if l.FillEnd != "" {
 		end, _ := parseColor(l.FillEnd)
 		gradient := shapeGradient(l)
 		gradient.AddColorStop(0, fill)

@@ -1,6 +1,7 @@
 package script
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
@@ -103,6 +104,12 @@ func applyProperty(l *vinyl.Layer, key string, t Token) error {
 		return nil
 	}
 	switch {
+	case key == "fill" && l.Type != "text" && t.Kind == "gradient":
+		var g vinyl.GradientSpec
+		if err := json.Unmarshal([]byte(t.Text), &g); err != nil {
+			return err
+		}
+		l.GradientSpec = &g
 	case key == "gradient" && l.Type != "text" && t.Kind == "identifier":
 		l.Gradient = t.Text
 	case key == "fillMiddle" && l.Type != "text" && t.Kind == "color":

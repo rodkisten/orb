@@ -34,7 +34,7 @@ func Lex(source string) ([]Token, error) {
 		kind := ""
 		value := ""
 		switch {
-		case strings.ContainsRune("{}:;", rune(c)):
+		case strings.ContainsRune("{}:;,()", rune(c)):
 			kind = string(c)
 			i++
 		case c == '"':
@@ -68,6 +68,9 @@ func Lex(source string) ([]Token, error) {
 			if i < len(source) && source[i] == '%' {
 				kind = "length"
 				i++
+			} else if strings.HasPrefix(source[i:], "deg") {
+				kind = "angle"
+				i += 3
 			} else if strings.HasPrefix(source[i:], "px") {
 				kind = "length"
 				i += 2
