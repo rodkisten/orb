@@ -10,7 +10,7 @@ test('Host Agent self-update stays inside the rod user boundary', async () => {
     readFile(new URL('../../../deploy/host-agent/install.sh', import.meta.url), 'utf8'),
   ]);
 
-  assert.match(executor, /argv: \[(?:'orb-host-agent-refresh'|"orb-host-agent-refresh")\]/);
+  assert.match(executor, /argv:\s*\[\s*(["\x27])orb-host-agent-refresh\1\s*\]/);
   assert.doesNotMatch(updater, /\bsudo\b/);
   assert.match(updater, /systemd-run[\s\\]+--user/);
   assert.match(updater, /--collect/);

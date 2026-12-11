@@ -19,7 +19,7 @@ test('iOS keyboard accepts composition and DOM input, not just keydown', () => {
   const source = read('client/src/remote-desktop.tsx');
   assert.match(source, /onCompositionEnd=/);
   assert.match(source, /onChange=\{onMobileInput\}/);
-  assert.match(source, /input\.value = (?:''|"")/);
+  assert.match(source, /input\.value\s*=\s*(?:""|\x27\x27)/);
   assert.match(read('client/src/styles.css'), /font-size: 16px/);
 });
 

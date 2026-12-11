@@ -18,6 +18,7 @@
     "lint:ox": "rod-standards lint",
     "format:ox": "rod-standards format -c .oxfmtrc.json",
     "format:ox:check": "rod-standards format -c .oxfmtrc.json --check",
+    "repair": "node scripts/repair-dry-run.mjs --dry-run",
     "test:media": "pnpm --filter @orb/media-api --filter @orb/media-gateway test"
   },
   "devDependencies": {
