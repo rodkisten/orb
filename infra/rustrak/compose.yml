@@ -2,15 +2,15 @@ services:
   server:
     image: ${RUSTRAK_IMAGE:?Set a pinned Rustrak image}
     ports:
-      - "127.0.0.1:${RUSTRAK_PORT:-18080}:8080"
+      - '127.0.0.1:${RUSTRAK_PORT:-18080}:8080'
     volumes:
       - rustrak_data:/data
     environment:
       SESSION_SECRET_KEY: ${SESSION_SECRET_KEY:?Required}
       CREATE_SUPERUSER: ${CREATE_SUPERUSER:-}
-      RUSTRAK_TELEMETRY: "off"
+      RUSTRAK_TELEMETRY: 'off'
       PUBLIC_URL: https://errors.migos.club
-      SSL_PROXY: "true"
+      SSL_PROXY: 'true'
     networks:
       default:
       rod-edge:

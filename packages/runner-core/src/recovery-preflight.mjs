@@ -7,9 +7,11 @@ const cgroup = '/sys/fs/cgroup/system.slice/orb-runner.service/cgroup.events';
 // The caller must hold the protected lifecycle lock before invoking this check.
 export function verifyStoppedRunner({
   inspect = () =>
-    execFileSync('/usr/bin/systemctl', [
-      'show', 'orb-runner.service', '--property=ActiveState,MainPID,ControlPID',
-    ], { encoding: 'utf8', timeout: 15000 }),
+    execFileSync(
+      '/usr/bin/systemctl',
+      ['show', 'orb-runner.service', '--property=ActiveState,MainPID,ControlPID'],
+      { encoding: 'utf8', timeout: 15000 },
+    ),
   readEvents = () => readFileSync(cgroup, 'utf8'),
 } = {}) {
   const state = parseServiceProperties(inspect());

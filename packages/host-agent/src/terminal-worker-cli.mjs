@@ -31,14 +31,14 @@ function remoteSmoke(bindings) {
       stdio: ['pipe', 'pipe', 'ignore'],
       env: { PATH: '/opt/node24/bin:/usr/bin:/bin', HOME: '/root' },
       timeout: 90000,
-      killSignal: "SIGKILL",
+      killSignal: 'SIGKILL',
     });
     let output = '';
-    child.stdout.on("data", (chunk) => {
+    child.stdout.on('data', (chunk) => {
       output += chunk.toString('utf8');
       if (output.length > 4096) {
-        output = "";
-        child.kill("SIGKILL");
+        output = '';
+        child.kill('SIGKILL');
       }
     });
     child.once('error', () => resolve(false));

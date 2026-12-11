@@ -9,7 +9,7 @@ import {
   edgePaths,
   TERMINAL_HOST,
   TERMINAL_TOKEN_NAME,
-} from "./terminal-edge-plan.mjs";
+} from './terminal-edge-plan.mjs';
 import { readHmac } from './terminal-secret-cli.mjs';
 import { terminalVault } from './terminal-secret-vault.mjs';
 
@@ -19,14 +19,14 @@ const audience = /^[a-f0-9]{64}$/i;
 const paths = edgePaths();
 const tokenPath = paths.access.replace(/\/apps$/, '/service_tokens');
 const keys = [
-  "MANAGE_TERMINAL_GATEWAY_SECRET",
-  "MANAGE_TERMINAL_ACCESS_CLIENT_ID",
-  "MANAGE_TERMINAL_ACCESS_CLIENT_SECRET",
+  'MANAGE_TERMINAL_GATEWAY_SECRET',
+  'MANAGE_TERMINAL_ACCESS_CLIENT_ID',
+  'MANAGE_TERMINAL_ACCESS_CLIENT_SECRET',
 ];
 
 export function terminalEdgeApi({ apiToken, fetcher = fetch }) {
-  if (typeof apiToken !== "string" || !apiToken || /[\r\n\0]/.test(apiToken))
-    throw new Error("Missing edge identity");
+  if (typeof apiToken !== 'string' || !apiToken || /[\r\n\0]/.test(apiToken))
+    throw new Error('Missing edge identity');
   async function request(path, method = 'GET', body) {
     try {
       const response = await fetcher('https://api.cloudflare.com/client/v4' + path, {
@@ -38,20 +38,18 @@ export function terminalEdgeApi({ apiToken, fetcher = fetch }) {
       });
       if (!response.ok) {
         await response.body?.cancel();
-        throw new Error("HTTP failure");
+        throw new Error('HTTP failure');
       }
       const data = await response.json();
       if (data?.success !== true) throw new Error('API failure');
       return data;
     } catch {
-      throw new Error("Edge API request failed");
+      throw new Error('Edge API request failed');
     }
   }
   async function list(path, query = {}) {
     const data = await request(
-      path +
-        "?" +
-        new URLSearchParams({ page: "1", per_page: "100", ...query }),
+      path + '?' + new URLSearchParams({ page: '1', per_page: '100', ...query }),
     );
     const info = data.result_info;
     if (
@@ -62,7 +60,7 @@ export function terminalEdgeApi({ apiToken, fetcher = fetch }) {
       info.total_pages < 0 ||
       info.total_pages > 1 ||
       info.total_count !== data.result.length ||
-      data.result.some((x) => !x || typeof x !== "object")
+      data.result.some((x) => !x || typeof x !== 'object')
     )
       throw new Error('Incomplete edge inventory');
     return data.result;
@@ -78,8 +76,7 @@ export function terminalEdgeApi({ apiToken, fetcher = fetch }) {
     tunnel: async () => (await request(paths.tunnel)).result,
     dns: () => list(paths.dns, { name: TERMINAL_HOST }),
     createApp: async (tokenId) =>
-      (await request(paths.access, "POST", planAccess(tokenId).application))
-        .result,
+      (await request(paths.access, 'POST', planAccess(tokenId).application)).result,
     createPolicy: async (id, tokenId) =>
       (await request(policyPath(id), 'POST', planAccess(tokenId).policy)).result,
     putTunnel: async (config) => (await request(paths.tunnel, 'PUT', { config })).result,
@@ -111,7 +108,7 @@ function domains(app) {
 function matches(host) {
   if (!host.includes('*')) return host === TERMINAL_HOST;
   // Conservative wildcard matching, including path-specific Access apps.
-  const parts = host.split("*").map((s) => s.replace(/\./g, "\\."));
+  const parts = host.split('*').map((s) => s.replace(/\./g, '\\.'));
   return new RegExp('^' + parts.join('.*') + '$').test(TERMINAL_HOST);
 }
 function overlapping(apps) {
@@ -123,15 +120,15 @@ function verifyApp(apps, id, aud) {
     found.length !== 1 ||
     found[0].id !== id ||
     found[0].aud !== aud ||
-    found[0].type !== "self_hosted" ||
-    found[0].name !== "Rod Terminal Gateway" ||
+    found[0].type !== 'self_hosted' ||
+    found[0].name !== 'Rod Terminal Gateway' ||
     rawDomains(found[0]).some(
       (d) =>
-        typeof d !== "string" ||
+        typeof d !== 'string' ||
         d
           .toLowerCase()
-          .replace(/^https?:\/\//, "")
-          .replace(/\/$/, "") !== TERMINAL_HOST,
+          .replace(/^https?:\/\//, '')
+          .replace(/\/$/, '') !== TERMINAL_HOST,
     )
   )
     throw new Error('Unexpected Access application');
@@ -140,7 +137,7 @@ function dedicatedToken(tokens, clientId) {
   const found = tokens.filter((t) => t.name === TERMINAL_TOKEN_NAME);
   if (
     found.length !== 1 ||
-    !uuid.test(found[0].id ?? "") ||
+    !uuid.test(found[0].id ?? '') ||
     found[0].client_id !== clientId ||
     found[0].enabled === false ||
     !(Date.parse(found[0].expires_at) > Date.now())
@@ -155,8 +152,8 @@ function verifyDns(records) {
 }
 
 async function probeLocal() {
-  const response = await fetch("http://127.0.0.1:8791/health", {
-    redirect: "error",
+  const response = await fetch('http://127.0.0.1:8791/health', {
+    redirect: 'error',
     signal: AbortSignal.timeout(3000),
   });
   if (!response.ok) {
@@ -175,23 +172,23 @@ export async function activateTerminalEdge({
   dryRun = true,
   expectedVersion,
 }) {
-  let stage = "vault",
+  let stage = 'vault',
     writeAttempted = false;
   try {
     await vault.verifyScope();
     const values = await vault.readFixed(keys);
     const hmac = await readSecret();
     if (
-      !/^[a-f0-9]{64}$/i.test(hmac ?? "") ||
+      !/^[a-f0-9]{64}$/i.test(hmac ?? '') ||
       hmac !== values[keys[0]] ||
-      typeof values[keys[1]] !== "string" ||
+      typeof values[keys[1]] !== 'string' ||
       !values[keys[1]] ||
-      typeof values[keys[2]] !== "string" ||
+      typeof values[keys[2]] !== 'string' ||
       !values[keys[2]]
     )
-      throw new Error("Credential bootstrap incomplete");
+      throw new Error('Credential bootstrap incomplete');
     stage = 'local-health';
-    if (!(await probe())) throw new Error("Gateway unavailable");
+    if (!(await probe())) throw new Error('Gateway unavailable');
     stage = 'inventory';
     const tokenId = dedicatedToken(await edge.tokens(), values[keys[1]]);
     if (overlapping(await edge.apps()).length) throw new Error('Existing overlapping application');
@@ -204,12 +201,7 @@ export async function activateTerminalEdge({
         ok: true,
         dryRun: true,
         tunnelVersion: before.version,
-        actions: [
-          "create-access-app",
-          "create-service-policy",
-          "protect-ingress",
-          "publish-dns",
-        ],
+        actions: ['create-access-app', 'create-service-policy', 'protect-ingress', 'publish-dns'],
       };
     if (before.version !== expectedVersion) throw new Error('Tunnel revision changed');
     // Check again immediately before the first mutation.
@@ -220,11 +212,11 @@ export async function activateTerminalEdge({
       dedicatedToken(await edge.tokens(), values[keys[1]]) !== tokenId
     )
       throw new Error('Inventory changed');
-    stage = "access-app";
+    stage = 'access-app';
     writeAttempted = true;
     const app = await edge.createApp(tokenId);
-    if (!uuid.test(app?.id ?? "") || !audience.test(app?.aud ?? ""))
-      throw new Error("Invalid application result");
+    if (!uuid.test(app?.id ?? '') || !audience.test(app?.aud ?? ''))
+      throw new Error('Invalid application result');
     verifyApp(await edge.apps(), app.id, app.aud);
     stage = 'access-policy';
     if ((await edge.policies(app.id)).length) throw new Error('Unexpected policy');
@@ -255,12 +247,12 @@ export async function activateTerminalEdge({
     verifyApp(await edge.apps(), app.id, app.aud);
     verifyPolicy(await edge.policies(app.id), tokenId);
     if (!isDeepStrictEqual(await edge.tunnel(), after))
-      throw new Error("Ingress changed after DNS publication");
+      throw new Error('Ingress changed after DNS publication');
     return {
       ok: true,
       tunnelVersion: after.version,
       applicationId: app.id,
-      next: "remote-smoke-and-worker-dry-run",
+      next: 'remote-smoke-and-worker-dry-run',
     };
   } catch {
     // Never log provider responses, credentials, or retry uncertain mutations.
@@ -272,12 +264,12 @@ export async function runEdgeCli(args, env, deps = {}) {
   const dryRun = args.length === 0 || (args.length === 1 && args[0] === '--dry-run');
   const apply =
     args.length === 2 &&
-    args[0] === "--apply" &&
+    args[0] === '--apply' &&
     /^[1-9][0-9]*$/.test(args[1]) &&
     Number.isSafeInteger(Number(args[1]));
   if (!dryRun && !apply) return { ok: false, stage: 'arguments' };
-  if (Number(process.versions.node.split(".")[0]) !== 24)
-    return { ok: false, stage: "node-version" };
+  if (Number(process.versions.node.split('.')[0]) !== 24)
+    return { ok: false, stage: 'node-version' };
   const environmentFailure = checkTerminalEnv(env, 'TERMINAL_EDGE_API_TOKEN');
   if (environmentFailure) return environmentFailure;
   let locked = false;

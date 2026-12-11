@@ -20,16 +20,16 @@ export function parseTenants(raw: string): Tenant[] {
     const tenant = value as Record<string, unknown>;
     const { id, tokenHash, sourcePrefix } = tenant;
     if (
-      typeof id !== "string" ||
+      typeof id !== 'string' ||
       !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) ||
-      typeof tokenHash !== "string" ||
+      typeof tokenHash !== 'string' ||
       !/^[a-f0-9]{64}$/.test(tokenHash) ||
-      typeof sourcePrefix !== "string" ||
+      typeof sourcePrefix !== 'string' ||
       sourcePrefix !== `originals/tenants/${id}/` ||
       ids.has(id) ||
       hashes.has(tokenHash)
     )
-      throw Error("Invalid tenant configuration");
+      throw Error('Invalid tenant configuration');
     ids.add(id);
     hashes.add(tokenHash);
     return { id, tokenHash, sourcePrefix };
@@ -37,12 +37,12 @@ export function parseTenants(raw: string): Tenant[] {
 }
 export function validKey(key: unknown, prefix: string): key is string {
   return (
-    typeof key === "string" &&
+    typeof key === 'string' &&
     key.length <= 500 &&
     key.startsWith(prefix) &&
     key.length > prefix.length &&
-    !key.includes("%") &&
-    !key.includes("\\") &&
-    key.split("/").every((part) => part !== "" && part !== "." && part !== "..")
+    !key.includes('%') &&
+    !key.includes('\\') &&
+    key.split('/').every((part) => part !== '' && part !== '.' && part !== '..')
   );
 }

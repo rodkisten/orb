@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from "react";
-import { Button } from "../ui/button";
-import { ChevronDown } from "lucide-react";
+import { useState, type ReactNode } from 'react';
+import { Button } from '../ui/button';
+import { ChevronDown } from 'lucide-react';
 export function InspectorFields({
   groups,
   values,
@@ -10,7 +10,7 @@ export function InspectorFields({
   values: Record<string, string>;
   render: (key: string) => ReactNode;
 }) {
-  const [open, setOpen] = useState<string[]>([groups[0]?.title ?? ""]);
+  const [open, setOpen] = useState<string[]>([groups[0]?.title ?? '']);
   return (
     <div className="grid min-w-0 gap-0">
       {groups.map((group) => (
@@ -30,17 +30,12 @@ export function InspectorFields({
           >
             <span className="flex-1">{group.title}</span>
             <small className="text-muted-foreground">
-              {group.keys.filter((k) => values[k]?.trim()).length || ""}
+              {group.keys.filter((k) => values[k]?.trim()).length || ''}
             </small>
-            <ChevronDown
-              size={14}
-              className={open.includes(group.title) ? "rotate-180" : ""}
-            />
+            <ChevronDown size={14} className={open.includes(group.title) ? 'rotate-180' : ''} />
           </Button>
           {open.includes(group.title) && (
-            <div className="grid min-w-0 gap-2 px-2 pb-3">
-              {group.keys.map(render)}
-            </div>
+            <div className="grid min-w-0 gap-2 px-2 pb-3">{group.keys.map(render)}</div>
           )}
         </section>
       ))}

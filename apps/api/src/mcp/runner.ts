@@ -1,14 +1,9 @@
-import { requestService } from "../../../../core/transport/service-http";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { z } from "zod";
-import { runnerTask as sharedRunnerTask } from "./job-schemas";
-import { githubToken } from "../github-auth";
-import {
-  githubFetch,
-  githubHeaders,
-  githubRepositoryUrl,
-  githubTimeout,
-} from "./github-client";
+import { requestService } from '../../../../core/transport/service-http';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import { runnerTask as sharedRunnerTask } from './job-schemas';
+import { githubToken } from '../github-auth';
+import { githubFetch, githubHeaders, githubRepositoryUrl, githubTimeout } from './github-client';
 import {
   annotations,
   writeAnnotations,
@@ -16,7 +11,7 @@ import {
   repositoryAllowed,
   reply,
   type McpEnv,
-} from "./shared";
+} from './shared';
 
 export function registerRunner(server: McpServer, env: McpEnv) {
   const config = env as McpEnv & {
@@ -39,13 +34,13 @@ export function registerRunner(server: McpServer, env: McpEnv) {
         body,
         10000,
       );
-      if (!response) return reply({ error: "Runner not configured" }, true);
+      if (!response) return reply({ error: 'Runner not configured' }, true);
       const context = {
-        method: body === undefined ? "GET" : "POST",
+        method: body === undefined ? 'GET' : 'POST',
         endpoint: path,
         status: response.status,
-        requestId: response.headers.get("x-request-id"),
-        cfRay: response.headers.get("cf-ray"),
+        requestId: response.headers.get('x-request-id'),
+        cfRay: response.headers.get('cf-ray'),
       };
       if (!response.ok) {
         // Never forward arbitrary HTML, headers or credential-bearing response bodies.
@@ -54,29 +49,24 @@ export function registerRunner(server: McpServer, env: McpEnv) {
           unknown
         > | null;
         const redact = (value: unknown) => {
-          if (typeof value !== "string") return undefined;
+          if (typeof value !== 'string') return undefined;
           let safe = value;
           for (const secret of [
             config.ORB_RUNNER_TOKEN,
             config.ORB_RUNNER_ACCESS_ID,
             config.ORB_RUNNER_ACCESS_SECRET,
           ]) {
-            if (secret) safe = safe.split(secret).join("[REDACTED]");
+            if (secret) safe = safe.split(secret).join('[REDACTED]');
           }
-          return safe
-            .replace(/Bearer\s+[^\s,;]+/gi, "Bearer [REDACTED]")
-            .slice(0, 2000);
+          return safe.replace(/Bearer\s+[^\s,;]+/gi, 'Bearer [REDACTED]').slice(0, 2000);
         };
         return reply(
           {
-            error:
-              redact(upstream?.error) ??
-              redact(upstream?.message) ??
-              "Runner request failed",
-            code: redact(upstream?.code) ?? "runner_http_error",
+            error: redact(upstream?.error) ?? redact(upstream?.message) ?? 'Runner request failed',
+            code: redact(upstream?.code) ?? 'runner_http_error',
             detail: redact(upstream?.detail) ?? redact(upstream?.message),
             ...context,
-            input: path === "/jobs" ? body : undefined,
+            input: path === '/jobs' ? body : undefined,
           },
           true,
         );
@@ -85,23 +75,21 @@ export function registerRunner(server: McpServer, env: McpEnv) {
       if (payload === undefined)
         return reply(
           {
-            error: "Runner returned invalid JSON",
-            code: "runner_invalid_response",
+            error: 'Runner returned invalid JSON',
+            code: 'runner_invalid_response',
             ...context,
           },
           true,
         );
       return reply(payload);
     } catch (error) {
-      const timeout =
-        error instanceof Error &&
-        ["TimeoutError", "AbortError"].includes(error.name);
+      const timeout = error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name);
       return reply(
         {
-          error: timeout ? "Runner request timed out" : "Runner unavailable",
-          code: timeout ? "runner_timeout" : "runner_transport_error",
+          error: timeout ? 'Runner request timed out' : 'Runner unavailable',
+          code: timeout ? 'runner_timeout' : 'runner_transport_error',
           endpoint: path,
-          method: body === undefined ? "GET" : "POST",
+          method: body === undefined ? 'GET' : 'POST',
         },
         true,
       );
@@ -118,37 +106,34 @@ export function registerRunner(server: McpServer, env: McpEnv) {
 
   async function resolveBranchSha(repo: string, ref: string) {
     const token = await githubToken(env);
-    const path =
-      "/git/ref/heads/" + ref.split("/").map(encodeURIComponent).join("/");
+    const path = '/git/ref/heads/' + ref.split('/').map(encodeURIComponent).join('/');
     const response = await githubFetch(githubRepositoryUrl(repo) + path, {
       headers: githubHeaders(token),
       signal: githubTimeout(15000),
     });
-    if (!response.ok)
-      throw new Error("GitHub ref lookup failed (" + response.status + ")");
+    if (!response.ok) throw new Error('GitHub ref lookup failed (' + response.status + ')');
     const value = (await response.json()) as {
       object?: { sha?: string };
     };
     const sha = value.object?.sha;
-    if (!sha || !/^[a-f0-9]{40}$/.test(sha))
-      throw new Error("GitHub ref returned invalid SHA");
+    if (!sha || !/^[a-f0-9]{40}$/.test(sha)) throw new Error('GitHub ref returned invalid SHA');
     return sha;
   }
 
   server.registerTool(
-    "runner_info",
+    'runner_info',
     {
-      description: "Read the installed Runner release identity and concurrency",
+      description: 'Read the installed Runner release identity and concurrency',
       inputSchema: {},
       annotations,
     },
-    async () => call("/info"),
+    async () => call('/info'),
   );
 
   server.registerTool(
-    "runner_submit",
+    'runner_submit',
     {
-      description: "Queue an isolated task for an immutable commit",
+      description: 'Queue an isolated task for an immutable commit',
       inputSchema: {
         repository,
         sha: z.string().regex(/^[a-f0-9]{40}$/),
@@ -159,36 +144,32 @@ export function registerRunner(server: McpServer, env: McpEnv) {
     },
     async (input) =>
       repositoryAllowed(env, input.repository)
-        ? call("/jobs", input)
-        : reply({ error: "Repository not allowed" }, true),
+        ? call('/jobs', input)
+        : reply({ error: 'Repository not allowed' }, true),
   );
 
   server.registerTool(
-    "runner_submit_ref",
+    'runner_submit_ref',
     {
       description:
-        "Resolve an allowlisted GitHub branch to its current immutable SHA and queue an isolated Runner task at that exact commit",
+        'Resolve an allowlisted GitHub branch to its current immutable SHA and queue an isolated Runner task at that exact commit',
       inputSchema: {
         repository,
-        ref: branchRef.default("main"),
+        ref: branchRef.default('main'),
         task: runnerTask,
         args: z.array(z.string()).max(64).optional(),
       },
       annotations: writeAnnotations,
     },
     async ({ repository: repo, ref, task, args }) => {
-      if (!repositoryAllowed(env, repo))
-        return reply({ error: "Repository not allowed" }, true);
+      if (!repositoryAllowed(env, repo)) return reply({ error: 'Repository not allowed' }, true);
       try {
         const sha = await resolveBranchSha(repo, ref);
-        return call("/jobs", { repository: repo, sha, task, args });
+        return call('/jobs', { repository: repo, sha, task, args });
       } catch (error) {
         return reply(
           {
-            error:
-              error instanceof Error
-                ? error.message
-                : "Unable to resolve runner ref",
+            error: error instanceof Error ? error.message : 'Unable to resolve runner ref',
           },
           true,
         );
@@ -197,28 +178,28 @@ export function registerRunner(server: McpServer, env: McpEnv) {
   );
 
   server.registerTool(
-    "runner_status",
-    { description: "Read runner job status", inputSchema: { id }, annotations },
-    async ({ id }) => call("/jobs/" + id),
+    'runner_status',
+    { description: 'Read runner job status', inputSchema: { id }, annotations },
+    async ({ id }) => call('/jobs/' + id),
   );
 
   server.registerTool(
-    "runner_logs",
+    'runner_logs',
     {
-      description: "Read cursor-paginated runner logs",
+      description: 'Read cursor-paginated runner logs',
       inputSchema: { id, after: z.number().int().min(0).default(0) },
       annotations,
     },
-    async ({ id, after }) => call("/jobs/" + id + "/logs?after=" + after),
+    async ({ id, after }) => call('/jobs/' + id + '/logs?after=' + after),
   );
 
   server.registerTool(
-    "runner_cancel",
+    'runner_cancel',
     {
-      description: "Cancel a runner job",
+      description: 'Cancel a runner job',
       inputSchema: { id },
       annotations: writeAnnotations,
     },
-    async ({ id }) => call("/jobs/" + id + "/cancel", {}),
+    async ({ id }) => call('/jobs/' + id + '/cancel', {}),
   );
 }

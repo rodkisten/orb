@@ -1,1 +1,1 @@
-export { registerFileTools } from "../core/file-intelligence/tools";
+export { registerFileTools } from '../core/file-intelligence/tools';

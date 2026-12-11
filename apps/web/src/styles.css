@@ -1,6 +1,6 @@
 @layer theme, base, components, utilities;
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
 @source "../../components/ui";
 @theme inline {
   --color-input: var(--orb-input);
@@ -29,12 +29,7 @@
 }
 :root {
   color-scheme: dark;
-  font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
   background: #09090b;
   color: #fafafa;
 }
@@ -436,7 +431,7 @@ nav {
   white-space: nowrap;
   align-items: center;
 }
-.lab-document button[aria-pressed="true"] {
+.lab-document button[aria-pressed='true'] {
   border-color: var(--lab-accent);
 }
 
@@ -541,7 +536,7 @@ nav {
   padding: 6px 9px;
   min-height: 32px;
 }
-.orb-studio input[type="checkbox"] {
+.orb-studio input[type='checkbox'] {
   accent-color: var(--orb-primary);
 }
 .orb-studio .cm-editor {
@@ -557,7 +552,7 @@ nav {
     flex-direction: column;
     gap: 8px;
   }
-  .orb-studio .lab-panel input:not([type="checkbox"]),
+  .orb-studio .lab-panel input:not([type='checkbox']),
   .orb-studio .lab-panel select {
     font-size: 16px;
     padding: 6px 8px;
@@ -581,8 +576,8 @@ nav {
   font-size: 0.75rem;
   margin-block: 6px;
 }
-.lab .orb-inspector input[type="checkbox"],
-.lab input[type="checkbox"] {
+.lab .orb-inspector input[type='checkbox'],
+.lab input[type='checkbox'] {
   width: 16px;
   height: 16px;
   min-height: 0;
@@ -734,8 +729,8 @@ nav {
   font-size: 12px;
   white-space: nowrap;
 }
-.orb-pane-nav button[aria-pressed="true"],
-.orb-workspace-nav button[aria-pressed="true"] {
+.orb-pane-nav button[aria-pressed='true'],
+.orb-workspace-nav button[aria-pressed='true'] {
   background: var(--orb-primary);
   color: var(--orb-primary-foreground);
 }
@@ -840,12 +835,12 @@ nav {
   .orb-studio .lab-columns {
     display: block;
   }
-  .orb-studio [data-pane="source"] .orb-inspect-pane,
-  .orb-studio .lab-columns:not([data-pane="source"]) .orb-source-pane {
+  .orb-studio [data-pane='source'] .orb-inspect-pane,
+  .orb-studio .lab-columns:not([data-pane='source']) .orb-source-pane {
     display: none;
   }
-  .orb-studio [data-pane="graph"] .orb-builder-pane,
-  .orb-studio [data-pane="inspector"] .orb-flow-pane {
+  .orb-studio [data-pane='graph'] .orb-builder-pane,
+  .orb-studio [data-pane='inspector'] .orb-flow-pane {
     display: none;
   }
   .orb-studio .lab-panel {
@@ -867,10 +862,10 @@ nav {
     text-size-adjust: 100%;
     touch-action: manipulation;
   }
-  input:not([type="checkbox"]):not([type="radio"]),
+  input:not([type='checkbox']):not([type='radio']),
   select,
   textarea,
-  [contenteditable="true"],
+  [contenteditable='true'],
   .cm-editor,
   .cm-editor .cm-scroller,
   .cm-editor .cm-content {
@@ -913,7 +908,7 @@ nav {
     padding: 0;
     margin: 0;
   }
-  .orb-studio .orb-inspector label:has(input[type="checkbox"]) {
+  .orb-studio .orb-inspector label:has(input[type='checkbox']) {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -941,11 +936,7 @@ nav {
   gap: 6px;
 }
 .orb-linked-range {
-  background: color-mix(
-    in srgb,
-    var(--orb-primary) 45%,
-    transparent
-  ) !important;
+  background: color-mix(in srgb, var(--orb-primary) 45%, transparent) !important;
   outline: 1px solid var(--orb-primary);
 }
 
@@ -1025,7 +1016,7 @@ nav {
 .orb-field-group > button span {
   flex: 1;
 }
-.orb-field-group > button[aria-expanded="true"] svg {
+.orb-field-group > button[aria-expanded='true'] svg {
   transform: rotate(180deg);
 }
 .orb-field-content {
@@ -1047,7 +1038,7 @@ nav {
   flex-wrap: wrap;
   padding-top: 12px;
 }
-.lab .orb-inspector [role="alert"] {
+.lab .orb-inspector [role='alert'] {
   color: #fca5a5;
   font-size: 12px;
   overflow-wrap: anywhere;

@@ -1,47 +1,34 @@
-import { githubToken } from "./github-auth";
-import {
-  githubFetch,
-  githubHeaders,
-  githubRepositoryUrl,
-} from "./mcp/github-client";
-import { repositoryAllowed } from "./mcp/shared";
+import { githubToken } from './github-auth';
+import { githubFetch, githubHeaders, githubRepositoryUrl } from './mcp/github-client';
+import { repositoryAllowed } from './mcp/shared';
 type Env = Parameters<typeof githubToken>[0] & { ORB_CI_REPOSITORIES?: string };
 export async function filePathIndex(env: Env, repository: string, ref: string) {
-  if (!repositoryAllowed(env, repository))
-    throw new Error("Repository unavailable");
+  if (!repositoryAllowed(env, repository)) throw new Error('Repository unavailable');
   const token = await githubToken(env);
-  if (!token) throw new Error("GitHub credentials unavailable");
+  if (!token) throw new Error('GitHub credentials unavailable');
   const base = githubRepositoryUrl(repository);
   async function get(path: string) {
     const response = await githubFetch(base + path, {
       headers: githubHeaders(token!),
     });
-    if (!response.ok) throw new Error("GitHub index unavailable");
+    if (!response.ok) throw new Error('GitHub index unavailable');
     return response.json() as Promise<unknown>;
   }
-  const revision = (await get("/commits/" + encodeURIComponent(ref))) as {
+  const revision = (await get('/commits/' + encodeURIComponent(ref))) as {
     sha?: string;
     commit?: { tree?: { sha?: string } };
   };
   const sha = revision.sha;
   const treeSha = revision.commit?.tree?.sha;
-  if (
-    !sha ||
-    !treeSha ||
-    !/^[a-f0-9]{40}$/.test(sha) ||
-    !/^[a-f0-9]{40}$/.test(treeSha)
-  )
-    throw new Error("Invalid revision");
-  const tree = (await get("/git/trees/" + treeSha + "?recursive=1")) as {
+  if (!sha || !treeSha || !/^[a-f0-9]{40}$/.test(sha) || !/^[a-f0-9]{40}$/.test(treeSha))
+    throw new Error('Invalid revision');
+  const tree = (await get('/git/trees/' + treeSha + '?recursive=1')) as {
     truncated?: boolean;
     tree?: { path: string; type: string; mode: string }[];
   };
-  if (!Array.isArray(tree.tree)) throw new Error("Invalid tree");
+  if (!Array.isArray(tree.tree)) throw new Error('Invalid tree');
   const paths = tree.tree
-    .filter(
-      (e) =>
-        e.type === "blob" && e.mode !== "120000" && typeof e.path === "string",
-    )
+    .filter((e) => e.type === 'blob' && e.mode !== '120000' && typeof e.path === 'string')
     .map((e) => e.path);
   return {
     sha,

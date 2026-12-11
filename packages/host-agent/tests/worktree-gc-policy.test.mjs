@@ -4,21 +4,43 @@ import { classifyWorktree, gcPolicyFromEnv } from '../src/worktrees/gc-policy.mj
 
 const now = 100000000;
 const session = { id: 'session', state: 'ready', updated_at: 0 };
-const evidence = { busy: false, pinned: false, dirty: false, ignored: false,
-  unpublished: false, openPr: false, registered: true };
+const evidence = {
+  busy: false,
+  pinned: false,
+  dirty: false,
+  ignored: false,
+  unpublished: false,
+  openPr: false,
+  registered: true,
+};
 
 test('eligible only with complete positive evidence', () => {
   assert.equal(classifyWorktree(session, evidence, now).eligible, true);
   for (const key of Object.keys(evidence)) {
-    assert.equal(classifyWorktree(session, { ...evidence, [key]: undefined }, now).eligible, false, key);
-    assert.equal(classifyWorktree(session, { ...evidence, [key]: !evidence[key] }, now).eligible, false, key);
+    assert.equal(
+      classifyWorktree(session, { ...evidence, [key]: undefined }, now).eligible,
+      false,
+      key,
+    );
+    assert.equal(
+      classifyWorktree(session, { ...evidence, [key]: !evidence[key] }, now).eligible,
+      false,
+      key,
+    );
   }
 });
 
 test('retention and state protect sessions', () => {
   assert.equal(classifyWorktree({ ...session, updated_at: now }, evidence, now).eligible, false);
-  assert.equal(classifyWorktree({ ...session, state: 'recovery_required' }, evidence, now).eligible, false);
-  assert.equal(classifyWorktree({ ...session, updated_at: now - 3600000 }, { ...evidence, merged: true }, now).eligible, true);
+  assert.equal(
+    classifyWorktree({ ...session, state: 'recovery_required' }, evidence, now).eligible,
+    false,
+  );
+  assert.equal(
+    classifyWorktree({ ...session, updated_at: now - 3600000 }, { ...evidence, merged: true }, now)
+      .eligible,
+    true,
+  );
 });
 
 test('retention configuration rejects invalid durations', () => {

@@ -1,21 +1,12 @@
-import { z } from "zod";
-import { rankFiles } from "./file-ranking";
-import type { GithubTransport } from "../github/github-client";
-import {
-  githubFetch,
-  githubHeaders,
-  githubRepositoryUrl,
-} from "../github/github-client";
-import { repository } from "../schemas";
-import { repositoryAllowed, reply, type RepositoryPolicy } from "../contracts";
+import { z } from 'zod';
+import { rankFiles } from './file-ranking';
+import type { GithubTransport } from '../github/github-client';
+import { githubFetch, githubHeaders, githubRepositoryUrl } from '../github/github-client';
+import { repository } from '../schemas';
+import { repositoryAllowed, reply, type RepositoryPolicy } from '../contracts';
 
-import type { FileEdge, StaticIndexPayload } from "./types";
-export type {
-  EdgeKind,
-  CodeLocation,
-  FileEdge,
-  StaticIndexPayload,
-} from "./types";
+import type { FileEdge, StaticIndexPayload } from './types';
+export type { EdgeKind, CodeLocation, FileEdge, StaticIndexPayload } from './types';
 
 type Commit = {
   sha: string;
@@ -57,9 +48,7 @@ function applySnippetBudget(
     return {
       ...edge,
       locations: edge.locations.map(({ line, endLine, snippet }) =>
-        allowSnippetForEdge && snippet
-          ? { line, endLine, snippet }
-          : { line, endLine },
+        allowSnippetForEdge && snippet ? { line, endLine, snippet } : { line, endLine },
       ),
     };
   });
@@ -76,11 +65,7 @@ export function createFileIntelligence(
       .min(1)
       .max(512)
       .refine((p) =>
-        p
-          .split("/")
-          .every(
-            (s) => s && s !== "." && s !== ".." && !/[\\\x00-\x1f]/.test(s),
-          ),
+        p.split('/').every((s) => s && s !== '.' && s !== '..' && !/[\\\x00-\x1f]/.test(s)),
       ),
     ref: z.string().min(1).max(255).optional(),
     page: z.number().int().min(1).max(1000).default(1),
@@ -100,34 +85,29 @@ export function createFileIntelligence(
     page: number;
     limit: number;
   }) {
-    if (!repositoryAllowed(env, repo))
-      return reply({ error: "Repository unavailable" }, true);
+    if (!repositoryAllowed(env, repo)) return reply({ error: 'Repository unavailable' }, true);
     const token = await dependencies.token().catch(() => null);
-    if (!token) return reply({ error: "GitHub credentials unavailable" }, true);
+    if (!token) return reply({ error: 'GitHub credentials unavailable' }, true);
     const base = githubRepositoryUrl(repo);
     const warnings: string[] = [];
 
     async function read<T>(suffix: string, query?: Record<string, string>) {
       const url = new URL(base + suffix);
-      for (const [key, value] of Object.entries(query ?? {}))
-        url.searchParams.set(key, value);
+      for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value);
       const response = await githubFetch(dependencies.transport, url, {
         headers: githubHeaders(token!),
       });
-      if (!response.ok) throw new Error("GitHub HTTP " + response.status);
+      if (!response.ok) throw new Error('GitHub HTTP ' + response.status);
       return {
         data: (await response.json()) as T,
-        more: (response.headers.get("link") ?? "").includes('rel="next"'),
+        more: (response.headers.get('link') ?? '').includes('rel="next"'),
       };
     }
 
     try {
-      const revision =
-        ref ?? (await read<{ default_branch: string }>("")).data.default_branch;
-      const sha = (
-        await read<Commit>("/commits/" + encodeURIComponent(revision))
-      ).data.sha;
-      const history = await read<Commit[]>("/commits", {
+      const revision = ref ?? (await read<{ default_branch: string }>('')).data.default_branch;
+      const sha = (await read<Commit>('/commits/' + encodeURIComponent(revision))).data.sha;
+      const history = await read<Commit[]>('/commits', {
         sha,
         path,
         page: String(page),
@@ -140,24 +120,17 @@ export function createFileIntelligence(
       const pullCommits = new Map<number, Set<string>>();
       const references = new Map<
         number,
-        Map<
-          string,
-          { kind: "commit" | "pull_request"; source: string; reference: string }
-        >
+        Map<string, { kind: 'commit' | 'pull_request'; source: string; reference: string }>
       >();
 
-      function collectReferences(
-        message: string,
-        kind: "commit" | "pull_request",
-        source: string,
-      ) {
+      function collectReferences(message: string, kind: 'commit' | 'pull_request', source: string) {
         for (const match of message.matchAll(
           /(?:^|\s)(?:fix(?:es|ed)?|clos(?:e|es|ed)|resolv(?:e|es|ed))\s+#(\d+)\b/gi,
         )) {
           const number = Number(match[1]);
           if (!Number.isSafeInteger(number) || number < 1) continue;
           const evidence = references.get(number) ?? new Map();
-          evidence.set(kind + ":" + source, {
+          evidence.set(kind + ':' + source, {
             kind,
             source,
             reference: match[0].trim(),
@@ -176,22 +149,21 @@ export function createFileIntelligence(
       let renameHops = 0;
 
       for (const { commit, historicalPath } of queue) {
-        const key = commit.sha + ":" + historicalPath;
+        const key = commit.sha + ':' + historicalPath;
         if (seen.has(key)) continue;
         if (processed.length >= 15) {
-          warnings.push("Rename history commit budget reached");
+          warnings.push('Rename history commit budget reached');
           break;
         }
         seen.add(key);
         processed.push({ commit, historicalPath });
-        collectReferences(commit.commit.message, "commit", commit.sha);
+        collectReferences(commit.commit.message, 'commit', commit.sha);
 
         try {
-          const detail = await read<Commit>("/commits/" + commit.sha, {
-            per_page: "100",
+          const detail = await read<Commit>('/commits/' + commit.sha, {
+            per_page: '100',
           });
-          if (detail.more)
-            warnings.push("Commit files truncated: " + commit.sha);
+          if (detail.more) warnings.push('Commit files truncated: ' + commit.sha);
           for (const file of detail.data.files ?? []) {
             if (file.filename === historicalPath && file.previous_filename) {
               renames.push({
@@ -200,16 +172,16 @@ export function createFileIntelligence(
                 to: historicalPath,
               });
               const parent = detail.data.parents?.[0]?.sha;
-              const nameKey = parent + ":" + file.previous_filename;
+              const nameKey = parent + ':' + file.previous_filename;
               if (parent && renameHops < 3 && !visitedNames.has(nameKey)) {
                 visitedNames.add(nameKey);
                 renameHops++;
                 try {
-                  const older = await read<Commit[]>("/commits", {
+                  const older = await read<Commit[]>('/commits', {
                     sha: parent,
                     path: file.previous_filename,
                     per_page: String(limit),
-                    page: "1",
+                    page: '1',
                   });
                   queue.push(
                     ...older.data.map((c) => ({
@@ -218,25 +190,14 @@ export function createFileIntelligence(
                     })),
                   );
                   if (older.more)
-                    warnings.push(
-                      "Earlier name history truncated: " +
-                        file.previous_filename,
-                    );
+                    warnings.push('Earlier name history truncated: ' + file.previous_filename);
                 } catch {
-                  warnings.push(
-                    "Earlier name history unavailable: " +
-                      file.previous_filename,
-                  );
+                  warnings.push('Earlier name history unavailable: ' + file.previous_filename);
                 }
               } else
-                warnings.push(
-                  "Rename traversal bounded or parent unavailable: " +
-                    historicalPath,
-                );
+                warnings.push('Rename traversal bounded or parent unavailable: ' + historicalPath);
               if ((detail.data.parents?.length ?? 0) > 1)
-                warnings.push(
-                  "Rename traversal uses first parent: " + commit.sha,
-                );
+                warnings.push('Rename traversal uses first parent: ' + commit.sha);
             }
             if (file.filename !== historicalPath) {
               const commits = changes.get(file.filename) ?? new Set<string>();
@@ -245,40 +206,31 @@ export function createFileIntelligence(
             }
           }
         } catch {
-          warnings.push("Commit details unavailable: " + commit.sha);
+          warnings.push('Commit details unavailable: ' + commit.sha);
         }
 
         try {
-          const associated = await read<Pull[]>(
-            "/commits/" + commit.sha + "/pulls",
-            {
-              per_page: "30",
-            },
-          );
-          if (associated.more)
-            warnings.push("Associated PRs truncated: " + commit.sha);
+          const associated = await read<Pull[]>('/commits/' + commit.sha + '/pulls', {
+            per_page: '30',
+          });
+          if (associated.more) warnings.push('Associated PRs truncated: ' + commit.sha);
           for (const pull of associated.data) {
             pulls.set(pull.number, pull);
             const commits = pullCommits.get(pull.number) ?? new Set<string>();
             commits.add(commit.sha);
             pullCommits.set(pull.number, commits);
-            collectReferences(
-              pull.body ?? "",
-              "pull_request",
-              String(pull.number),
-            );
+            collectReferences(pull.body ?? '', 'pull_request', String(pull.number));
           }
         } catch {
-          warnings.push("Associated PRs unavailable: " + commit.sha);
+          warnings.push('Associated PRs unavailable: ' + commit.sha);
         }
       }
 
       const issues: Issue[] = [];
-      if (references.size > 5)
-        warnings.push("Issue lookup limited to five references");
+      if (references.size > 5) warnings.push('Issue lookup limited to five references');
       for (const number of [...references.keys()].slice(0, 5)) {
         try {
-          const issue = (await read<Issue>("/issues/" + number)).data;
+          const issue = (await read<Issue>('/issues/' + number)).data;
           if (!issue.pull_request)
             issues.push({
               number: issue.number,
@@ -286,12 +238,12 @@ export function createFileIntelligence(
               html_url: issue.html_url,
             });
         } catch {
-          warnings.push("Issue unavailable: #" + number);
+          warnings.push('Issue unavailable: #' + number);
         }
       }
 
       if (renames.length && page > 1)
-        warnings.push("Rename history is scoped to the requested page");
+        warnings.push('Rename history is scoped to the requested page');
 
       return reply({
         repository: repo,
@@ -312,30 +264,28 @@ export function createFileIntelligence(
         relatedFiles: [...changes]
           .map(([target, commits]) => ({
             target,
-            kind: "co_change",
+            kind: 'co_change',
             confirmed: false,
             commits: [...commits],
           }))
           .sort((a, b) => b.commits.length - a.commits.length),
-        pullRequests: [...pulls.values()].map(
-          ({ number, title, html_url }) => ({
-            number,
-            title,
-            url: html_url,
-            evidence: "commit_association",
-            commits: [...(pullCommits.get(number) ?? [])],
-          }),
-        ),
+        pullRequests: [...pulls.values()].map(({ number, title, html_url }) => ({
+          number,
+          title,
+          url: html_url,
+          evidence: 'commit_association',
+          commits: [...(pullCommits.get(number) ?? [])],
+        })),
         issues: issues.map((issue) => ({
           ...issue,
-          evidence: "closing_reference",
+          evidence: 'closing_reference',
           sources: [...(references.get(issue.number)?.values() ?? [])],
         })),
       });
     } catch (error) {
       return reply(
         {
-          error: error instanceof Error ? error.message : "History unavailable",
+          error: error instanceof Error ? error.message : 'History unavailable',
         },
         true,
       );
@@ -349,42 +299,31 @@ export function createFileIntelligence(
     maxSnippets: z.number().int().min(0).max(50).default(15),
   });
 
-  async function context(
-    input: z.infer<typeof contextSchema>,
-    staticOnly = false,
-  ) {
+  async function context(input: z.infer<typeof contextSchema>, staticOnly = false) {
     const started = Date.now();
     let data;
     if (staticOnly) {
       if (!repositoryAllowed(env, input.repository))
-        return reply({ error: "Repository unavailable" }, true);
+        return reply({ error: 'Repository unavailable' }, true);
       const token = await dependencies.token().catch(() => null);
-      if (!token)
-        return reply({ error: "GitHub credentials unavailable" }, true);
+      if (!token) return reply({ error: 'GitHub credentials unavailable' }, true);
       try {
         const base = githubRepositoryUrl(input.repository);
         async function readRevision(suffix: string) {
-          const response = await githubFetch(
-            dependencies.transport,
-            new URL(base + suffix),
-            {
-              headers: githubHeaders(token!),
-              signal: AbortSignal.timeout(10000),
-            },
-          );
-          if (!response.ok) throw new Error("GitHub HTTP " + response.status);
+          const response = await githubFetch(dependencies.transport, new URL(base + suffix), {
+            headers: githubHeaders(token!),
+            signal: AbortSignal.timeout(10000),
+          });
+          if (!response.ok) throw new Error('GitHub HTTP ' + response.status);
           return (await response.json()) as {
             default_branch?: string;
             sha?: string;
           };
         }
-        const revision = input.ref ?? (await readRevision("")).default_branch;
-        if (!revision) throw new Error("Default branch unavailable");
-        const sha = (
-          await readRevision("/commits/" + encodeURIComponent(revision))
-        ).sha;
-        if (!sha || !/^[a-f0-9]{40}$/.test(sha))
-          throw new Error("Invalid revision");
+        const revision = input.ref ?? (await readRevision('')).default_branch;
+        if (!revision) throw new Error('Default branch unavailable');
+        const sha = (await readRevision('/commits/' + encodeURIComponent(revision))).sha;
+        if (!sha || !/^[a-f0-9]{40}$/.test(sha)) throw new Error('Invalid revision');
         data = {
           repository: input.repository,
           path: input.path,
@@ -395,8 +334,7 @@ export function createFileIntelligence(
       } catch (error) {
         return reply(
           {
-            error:
-              error instanceof Error ? error.message : "Revision unavailable",
+            error: error instanceof Error ? error.message : 'Revision unavailable',
           },
           true,
         );
@@ -425,7 +363,7 @@ export function createFileIntelligence(
         !Array.isArray(rawIndex.dependents) ||
         !Array.isArray(rawIndex.tests)
       )
-        throw new Error("Invalid index response");
+        throw new Error('Invalid index response');
 
       const budget = {
         includeSnippets: input.includeSnippets ?? true,
@@ -450,17 +388,15 @@ export function createFileIntelligence(
         sections: {
           history: {
             complete: data.complete,
-            status: staticOnly ? "not_requested" : "queried",
+            status: staticOnly ? 'not_requested' : 'queried',
           },
-          dependencies: { status: "indexed" },
-          tests: { status: "indexed" },
+          dependencies: { status: 'indexed' },
+          tests: { status: 'indexed' },
         },
         warnings: [...data.warnings, ...(index.warnings ?? [])],
       });
     } catch (error) {
-      data.warnings.push(
-        error instanceof Error ? error.message : "Runner unavailable",
-      );
+      data.warnings.push(error instanceof Error ? error.message : 'Runner unavailable');
     }
 
     return reply({
@@ -474,16 +410,16 @@ export function createFileIntelligence(
       sections: {
         history: {
           complete: data.complete,
-          status: staticOnly ? "not_requested" : "queried",
+          status: staticOnly ? 'not_requested' : 'queried',
         },
-        dependencies: { status: "not_indexed" },
-        tests: { status: "not_indexed" },
+        dependencies: { status: 'not_indexed' },
+        tests: { status: 'not_indexed' },
       },
       warnings: [
         ...data.warnings,
         staticOnly
-          ? "Static dependency index unavailable."
-          : "Static dependency index unavailable; history evidence only.",
+          ? 'Static dependency index unavailable.'
+          : 'Static dependency index unavailable; history evidence only.',
       ],
     });
   }
@@ -507,15 +443,15 @@ export function createFileIntelligence(
 
   async function select(
     input: z.infer<typeof contextSchema>,
-    operation: "dependencies" | "dependents" | "tests" | "related",
+    operation: 'dependencies' | 'dependents' | 'tests' | 'related',
   ) {
-    const result = await context(input, operation !== "related");
+    const result = await context(input, operation !== 'related');
     if (result.isError) return result;
     const data = JSON.parse(result.content[0].text);
     const index: StaticIndexPayload | undefined = data.staticAnalysis;
 
     const items =
-      operation === "related"
+      operation === 'related'
         ? {
             dependencies: index?.dependencies ?? null,
             dependents: index?.dependents ?? null,

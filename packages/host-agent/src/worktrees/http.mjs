@@ -7,87 +7,87 @@ const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const repositoryPattern = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/;
 
 const operations = Object.freeze({
-  create: ["project", "branch", "baseSha", "operationId"],
+  create: ['project', 'branch', 'baseSha', 'operationId'],
   list: [],
   'gc-plan': [],
   pin: [],
   unpin: [],
   status: [],
-  tree: ["path", "depth", "limit"],
-  search: ["query", "path", "caseSensitive", "limit", "context"],
-  read: ["path", "startLine", "lineCount"],
-  write: ["path", "content", "expectedHash"],
-  patch: ["path", "replacements", "expectedHash"],
-  mkdir: ["path"],
-  move: ["path", "destination", "expectedHash"],
-  delete: ["path", "expectedHash"],
+  tree: ['path', 'depth', 'limit'],
+  search: ['query', 'path', 'caseSensitive', 'limit', 'context'],
+  read: ['path', 'startLine', 'lineCount'],
+  write: ['path', 'content', 'expectedHash'],
+  patch: ['path', 'replacements', 'expectedHash'],
+  mkdir: ['path'],
+  move: ['path', 'destination', 'expectedHash'],
+  delete: ['path', 'expectedHash'],
   diff: [],
   snapshot: [],
-  changeset: ["fingerprint"],
+  changeset: ['fingerprint'],
   discard: [],
 });
 
-const noInput = new Set(["status", "diff", "snapshot", "discard"]);
+const noInput = new Set(['status', 'diff', 'snapshot', 'discard']);
 
 const publicErrors = new Set([
-  "INVALID_WORKTREE_ID",
-  "INVALID_SNAPSHOT_FINGERPRINT",
-  "SNAPSHOT_FINGERPRINT_MISMATCH",
-  "INVALID_SNAPSHOT_OBJECT",
-  "CHANGESET_INVALID_DIFF",
-  "CHANGESET_FILE_LIMIT",
-  "CHANGESET_DUPLICATE_PATH",
-  "CHANGESET_UNSUPPORTED_CHANGE",
-  "CHANGESET_UNSUPPORTED_MODE",
-  "CHANGESET_INVALID_BLOB",
-  "CHANGESET_BLOB_LIMIT",
-  "CHANGESET_INVALID_CONTENT",
-  "CHANGESET_BLOB_MISMATCH",
-  "CHANGESET_PAYLOAD_LIMIT",
-  "INVALID_OPERATION_ID",
-  "WORKTREE_NOT_FOUND",
-  "WORKTREE_NOT_READY",
-  "WORKTREE_HAS_JOB_LEASES",
-  "WORKTREE_BUSY",
-  "WORKTREE_OPERATION_CONFLICT",
-  "WORKTREE_STATE_CONFLICT",
-  "WORKTREE_PROJECT_LIMIT",
-  "WORKTREE_GLOBAL_LIMIT",
-  "WORKTREE_DISK_LOW",
-  "WORKTREE_IGNORED_PATH",
-  "WORKTREE_BASE_CHANGED",
-  "WORKTREE_HAS_UNPUBLISHED_CHANGES",
-  "WORKTREE_HAS_IGNORED_FILES",
-  "PROJECT_NOT_ALLOWED",
-  "REPOSITORY_ORIGIN_MISMATCH",
-  "REMOTE_HEAD_CHANGED",
-  "FILE_VERSION_CONFLICT",
-  "SNAPSHOT_PROTECTED_PATH",
-  "SNAPSHOT_CHANGE_LIMIT",
-  "SNAPSHOT_TOTAL_LIMIT",
-  "SNAPSHOT_ENTRY_LIMIT",
-  "SNAPSHOT_SCAN_LIMIT",
-  "SNAPSHOT_FILE_LIMIT",
-  "SNAPSHOT_BINARY_FILE",
-  "SNAPSHOT_CONCURRENT_CHANGE",
-  "SNAPSHOT_UNSUPPORTED_CHANGE",
-  "INVALID_EXPLORER_LIMIT",
-  "INVALID_SEARCH_QUERY",
+  'INVALID_WORKTREE_ID',
+  'INVALID_SNAPSHOT_FINGERPRINT',
+  'SNAPSHOT_FINGERPRINT_MISMATCH',
+  'INVALID_SNAPSHOT_OBJECT',
+  'CHANGESET_INVALID_DIFF',
+  'CHANGESET_FILE_LIMIT',
+  'CHANGESET_DUPLICATE_PATH',
+  'CHANGESET_UNSUPPORTED_CHANGE',
+  'CHANGESET_UNSUPPORTED_MODE',
+  'CHANGESET_INVALID_BLOB',
+  'CHANGESET_BLOB_LIMIT',
+  'CHANGESET_INVALID_CONTENT',
+  'CHANGESET_BLOB_MISMATCH',
+  'CHANGESET_PAYLOAD_LIMIT',
+  'INVALID_OPERATION_ID',
+  'WORKTREE_NOT_FOUND',
+  'WORKTREE_NOT_READY',
+  'WORKTREE_HAS_JOB_LEASES',
+  'WORKTREE_BUSY',
+  'WORKTREE_OPERATION_CONFLICT',
+  'WORKTREE_STATE_CONFLICT',
+  'WORKTREE_PROJECT_LIMIT',
+  'WORKTREE_GLOBAL_LIMIT',
+  'WORKTREE_DISK_LOW',
+  'WORKTREE_IGNORED_PATH',
+  'WORKTREE_BASE_CHANGED',
+  'WORKTREE_HAS_UNPUBLISHED_CHANGES',
+  'WORKTREE_HAS_IGNORED_FILES',
+  'PROJECT_NOT_ALLOWED',
+  'REPOSITORY_ORIGIN_MISMATCH',
+  'REMOTE_HEAD_CHANGED',
+  'FILE_VERSION_CONFLICT',
+  'SNAPSHOT_PROTECTED_PATH',
+  'SNAPSHOT_CHANGE_LIMIT',
+  'SNAPSHOT_TOTAL_LIMIT',
+  'SNAPSHOT_ENTRY_LIMIT',
+  'SNAPSHOT_SCAN_LIMIT',
+  'SNAPSHOT_FILE_LIMIT',
+  'SNAPSHOT_BINARY_FILE',
+  'SNAPSHOT_CONCURRENT_CHANGE',
+  'SNAPSHOT_UNSUPPORTED_CHANGE',
+  'INVALID_EXPLORER_LIMIT',
+  'INVALID_SEARCH_QUERY',
 ]);
 
 function statusFor(code) {
-  if (code === "WORKTREE_NOT_FOUND") return 404;
-  if (code === "PROJECT_NOT_ALLOWED") return 403;
-  if (code === "WORKTREE_BUSY") return 429;
-  if (code === "WORKTREE_DISK_LOW") return 507;
+  if (code === 'WORKTREE_NOT_FOUND') return 404;
+  if (code === 'PROJECT_NOT_ALLOWED') return 403;
+  if (code === 'WORKTREE_BUSY') return 429;
+  if (code === 'WORKTREE_DISK_LOW') return 507;
 
   if (
-    code.includes("CONFLICT") ||
-    code.includes("CHANGED") ||
-    code.includes("UNPUBLISHED") ||
-    code.includes("IGNORED_FILES") ||
-    code === "WORKTREE_HAS_JOB_LEASES" ||
-    code === "WORKTREE_NOT_READY"
+    code.includes('CONFLICT') ||
+    code.includes('CHANGED') ||
+    code.includes('UNPUBLISHED') ||
+    code.includes('IGNORED_FILES') ||
+    code === 'WORKTREE_HAS_JOB_LEASES' ||
+    code === 'WORKTREE_NOT_READY'
   )
     return 409;
 
@@ -95,7 +95,7 @@ function statusFor(code) {
 }
 
 function object(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 async function readBody(req) {
@@ -105,15 +105,15 @@ async function readBody(req) {
   for await (const chunk of req) {
     bytes += chunk.length;
 
-    if (bytes > MAX_BODY) throw new Error("WORKTREE_PAYLOAD_LIMIT");
+    if (bytes > MAX_BODY) throw new Error('WORKTREE_PAYLOAD_LIMIT');
 
     chunks.push(chunk);
   }
 
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } catch {
-    throw new Error("INVALID_JSON");
+    throw new Error('INVALID_JSON');
   }
 }
 
@@ -135,11 +135,11 @@ export function createWorktreeHandler({ engine, projects, inspectExternal, gcPol
   let active = 0;
 
   return async function handle(req, reply, url) {
-    if (req.method !== "POST") {
+    if (req.method !== 'POST') {
       req.resume();
 
       return reply(405, {
-        error: "METHOD_NOT_ALLOWED",
+        error: 'METHOD_NOT_ALLOWED',
       });
     }
 
@@ -147,7 +147,7 @@ export function createWorktreeHandler({ engine, projects, inspectExternal, gcPol
       req.resume();
 
       return reply(429, {
-        error: "WORKTREE_GATEWAY_BUSY",
+        error: 'WORKTREE_GATEWAY_BUSY',
         retryable: true,
       });
     }
@@ -155,98 +155,93 @@ export function createWorktreeHandler({ engine, projects, inspectExternal, gcPol
     active++;
 
     try {
-      const operation = url.pathname.slice("/worktrees/".length);
+      const operation = url.pathname.slice('/worktrees/'.length);
 
       if (!Object.hasOwn(operations, operation))
         return reply(404, {
-          error: "UNKNOWN_WORKTREE_OPERATION",
+          error: 'UNKNOWN_WORKTREE_OPERATION',
         });
 
       const input = await readBody(req);
 
       if (!object(input))
         return reply(400, {
-          error: "INVALID_INPUT",
+          error: 'INVALID_INPUT',
         });
 
       const { repository, id, ...args } = input;
 
-      if (typeof repository !== "string" || !repositoryPattern.test(repository))
+      if (typeof repository !== 'string' || !repositoryPattern.test(repository))
         return reply(400, {
-          error: "INVALID_REPOSITORY",
+          error: 'INVALID_REPOSITORY',
         });
 
       const allowed = operations[operation];
 
       if (Object.keys(args).some((key) => !allowed.includes(key)))
         return reply(400, {
-          error: "UNKNOWN_INPUT_FIELD",
+          error: 'UNKNOWN_INPUT_FIELD',
         });
 
       const matchingProjects = [...projects.values()].filter(
-        (project) =>
-          project.repository.toLowerCase() === repository.toLowerCase(),
+        (project) => project.repository.toLowerCase() === repository.toLowerCase(),
       );
 
       if (!matchingProjects.length)
         return reply(403, {
-          error: "PROJECT_NOT_ALLOWED",
+          error: 'PROJECT_NOT_ALLOWED',
         });
 
       if (
-        operation === "changeset" &&
-        (typeof args.fingerprint !== "string" ||
-          !/^[a-f0-9]{64}$/.test(args.fingerprint))
+        operation === 'changeset' &&
+        (typeof args.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(args.fingerprint))
       )
         return reply(400, {
-          error: "INVALID_SNAPSHOT_FINGERPRINT",
+          error: 'INVALID_SNAPSHOT_FINGERPRINT',
         });
 
       let result;
 
-      if (operation === "create") {
+      if (operation === 'create') {
         const project = projects.get(args.project);
 
-        if (
-          !project ||
-          project.repository.toLowerCase() !== repository.toLowerCase()
-        )
+        if (!project || project.repository.toLowerCase() !== repository.toLowerCase())
           return reply(403, {
-            error: "PROJECT_NOT_ALLOWED",
+            error: 'PROJECT_NOT_ALLOWED',
           });
 
         if (
-          typeof args.operationId !== "string" ||
+          typeof args.operationId !== 'string' ||
           !/^[A-Za-z0-9_.-]{8,100}$/.test(args.operationId)
         )
           return reply(400, {
-            error: "INVALID_OPERATION_ID",
+            error: 'INVALID_OPERATION_ID',
           });
 
         result = publicSession(await engine.create(args));
-      } else if (operation === "gc-plan") {
+      } else if (operation === 'gc-plan') {
         const plan = await engine.gcPlan({ repository, inspectExternal, policy: gcPolicy });
-        result = { sessions: plan.filter((item) => {
-          const session = engine.lookup(item.id);
-          return session && matchingProjects.some((project) => project.name === session.project);
-        }) };
-      } else if (operation === "list") {
+        result = {
+          sessions: plan.filter((item) => {
+            const session = engine.lookup(item.id);
+            return session && matchingProjects.some((project) => project.name === session.project);
+          }),
+        };
+      } else if (operation === 'list') {
         result = {
           sessions: engine
             .list()
             .filter(
               (session) =>
                 session.repository.toLowerCase() === repository.toLowerCase() &&
-                matchingProjects.some(
-                  (project) => project.name === session.project,
-                ),
+                matchingProjects.some((project) => project.name === session.project),
             )
             .map(publicSession),
         };
       } else {
-        if (typeof id !== "string" || !uuid.test(id))
+        if (typeof id !== 'string' || !uuid.test(id))
           return reply(400, {
-            error: "INVALID_WORKTREE_ID",
+            error: 'INVALID_WORKTREE_ID',
           });
 
         // Autoriza antes de consultar conteúdo
@@ -259,16 +254,16 @@ export function createWorktreeHandler({ engine, projects, inspectExternal, gcPol
           !matchingProjects.some((project) => project.name === session.project)
         )
           return reply(404, {
-            error: "WORKTREE_NOT_FOUND",
+            error: 'WORKTREE_NOT_FOUND',
           });
 
-        if (operation === "pin" || operation === "unpin") {
-          result = publicSession(await engine.setPinned(id, operation === "pin"));
+        if (operation === 'pin' || operation === 'unpin') {
+          result = publicSession(await engine.setPinned(id, operation === 'pin'));
         } else if (noInput.has(operation)) {
           result = await engine[operation](id);
         } else {
           result = await engine[operation](id, args);
-          if (operation === "changeset") {
+          if (operation === 'changeset') {
             result = {
               ...result,
               branch: session.branch,
@@ -285,27 +280,27 @@ export function createWorktreeHandler({ engine, projects, inspectExternal, gcPol
 
       if (Buffer.byteLength(JSON.stringify(payload)) > MAX_RESPONSE)
         return reply(413, {
-          error: "WORKTREE_RESPONSE_LIMIT",
+          error: 'WORKTREE_RESPONSE_LIMIT',
         });
 
       return reply(200, payload);
     } catch (error) {
       const code = error?.message;
 
-      if (code === "WORKTREE_PAYLOAD_LIMIT") return reply(413, { error: code });
+      if (code === 'WORKTREE_PAYLOAD_LIMIT') return reply(413, { error: code });
 
-      if (code === "INVALID_JSON") return reply(400, { error: code });
+      if (code === 'INVALID_JSON') return reply(400, { error: code });
 
       if (publicErrors.has(code))
         return reply(statusFor(code), {
           error: code,
-          retryable: code === "WORKTREE_BUSY",
+          retryable: code === 'WORKTREE_BUSY',
         });
 
       // Nunca retorna stderr, caminhos absolutos,
       // stack traces ou credenciais do Host Agent.
       return reply(400, {
-        error: "WORKTREE_OPERATION_FAILED",
+        error: 'WORKTREE_OPERATION_FAILED',
       });
     } finally {
       active--;

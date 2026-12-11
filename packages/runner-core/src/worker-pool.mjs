@@ -1,30 +1,30 @@
 export function createWorkerPool({
   workers,
+  storage,
   intervalMs = 250,
   onError = () => {},
   setTimer = setTimeout,
   clearTimer = clearTimeout,
 }) {
   if (!Array.isArray(workers) || workers.length === 0)
-    throw new Error("Worker pool requires at least one worker");
+    throw new Error('Worker pool requires at least one worker');
   if (!Number.isInteger(intervalMs) || intervalMs < 1)
-    throw new Error("Invalid worker pool interval");
+    throw new Error('Invalid worker pool interval');
 
   let started = false;
   let stopping = false;
-  const timers = new Array(workers.length);
+  const timers = Array.from({ length: workers.length });
   const active = new Set();
 
   const runSlot = (index) => {
     if (stopping) return;
     let task;
     task = Promise.resolve()
-      .then(() => workers[index].tick())
+      .then(() => (storage ? storage.run(() => workers[index].tick()) : workers[index].tick()))
       .catch((error) => onError(error, index))
       .finally(() => {
         active.delete(task);
-        if (!stopping)
-          timers[index] = setTimer(() => runSlot(index), intervalMs);
+        if (!stopping) timers[index] = setTimer(() => runSlot(index), intervalMs);
       });
     active.add(task);
   };
@@ -44,13 +44,14 @@ export function createWorkerPool({
     },
     async stop() {
       if (stopping) {
-        await Promise.allSettled([...active]);
+        await Promise.allSettled(active);
         return;
       }
       stopping = true;
       for (const timer of timers) if (timer) clearTimer(timer);
       for (const worker of workers) worker.stop();
-      await Promise.allSettled([...active]);
+      await Promise.allSettled(active);
+      await storage?.stop();
     },
     get size() {
       return workers.length;

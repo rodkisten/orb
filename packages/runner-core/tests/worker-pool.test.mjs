@@ -1,6 +1,6 @@
-import test from "node:test";
-import assert from "node:assert/strict";
-import { createWorkerPool } from "../src/worker-pool.mjs";
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createWorkerPool } from '../src/worker-pool.mjs';
 
 function deferred() {
   let resolve;
@@ -15,10 +15,10 @@ async function eventually(predicate) {
     if (predicate()) return;
     await new Promise((resolve) => setTimeout(resolve, 2));
   }
-  throw new Error("Condition not reached");
+  throw new Error('Condition not reached');
 }
 
-test("worker pool runs independent slots concurrently", async () => {
+test('worker pool runs independent slots concurrently', async () => {
   const gate = deferred();
   let running = 0;
   let maxRunning = 0;
@@ -32,7 +32,7 @@ test("worker pool runs independent slots concurrently", async () => {
         if (!first) return false;
         first = false;
         started++;
-        this.activeId = "job-" + index;
+        this.activeId = 'job-' + index;
         running++;
         maxRunning = Math.max(maxRunning, running);
         await gate.promise;
@@ -51,14 +51,14 @@ test("worker pool runs independent slots concurrently", async () => {
   pool.start();
   await eventually(() => started === 2);
   assert.equal(maxRunning, 2);
-  assert.deepEqual(pool.activeIds.sort(), ["job-0", "job-1"]);
+  assert.deepEqual(pool.activeIds.sort(), ['job-0', 'job-1']);
   gate.resolve();
   await pool.stop();
 });
 
-test("worker pool delegates cancellation and stops every slot", async () => {
+test('worker pool delegates cancellation and stops every slot', async () => {
   let stopped = 0;
-  const workers = ["a", "b"].map((id) => ({
+  const workers = ['a', 'b'].map((id) => ({
     activeId: null,
     async tick() {
       return false;
@@ -71,8 +71,8 @@ test("worker pool delegates cancellation and stops every slot", async () => {
     },
   }));
   const pool = createWorkerPool({ workers, intervalMs: 5 });
-  assert.equal(pool.cancel("b"), true);
-  assert.equal(pool.cancel("missing"), false);
+  assert.equal(pool.cancel('b'), true);
+  assert.equal(pool.cancel('missing'), false);
   await pool.stop();
   assert.equal(stopped, 2);
 });

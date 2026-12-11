@@ -8,17 +8,22 @@ function base64Url(value: Uint8Array): string {
 }
 async function signImagor(path: string, secret: string): Promise<string> {
   const key = await crypto.subtle.importKey(
-    "raw",
+    'raw',
     encoder.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
+    { name: 'HMAC', hash: 'SHA-256' },
     false,
-    ["sign"],
+    ['sign'],
   );
-  return base64Url(
-    new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(path))),
-  ) + '=';
+  return (
+    base64Url(new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(path)))) + '='
+  );
 }
-export async function signedTransform(env: Env, options: string, signed: URL, sourceExpires: number): Promise<Response> {
+export async function signedTransform(
+  env: Env,
+  options: string,
+  signed: URL,
+  sourceExpires: number,
+): Promise<Response> {
   if (!env.MEDIA_IMAGOR_SECRET || env.MEDIA_IMAGOR_SECRET.length < 32) {
     return json({ error: 'Imagor unavailable' }, 503);
   }
@@ -26,16 +31,16 @@ export async function signedTransform(env: Env, options: string, signed: URL, so
   try {
     imagor = new URL(env.MEDIA_IMAGOR_URL || '');
     if (
-      imagor.protocol !== "https:" ||
+      imagor.protocol !== 'https:' ||
       imagor.username ||
       imagor.password ||
       imagor.search ||
       imagor.hash ||
-      imagor.pathname !== "/"
+      imagor.pathname !== '/'
     )
-      throw Error("Invalid Imagor");
+      throw Error('Invalid Imagor');
   } catch {
-    return json({ error: "Imagor unavailable" }, 503);
+    return json({ error: 'Imagor unavailable' }, 503);
   }
   const imageSource = 'b64:' + base64Url(encoder.encode(signed.toString()));
   const expires = sourceExpires;

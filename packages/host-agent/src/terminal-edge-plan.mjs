@@ -16,14 +16,14 @@ export function planAccess(tokenId) {
   if (!uid.test(tokenId ?? '')) throw new Error('Invalid dedicated token identifier');
   return {
     application: {
-      name: "Rod Terminal Gateway",
+      name: 'Rod Terminal Gateway',
       domain: TERMINAL_HOST,
-      type: "self_hosted",
-      session_duration: "1h",
+      type: 'self_hosted',
+      session_duration: '1h',
     },
     policy: {
-      name: "Manage gateway service identity",
-      decision: "non_identity",
+      name: 'Manage gateway service identity',
+      decision: 'non_identity',
       include: [{ service_token: { token_id: tokenId } }],
     },
   };
@@ -39,8 +39,7 @@ export function planIngress(snapshot, aud) {
   if (
     !Array.isArray(ingress) ||
     ingress.length !== 3 ||
-    JSON.stringify(ingress.at(-1)) !==
-      JSON.stringify({ service: "http_status:404" })
+    JSON.stringify(ingress.at(-1)) !== JSON.stringify({ service: 'http_status:404' })
   )
     throw new Error('Unexpected tunnel ingress; reconcile before applying');
   const names = new Set();
@@ -52,7 +51,7 @@ export function planIngress(snapshot, aud) {
       entry.service !== baseRoutes[entry.hostname] ||
       entry.path ||
       access?.required !== true ||
-      access?.teamName !== "photointel" ||
+      access?.teamName !== 'photointel' ||
       !Array.isArray(access.audTag) ||
       !access.audTag.length ||
       !access.audTag.every((tag) => audience.test(tag)) ||
@@ -61,13 +60,13 @@ export function planIngress(snapshot, aud) {
       throw new Error('Unexpected existing route or Access configuration');
     names.add(entry.hostname);
   }
-  if (config["warp-routing"]?.enabled !== false)
-    throw new Error("Unexpected WARP routing configuration");
+  if (config['warp-routing']?.enabled !== false)
+    throw new Error('Unexpected WARP routing configuration');
   const rule = {
     hostname: TERMINAL_HOST,
-    service: "http://127.0.0.1:8791",
+    service: 'http://127.0.0.1:8791',
     originRequest: {
-      access: { required: true, teamName: "photointel", audTag: [aud] },
+      access: { required: true, teamName: 'photointel', audTag: [aud] },
     },
   };
   const desired = structuredClone(config);
@@ -80,7 +79,7 @@ export function verifyPolicy(policies, tokenId) {
     throw new Error('Access policies require reconciliation');
   const p = policies[0];
   if (
-    p?.decision !== "non_identity" ||
+    p?.decision !== 'non_identity' ||
     !Array.isArray(p.include) ||
     p.include.length !== 1 ||
     p.include[0]?.service_token?.token_id !== tokenId ||
@@ -94,11 +93,11 @@ export function verifyPolicy(policies, tokenId) {
 
 export function planDns(records) {
   if (!Array.isArray(records) || records.length !== 0)
-    throw new Error("Existing DNS requires reconciliation");
+    throw new Error('Existing DNS requires reconciliation');
   return {
-    type: "CNAME",
+    type: 'CNAME',
     name: TERMINAL_HOST,
-    content: TERMINAL_TUNNEL + ".cfargotunnel.com",
+    content: TERMINAL_TUNNEL + '.cfargotunnel.com',
     proxied: true,
     ttl: 1,
   };

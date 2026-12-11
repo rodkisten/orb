@@ -186,7 +186,7 @@ function matchesGlob(pattern: string, path: string): boolean {
       expression += '[^/]';
       i++;
     } else {
-      expression += char && /[\\^$+?.()|{}\[\]]/.test(char) ? '\\' + char : char;
+      expression += char && /[\\^$+?.()|{}[\]]/.test(char) ? '\\' + char : char;
       i++;
     }
   }
@@ -216,7 +216,7 @@ export function planQualityGate(
   const config = parsed.data;
   const checks = {
     ...(config.extends ? presets[config.extends] : {}),
-    ...(config.hooks?.['pre-commit']?.checks ?? {}),
+    ...config.hooks?.['pre-commit']?.checks,
   };
   const entries = Object.entries(checks);
   if (!entries.length || entries.length > 16) throw new Error('ORB_QUALITY_GATE_CHECK_COUNT');

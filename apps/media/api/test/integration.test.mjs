@@ -28,9 +28,9 @@ const gatewayEnv = {
 const apiEnv = {
   MEDIA_TENANTS_JSON: JSON.stringify([
     {
-      id: "client-a",
-      tokenHash: createHash("sha256").update(tenantToken).digest("hex"),
-      sourcePrefix: "originals/tenants/client-a/",
+      id: 'client-a',
+      tokenHash: createHash('sha256').update(tenantToken).digest('hex'),
+      sourcePrefix: 'originals/tenants/client-a/',
     },
   ]),
   MEDIA_SOURCE_TOKEN: gatewayToken,
@@ -54,7 +54,10 @@ function transformRequest(requestedKey = key, token = tenantToken) {
 }
 test('tenant API -> private gateway -> signed Imagor URL -> private R2 bytes', async () => {
   globalThis.fetch = async (url, init) => {
-    assert.equal((url instanceof Request ? url.url : String(url)), 'https://media.example/v1/source/sign');
+    assert.equal(
+      url instanceof Request ? url.url : String(url),
+      'https://media.example/v1/source/sign',
+    );
     return gateway.fetch(new Request(url, init), gatewayEnv);
   };
   const response = await api.fetch(transformRequest(), apiEnv);
@@ -65,7 +68,10 @@ test('tenant API -> private gateway -> signed Imagor URL -> private R2 bytes', a
   const segments = imagor.pathname.slice(1).split('/');
   const signature = segments.shift();
   const path = segments.join('/');
-  assert.equal(signature, createHmac('sha256', imagorSecret).update(path).digest('base64url') + '=');
+  assert.equal(
+    signature,
+    createHmac('sha256', imagorSecret).update(path).digest('base64url') + '=',
+  );
   const encodedSource = path.split('/b64:')[1];
   assert.ok(encodedSource);
   const sourceUrl = Buffer.from(encodedSource, 'base64url').toString('utf8');
@@ -82,46 +88,59 @@ test('tenant API -> private gateway -> signed Imagor URL -> private R2 bytes', a
 });
 test('cross-tenant transform is denied before any source-signing request', async () => {
   globalThis.fetch = () => {
-    throw Error("Unexpected gateway call");
+    throw Error('Unexpected gateway call');
   };
   const response = await api.fetch(
-    transformRequest("originals/tenants/client-b/private.png"),
+    transformRequest('originals/tenants/client-b/private.png'),
     apiEnv,
   );
   assert.equal(response.status, 403);
 });
 test('invalid client credential cannot reach source-signing gateway', async () => {
   globalThis.fetch = () => {
-    throw Error("Unexpected gateway call");
+    throw Error('Unexpected gateway call');
   };
   const response = await api.fetch(transformRequest(key, 'wrong-credential'), apiEnv);
   assert.equal(response.status, 401);
 });
 
 test('ambient and blur presets use distinct signed filters', async () => {
-  globalThis.fetch = async (url, init) =>
-    gateway.fetch(new Request(url, init), gatewayEnv);
-  for (const [preset, filter] of [['ambient', ':ambient()'], ['blur', ':blur(8)']]) {
-    const response = await api.fetch(new Request('https://api.example/v1/image/transform', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + tenantToken },
-      body: JSON.stringify({ key, preset }),
-    }), apiEnv);
+  globalThis.fetch = async (url, init) => gateway.fetch(new Request(url, init), gatewayEnv);
+  for (const [preset, filter] of [
+    ['ambient', ':ambient()'],
+    ['blur', ':blur(8)'],
+  ]) {
+    const response = await api.fetch(
+      new Request('https://api.example/v1/image/transform', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + tenantToken },
+        body: JSON.stringify({ key, preset }),
+      }),
+      apiEnv,
+    );
     assert.equal(response.status, 200);
     const { url } = await response.json();
     const [signature, ...segments] = new URL(url).pathname.slice(1).split('/');
     const path = segments.join('/');
     assert.ok(path.includes(filter + ':expire('));
-    assert.equal(signature, createHmac('sha256', imagorSecret).update(path).digest('base64url') + '=');
+    assert.equal(
+      signature,
+      createHmac('sha256', imagorSecret).update(path).digest('base64url') + '=',
+    );
   }
 });
 test('rejects mixed preset and custom transform before gateway access', async () => {
-  globalThis.fetch = () => { throw Error('Unexpected gateway request'); };
-  const response = await api.fetch(new Request('https://api.example/v1/image/transform', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + tenantToken },
-    body: JSON.stringify({ key, preset: 'ambient', transform: { width: 100, height: 100 } }),
-  }), apiEnv);
+  globalThis.fetch = () => {
+    throw Error('Unexpected gateway request');
+  };
+  const response = await api.fetch(
+    new Request('https://api.example/v1/image/transform', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + tenantToken },
+      body: JSON.stringify({ key, preset: 'ambient', transform: { width: 100, height: 100 } }),
+    }),
+    apiEnv,
+  );
   assert.equal(response.status, 400);
 });
 
@@ -131,12 +150,16 @@ test('persistent derivatives reuse bytes and invalidate on source etag changes',
   let renders = 0;
   const image = new Uint8Array([1, 2, 3, 4]);
   const bucket = {
-    async head(requested) { return requested === key ? { etag } : null; },
+    async head(requested) {
+      return requested === key ? { etag } : null;
+    },
     async get(requested) {
       const value = objects.get(requested);
       return value ? { body: value.slice(0) } : null;
     },
-    async put(requested, value) { objects.set(requested, value); },
+    async put(requested, value) {
+      objects.set(requested, value);
+    },
   };
   globalThis.fetch = async (url, init) => {
     if (new URL(url instanceof Request ? url.url : url).origin === 'https://imagor.example') {
@@ -161,5 +184,5 @@ test('persistent derivatives reuse bytes and invalidate on source etag changes',
   assert.equal((await render()).headers.get('X-Orb-Media-Cache'), 'MISS');
   assert.equal(renders, 2);
   assert.equal(objects.size, 2);
-  assert.ok([...objects.keys()].every(value => value.startsWith('derived/client-a/v1/')));
+  assert.ok([...objects.keys()].every((value) => value.startsWith('derived/client-a/v1/')));
 });

@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useQuery } from '@tanstack/react-query';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 
 type EventItem = {
   id: string;
@@ -8,7 +8,7 @@ type EventItem = {
   subject_id: string;
   occurred_at: string;
   observed_at: string;
-  status: "pending" | "queued" | "processed" | "failed";
+  status: 'pending' | 'queued' | 'processed' | 'failed';
   attempts: number;
 };
 type EventList = {
@@ -27,40 +27,40 @@ async function fetchEvents(filters: {
   offset: number;
 }): Promise<EventList> {
   const params = new URLSearchParams();
-  if (filters.source) params.set("source", filters.source);
-  if (filters.type) params.set("type", filters.type);
-  if (filters.status !== "all") params.set("status", filters.status);
-  params.set("sort", filters.sort);
-  params.set("limit", String(filters.limit));
-  params.set("offset", String(filters.offset));
-  const response = await fetch("/v1/events?" + params.toString(), {
-    credentials: "include",
+  if (filters.source) params.set('source', filters.source);
+  if (filters.type) params.set('type', filters.type);
+  if (filters.status !== 'all') params.set('status', filters.status);
+  params.set('sort', filters.sort);
+  params.set('limit', String(filters.limit));
+  params.set('offset', String(filters.offset));
+  const response = await fetch('/v1/events?' + params.toString(), {
+    credentials: 'include',
   });
   if (!response.ok)
     throw new Error(
       response.status === 401
-        ? "Authentication required. Configure a server-side session before connecting to the API."
-        : "API request failed (" + response.status + ")",
+        ? 'Authentication required. Configure a server-side session before connecting to the API.'
+        : 'API request failed (' + response.status + ')',
     );
   return response.json() as Promise<EventList>;
 }
 
 async function fetchEvent(id: string): Promise<EventItem> {
-  const response = await fetch("/v1/events/" + encodeURIComponent(id), {
-    credentials: "include",
+  const response = await fetch('/v1/events/' + encodeURIComponent(id), {
+    credentials: 'include',
   });
   if (!response.ok)
     throw new Error(
       response.status === 401
-        ? "Authentication required."
-        : "Unable to load selected event (" + response.status + ")",
+        ? 'Authentication required.'
+        : 'Unable to load selected event (' + response.status + ')',
     );
   return response.json() as Promise<EventItem>;
 }
 
 export function EventExplorer() {
-  const search = useSearch({ from: "/events" });
-  const navigate = useNavigate({ from: "/events" });
+  const search = useSearch({ from: '/events' });
+  const navigate = useNavigate({ from: '/events' });
   const offset = (search.page - 1) * search.limit;
   const filters = {
     source: search.source,
@@ -71,7 +71,7 @@ export function EventExplorer() {
     offset,
   };
   const query = useQuery({
-    queryKey: ["events", filters],
+    queryKey: ['events', filters],
     queryFn: () => fetchEvents(filters),
   });
   const patch = (updates: Partial<typeof search>) =>
@@ -80,22 +80,19 @@ export function EventExplorer() {
       replace: false,
     });
   const detailQuery = useQuery({
-    queryKey: ["event", search.selected],
+    queryKey: ['event', search.selected],
     queryFn: () => fetchEvent(search.selected),
-    enabled: search.panel === "open" && Boolean(search.selected),
+    enabled: search.panel === 'open' && Boolean(search.selected),
   });
   const selected =
-    detailQuery.data ??
-    query.data?.items.find((item) => item.id === search.selected);
+    detailQuery.data ?? query.data?.items.find((item) => item.id === search.selected);
   return (
     <section className="explorer">
       <div className="heading">
         <div>
           <p className="eyebrow">EVENT STREAM</p>
           <h1>Event Explorer</h1>
-          <p>
-            Shareable filters and navigation. Every change lives in the URL.
-          </p>
+          <p>Shareable filters and navigation. Every change lives in the URL.</p>
         </div>
         <Link to="/">Overview</Link>
       </div>
@@ -105,9 +102,7 @@ export function EventExplorer() {
           <input
             aria-label="Project"
             value={search.project}
-            onChange={(event) =>
-              void patch({ project: event.target.value, page: 1 })
-            }
+            onChange={(event) => void patch({ project: event.target.value, page: 1 })}
           />
         </label>
         <label>
@@ -116,9 +111,7 @@ export function EventExplorer() {
             aria-label="Source"
             placeholder="github"
             value={search.source}
-            onChange={(event) =>
-              void patch({ source: event.target.value, page: 1 })
-            }
+            onChange={(event) => void patch({ source: event.target.value, page: 1 })}
           />
         </label>
         <label>
@@ -127,9 +120,7 @@ export function EventExplorer() {
             aria-label="Type"
             placeholder="push"
             value={search.type}
-            onChange={(event) =>
-              void patch({ type: event.target.value, page: 1 })
-            }
+            onChange={(event) => void patch({ type: event.target.value, page: 1 })}
           />
         </label>
         <label>
@@ -143,13 +134,11 @@ export function EventExplorer() {
               })
             }
           >
-            {["all", "pending", "queued", "processed", "failed"].map(
-              (value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ),
-            )}
+            {['all', 'pending', 'queued', 'processed', 'failed'].map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
           </select>
         </label>
         <label>
@@ -171,9 +160,7 @@ export function EventExplorer() {
           Page size
           <select
             value={search.limit}
-            onChange={(event) =>
-              void patch({ limit: Number(event.target.value), page: 1 })
-            }
+            onChange={(event) => void patch({ limit: Number(event.target.value), page: 1 })}
           >
             {[10, 25, 50, 100].map((value) => (
               <option key={value}>{value}</option>
@@ -184,9 +171,7 @@ export function EventExplorer() {
           View
           <select
             value={search.view}
-            onChange={(event) =>
-              void patch({ view: event.target.value as typeof search.view })
-            }
+            onChange={(event) => void patch({ view: event.target.value as typeof search.view })}
           >
             <option value="table">Table</option>
             <option value="cards">Cards</option>
@@ -209,17 +194,13 @@ export function EventExplorer() {
             {query.data.items.length === 0 ? (
               <p>No events match these filters.</p>
             ) : (
-              <div className={search.view === "cards" ? "cards" : "table"}>
+              <div className={search.view === 'cards' ? 'cards' : 'table'}>
                 {query.data.items.map((item) => (
                   <button
                     type="button"
-                    className={
-                      search.selected === item.id ? "event selected" : "event"
-                    }
+                    className={search.selected === item.id ? 'event selected' : 'event'}
                     key={item.id}
-                    onClick={() =>
-                      void patch({ selected: item.id, panel: "open" })
-                    }
+                    onClick={() => void patch({ selected: item.id, panel: 'open' })}
                   >
                     <span className="event-type">{item.type}</span>
                     <span>{item.source}</span>
@@ -246,13 +227,13 @@ export function EventExplorer() {
           </>
         )}
       </div>
-      {search.panel === "open" && (
+      {search.panel === 'open' && (
         <aside className="detail">
           <div className="detail-heading">
             <h2>Event details</h2>
             <button
               aria-label="Close details"
-              onClick={() => void patch({ panel: "closed", selected: "" })}
+              onClick={() => void patch({ panel: 'closed', selected: '' })}
             >
               Close
             </button>
