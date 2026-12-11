@@ -98,3 +98,6 @@ mod tests {
 }
 
 pub mod completion;
+
+/// Contextual completion for Clap-based plugins.
+pub mod clap_completion;
