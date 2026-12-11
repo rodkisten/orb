@@ -5,7 +5,7 @@ import { reply, writeAnnotations, type McpEnv } from './shared';
 
 export function registerJardim(server: McpServer, env: McpEnv) {
   const token = (env as McpEnv & { JARDIM_AUTOMATION_TOKEN?: string }).JARDIM_AUTOMATION_TOKEN;
-  registerJardimPublications(server, token);
+  registerJardimPublications(server, token, (env as McpEnv & { JARDIM_API?: Fetcher }).JARDIM_API);
   server.registerTool(
     'jardim_publish_faith',
     {
