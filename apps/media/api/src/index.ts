@@ -48,7 +48,7 @@ const handler = {
     if (transform && input.preset !== undefined && (!preset || input.transform !== undefined)) {
       return json({ error: 'Invalid preset' }, 400);
     }
-    const options = transform ? presetOptions(preset ?? input.transform, input.preset) : null;
+    const options = transform ? presetOptions(preset ?? input.transform, input.preset, input.seed) : null;
     if (transform && !options) return json({ error: 'Invalid transform' }, 400);
     if (!validKey(key, tenant.sourcePrefix)) return json({ error: 'Forbidden' }, 403);
     if (!env.MEDIA_SOURCE_TOKEN || env.MEDIA_SOURCE_TOKEN.length < 32) {
