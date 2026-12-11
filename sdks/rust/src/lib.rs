@@ -15,7 +15,7 @@ pub fn manifest<T: CommandFactory>(name: &str, version: &str, entrypoint: &str) 
         "description": root.get_about().map(ToString::to_string).unwrap_or_default(),
         "compatibility": {"protocol": 1, "orb": ">=0.1.0"},
         "commands": root.get_subcommands().filter(|c| c.get_name() != "help").map(command).collect::<Vec<_>>(),
-        "extensions": {"rootArgumentsDelegated": root.get_arguments().any(|a| !builtin(a))}
+        "extensions": {"rootArgumentsDelegated": true}
     })
 }
 
@@ -90,6 +90,7 @@ mod tests {
     #[test]
     fn exports_existing_command_tree() {
         let value = manifest::<Cli>("rodtui", "1.0.0", "bin/rodtui");
+        assert_eq!(value["extensions"]["rootArgumentsDelegated"], true);
         assert_eq!(value["commands"][0]["name"], "spinner");
         assert_eq!(value["commands"][0]["args"][0]["long"], "text");
         assert_eq!(value["commands"][0]["args"][0]["required"], true);
