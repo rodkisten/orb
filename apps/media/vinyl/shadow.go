@@ -6,6 +6,7 @@ import (
 	"image/draw"
 	"math"
 
+	"github.com/disintegration/imaging"
 	"github.com/fogleman/gg"
 	xdraw "golang.org/x/image/draw"
 )
@@ -49,13 +50,10 @@ func paintShadow(dc *gg.Context, l Layer) {
 		mask.DrawRoundedRectangle(pad, pad, l.Width, l.Height, l.Radius)
 	}
 	mask.Fill()
-	// Resample the mask at a blur-dependent resolution for a soft edge.
+	// Apply Gaussian blur in mask coordinates before compositing.
 	var source image.Image = mask.Image()
 	if s.Blur > 0 {
-		factor := math.Max(1, s.Blur*scale)
-		low := image.NewRGBA(image.Rect(0, 0, max(1, int(float64(source.Bounds().Dx())/factor)), max(1, int(float64(source.Bounds().Dy())/factor))))
-		xdraw.CatmullRom.Scale(low, low.Bounds(), source, source.Bounds(), draw.Src, nil)
-		source = low
+		source = imaging.Blur(source, s.Blur*scale)
 	}
 	dst := image.Rect(int(math.Floor(l.X+s.X-pad)), int(math.Floor(l.Y+s.Y-pad)), int(math.Floor(l.X+s.X-pad))+w, int(math.Floor(l.Y+s.Y-pad))+h)
 	xdraw.ApproxBiLinear.Scale(dc.Image().(draw.Image), dst, source, source.Bounds(), draw.Over, nil)
