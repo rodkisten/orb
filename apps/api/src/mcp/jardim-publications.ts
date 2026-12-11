@@ -24,11 +24,11 @@ async function requestPublication(
   if (!service) return reply({ error: 'Jardim service binding not configured' }, true);
   if (!token) return reply({ error: 'Jardim publication not configured' }, true);
 
+  let stage = 'transport';
   try {
     const response = await service.fetch('https://jardim.migos.club/v2/publications/' + publicationKey, {
       method: entry ? 'PUT' : 'GET',
       redirect: 'error',
-      signal: AbortSignal.timeout(15000),
       headers: {
         authorization: 'Bearer ' + token,
         'content-type': 'application/json',
@@ -39,6 +39,7 @@ async function requestPublication(
     if (!response.ok)
       return reply({ error: 'Jardim request rejected', status: response.status }, true);
 
+    stage = 'receipt';
     const data: unknown = await response.json();
     const receipt = entry
       ? z
@@ -54,8 +55,9 @@ async function requestPublication(
     if (!receipt.success) return reply({ error: 'Publication receipt invalid' }, true);
 
     return reply(receipt.data);
-  } catch {
-    return reply({ error: 'Jardim request not confirmed; retry identical request' }, true);
+  } catch (error) {
+    const kind = error instanceof Error ? error.name : 'UnknownError';
+    return reply({ error: 'Jardim request not confirmed; retry identical request', stage, kind }, true);
   }
 }
 
