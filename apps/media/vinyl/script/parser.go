@@ -7,24 +7,24 @@ import (
 
 // Node represents a declarative block and its source properties.
 type Node struct {
-	Kind string
-	Argument string
-	Offset int
+	Kind       string
+	Argument   string
+	Offset     int
 	Properties map[string]Token
-	Children []Node
+	Children   []Node
 }
 
 // Document is the parsed canvas and its contents.
 type Document struct {
-	Width int
+	Width  int
 	Height int
-	Root Node
+	Root   Node
 }
 
 type parser struct {
 	tokens []Token
-	pos int
-	nodes int
+	pos    int
+	nodes  int
 }
 
 // Parse converts source into a bounded syntax tree.
