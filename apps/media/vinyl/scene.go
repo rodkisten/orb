@@ -28,18 +28,18 @@ type Scene struct {
 
 // Layer describes a bounded shape or text box in pixel coordinates.
 type Layer struct {
-	Type      string  `json:"type"`
-	X         float64 `json:"x"`
-	Y         float64 `json:"y"`
-	Width     float64 `json:"width"`
-	Height    float64 `json:"height"`
-	Fill      string  `json:"fill"`
-	FillEnd   string  `json:"fillEnd,omitempty"`
-	Radius    float64 `json:"radius,omitempty"`
-	Text      string  `json:"text,omitempty"`
-	FontSize  float64 `json:"fontSize,omitempty"`
-	Font      string  `json:"font,omitempty"`
-	Align     string  `json:"align,omitempty"`
+	Type     string  `json:"type"`
+	X        float64 `json:"x"`
+	Y        float64 `json:"y"`
+	Width    float64 `json:"width"`
+	Height   float64 `json:"height"`
+	Fill     string  `json:"fill"`
+	FillEnd  string  `json:"fillEnd,omitempty"`
+	Radius   float64 `json:"radius,omitempty"`
+	Text     string  `json:"text,omitempty"`
+	FontSize float64 `json:"fontSize,omitempty"`
+	Font     string  `json:"font,omitempty"`
+	Align    string  `json:"align,omitempty"`
 }
 
 // Validate rejects unbounded or unsupported compositions before allocation.
