@@ -72,6 +72,7 @@ func lowerContainer(n Node, box layoutBox) ([]vinyl.Layer, error) {
 		}
 	}
 	sizes := make([][2]float64, 0, len(n.Children))
+	factors := make([][2]float64, 0, len(n.Children))
 	for _, child := range n.Children {
 		for _, key := range []string{"x", "y"} {
 			if _, ok := child.Properties[key]; ok {
@@ -87,13 +88,22 @@ func lowerContainer(n Node, box layoutBox) ([]vinyl.Layer, error) {
 			return nil, err
 		}
 		sizes = append(sizes, [2]float64{w, h})
+		var factor [2]float64
+		for i, key := range []string{"grow", "shrink"} {
+			v, err := geometry(child, key, 0)
+			if err != nil || (n.Kind == "grid" && v != 0) {
+				return nil, fmt.Errorf("byte %d: invalid flex factor %s", child.Offset, key)
+			}
+			factor[i] = v
+		}
+		factors = append(factors, factor)
 	}
 	var boxes []layoutBox
 	var err error
 	if n.Kind == "grid" {
 		boxes, err = gridLayout(box, rows, columns, len(n.Children), padding, gap)
 	} else {
-		boxes, err = linearLayout(box, sizes, n.Kind == "column", padding, gap, align, justify)
+		boxes, err = linearLayout(box, sizes, n.Kind == "column", padding, gap, align, justify, factors)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("byte %d: %w", n.Offset, err)
@@ -101,6 +111,13 @@ func lowerContainer(n Node, box layoutBox) ([]vinyl.Layer, error) {
 	var layers []vinyl.Layer
 	for i, child := range n.Children {
 		b := boxes[i]
+		props := make(map[string]Token, len(child.Properties))
+		for key, value := range child.Properties {
+			if key != "grow" && key != "shrink" {
+				props[key] = value
+			}
+		}
+		child.Properties = props
 		if isContainer(child) {
 			nested, err := lowerContainer(child, b)
 			if err != nil {
@@ -114,9 +131,7 @@ func lowerContainer(n Node, box layoutBox) ([]vinyl.Layer, error) {
 			return nil, err
 		}
 		layer.X, layer.Y = b.x, b.y
-		if n.Kind == "grid" {
-			layer.Width, layer.Height = b.width, b.height
-		}
+		layer.Width, layer.Height = b.width, b.height
 		layers = append(layers, layer)
 	}
 	return layers, nil
