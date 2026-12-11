@@ -1,0 +1,39 @@
+canvas 1080x1080 {
+  background: #09090b
+  rect {
+    x: 40
+    y: 40
+    width: 1000
+    height: 1000
+    radius: 48
+    fill: #312e81
+    fillEnd: #09090b
+  }
+  ellipse {
+    x: 290
+    y: 140
+    width: 500
+    height: 500
+    fill: #a78bfa
+    fillEnd: #4338ca
+  }
+  text "VINYL" {
+    x: 80
+    y: 720
+    width: 920
+    height: 180
+    size: 120
+    font: bold
+    align: center
+    color: #ffffff
+  }
+  text "Design as Code." {
+    x: 80
+    y: 900
+    width: 920
+    height: 80
+    size: 36
+    align: center
+    color: #c4b5fd
+  }
+}
