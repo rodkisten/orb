@@ -1,4 +1,5 @@
 import { decodePalette } from './palette';
+import { recognizeSource } from './ocr';
 import { renderDerivative } from './derivatives';
 import { mediaPresets } from './presets';
 import type { Env, Tenant } from './types';
@@ -13,7 +14,8 @@ const handler = {
     const url = new URL(request.url);
     if (url.pathname === '/healthz') return json({ ok: true });
     const transform = url.pathname === '/v1/image/transform';
-    if (!transform && url.pathname !== '/v1/source/sign') return json({ error: 'Not found' }, 404);
+    const ocr = url.pathname === '/v1/image/ocr';
+    if (!ocr && !transform && url.pathname !== '/v1/source/sign') return json({ error: 'Not found' }, 404);
     if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
     const auth = request.headers.get('Authorization') || '';
     if (!auth.startsWith('Bearer ') || auth.length > 512)
@@ -52,6 +54,7 @@ const handler = {
     const options = transform ? presetOptions(preset ?? input.transform, input.preset, input.seed) : null;
     if (transform && !options) return json({ error: 'Invalid transform' }, 400);
     if (!validKey(key, tenant.sourcePrefix)) return json({ error: 'Forbidden' }, 403);
+    if (ocr) return recognizeSource(env, key);
     if (!env.MEDIA_SOURCE_TOKEN || env.MEDIA_SOURCE_TOKEN.length < 32) {
       return json({ error: 'Unavailable' }, 503);
     }

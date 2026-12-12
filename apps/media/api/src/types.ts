@@ -14,4 +14,6 @@ export interface Env {
   MEDIA_ACCESS_CLIENT_SECRET?: string;
   MEDIA_IMAGOR_URL?: string;
   MEDIA_IMAGOR_SECRET?: string;
+  MEDIA_OCR_URL?: string;
+  MEDIA_OCR_TOKEN?: string;
 }
