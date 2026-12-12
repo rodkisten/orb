@@ -6,7 +6,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./browser": "./src/browser.ts",
-    "./vite": "./src/vite.ts"
+    "./vite": "./src/vite.ts",
+    "./cloudflare": "./src/cloudflare.ts",
+    "./node": "./src/node.ts",
+    "./policy": "./src/policy.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -14,7 +17,9 @@
   },
   "dependencies": {
     "@sentry/browser": "^10.0.0",
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.25.0",
+    "@sentry/cloudflare": "11.24.0",
+    "@sentry/node": "11.24.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

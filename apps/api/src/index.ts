@@ -1,3 +1,4 @@
+import { captureFailure } from '@rodkisten/error-catcher/cloudflare';
 import { handleRuntime, type RuntimeBindings } from './runtime/api';
 import { releaseIdentity } from './release-identity';
 import { readRunner } from './runner-read';
@@ -1408,6 +1409,7 @@ export default {
         await markReceived(env.ORB_DB, message.body.eventId);
         message.ack();
       } catch {
+        captureFailure('queue');
         message.retry({ delaySeconds: 60 });
       }
     }

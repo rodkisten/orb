@@ -1,6 +1,9 @@
 import { setTimeout as delay } from 'node:timers/promises';
 
 const keys = [
+  'RUSTRAK_DSN',
+  'RUSTRAK_MCP_DSN',
+  'ORB_RELEASE_SHA',
   'ORB_GITHUB_APP_ID',
   'ORB_GITHUB_APP_INSTALLATION_ID',
   'ORB_GITHUB_APP_PRIVATE_KEY',

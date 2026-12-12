@@ -6,6 +6,7 @@ import tempfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from worker import MAX_BYTES, recognize
+from observability import initialize, report
 
 TOKEN = os.environ.get("OCR_SERVICE_TOKEN", "")
 FORMATS = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
@@ -52,9 +53,12 @@ class Handler(BaseHTTPRequestHandler):
                 result = recognize(path)
             self.reply(200, result)
         except Exception:
+            report("recognition")
             self.reply(422, {"error": "recognition_failed"})
 
 if __name__ == "__main__":
+    initialize("orb-media-ocr", "RUSTRAK_OCR_DSN")
     if len(TOKEN) < 32:
+        report("startup", flush=True)
         raise SystemExit("OCR_SERVICE_TOKEN must contain at least 32 characters")
     HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()

@@ -1,3 +1,4 @@
+import { initNodeTelemetry, captureNodeFailure, flushNodeTelemetry } from './telemetry.js';
 import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -140,7 +141,10 @@ async function main(): Promise<void> {
 // Importing render helpers in node --test must never start the worker.
 // Execute only when this file is the Node.js entrypoint.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  main().catch((error) => {
+  initNodeTelemetry('orb-media-video', { RUSTRAK_DSN: process.env.RUSTRAK_VIDEO_DSN || process.env.RUSTRAK_DSN, ORB_RELEASE_SHA: process.env.ORB_RELEASE_SHA });
+  main().catch(async (error) => {
+    captureNodeFailure('render');
+    await flushNodeTelemetry();
     console.error(error);
     process.exitCode = 1;
   });

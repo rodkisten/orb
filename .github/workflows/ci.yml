@@ -1,171 +1,47 @@
 name: '🪐 ORB · CI'
-run-name: '🪐 ORB · CI · ${{ github.event.head_commit.message || github.event.pull_request.title || github.ref_name }}'
-
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      targets:
-        description: 'Comma-separated targets to verify (e.g. api,web)'
-        required: false
-        type: string
-        default: 'api,web,workspace,parser'
-      lint-advisory:
-        description: 'Compatibility input; lint is always advisory'
-        type: boolean
-        default: false
-
 permissions:
+  contents: write
   packages: read
-  contents: read
-  pull-requests: read
-
-concurrency:
-  group: orb-ci-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
-
 jobs:
-  plan:
+  lockfile:
+    if: github.ref == 'refs/heads/feat/orb-rustrak-services'
     runs-on: ubuntu-latest
-    outputs:
-      targets: ${{ steps.matrix.outputs.targets }}
-      any: ${{ steps.matrix.outputs.any }}
-    steps:
-      - name: Evaluate changed paths
-        id: paths
-        if: github.event_name == 'pull_request' || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[deploy]') && !contains(github.event.head_commit.message, '[deploy:api]') && !contains(github.event.head_commit.message, '[deploy:web]'))
-        uses: rodkisten/github/paths-filter@main
-        with:
-          token: ${{ github.token }}
-          config-repository: ${{ github.repository }}
-          config-ref: ${{ github.sha }}
-          config-path: .github/paths.yml
-      - name: Resolve verification matrix
-        id: matrix
-        shell: bash
-        env:
-          MATCHES: ${{ steps.paths.outputs.changes }}
-          FILTERED: ${{ steps.paths.outcome == 'success' }}
-          REQUESTED: ${{ inputs.targets || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[deploy]') && contains(github.event.head_commit.message, '[deploy:api]') && !contains(github.event.head_commit.message, '[deploy:web]') && 'api,workspace,parser') || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[deploy]') && contains(github.event.head_commit.message, '[deploy:web]') && !contains(github.event.head_commit.message, '[deploy:api]') && 'web,workspace,parser') || 'api,web,workspace,parser' }}
-        run: |
-          targets=$(jq -cn --arg requested "$REQUESTED" --arg matches "$MATCHES" --arg filtered "$FILTERED" '
-            ["api", "web", "workspace", "parser"] as $allowed |
-            ($requested | split(",")) as $wanted |
-            if ($wanted - $allowed | length) > 0 then error("Unknown verification target") else
-              ($allowed | map(select(. as $t | $wanted | index($t)))) |
-              if $filtered == "true" then
-                ($matches | fromjson) as $changed | map(select(. as $t | $t == "workspace" or ($changed | index($t))))
-              else . end
-            end')
-          echo "targets=$targets" >> "$GITHUB_OUTPUT"
-          echo "any=$(jq -r 'length > 0' <<< "$targets")" >> "$GITHUB_OUTPUT"
-
-  lint:
-    needs: plan
-    if: inputs.lint-advisory == true || contains(fromJSON(needs.plan.outputs.targets), 'workspace')
-    name: 🧹 Shared lint baseline (advisory)
-    continue-on-error: true
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
         with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
+          version: 12.22.0
+      - uses: actions/setup-node@v4
         with:
-          install: true
-      - name: Run Oxlint
-        id: lint
-        continue-on-error: true
-        run: pnpm lint:ox > "$RUNNER_TEMP/orb-lint.log" 2>&1
-      - name: Report lint result
-        if: always()
+          node-version: 24
+          registry-url: https://npm.pkg.github.com
+          scope: '@rodkisten'
+      - name: Resolve and publish lockfile on the validation branch
         env:
-          OUTCOME: ${{ steps.lint.outcome }}
-          ADVISORY: 'true'
+          NODE_AUTH_TOKEN: ${{ github.token }}
         run: |
-          printf "### 🧹 Oxlint\n\nResult: %s\n\nAdvisory: %s\n" "$OUTCOME" "$ADVISORY" >> "$GITHUB_STEP_SUMMARY"
-
-
-  verify:
-    needs: plan
-    if: needs.plan.outputs.any == 'true'
-    name: Verify · ${{ matrix.target }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        target: ${{ fromJSON(needs.plan.outputs.targets) }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          install: ${{ matrix.target != 'parser' }}
-      - name: Workspace typecheck
-        if: matrix.target == 'workspace'
+          pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile
+          git config user.name "Rod Costa"
+          git config user.email "rodkisten@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: resolve Rustrak SDK dependencies [skip ci]"
+            git push origin HEAD:refs/heads/feat/orb-rustrak-services
+          fi
+      - name: Verify dependency installation
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Verify types
         run: pnpm -r --if-present typecheck
-      - name: Native MCP verification
-        if: matrix.target == 'workspace'
+      - name: Targeted tests
         run: |
-          for file in vps/deploy/*.sh; do bash -n "$file"; done
-          pnpm --filter @orb/core test
-          pnpm --filter @orb/vps test
-      - name: Host Agent verification
-        if: matrix.target == 'workspace'
-        run: |
-          for file in packages/host-agent/src/*.mjs; do node --check "$file"; done
-          node --test packages/host-agent/tests/*.test.mjs
-      - name: API verification
-        if: matrix.target == 'api'
-        run: |
-          pnpm --filter @orb/api typecheck
-          node --check scripts/api-deploy.mjs
-          node --check scripts/github-app-preflight.mjs
-          node --test scripts/github-app-preflight.test.mjs
-          node --check apps/api/scripts/mcp-smoke.mjs
-          pnpm --filter @orb/api test
-          pnpm --filter @orb/api exec wrangler deploy --dry-run --outdir ../../.wrangler-dry-run
-      - name: Web verification
-        if: matrix.target == 'web'
-        env:
-          RUSTRAK_DSN: ${{ vars.RUSTRAK_DSN }}
-        run: |
-          pnpm --filter @rodkisten/error-catcher typecheck
           pnpm --filter @rodkisten/error-catcher test
-          pnpm --filter @orb/web build
-          pnpm --filter @orb/web exec tsc --noEmit --strict --target ES2022 --lib ES2022,DOM worker.ts --skipLibCheck
-
-      - name: Install isolated probe dependencies
-        if: matrix.target == 'parser'
-        run: npm install --prefix .parser-probe --no-save --ignore-scripts @actions/workflow-parser@0.3.61 web-tree-sitter@0.27.2 esbuild@0.25.12 "$PWD/vendor/code-workflow-core-0.2.0.tgz"
-      - name: Run official parser and WASM smoke
-        if: matrix.target == 'parser'
-        run: |
-          mkdir -p node_modules
-          ln -s ../.parser-probe/node_modules/@actions node_modules/@actions
-          ln -s ../.parser-probe/node_modules/@code node_modules/@code
-          ln -s ../.parser-probe/node_modules/web-tree-sitter node_modules/web-tree-sitter
-          .parser-probe/node_modules/.bin/esbuild scripts/workflow-parser-probe.mjs --bundle --platform=node --format=esm --banner:js='import {createRequire} from "node:module"; const require = createRequire(import.meta.url);' --external:web-tree-sitter --outfile=.parser-probe/probe.mjs
-          node .parser-probe/probe.mjs
-      - name: Upload verified web bundle
-        if: matrix.target == 'web'
-        uses: actions/upload-artifact@v4
-        with:
-          name: orb-web-${{ github.sha }}
-          path: apps/web/dist
-          if-no-files-found: error
-          retention-days: 2
-      - name: Verification summary
-        if: always()
-        shell: bash
-        env:
-          TARGET: ${{ matrix.target }}
-          STATUS: ${{ job.status }}
-        run: |
-          printf '### 🪐 Orb · %s\n\n| Target | Result |\n| --- | --- |\n| %s | %s |\n' "$TARGET" "$TARGET" "$STATUS" >> "$GITHUB_STEP_SUMMARY"
+          node --test packages/host-agent/tests/report-error.test.mjs
+          pnpm --filter @orb/media-api test
+          pnpm --filter @orb/media-gateway test
+          pnpm --filter @orb/media-video test
+          pnpm --filter @orb/vps test

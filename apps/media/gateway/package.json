@@ -11,5 +11,8 @@
     "@cloudflare/workers-types": "^5.20261113.1",
     "typescript": "^6.0.0",
     "wrangler": "^4.45.0"
+  },
+  "dependencies": {
+    "@rodkisten/error-catcher": "workspace:*"
   }
 }

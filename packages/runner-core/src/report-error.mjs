@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto';
 
 const pending = new Set();
+let windowStart = Date.now();
+let emitted = 0;
 const safe = (value, pattern) =>
   typeof value === 'string' && pattern.test(value) ? value : undefined;
 
 export function reportRunnerError(
   job,
   code,
-  { dsn = process.env.RUSTRAK_RUNNER_DSN, send = fetch } = {},
+  { dsn = process.env.RUSTRAK_RUNNER_DSN || process.env.RUSTRAK_DSN, send = fetch } = {},
 ) {
   if (!dsn || pending.size >= 8) return;
   try {
@@ -21,6 +23,8 @@ export function reportRunnerError(
       url.hash
     )
       return;
+    if (Date.now() - windowStart >= 60_000) { windowStart = Date.now(); emitted = 0; }
+    if (emitted++ >= 12) return;
     const endpoint = new URL('/api' + url.pathname + '/envelope/', url.origin);
     endpoint.searchParams.set('sentry_key', url.username);
     const event_id = randomUUID().replaceAll('-', '');

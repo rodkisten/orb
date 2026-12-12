@@ -57,6 +57,7 @@ const identityKeys = [
   'ORB_COMMIT_COAUTHOR_EMAIL',
 ];
 const workerKeys = [
+  'RUSTRAK_DSN',
   ...identityKeys,
   'ORB_GITHUB_APP_ID',
   'ORB_GITHUB_APP_INSTALLATION_ID',
@@ -84,6 +85,7 @@ const githubKeys = [
   'ORB_GITHUB_APP_PRIVATE_KEY',
 ];
 const optionalKeys = new Set([
+  'RUSTRAK_DSN',
   ...githubKeys,
   ...identityKeys,
   'ORB_CI_READ_TOKEN',

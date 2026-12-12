@@ -1,6 +1,7 @@
 {
   "name": "orb-web",
   "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
   "preview_urls": false,
   "routes": [
@@ -15,7 +16,7 @@
     "binding": "ASSETS",
     "run_worker_first": ["/v1", "/v1/*"],
   },
-  "main": "worker.ts",
+  "main": "instrumented-worker.ts",
   "services": [
     {
       "binding": "API",

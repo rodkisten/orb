@@ -1,3 +1,4 @@
+import { reportHostError } from './report-error.mjs';
 import { gcPolicyFromEnv } from './worktrees/gc-policy.mjs';
 import { createWorktreeHandler } from './worktrees/http.mjs';
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -42,6 +43,7 @@ export function createHostServer({
 
   return createServer({ requestTimeout: 10000, headersTimeout: 5000 }, async (req, res) => {
     const reply = (status, value) => {
+      if (status >= 500) void reportHostError('http_' + (status === 503 ? 'unavailable' : 'failure'));
       res.writeHead(status, {
         'Content-Type': 'application/json',
         'Cache-Control': 'no-store',

@@ -135,6 +135,7 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Verify Access, migrate D1, deploy and check health
         env:
+          RUSTRAK_DSN: ${{ vars.RUSTRAK_API_DSN || vars.RUSTRAK_DSN }}
           FORCE_COLOR: '1'
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
@@ -330,9 +331,11 @@ jobs:
           count: '2'
       - name: Deploy frontend
         env:
+          RUSTRAK_DSN: ${{ vars.RUSTRAK_WEB_EDGE_DSN || vars.RUSTRAK_DSN }}
+          ORB_RELEASE_SHA: ${{ needs.gate.outputs.sha }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
-        run: pnpm --fail-if-no-match --filter @orb/api exec wrangler deploy --config ../web/wrangler.jsonc
+        run: pnpm --fail-if-no-match --filter @orb/api exec wrangler deploy --config ../web/wrangler.jsonc --keep-vars --var "RUSTRAK_DSN:$RUSTRAK_DSN" --var "ORB_RELEASE_SHA:$ORB_RELEASE_SHA"
 
       - name: Verify domain
         env:

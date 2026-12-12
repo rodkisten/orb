@@ -1,8 +1,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "orb-preview-gateway",
-  "main": "src/previews/gateway.ts",
+  "main": "src/previews/worker.ts",
   "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
   "routes": [{ "pattern": "sandbox-pr15.migos.club", "custom_domain": true }],
   "preview_urls": false,

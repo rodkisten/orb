@@ -4,6 +4,7 @@ import math
 import os
 import sys
 from pathlib import Path
+from observability import initialize, report
 
 MAX_BYTES = 24 * 1024 * 1024
 MAX_SECONDS = 1800
@@ -49,11 +50,13 @@ def transcribe(path: Path, model_path: Path) -> dict:
 
 
 if __name__ == "__main__":
+    initialize("orb-media-asr", "RUSTRAK_ASR_DSN")
     if len(sys.argv) != 3:
         raise SystemExit("Usage: speech.py AUDIO LOCAL_MODEL")
     try:
         print(json.dumps(transcribe(Path(sys.argv[1]), Path(sys.argv[2])),
                          ensure_ascii=False))
     except Exception as error:
+        report("transcription", flush=True)
         print(type(error).__name__, file=sys.stderr)
         raise SystemExit(1)

@@ -7,6 +7,8 @@ services:
     ports:
       - '127.0.0.1:8009:8080'
     environment:
+      RUSTRAK_DSN: ${RUSTRAK_OCR_DSN:-${RUSTRAK_DSN:-}}
+      ORB_RELEASE_SHA: ${ORB_RELEASE_SHA:-}
       OCR_SERVICE_TOKEN: ${OCR_SERVICE_TOKEN:-}
       OMP_THREAD_LIMIT: '2'
     mem_limit: 768m
@@ -29,6 +31,8 @@ services:
     ports:
       - '127.0.0.1:8008:8000'
     environment:
+      RUSTRAK_DSN: ${RUSTRAK_IMAGOR_DSN:-${RUSTRAK_DSN:-}}
+      ORB_RELEASE_SHA: ${ORB_RELEASE_SHA:-}
       PORT: '8000'
       IMAGOR_SECRET: ${IMAGOR_SECRET:?Set signing secret}
       IMAGOR_UNSAFE: '0'

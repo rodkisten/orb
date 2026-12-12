@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@orb/core": "workspace:*"
+    "@orb/core": "workspace:*",
+    "@rodkisten/error-catcher": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

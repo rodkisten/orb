@@ -5,7 +5,12 @@ import { createLocalIndex } from './local-index.mjs';
 
 import { vpsEnvironment } from './infisical';
 
+import { captureNodeFailure, flushNodeTelemetry, initNodeTelemetry } from '@rodkisten/error-catcher/node';
+
+initNodeTelemetry('orb-mcp', { RUSTRAK_DSN: process.env.RUSTRAK_MCP_DSN || process.env.RUSTRAK_DSN, ORB_RELEASE_SHA: process.env.ORB_RELEASE_SHA });
+async function start() {
 const config = await vpsEnvironment();
+initNodeTelemetry('orb-mcp', { RUSTRAK_DSN: config.RUSTRAK_MCP_DSN || config.RUSTRAK_DSN, ORB_RELEASE_SHA: config.ORB_RELEASE_SHA });
 const port = Number(config.ORB_VPS_PORT ?? '8788');
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid ORB_VPS_PORT');
 const bearer = config.ORB_VPS_MCP_TOKEN ?? '';
@@ -70,6 +75,7 @@ const server = createServer({ requestTimeout: 30000, headersTimeout: 10000 }, as
     });
     const response = await handle(request);
 
+    if (response.status >= 500) captureNodeFailure('http_5xx', response.status);
     res.writeHead(response.status, Object.fromEntries(response.headers));
 
     if (response.body) {
@@ -82,6 +88,7 @@ const server = createServer({ requestTimeout: 30000, headersTimeout: 10000 }, as
 
     res.end();
   } catch {
+    captureNodeFailure('http_5xx', 500);
     if (res.headersSent) res.destroy();
     else res.writeHead(500).end();
   }
@@ -91,7 +98,15 @@ server.listen(port, '127.0.0.1', () => {
 });
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
-    server.close(() => process.exit(0));
+    server.close(() => { void flushNodeTelemetry().finally(() => process.exit(0)); });
     setTimeout(() => process.exit(1), 10000).unref();
   });
+}
+}
+try {
+  await start();
+} catch (error) {
+  captureNodeFailure('startup');
+  await flushNodeTelemetry();
+  throw error;
 }
