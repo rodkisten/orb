@@ -147,7 +147,9 @@ test('format gate schedules exactly once, returns scoped changes, and verifies c
         content: 'const untouched = false;\nconst x = 1;\n',
       },
     ]);
-    await assert.rejects(candidateFormatGate(input), /FORMAT_OUTSIDE_DIFF/);
+    const discarded = await candidateFormatGate(input);
+    assert.equal(discarded.state, 'skipped');
+    assert.deepEqual(discarded.changes, []);
     payload = JSON.stringify([{ path: 'src/other.ts', content: 'secret' }]);
     await assert.rejects(candidateFormatGate(input), /FORMAT_UNAUTHORIZED_PATH/);
   } finally {

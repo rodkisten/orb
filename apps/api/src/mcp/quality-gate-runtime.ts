@@ -279,7 +279,21 @@ export async function candidateFormatGate(input: {
   )
     return { state: 'failed', jobId, changes: [] };
   const changes = validateFormatPayload(status.result.formatPayload, allowed);
-  await verifyFormatChanges(input.api, input.parentSha, input.sha, changes);
+  try {
+    await verifyFormatChanges(input.api, input.parentSha, input.sha, changes);
+  } catch (error) {
+    // Discard the entire optional formatting result; never apply out-of-scope edits.
+    // The original immutable candidate still requires the normal quality checks.
+    if (error instanceof Error && error.message === 'ORB_QUALITY_GATE_FORMAT_OUTSIDE_DIFF') {
+      console.warn('ORB_QUALITY_GATE_FORMAT_OUTSIDE_DIFF: discarded formatter changes', {
+        repository: input.repository,
+        sha: input.sha,
+        jobId,
+      });
+      return { state: 'skipped', jobId, changes: [] };
+    }
+    throw error;
+  }
   return { state: changes.length ? 'changes' : 'passed', jobId, changes };
 }
 
