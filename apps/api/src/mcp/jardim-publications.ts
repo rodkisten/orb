@@ -36,8 +36,9 @@ async function requestPublication(
       ...(entry ? { body: JSON.stringify(entry) } : {}),
     });
 
-    if (!response.ok)
-      return reply({ error: 'Jardim request rejected', status: response.status }, true);
+    if (!response.ok) {
+      return reply({ error: response.status === 404 && !entry ? 'Generic publication not found' : 'Jardim request rejected', status: response.status, namespace: 'generic', key: publicationKey }, true);
+    }
 
     stage = 'receipt';
     const data: unknown = await response.json();
@@ -87,7 +88,7 @@ export function registerJardimPublications(server: McpServer, token?: string, se
     'jardim_get',
     {
       description:
-        'Read a private Jardim publication by its stable key and obtain its current revision.',
+        'Read a generic private Jardim note by its stable key and obtain its current revision. Does not read faith studies or automated diaries.',
       annotations: { readOnlyHint: true },
       inputSchema: { key },
     },
