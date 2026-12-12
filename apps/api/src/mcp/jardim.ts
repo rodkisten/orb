@@ -5,7 +5,34 @@ import { reply, writeAnnotations, type McpEnv } from './shared';
 
 export function registerJardim(server: McpServer, env: McpEnv) {
   const token = (env as McpEnv & { JARDIM_AUTOMATION_TOKEN?: string }).JARDIM_AUTOMATION_TOKEN;
-  registerJardimPublications(server, token, (env as McpEnv & { JARDIM_API?: Fetcher }).JARDIM_API);
+  const service = (env as McpEnv & { JARDIM_API?: Fetcher }).JARDIM_API;
+  registerJardimPublications(server, token, service);
+  server.registerTool(
+    'jardim_get_faith',
+    {
+      description: 'Read a private faith study by section and stable key.',
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        section: z.enum(['fides-et-ratio', 'sacra-scriptura', 'bibliotheca']),
+        key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,79}$/),
+      },
+    },
+    async ({ section, key }) => {
+      if (!service || !token) return reply({ error: 'Jardim service not configured' }, true);
+      try {
+        const response = await service.fetch('https://jardim.migos.club/v2/faith/publications/' + section + '/' + key, {
+          method: 'GET',
+          redirect: 'manual',
+          headers: { authorization: 'Bearer ' + token },
+        });
+        if (!response.ok) return reply({ error: 'Faith lookup rejected', status: response.status, section, key }, true);
+        const receipt = z.object({ id: z.string().uuid(), section: z.literal(section), key: z.literal(key), title: z.string(), markdown: z.string(), tags: z.array(z.string()), createdAt: z.string() }).safeParse(await response.json());
+        return receipt.success ? reply(receipt.data) : reply({ error: 'Faith lookup receipt invalid' }, true);
+      } catch {
+        return reply({ error: 'Faith lookup not confirmed' }, true);
+      }
+    },
+  );
   server.registerTool(
     'jardim_publish_faith',
     {
@@ -23,10 +50,10 @@ export function registerJardim(server: McpServer, env: McpEnv) {
       if (!token) return reply({ error: 'Jardim publication not configured' }, true);
 
       try {
-        const response = await fetch('https://jardim.migos.club/faith/publications', {
+        if (!service) return reply({ error: 'Jardim service binding not configured' }, true);
+        const response = await service.fetch('https://jardim.migos.club/v2/faith/publications', {
           method: 'POST',
-          redirect: 'error',
-          signal: AbortSignal.timeout(15000),
+          redirect: 'manual',
           headers: {
             authorization: 'Bearer ' + token,
             'content-type': 'application/json',
