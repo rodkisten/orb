@@ -1,6 +1,7 @@
 """Local speech recognition with bounded input and timestamped segments."""
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -27,7 +28,9 @@ def transcribe(path: Path, model_path: Path) -> dict:
 
     model = WhisperModel(str(model_path), device="cpu", compute_type="int8",
                          cpu_threads=2, num_workers=1, local_files_only=True)
+    language = os.environ.get("ASR_LANGUAGE", "pt").strip().lower()
     segments, info = model.transcribe(str(path), beam_size=3,
+                                      language=None if language == "auto" else language,
                                       vad_filter=True, condition_on_previous_text=False)
     output = []
     for segment in segments:
