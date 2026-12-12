@@ -26,18 +26,32 @@ async function requestPublication(
 
   let stage = 'transport';
   try {
-    const response = await service.fetch('https://jardim.migos.club/v2/publications/' + publicationKey, {
-      method: entry ? 'PUT' : 'GET',
-      redirect: 'manual',
-      headers: {
-        authorization: 'Bearer ' + token,
-        'content-type': 'application/json',
+    const response = await service.fetch(
+      'https://jardim.migos.club/v2/publications/' + publicationKey,
+      {
+        method: entry ? 'PUT' : 'GET',
+        redirect: 'manual',
+        headers: {
+          authorization: 'Bearer ' + token,
+          'content-type': 'application/json',
+        },
+        ...(entry ? { body: JSON.stringify(entry) } : {}),
       },
-      ...(entry ? { body: JSON.stringify(entry) } : {}),
-    });
+    );
 
     if (!response.ok) {
-      return reply({ error: response.status === 404 && !entry ? 'Generic publication not found' : 'Jardim request rejected', status: response.status, namespace: 'generic', key: publicationKey }, true);
+      return reply(
+        {
+          error:
+            response.status === 404 && !entry
+              ? 'Generic publication not found'
+              : 'Jardim request rejected',
+          status: response.status,
+          namespace: 'generic',
+          key: publicationKey,
+        },
+        true,
+      );
     }
 
     stage = 'receipt';
@@ -59,9 +73,20 @@ async function requestPublication(
   } catch (error) {
     const kind = error instanceof Error ? error.name : 'UnknownError';
     const reason = error instanceof Error ? error.message : '';
-    const diagnostic = /redirect/i.test(reason) ? 'redirect' : /illegal invocation/i.test(reason) ? 'invocation' : /fetch|network|connect/i.test(reason) ? 'network' : /request|url|header/i.test(reason) ? 'request' : 'other';
+    const diagnostic = /redirect/i.test(reason)
+      ? 'redirect'
+      : /illegal invocation/i.test(reason)
+        ? 'invocation'
+        : /fetch|network|connect/i.test(reason)
+          ? 'network'
+          : /request|url|header/i.test(reason)
+            ? 'request'
+            : 'other';
     console.error('jardim.publication.transport', { stage, kind, diagnostic });
-    return reply({ error: 'Jardim request not confirmed; retry identical request', stage, kind, diagnostic }, true);
+    return reply(
+      { error: 'Jardim request not confirmed; retry identical request', stage, kind, diagnostic },
+      true,
+    );
   }
 }
 
@@ -82,7 +107,8 @@ export function registerJardimPublications(server: McpServer, token?: string, se
         tags: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
       },
     },
-    async ({ key: publicationKey, ...entry }) => requestPublication(service, token, publicationKey, entry),
+    async ({ key: publicationKey, ...entry }) =>
+      requestPublication(service, token, publicationKey, entry),
   );
   server.registerTool(
     'jardim_get',

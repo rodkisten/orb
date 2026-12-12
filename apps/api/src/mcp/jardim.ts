@@ -20,14 +20,33 @@ export function registerJardim(server: McpServer, env: McpEnv) {
     async ({ section, key }) => {
       if (!service || !token) return reply({ error: 'Jardim service not configured' }, true);
       try {
-        const response = await service.fetch('https://jardim.migos.club/v2/faith/publications/' + section + '/' + key, {
-          method: 'GET',
-          redirect: 'manual',
-          headers: { authorization: 'Bearer ' + token },
-        });
-        if (!response.ok) return reply({ error: 'Faith lookup rejected', status: response.status, section, key }, true);
-        const receipt = z.object({ id: z.string().uuid(), section: z.literal(section), key: z.literal(key), title: z.string(), markdown: z.string(), tags: z.array(z.string()), createdAt: z.string() }).safeParse(await response.json());
-        return receipt.success ? reply(receipt.data) : reply({ error: 'Faith lookup receipt invalid' }, true);
+        const response = await service.fetch(
+          'https://jardim.migos.club/v2/faith/publications/' + section + '/' + key,
+          {
+            method: 'GET',
+            redirect: 'manual',
+            headers: { authorization: 'Bearer ' + token },
+          },
+        );
+        if (!response.ok)
+          return reply(
+            { error: 'Faith lookup rejected', status: response.status, section, key },
+            true,
+          );
+        const receipt = z
+          .object({
+            id: z.string().uuid(),
+            section: z.literal(section),
+            key: z.literal(key),
+            title: z.string(),
+            markdown: z.string(),
+            tags: z.array(z.string()),
+            createdAt: z.string(),
+          })
+          .safeParse(await response.json());
+        return receipt.success
+          ? reply(receipt.data)
+          : reply({ error: 'Faith lookup receipt invalid' }, true);
       } catch {
         return reply({ error: 'Faith lookup not confirmed' }, true);
       }
