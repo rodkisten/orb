@@ -41,7 +41,7 @@ jobs:
     uses: rodkisten/github/.github/workflows/format.yml@main
     with:
       scope: ${{ inputs.format-scope || 'diff' }}
-      mode: ${{ inputs.format-mode || 'fix' }}
+      mode: ${{ inputs.format-mode || 'check' }}
     secrets: inherit
 
   operations:
@@ -71,6 +71,8 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           install: 'false'
+      - name: Record maintenance base
+        run: echo "ORB_MAINTENANCE_BASE=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - name: Prepare dependencies
         env:
           OPERATION: ${{ inputs.operation || 'format' }}
@@ -104,4 +106,9 @@ jobs:
           git add pnpm-lock.yaml
           git diff --cached --quiet && exit 0
           git commit -m 'chore(orb): maintain workspace dependencies [deploy]' -m 'Co-authored-by: Rodolfo da Costa Clemente <rodolfocostaclemente@gmail.com>'
-          git push
+          remote_head=$(git ls-remote --exit-code origin "refs/heads/$GITHUB_REF_NAME" | cut -f1)
+          if [[ "$remote_head" != "$ORB_MAINTENANCE_BASE" ]]; then
+            echo '::error::Maintenance base is stale; rerun against the latest branch HEAD.'
+            exit 1
+          fi
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
