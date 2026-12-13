@@ -18,7 +18,12 @@ export async function runX3Live() {
   const failures = new Map();
   const record = (map, key) => { if (map.has(key) || map.size < 80) map.set(key, (map.get(key) || 0) + 1); };
   const operations = new Map();
-  const diagnostics = () => ({ blocked: Object.fromEntries(blocked), failures: Object.fromEntries(failures), operations: Object.fromEntries(operations) });
+  const responses = new Map();
+  page.on('response', response => {
+    const request = response.request();
+    if (['document', 'script', 'fetch', 'xhr'].includes(request.resourceType())) record(responses, `${request.resourceType()} ${response.status()}`);
+  });
+  const diagnostics = () => ({ blocked: Object.fromEntries(blocked), failures: Object.fromEntries(failures), operations: Object.fromEntries(operations), responses: Object.fromEntries(responses) });
   let stage = 'emulation';
   try {
     await cdp.send('Emulation.setDeviceMetricsOverride', { ...viewport, screenWidth: 430, screenHeight: 932, screenOrientation: { type: 'portraitPrimary', angle: 0 } });
@@ -33,13 +38,13 @@ export async function runX3Live() {
       const url = new URL(request.url());
       const allowed = /^(x\.com|www\.x\.com|api\.x\.com|abs\.twimg\.com|pbs\.twimg\.com|video\.twimg\.com)$/.test(url.hostname);
       const mutation = /mutation|ListMemberAdd|CreateTweet|DeleteTweet|Retweet|FavoriteTweet/i.test(url.pathname);
-      const readPost = request.method() === 'POST' && url.hostname === 'api.x.com' && (/^\/(?:i\/api\/)?graphql\/[\w-]+\/HomeTimeline\/?$/.test(url.pathname) || ['/1.1/flow/timeline.json', '/1.1/graphql/viewer_context.json'].includes(url.pathname));
+      const readPost = request.method() === 'POST' && ['api.x.com', 'x.com', 'www.x.com'].includes(url.hostname) && (/^\/(?:i\/api\/)?graphql\/[\w-]+\/HomeTimeline\/?$/.test(url.pathname) || ['/1.1/flow/timeline.json', '/1.1/graphql/viewer_context.json'].includes(url.pathname));
       if (url.protocol !== 'https:' || !allowed || mutation || (!readPost && !['GET', 'HEAD', 'OPTIONS'].includes(request.method()))) {
         record(blocked, `${request.method()} ${url.hostname} ${request.resourceType()} ${!allowed ? 'host' : mutation ? 'mutation' : 'method-or-protocol'}`);
         if (url.hostname === 'api.x.com') {
           const operation = url.pathname.match(/^\/(?:i\/api\/)?graphql\/[\w-]+\/([A-Za-z][A-Za-z0-9_]{0,100})\/?$/)?.[1];
           const family = url.pathname.startsWith('/i/api/') ? 'i-api' : url.pathname.startsWith('/1.1/') ? 'v1.1' : url.pathname.startsWith('/2/') ? 'v2' : url.pathname.startsWith('/graphql/') ? 'graphql' : 'other';
-          const rest = url.pathname.match(/^\/1\.1\/([a-z_]+)\/([a-z_]+)\.json$/);
+          const rest = url.pathname.match(/^\/(?:i\/api\/)?1\.1\/([a-z_]+)\/([a-z_]+)(?:\.json)?\/?$/);
           record(operations, `${request.method()} ${operation || (rest ? `v1.1/${rest[1]}/${rest[2]}` : family)}`);
         }
         return route.abort();
@@ -71,7 +76,7 @@ export async function runX3Live() {
     checks.push('iphone-viewport');
     stage = 'authentication';
     const authenticated = await page.locator('[data-testid="SideNav_AccountSwitcher_Button"], [data-testid="AppTabBar_Profile_Link"], a[data-testid="AppTabBar_DirectMessage_Link"]').first().waitFor({ timeout: 25000 }).then(() => true, () => false);
-    if (!authenticated) return { status: 'blocked', reason: 'authenticated-navigation-not-confirmed', checks, errors, diagnostics: diagnostics(), navigation: await page.evaluate(() => ({ home: location.pathname === '/home', login: location.pathname.includes('/login'), accountSwitcher: Boolean(document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]')), timeline: Boolean(document.querySelector('[data-testid="primaryColumn"]')), loginLink: Boolean(document.querySelector('a[href="/login"]')), testIds: [...new Set(Array.from(document.querySelectorAll('[data-testid]'), el => el.getAttribute('data-testid')).filter(value => /^[A-Za-z][A-Za-z_-]{0,80}$/.test(value)))].slice(0, 100) })) };
+    if (!authenticated) return { status: 'blocked', reason: 'authenticated-navigation-not-confirmed', checks, errors, diagnostics: diagnostics(), navigation: await page.evaluate(() => ({ readyState: document.readyState, scripts: document.scripts.length, bodyChildren: document.body?.childElementCount ?? 0, rootChildren: document.getElementById('react-root')?.childElementCount ?? 0, home: location.pathname === '/home', login: location.pathname.includes('/login'), accountSwitcher: Boolean(document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]')), timeline: Boolean(document.querySelector('[data-testid="primaryColumn"]')), loginLink: Boolean(document.querySelector('a[href="/login"]')), testIds: [...new Set(Array.from(document.querySelectorAll('[data-testid]'), el => el.getAttribute('data-testid')).filter(value => /^[A-Za-z][A-Za-z_-]{0,80}$/.test(value)))].slice(0, 100) })) };
     checks.push('authenticated-navigation');
     stage = 'bundle-injection';
     await page.evaluate(bundle => { (0, eval)(bundle); }, bundle);
