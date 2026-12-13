@@ -34,7 +34,7 @@ case "$1" in
     start_url=about:blank
     if [ "${ORB_PRISMA:-0}" = 1 ]; then
       start_url=https://x.com/home
-      set -- --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222
+      set -- --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 --window-position=0,0 --window-size=860,1864 --force-device-scale-factor=2
     else
       set --
     fi
