@@ -285,70 +285,87 @@ export function createWorktreeEngine({
         const recovered = [];
 
         for (const value of store.recoverable()) {
-          const result = await locked(value.id, async () => {
-            try {
-              const project = projectFor(value);
-              await verifyOrigin(project);
-
-              const directory = join(root, value.id);
-
-              let exists = true;
+          if (locks.has(value.id)) continue;
+          const result = await locked(
+            value.id,
+            async () => {
               try {
-                await lstat(directory);
-              } catch (error) {
-                if (error.code !== 'ENOENT') throw error;
-                exists = false;
-              }
+                const project = projectFor(value);
+                await verifyOrigin(project);
 
-              const inventory = await runGit(project.directory, [
-                'worktree',
-                'list',
-                '--porcelain',
-                '-z',
-              ]);
+                const directory = join(root, value.id);
 
-              const registeredPaths = inventory
-                .split('\0')
-                .filter((entry) => entry.startsWith('worktree '))
-                .map((entry) => entry.slice('worktree '.length));
+                let exists = true;
+                try {
+                  await lstat(directory);
+                } catch (error) {
+                  if (error.code !== 'ENOENT') throw error;
+                  exists = false;
+                }
 
-              let registered = registeredPaths.includes(directory);
+                const inventory = await runGit(project.directory, [
+                  'worktree',
+                  'list',
+                  '--porcelain',
+                  '-z',
+                ]);
 
-              if (exists && !registered) {
-                const canonical = await realpath(directory);
+                const registeredPaths = inventory
+                  .split('\0')
+                  .filter((entry) => entry.startsWith('worktree '))
+                  .map((entry) => entry.slice('worktree '.length));
 
-                for (const candidate of registeredPaths) {
-                  try {
-                    if ((await realpath(candidate)) === canonical) {
-                      registered = true;
-                      break;
+                let registered = registeredPaths.includes(directory);
+
+                if (exists && !registered) {
+                  const canonical = await realpath(directory);
+
+                  for (const candidate of registeredPaths) {
+                    try {
+                      if ((await realpath(candidate)) === canonical) {
+                        registered = true;
+                        break;
+                      }
+                    } catch {
+                      // Ignore inaccessible registry entries.
                     }
-                  } catch {
-                    // Ignore inaccessible registry entries.
                   }
                 }
-              }
 
-              if (value.state === 'discarding' && !exists && !registered) {
-                return store.transition(value.id, 'discarding', 'discarded');
-              }
+                // Reconcile externally removed worktrees without deleting files.
+                // Never retire pinned sessions or sessions with outstanding leases.
+                if (!exists && !registered) {
+                  if (value.pinned === 1 || store.leases(value.id).length > 0) return value;
 
-              if (exists && registered) {
-                await directoryFor(value);
+                  if ((await realpath(root)) !== root) throw new Error('UNSAFE_WORKTREE_ROOT');
 
-                const head = (await runGit(directory, ['rev-parse', 'HEAD'])).trim();
-
-                if (head === value.base_sha) {
-                  return store.transition(value.id, value.state, 'ready');
+                  if (['ready', 'discarding', 'recovery_required', 'failed'].includes(value.state))
+                    return store.transition(value.id, value.state, 'discarded');
                 }
-              }
-            } catch {
-              // Preserve ambiguous or inaccessible worktrees.
-              // Recovery never deletes files.
-            }
 
-            return store.transition(value.id, value.state, 'recovery_required');
-          });
+                // Existing ready sessions must not be rewritten during recovery.
+                if (value.state === 'ready') return value;
+
+                if (exists && registered) {
+                  await directoryFor(value);
+
+                  const head = (await runGit(directory, ['rev-parse', 'HEAD'])).trim();
+
+                  if (head === value.base_sha) {
+                    return store.transition(value.id, value.state, 'ready');
+                  }
+                }
+              } catch {
+                // Preserve ambiguous or inaccessible worktrees.
+                // Recovery never deletes files.
+              }
+
+              if (value.state === 'ready' || value.state === 'recovery_required') return value;
+
+              return store.transition(value.id, value.state, 'recovery_required');
+            },
+            { touch: false },
+          );
 
           recovered.push(result);
         }

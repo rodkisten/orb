@@ -305,3 +305,52 @@ test('operation keys survive database reopen', async () => {
     });
   }
 });
+
+test('recovery retires externally removed ready worktrees', async () => {
+  await fixture(async ({ create, root, directory, store, engine }) => {
+    const session = await create();
+    await git(directory, ['worktree', 'remove', join(root, session.id)]);
+
+    await engine.recover();
+
+    assert.equal(store.get(session.id).state, 'discarded');
+    assert.equal(store.activeCount('orb'), 0);
+  });
+});
+
+test('recovery preserves pinned missing worktrees', async () => {
+  await fixture(async ({ create, root, directory, store, engine }) => {
+    const session = await create();
+    await engine.setPinned(session.id, true);
+    await git(directory, ['worktree', 'remove', join(root, session.id)]);
+
+    await engine.recover();
+
+    assert.equal(store.get(session.id).state, 'ready');
+  });
+});
+
+test('recovery preserves existing dirty ready worktrees', async () => {
+  await fixture(async ({ create, root, store, engine }) => {
+    const session = await create();
+    const file = join(root, session.id, 'index.ts');
+    await writeFile(file, 'preserve this');
+
+    await engine.recover();
+
+    assert.equal(store.get(session.id).state, 'ready');
+    assert.equal(await readFile(file, 'utf8'), 'preserve this');
+  });
+});
+
+test('recovery preserves missing worktrees with job leases', async () => {
+  await fixture(async ({ create, root, directory, store, engine }) => {
+    const session = await create();
+    await engine.renewLease(session.id, 'active-job', 60000);
+    await git(directory, ['worktree', 'remove', join(root, session.id)]);
+
+    await engine.recover();
+
+    assert.equal(store.get(session.id).state, 'ready');
+  });
+});

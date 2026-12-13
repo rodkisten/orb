@@ -167,7 +167,10 @@ export function openWorktreeStore(filename) {
         .prepare(
           `
         SELECT * FROM worktrees
-        WHERE state IN ('creating', 'discarding')
+        WHERE state IN (
+          'creating', 'discarding', 'ready',
+          'recovery_required', 'failed'
+        )
         ORDER BY created_at ASC
       `,
         )
