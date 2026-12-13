@@ -54,8 +54,8 @@ export async function runX3Live() {
     if (metrics.width !== 430 || metrics.dpr !== 3 || metrics.touch < 1) return { status: 'blocked', reason: 'mobile-viewport-mismatch', metrics, checks, errors };
     checks.push('iphone-viewport');
     stage = 'authentication';
-    const authenticated = await page.locator('[data-testid="SideNav_AccountSwitcher_Button"]').first().waitFor({ timeout: 12000 }).then(() => true, () => false);
-    if (!authenticated) return { status: 'blocked', reason: 'authenticated-navigation-not-confirmed', checks, errors, navigation: await page.evaluate(() => ({ home: location.pathname === '/home', login: location.pathname.includes('/login'), accountSwitcher: Boolean(document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]')), timeline: Boolean(document.querySelector('[data-testid="primaryColumn"]')), loginLink: Boolean(document.querySelector('a[href="/login"]')) })) };
+    const authenticated = await page.locator('[data-testid="SideNav_AccountSwitcher_Button"], [data-testid="AppTabBar_Profile_Link"], a[data-testid="AppTabBar_DirectMessage_Link"]').first().waitFor({ timeout: 25000 }).then(() => true, () => false);
+    if (!authenticated) return { status: 'blocked', reason: 'authenticated-navigation-not-confirmed', checks, errors, navigation: await page.evaluate(() => ({ home: location.pathname === '/home', login: location.pathname.includes('/login'), accountSwitcher: Boolean(document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]')), timeline: Boolean(document.querySelector('[data-testid="primaryColumn"]')), loginLink: Boolean(document.querySelector('a[href="/login"]')), testIds: [...new Set(Array.from(document.querySelectorAll('[data-testid]'), el => el.getAttribute('data-testid')).filter(value => /^[A-Za-z][A-Za-z_-]{0,80}$/.test(value)))].slice(0, 100) })) };
     checks.push('authenticated-navigation');
     stage = 'mount';
     const launch = page.getByRole('button', { name: 'X3 settings' });
