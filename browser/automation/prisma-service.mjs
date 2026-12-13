@@ -31,10 +31,12 @@ async function dispatch(operation) {
       }
       return { active: true, surveying: Boolean(surveyTask), testing: Boolean(liveTask) };
     }
-    if (operation === 'status') return { active: Boolean(capture) };
+    if (operation === 'status') return { active: Boolean(capture), liveTest: liveResult, testing: Boolean(liveTask), surveying: Boolean(surveyTask) };
     if (operation === 'network') return capture ? { liveTest: liveResult, testing: Boolean(liveTask), requests: capture.network(), dom: surveyTask ? null : await capture.dom(), survey: survey?.map(({name, dom, error}) => ({name, error, nodeCount: dom?.nodes.length, truncated: dom?.truncated, selectors: [...new Set(dom?.nodes.flatMap(node => node.attributes['data-testid'] ? [node.attributes['data-testid']] : []) ?? [])]})), surveying: Boolean(surveyTask) } : { requests: [], dom: null };
     if (operation === 'stop') {
       if (surveyTask) await surveyTask;
+      if (liveTask) await liveTask;
+      liveResult = null;
       if (capture) await capture.detach();
       survey = null;
       capture = undefined;
