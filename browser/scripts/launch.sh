@@ -31,7 +31,9 @@ case "$1" in
     ;;
   chrome)
     # Não desabilita o sandbox do Chrome; o perfil permanece no volume privado.
+    start_url=about:blank
     if [ "${ORB_PRISMA:-0}" = 1 ]; then
+      start_url=https://x.com/home
       set -- --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222
     else
       set --
@@ -39,6 +41,6 @@ case "$1" in
     exec google-chrome-stable "$@" \
       --user-data-dir=/data/profiles/default \
       --start-maximized \
-      --no-first-run --no-default-browser-check about:blank
+      --no-first-run --no-default-browser-check "$start_url"
     ;;
 esac
