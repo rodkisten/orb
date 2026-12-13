@@ -1,6 +1,6 @@
 # VinylScript
 
-Status: implemented core grammar, primitives, row, column, grid and stack. Extensions remain opt-in as implemented.
+Status: implemented core grammar, primitives, row, column, grid, stack, gradients, strokes and shadows.
 
 VinylScript (.vinyl) is a declarative, bounded design language compiled into the existing Scene IR. No arbitrary code execution, filesystem access, or network access.
 
@@ -65,10 +65,41 @@ Lexer with source spans; recursive descent parser; typed AST; semantic validatio
 ## Future extensions (not MVP)
 
 - Expanded layout controls and further length units.
-- Gradient functions, borders, strokes, shadows and transforms.
+- Additional effects, transforms and configurable gradient focal points.
 - Typed template parameters, variables and reusable components without unbounded recursion.
 - Trusted asset IDs and font registry.
 - Canonical formatter, diagnostics with source ranges, syntax highlighting and editor integration.
 - Signed URL transport: compile source on an authenticated boundary, then encode/sign the validated Scene. Large sources use stored content-addressed recipes. Do not expose signing secrets to browsers.
 
 The Scene IR uses absolute pixel geometry and embedded Go fonts. Future syntax must not be accepted silently until its semantics are implemented.
+
+## Layout reference
+
+Row and column use explicit positive child width and height. Container padding and gap default to zero. Align accepts start, center, end; justify additionally accepts space-between. Child grow and shrink are nonnegative flex factors, default zero. Direct layout children cannot specify x or y. Grid uses rows and columns (1–128), equal tracks and padding/gap; grid alignment and flex factors are not supported. Stack overlays children in declaration order.
+
+```vinyl
+canvas 640x360 {
+  row {
+    padding: 20; gap: 20; align: center; justify: center
+    rect { width: 200; height: 200; fill: #7048b8; radius: 24 }
+    ellipse { width: 200; height: 200; fill: #e8a4ce }
+  }
+}
+```
+
+## Effects
+
+Shapes accept solid fill, legacy fillEnd/fillMiddle with gradient linear or radial and angle, or functional gradients. Do not mix functional and legacy gradient fields. The following syntax is used by the checked-in examples:
+
+```vinyl
+canvas 800x800 {
+  background: #171923
+  grid {
+    rows: 1; columns: 2; padding: 32; gap: 24
+    rect { radius: 24; fill: gradient(135deg, #171923, #7048b8, #e8a4ce) }
+    rect { radius: 24; fill: radial(#ffffff 0%, #7048b8 40%, #171923 100%) }
+  }
+}
+```
+
+Stroke uses stroke and strokeWidth (pixels). Shadow uses shadow(x, y, blur, color), for example shadow(0px, 24px, 24px, #000000a6). See [Scene limits](scene.md) and [example gallery](examples.md). Text does not support shape effects. No arbitrary CSS, JavaScript, network requests or file reads are available.
