@@ -1,4 +1,5 @@
 import { connectPage, selectHomeTarget } from './x3-cdp.mjs';
+import { inspectXBootstrap } from './x-bootstrap.mjs';
 
 const mode = 'native-scriptcat-read-only';
 const accountSelector = [
@@ -102,7 +103,15 @@ export async function runX3Live() {
     const target = selectHomeTarget(await response.json());
     if (!target) return { status: 'blocked', reason: 'home-tab-not-open', mode };
     cdp = await connectPage(target);
-    return await inspectNativeX3(cdp);
+    const result = await inspectNativeX3(cdp);
+    if (['authentication-not-confirmed', 'timeline-not-ready'].includes(result.reason)) {
+      try {
+        result.bootstrap = await inspectXBootstrap(cdp);
+      } catch {
+        result.bootstrap = { classification: 'diagnostics-unavailable' };
+      }
+    }
+    return result;
   } catch {
     return { status: 'blocked', reason: 'cdp-inspection-unavailable', mode };
   } finally {

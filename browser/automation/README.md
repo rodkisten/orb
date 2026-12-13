@@ -7,3 +7,11 @@ Separate disposable container; no manual profile volume, credentials, published 
 The trusted Prisma status recipe inspects an already open `https://x.com/home` tab through its container-local page-level CDP WebSocket. It never navigates, injects a bundle, opens the closed shadow root, clicks settings, changes viewport or touches account controls. It reports only fixed booleans, viewport geometry, and X3 control counts. A passing result requires account navigation, a populated timeline, the native `#x3-root`, a shadow root, the settings launcher and dialog, and a rendered launcher. It proves native mount, not the installed bundle version or every interactive feature. A missing tab or partial mount is explicitly blocked rather than treated as success.
 
 Run the offline unit tests with `node --test browser/automation/x3-live.test.mjs` from the repository root. For live evidence, run the trusted `prisma-status` Host Agent recipe with the Chrome home tab already open. No new CDP port or public endpoint is required.
+
+### Diagnosing a blocked X bootstrap
+
+If authentication or timeline markers are missing, status also reports whether the X React root is empty, login controls exist, a retry or loading indicator exists, or semantic timeline elements exist despite missing test IDs. The one-second passive CDP observation summarizes retained browser logs, new network response categories, failed-resource categories and observed JavaScript exception classes. All returned keys and values come from a fixed vocabulary; raw URLs, text, request IDs, headers, cookies, stack traces and console arguments are never returned or stored. Counters are bounded to 1,000 events. No Runtime evaluation or browser navigation is used.
+
+The classification is evidence, not a causal verdict. A quiet network sample does not prove that initial requests succeeded, and a missing login selector does not prove authentication. If necessary, capture a separately authorized controlled reload before drawing conclusions about bootstrap traffic.
+
+Offline tests: `node --test browser/automation/x3-live.test.mjs browser/automation/x-bootstrap.test.mjs`.

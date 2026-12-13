@@ -24,6 +24,7 @@ export function selectHomeTarget(targets) {
 export async function connectPage(target, { timeoutMs = 6000 } = {}) {
   const socket = new WebSocket(target.webSocketDebuggerUrl);
   const pending = new Map();
+  const subscribers = new Set();
   let sequence = 0;
   const rejectPending = () => {
     for (const { reject } of pending.values()) reject(new Error('CDP connection closed'));
@@ -38,6 +39,10 @@ export async function connectPage(target, { timeoutMs = 6000 } = {}) {
   socket.addEventListener('message', ({ data }) => {
     try {
       const message = JSON.parse(data);
+      if (typeof message.method === 'string') {
+        for (const subscriber of subscribers) subscriber(message.method, message.params);
+        return;
+      }
       const request = pending.get(message.id);
       if (!request) return;
       pending.delete(message.id);
@@ -68,7 +73,12 @@ export async function connectPage(target, { timeoutMs = 6000 } = {}) {
           }
         });
       },
+      subscribe(callback) {
+        subscribers.add(callback);
+        return () => subscribers.delete(callback);
+      },
       close() {
+        subscribers.clear();
         clearTimeout(deadline);
         rejectPending();
         socket.close();
