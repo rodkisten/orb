@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import RFB from '@novnc/novnc';
 import {
-  ArrowDownToLine,
+  Code2,
   CircleHelp,
   Expand,
   Keyboard,
@@ -300,13 +300,14 @@ export function Monitor() {
             <span>Tab</span>
           </button>
           <button
-            onClick={() => sendCombo(0xff1b)}
+            onClick={() => sendCombo(0xffc9)}
             className="orb-tool"
-            disabled={state !== 'connected'}
-            title="Esc"
+            disabled={state !== 'connected' || !control}
+            aria-label="Abrir ou fechar DevTools"
+            title="DevTools (F12)"
           >
-            <ArrowDownToLine size={18} />
-            <span>Esc</span>
+            <Code2 size={18} />
+            <span>DevTools</span>
           </button>
           <button
             onClick={() => sendCombo(0xffc2, true)}
@@ -433,7 +434,7 @@ export function Monitor() {
             volte a Ajustar para clicar normalmente.
           </p>
           <p>
-            O servidor permanece em 1920 × 1080; esta opção não redimensiona o Chrome. A senha VNC
+            O modo Ajustar preserva a resolução do servidor; esta opção não redimensiona o Chrome. A senha VNC
             não é gravada em disco pelo cliente e o perfil continua persistente.
           </p>
           <button onClick={disconnect}>Desconectar</button>
