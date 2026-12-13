@@ -63,18 +63,26 @@ export function Monitor() {
   const [showHelp, setShowHelp] = useState(false);
   const [control, setControl] = useState(true);
 
+  const reconnectPassword = useRef('');
+  const retry = useRef(0);
+  const retryTimer = useRef<number | undefined>(undefined);
+  const reconnect = useRef<() => void>(() => {});
   const disconnect = useCallback(() => {
-    active.current?.rfb.disconnect();
+    reconnectPassword.current = '';
+    window.clearTimeout(retryTimer.current);
+    const session = active.current;
     active.current = null;
+    session?.rfb.disconnect();
     setState('disconnected');
   }, []);
 
   const connect = useCallback(() => {
-    if (!screen.current || active.current || !password) return;
+    const credential = password || reconnectPassword.current;
+    if (!screen.current || active.current || !credential) return;
     setState('connecting');
     setError('');
     const rfb = new RFB(screen.current, websocketUrl(), {
-      credentials: { password },
+      credentials: { password: credential },
     });
     active.current = { rfb, canvas: screen.current };
     configureViewport(rfb, viewMode);
@@ -82,20 +90,54 @@ export function Monitor() {
     rfb.viewOnly = !control;
     rfb.background = '#09090b';
     rfb.addEventListener('connect', () => {
+      reconnectPassword.current = credential;
+      retry.current = 0;
       setPassword('');
       setState('connected');
     });
     rfb.addEventListener('disconnect', (event) => {
-      if (active.current?.rfb === rfb) active.current = null;
+      if (active.current?.rfb !== rfb) return;
+      active.current = null;
       const clean = (event as CustomEvent<{ clean: boolean }>).detail?.clean === true;
       setState(clean ? 'disconnected' : 'error');
-      if (!clean) setError('A sessão VNC foi encerrada inesperadamente.');
+      if (reconnectPassword.current) {
+        setState('connecting');
+        const delay = Math.min(15000, 500 * 2 ** Math.min(retry.current++, 5));
+        window.clearTimeout(retryTimer.current);
+        retryTimer.current = window.setTimeout(() => {
+          if (!document.hidden) reconnect.current();
+        }, delay);
+      } else if (!clean) setError('A sessão VNC foi encerrada inesperadamente.');
     });
-    rfb.addEventListener('securityfailure', () => setError('Autenticação VNC recusada.'));
+    rfb.addEventListener('securityfailure', () => {
+      reconnectPassword.current = '';
+      setError('Autenticação VNC recusada.');
+    });
     rfb.addEventListener('credentialsrequired', () => setError('A sessão exige senha VNC.'));
   }, [password, viewMode, control]);
 
-  useEffect(() => () => active.current?.rfb.disconnect(), []);
+  useEffect(() => { reconnect.current = connect; }, [connect]);
+  useEffect(() => {
+    const resume = () => {
+      if (!document.hidden && reconnectPassword.current && !active.current) {
+        window.clearTimeout(retryTimer.current);
+        reconnect.current();
+      }
+    };
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('pageshow', resume);
+    window.addEventListener('online', resume);
+    return () => {
+      document.removeEventListener('visibilitychange', resume);
+      window.removeEventListener('pageshow', resume);
+      window.removeEventListener('online', resume);
+      reconnectPassword.current = '';
+      window.clearTimeout(retryTimer.current);
+      const session = active.current;
+      active.current = null;
+      session?.rfb.disconnect();
+    };
+  }, []);
   useEffect(() => {
     if (active.current) configureViewport(active.current.rfb, viewMode);
   }, [viewMode]);
@@ -230,7 +272,7 @@ export function Monitor() {
                   </button>
                 </form>
                 <div className="orb-secure">
-                  <ShieldCheck size={14} /> Senha mantida apenas durante a conexão
+                  <ShieldCheck size={14} /> Senha VNC mantida em memória nesta página para reconexão
                 </div>
               </div>
             </div>
@@ -392,7 +434,7 @@ export function Monitor() {
           </p>
           <p>
             O servidor permanece em 1920 × 1080; esta opção não redimensiona o Chrome. A senha VNC
-            não é salva e o perfil continua persistente.
+            não é gravada em disco pelo cliente e o perfil continua persistente.
           </p>
           <button onClick={disconnect}>Desconectar</button>
         </aside>
