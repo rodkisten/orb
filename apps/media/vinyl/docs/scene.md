@@ -55,3 +55,7 @@ func main() {
 ```
 
 Use Decode(reader) for JSON, Scene.Validate for validation, EncodePNG for PNG streaming to an io.Writer. EncodeRecipe and DecodeRecipe transport validated scenes as bounded base64url. See [service](service.md) for signing. The renderer accepts no arbitrary external assets.
+
+### Radial focal geometry
+
+Optional gradientSpec.focal accepts x and y in normalized layer coordinates (-2 to 2) and radius in layer diagonals (greater than zero, at most 4). For a left-edge atmosphere use x=-0.1, y=0.3, radius=0.7. Omitting focal preserves existing radial behavior. JSON only; DSL support is pending.
