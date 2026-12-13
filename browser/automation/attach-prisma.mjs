@@ -18,6 +18,25 @@ export async function attachPrisma() {
   }
   return {
     network: observer.snapshot,
+    async dom() {
+      if (new URL(page.url()).origin !== 'https://x.com' && new URL(page.url()).origin !== 'https://www.x.com') return null;
+      return page.evaluate(() => {
+        const nodes = [];
+        const walk = (element, parent) => {
+          if (nodes.length >= 5000 || /^(SCRIPT|STYLE|IFRAME|NOSCRIPT)$/i.test(element.tagName)) return;
+          const index = nodes.length;
+          const attributes = {};
+          for (const key of ['data-testid', 'role', 'type', 'aria-expanded', 'aria-selected']) {
+            const value = element.getAttribute(key);
+            if (value && /^[a-zA-Z_-][a-zA-Z_-]{0,100}$/.test(value)) attributes[key] = value;
+          }
+          nodes.push({ parent, tag: element.localName, attributes });
+          for (const child of element.children) walk(child, index);
+        };
+        if (document.body) walk(document.body, -1);
+        return { version: 1, truncated: nodes.length >= 5000, nodes };
+      });
+    },
     async detach() {
       observer.close();
       await cdp.detach();
