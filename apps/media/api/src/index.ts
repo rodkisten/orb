@@ -54,7 +54,16 @@ const handler = {
     const options = transform ? presetOptions(preset ?? input.transform, input.preset, input.seed) : null;
     if (transform && !options) return json({ error: 'Invalid transform' }, 400);
     if (!validKey(key, tenant.sourcePrefix)) return json({ error: 'Forbidden' }, 403);
-    if (ocr) return recognizeSource(env, key);
+    if (ocr) {
+      const candidate = request.headers.get('X-OCR-Correlation-ID') ?? '';
+      const correlationId = /^[a-f0-9-]{36}$/i.test(candidate) ? candidate : crypto.randomUUID();
+      console.info('ocr.stage', {
+        worker: 'orb-media-api',
+        correlationId,
+        stage: 'tenant_authorized',
+      });
+      return recognizeSource(env, key, correlationId);
+    }
     if (!env.MEDIA_SOURCE_TOKEN || env.MEDIA_SOURCE_TOKEN.length < 32) {
       return json({ error: 'Unavailable' }, 503);
     }
