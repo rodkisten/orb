@@ -18,9 +18,7 @@ export async function attachPrisma() {
     await cdp.detach();
     throw error;
   }
-  return {
-    network: observer.snapshot,
-    async dom() {
+  const captureDom = async () => {
       if (new URL(page.url()).origin !== 'https://x.com' && new URL(page.url()).origin !== 'https://www.x.com') return null;
       return page.evaluate(() => {
         const nodes = [];
@@ -38,6 +36,26 @@ export async function attachPrisma() {
         if (document.body) walk(document.body, -1);
         return { version: 1, truncated: nodes.length >= 5000, nodes };
       });
+  };
+  return {
+    network: observer.snapshot,
+    dom: captureDom,
+    async survey() {
+      const snapshots = [];
+      for (const [name, url] of [
+        ['home', 'https://x.com/home'],
+        ['lists', 'https://x.com/i/lists'],
+        ['video-search', 'https://x.com/search?q=filter%3Anative_video&src=typed_query&f=live'],
+      ]) {
+        try {
+          await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 7000 });
+          await page.locator('main').first().waitFor({ timeout: 5000 });
+          snapshots.push({ name, dom: await captureDom() });
+        } catch {
+          snapshots.push({ name, error: 'Page unavailable' });
+        }
+      }
+      return snapshots;
     },
     async detach() {
       observer.close();
