@@ -33,3 +33,17 @@ operation exposes a detached registry snapshot while capture
 is active. Closing capture clears the registry.
 
 Persistence and response schema inference are not part of v1.
+
+### Persistent contracts and schema inference
+
+The SQLite store provides transactional observation writes,
+deduplication, bounded retention and recovery across process
+restarts. It accepts normalized request metadata only.
+
+The schema engine is currently exercised with synthetic JSON
+fixtures. It records structural types, not scalar values.
+Inference has bounded depth, field count, array sampling and
+node budget. Schema differences are observational evidence,
+not proof of an upstream API contract.
+
+These modules are not yet connected to live capture.
