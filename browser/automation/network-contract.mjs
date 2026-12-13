@@ -30,7 +30,7 @@ export function requestContract(url, method = 'GET', postData) {
   });
 }
 
-export function observeNetwork(session, { maxEntries = 500 } = {}) {
+export function observeNetwork(session, { maxEntries = 500, onContract = null } = {}) {
   const entries = new Map();
   const registry = createContractRegistry();
   const onRequest = ({ requestId, request }) => {
@@ -38,6 +38,7 @@ export function observeNetwork(session, { maxEntries = 500 } = {}) {
       const contract = requestContract(request.url, request.method, request.postData);
       if (!contract) return;
       registry.observe(contract);
+      onContract?.(structuredClone(contract));
       entries.set(requestId, contract);
       if (entries.size > maxEntries) entries.delete(entries.keys().next().value);
     } catch {

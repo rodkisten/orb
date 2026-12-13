@@ -47,3 +47,22 @@ node budget. Schema differences are observational evidence,
 not proof of an upstream API contract.
 
 These modules are not yet connected to live capture.
+
+### Runtime persistence
+
+The dedicated Prisma service owns a SQLite registry at
+`/data/artifacts/prisma/contracts.sqlite`.
+
+Only normalized request metadata is accepted. No response
+body inference is enabled. Closing a capture does not
+delete persisted observations. Storage failures are exposed
+through bounded health counters without raw error messages.
+
+Inside the dedicated container:
+
+- `node /opt/prisma/prisma-client.mjs contracts`
+- `node /opt/prisma/prisma-client.mjs contracts 0`
+- `node /opt/prisma/prisma-client.mjs status`
+
+Contract pages contain at most ten entries. The existing
+private Unix socket remains the only service transport.

@@ -2,11 +2,13 @@ import { createServer } from 'node:net';
 import { chmod, mkdir, unlink } from 'node:fs/promises';
 import { runX3Live } from './x3-live.mjs';
 import { attachPrisma } from './attach-prisma.mjs';
+import { createPersistentRegistry } from './persistent-registry.mjs';
 
 if (process.env.ORB_PRISMA !== '1') throw new Error('Dedicated Prisma instance required');
 const dir = '/tmp/orbrowser/prisma';
 const socket = dir + '/capture.sock';
 await mkdir(dir, { recursive: true, mode: 0o700 });
+const registry = createPersistentRegistry('/data/artifacts/prisma/contracts.sqlite');
 let capture;
 let busy = false;
 let survey = null;
@@ -14,11 +16,19 @@ let surveyTask = null;
 let liveResult = null;
 let liveTask = null;
 async function dispatch(operation) {
+  if (operation === 'contracts') return registry.summary();
+  if (/^contracts:[0-9]{1,4}$/.test(operation)) {
+    return registry.page(Number(operation.split(':')[1]));
+  }
   if (busy) throw new Error('Capture busy');
   busy = true;
   try {
     if (operation === 'start') {
-      if (!capture) capture = await attachPrisma();
+      if (!capture) {
+        capture = await attachPrisma({
+          onContract: registry.observe,
+        });
+      }
       if (!liveTask && !liveResult) {
         liveTask = runX3Live()
           .then((result) => {
@@ -52,6 +62,7 @@ async function dispatch(operation) {
       const nativeInspection = surveyTask || liveTask ? null : await runX3Live();
       return {
         active: Boolean(capture),
+        registry: registry.health(),
         liveTest: liveResult,
         nativeInspection,
         testing: Boolean(liveTask),
@@ -123,6 +134,7 @@ async function shutdown() {
   try {
     if (capture) await capture.detach();
   } finally {
+    registry.close();
     await unlink(socket).catch(() => {});
     process.exit(0);
   }

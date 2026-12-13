@@ -36,15 +36,19 @@ export function normalizeContract(input) {
     endpoint.password ||
     endpoint.port ||
     !hosts.has(endpoint.hostname) ||
-    !operationName.test(input.operation ?? '') ||
+    typeof input.operation !== 'string' ||
+    typeof input.queryId !== 'string' ||
+    !operationName.test(input.operation) ||
     !identifier.test(input.queryId ?? '') ||
     !methods.has(input.method)
   )
     return null;
 
-  const expected = `/graphql/${input.queryId}/${input.operation}`;
-
-  if (endpoint.pathname !== expected && endpoint.pathname !== `${expected}/`) return null;
+  const suffix = `/graphql/${input.queryId}/${input.operation}`;
+  const pathname = endpoint.pathname.replace(/\/$/, '');
+  const allowed = [suffix, `/i/api${suffix}`, `/api${suffix}`];
+  if (!allowed.includes(pathname)) return null;
+  const expected = pathname;
 
   return {
     operation: input.operation,
