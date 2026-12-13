@@ -9,7 +9,20 @@ const compose = [
   'browser/compose.yaml',
 ];
 
+const prisma = ['docker', 'compose', '--project-directory', 'browser', '-f', 'browser/compose.prisma.yaml'];
+const capture = (operation) => [...prisma, 'exec', '-T', 'prisma', 'node', '/opt/prisma/prisma-client.mjs', operation];
+
 const commands = Object.freeze({
+  'prisma-config': [...prisma, 'config', '--quiet'],
+  'prisma-build': [...prisma, 'build', 'prisma'],
+  'prisma-start': [...prisma, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '120', 'prisma'],
+  'prisma-stop': [...prisma, 'stop', 'prisma'],
+  'prisma-health': [...prisma, 'exec', '-T', 'prisma', '/usr/local/bin/orbrowser-healthcheck'],
+  'prisma-logs': [...prisma, 'logs', '--no-color', '--tail', '100', 'prisma'],
+  'prisma-capture-start': capture('start'),
+  'prisma-capture-stop': capture('stop'),
+  'prisma-status': capture('status'),
+  'prisma-network': capture('network'),
   'browser-config': [...compose, 'config', '--quiet'],
   'browser-build': [...compose, 'build', 'orbrowser'],
   'browser-start': [
