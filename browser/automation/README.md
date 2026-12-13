@@ -162,3 +162,18 @@ not lifetime activity.
 
 The transactional batch API is available internally.
 Automatic coalescing and worker restart remain future work.
+
+## Storage hygiene
+
+Runtime SQLite databases must never be tracked by Git.
+
+In-memory network registries use in-memory DOM storage.
+Persistent registries keep DOM memory beside the network
+database in their dedicated storage directory.
+
+Run the repository hygiene gate before publishing:
+
+    bash browser/scripts/check-storage-hygiene.sh
+
+Do not stage generated files using broad directory-level
+git add commands. Stage the explicit source file list.

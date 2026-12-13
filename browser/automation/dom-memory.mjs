@@ -16,15 +16,14 @@ export function openDomMemory(path, { maxSnapshots = 256, now = Date.now } = {})
     throw new RangeError('Invalid retention limit');
   }
 
-  mkdirSync(dirname(path), {
-    recursive: true,
-    mode: 0o700,
-  });
+  if (path !== ':memory:') {
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  }
 
   const db = new DatabaseSync(path);
 
   try {
-    chmodSync(path, 0o600);
+    if (path !== ':memory:') chmodSync(path, 0o600);
 
     db.exec(`
       PRAGMA busy_timeout = 3000;

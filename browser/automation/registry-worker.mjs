@@ -4,7 +4,12 @@ import { createDomMemory } from './dom-memory-runtime.mjs';
 import { createPersistentRegistry } from './persistent-registry.mjs';
 
 const registry = createPersistentRegistry(workerData.path, workerData.options);
-const domMemory = createDomMemory(join(dirname(workerData.path), 'dom-memory.sqlite'));
+const domMemory = createDomMemory(
+  workerData.domPath ??
+    (workerData.path === ':memory:'
+      ? ':memory:'
+      : join(dirname(workerData.path), 'dom-memory.sqlite')),
+);
 
 function health() {
   return {
