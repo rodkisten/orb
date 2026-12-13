@@ -16,6 +16,7 @@ import { normalizeWithRodlog } from './rodlog.mjs';
 import { persistInfisicalCredentials } from './infisical-provision.mjs';
 import { persistHostExecToken } from './exec-token.mjs';
 import { probeInfisicalCredentials } from './infisical-probe.mjs';
+import { probeObservability } from './observability-probe.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -161,6 +162,7 @@ export async function startHostService(env = process.env) {
     runtimeSha,
     pathEntries: toolchainPath.split(':'),
     infisical,
+    observability: await probeObservability(),
   };
   const envFile = env.ORB_HOST_ENV ?? '/home/rod/.config/orb-host-agent/env';
   const provisionInfisical = async ({ clientId, clientSecret, token }) => {
