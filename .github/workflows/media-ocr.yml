@@ -37,6 +37,9 @@ jobs:
         run: |
           docker build -t orb-ocr-test apps/media/intelligence
           docker run --rm --network none --memory 768m --cpus 2 --pids-limit 64 --read-only --tmpfs /tmp:size=64m,mode=1777 -e PYTHONPATH=/app -e OMP_THREAD_LIMIT=2 -v "$PWD/apps/media/intelligence:/tests:ro" --entrypoint python orb-ocr-test /tests/test_ocr_fixture.py
+      - name: Native waveform tests
+        run: |
+          docker run --rm --network none --memory 768m --cpus 2 --pids-limit 64 --read-only --tmpfs /tmp:size=64m,mode=1777 -e PYTHONPATH=/app -v "$PWD/apps/media/intelligence:/tests:ro" --entrypoint python orb-ocr-test -m unittest discover -s /tests -p 'test_waveform*.py'
       - name: Load deployment credentials
         if: vars.ORB_INFISICAL_DEPLOY == 'true'
         uses: rodkisten/github/use-env@5f9064662946ee4982b770729005461260052e0a
