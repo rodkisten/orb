@@ -18,6 +18,20 @@ export async function attachPrisma() {
     await cdp.detach();
     throw error;
   }
+  const settle = async () => {
+    let previous = '';
+    let stable = 0;
+    for (let attempt = 0; attempt < 16; attempt++) {
+      await page.waitForTimeout(500);
+      const signature = await page.evaluate(() => {
+        const main = document.querySelector('main');
+        return main ? [main.querySelectorAll('*').length, main.querySelectorAll('[data-testid]').length].join(':') : '';
+      });
+      stable = signature && signature === previous ? stable + 1 : 0;
+      previous = signature;
+      if (attempt >= 5 && stable >= 3) break;
+    }
+  };
   const captureDom = async () => {
       if (new URL(page.url()).origin !== 'https://x.com' && new URL(page.url()).origin !== 'https://www.x.com') return null;
       return page.evaluate(() => {
@@ -28,7 +42,7 @@ export async function attachPrisma() {
           const attributes = {};
           for (const key of ['data-testid', 'role', 'type', 'aria-expanded', 'aria-selected']) {
             const value = element.getAttribute(key);
-            if (value && /^[a-zA-Z_-][a-zA-Z_-]{0,100}$/.test(value)) attributes[key] = value;
+            if (value && /^[a-zA-Z_-][a-zA-Z0-9_-]{0,100}$/.test(value)) attributes[key] = value;
           }
           nodes.push({ parent, tag: element.localName, attributes });
           for (const child of element.children) walk(child, index);
@@ -50,6 +64,13 @@ export async function attachPrisma() {
         try {
           await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 7000 });
           await page.locator('main').first().waitFor({ timeout: 5000 });
+          await settle();
+          if (name !== 'lists') {
+            for (let step = 0; step < 2; step++) {
+              await page.mouse.wheel(0, 650);
+              await settle();
+            }
+          }
           snapshots.push({ name, dom: await captureDom() });
         } catch {
           snapshots.push({ name, error: 'Page unavailable' });
