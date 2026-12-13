@@ -33,12 +33,13 @@ export async function runX3Live() {
       const url = new URL(request.url());
       const allowed = /^(x\.com|www\.x\.com|api\.x\.com|abs\.twimg\.com|pbs\.twimg\.com|video\.twimg\.com)$/.test(url.hostname);
       const mutation = /mutation|ListMemberAdd|CreateTweet|DeleteTweet|Retweet|FavoriteTweet/i.test(url.pathname);
-      const readPost = request.method() === 'POST' && url.hostname === 'api.x.com' && /^\/graphql\/[\w-]+\/HomeTimeline$/.test(url.pathname);
+      const readPost = request.method() === 'POST' && url.hostname === 'api.x.com' && /^\/(?:i\/api\/)?graphql\/[\w-]+\/HomeTimeline\/?$/.test(url.pathname);
       if (url.protocol !== 'https:' || !allowed || mutation || (!readPost && !['GET', 'HEAD', 'OPTIONS'].includes(request.method()))) {
         record(blocked, `${request.method()} ${url.hostname} ${request.resourceType()} ${!allowed ? 'host' : mutation ? 'mutation' : 'method-or-protocol'}`);
         if (url.hostname === 'api.x.com') {
-          const operation = url.pathname.match(/^\/graphql\/[\w-]+\/([A-Za-z][A-Za-z0-9_]{0,100})$/)?.[1];
-          record(operations, `${request.method()} ${operation || 'non-graphql'}`);
+          const operation = url.pathname.match(/^\/(?:i\/api\/)?graphql\/[\w-]+\/([A-Za-z][A-Za-z0-9_]{0,100})\/?$/)?.[1];
+          const family = url.pathname.startsWith('/i/api/') ? 'i-api' : url.pathname.startsWith('/1.1/') ? 'v1.1' : url.pathname.startsWith('/2/') ? 'v2' : url.pathname.startsWith('/graphql/') ? 'graphql' : 'other';
+          record(operations, `${request.method()} ${operation || family}`);
         }
         return route.abort();
       }
