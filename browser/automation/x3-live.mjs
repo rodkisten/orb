@@ -33,7 +33,7 @@ export async function runX3Live() {
       const url = new URL(request.url());
       const allowed = /^(x\.com|www\.x\.com|api\.x\.com|abs\.twimg\.com|pbs\.twimg\.com|video\.twimg\.com)$/.test(url.hostname);
       const mutation = /mutation|ListMemberAdd|CreateTweet|DeleteTweet|Retweet|FavoriteTweet/i.test(url.pathname);
-      const readPost = request.method() === 'POST' && url.hostname === 'api.x.com' && /^\/(?:i\/api\/)?graphql\/[\w-]+\/HomeTimeline\/?$/.test(url.pathname);
+      const readPost = request.method() === 'POST' && url.hostname === 'api.x.com' && (/^\/(?:i\/api\/)?graphql\/[\w-]+\/HomeTimeline\/?$/.test(url.pathname) || ['/1.1/flow/timeline.json', '/1.1/graphql/viewer_context.json'].includes(url.pathname));
       if (url.protocol !== 'https:' || !allowed || mutation || (!readPost && !['GET', 'HEAD', 'OPTIONS'].includes(request.method()))) {
         record(blocked, `${request.method()} ${url.hostname} ${request.resourceType()} ${!allowed ? 'host' : mutation ? 'mutation' : 'method-or-protocol'}`);
         if (url.hostname === 'api.x.com') {
