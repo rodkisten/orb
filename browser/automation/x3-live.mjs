@@ -10,9 +10,13 @@ export async function runX3Live() {
   const browser = await chromium.connectOverCDP('http://127.0.0.1:9222');
   const context = browser.contexts()[0];
   const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  const viewport = { width: 430, height: 932, deviceScaleFactor: 3, mobile: true };
   const errors = [];
   const checks = [];
   try {
+    await cdp.send('Emulation.setDeviceMetricsOverride', { ...viewport, screenWidth: 430, screenHeight: 932, screenOrientation: { type: 'portraitPrimary', angle: 0 } });
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     await page.route('**/*', async route => {
       const request = route.request();
       const url = new URL(request.url());
@@ -40,6 +44,9 @@ export async function runX3Live() {
     });
     await page.goto('https://x.com/home', { waitUntil: 'domcontentloaded', timeout: 15000 });
     await page.addScriptTag({ content: bundle });
+    const metrics = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio, touch: navigator.maxTouchPoints }));
+    if (metrics.width !== 430 || metrics.dpr !== 3 || metrics.touch < 1) return { status: 'blocked', reason: 'mobile-viewport-mismatch', metrics, checks, errors };
+    checks.push('iphone-viewport');
     const authenticated = await page.locator('[data-testid="SideNav_AccountSwitcher_Button"]').first().waitFor({ timeout: 12000 }).then(() => true, () => false);
     if (!authenticated) return { status: 'blocked', reason: 'authenticated-navigation-not-confirmed', checks, errors, navigation: await page.evaluate(() => ({ home: location.pathname === '/home', login: location.pathname.includes('/login'), accountSwitcher: Boolean(document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]')), timeline: Boolean(document.querySelector('[data-testid="primaryColumn"]')), loginLink: Boolean(document.querySelector('a[href="/login"]')) })) };
     checks.push('authenticated-navigation');
@@ -60,6 +67,7 @@ export async function runX3Live() {
   } catch {
     return { status: 'failed', checks, errors, mode: 'live-read-only-restricted' };
   } finally {
+    await cdp.detach().catch(() => {});
     await page.close();
   }
 }
