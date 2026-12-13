@@ -1,0 +1,49 @@
+import { chromium } from 'playwright';
+import { createHash } from 'node:crypto';
+
+const source = 'https://raw.githubusercontent.com/rodkisten/userscripts-cf/189bcd010680d132f11b9db94f56a2def76de648/experiments/x3/x3.user.js';
+export async function runX3Live() {
+  const response = await fetch(source, { signal: AbortSignal.timeout(15000), redirect: 'error' });
+  if (!response.ok) throw new Error('Bundle unavailable');
+  const bundle = await response.text();
+  if (bundle.length > 2000000 || !bundle.includes('==UserScript==')) throw new Error('Invalid bundle');
+  const browser = await chromium.connectOverCDP('http://127.0.0.1:9222');
+  const context = browser.contexts()[0];
+  const page = await context.newPage();
+  const errors = [];
+  const checks = [];
+  try {
+    await page.route('**/*', async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const allowed = /^(x\.com|www\.x\.com|api\.x\.com|abs\.twimg\.com|pbs\.twimg\.com|video\.twimg\.com)$/.test(url.hostname);
+      const mutation = /mutation|ListMemberAdd|CreateTweet|DeleteTweet|Retweet|FavoriteTweet/i.test(url.pathname);
+      if (url.protocol !== 'https:' || !allowed || mutation || !['GET', 'HEAD', 'OPTIONS'].includes(request.method())) return route.abort();
+      return route.continue();
+    });
+    await page.addInitScript(() => {
+      const original = Element.prototype.attachShadow;
+      Element.prototype.attachShadow = function (options) {
+        return original.call(this, this.id === 'x3-root' ? { ...options, mode: 'open' } : options);
+      };
+    });
+    await page.addInitScript({ content: bundle });
+    page.on('pageerror', () => errors.push('pageerror'));
+    await page.goto('https://x.com/home', { waitUntil: 'domcontentloaded', timeout: 15000 });
+    const launch = page.getByRole('button', { name: 'X3 settings' });
+    await launch.waitFor({ timeout: 15000 });
+    checks.push('mount');
+    await launch.click();
+    await page.getByRole('dialog').waitFor();
+    checks.push('dialog');
+    await page.getByRole('tab', { name: 'Debug' }).click();
+    checks.push('debug-tab');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    checks.push('close');
+    return { status: errors.length ? 'failed' : 'passed', checks, errors, bundleSha256: createHash('sha256').update(bundle).digest('hex'), mode: 'live-read-only-restricted' };
+  } catch {
+    return { status: 'failed', checks, errors, mode: 'live-read-only-restricted' };
+  } finally {
+    await page.close();
+  }
+}
