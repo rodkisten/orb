@@ -44,6 +44,16 @@ const recipes = new Set([
   'infisical-inspect',
   'standards-distribute',
   'browser-config',
+  'prisma-config',
+  'prisma-build',
+  'prisma-start',
+  'prisma-stop',
+  'prisma-health',
+  'prisma-logs',
+  'prisma-capture-start',
+  'prisma-capture-stop',
+  'prisma-status',
+  'prisma-network',
   'browser-build',
   'browser-start',
   'browser-stop',
@@ -141,7 +151,7 @@ export function assertJobInput(input, projects) {
   if (!recipes.has(recipe)) throw new Error('Recipe not allowed');
   if (
     (['runner-upgrade-request', 'infisical-inspect'].includes(recipe) ||
-      recipe.startsWith('browser-')) &&
+      (recipe.startsWith('browser-') || recipe.startsWith('prisma-'))) &&
     projects.get(project)?.repository !== 'rodkisten/orb'
   )
     throw new Error(recipe + ' requires the Orb project');
@@ -157,7 +167,7 @@ export function assertJobInput(input, projects) {
   if (
     mode === 'local' &&
     (['update', 'self-update', 'runner-upgrade-request'].includes(recipe) ||
-      recipe.startsWith('browser-'))
+      (recipe.startsWith('browser-') || recipe.startsWith('prisma-')))
   )
     throw new Error('Administrative recipes require synced mode');
   return mode === 'synced' ? { project, recipe } : { project, recipe, mode };

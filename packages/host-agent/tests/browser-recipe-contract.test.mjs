@@ -10,7 +10,7 @@ const projects = new Map([
 ]);
 
 test('browser admin recipes cannot target other projects', () => {
-  for (const recipe of ['browser-build', 'browser-start', 'browser-stop', 'browser-logs']) {
+  for (const recipe of ['browser-build', 'browser-start', 'browser-stop', 'browser-logs', 'prisma-build', 'prisma-start', 'prisma-network', 'prisma-capture-start']) {
     assert.throws(
       () => assertJobInput({ project: 'jardim', recipe }, projects),
       /requires the Orb project/,
