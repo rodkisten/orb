@@ -1,0 +1,41 @@
+# Optional dedicated desktop. No public CDP or VNC ports.
+services:
+  prisma:
+    build: .
+    container_name: orbrowser-prisma
+    hostname: orbrowser-prisma
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+    cpus: 2
+    mem_limit: 4g
+    shm_size: 1g
+    security_opt:
+      - no-new-privileges:true
+      - seccomp:./seccomp_profile.json
+    cap_drop:
+      - ALL
+    cap_add:
+      - SYS_CHROOT
+    ports:
+      - '127.0.0.1:6081:6080'
+    volumes:
+      - prisma-profiles:/data/profiles
+      - prisma-artifacts:/data/artifacts
+      - type: bind
+        source: ./secrets/vnc.pass
+        target: /run/secrets/vnc.pass
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      DISPLAY: ':99'
+    healthcheck:
+      test: ['CMD', '/usr/local/bin/orbrowser-healthcheck']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+volumes:
+  prisma-profiles:
+  prisma-artifacts:
