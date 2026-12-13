@@ -38,6 +38,7 @@ RUN chmod 755 /usr/local/bin/orbrowser-entrypoint /usr/local/bin/orbrowser-launc
 
 COPY --from=prisma-runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=prisma-runtime /opt/prisma /opt/prisma
+RUN chmod -R a+rX /opt/prisma
 
 ENV DISPLAY=:99 HOME=/home/browser
 USER browser
