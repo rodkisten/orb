@@ -39,7 +39,8 @@ export async function runX3Live() {
         if (url.hostname === 'api.x.com') {
           const operation = url.pathname.match(/^\/(?:i\/api\/)?graphql\/[\w-]+\/([A-Za-z][A-Za-z0-9_]{0,100})\/?$/)?.[1];
           const family = url.pathname.startsWith('/i/api/') ? 'i-api' : url.pathname.startsWith('/1.1/') ? 'v1.1' : url.pathname.startsWith('/2/') ? 'v2' : url.pathname.startsWith('/graphql/') ? 'graphql' : 'other';
-          record(operations, `${request.method()} ${operation || family}`);
+          const rest = url.pathname.match(/^\/1\.1\/([a-z_]+)\/([a-z_]+)\.json$/);
+          record(operations, `${request.method()} ${operation || (rest ? `v1.1/${rest[1]}/${rest[2]}` : family)}`);
         }
         return route.abort();
       }
