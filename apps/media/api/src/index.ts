@@ -9,13 +9,16 @@ import { presetOptions } from './transform';
 import { json } from './response';
 import { resolveSource } from './source';
 import { signedTransform } from './imagor';
+import { resolveTweet } from './tweet';
 const handler = {
   async fetch(request: Request, env: Env, coordinated = false): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/healthz') return json({ ok: true });
     const transform = url.pathname === '/v1/image/transform';
     const ocr = url.pathname === '/v1/image/ocr';
-    if (!ocr && !transform && url.pathname !== '/v1/source/sign') return json({ error: 'Not found' }, 404);
+    const tweet = url.pathname === '/v1/social/tweet';
+    if (!tweet && !ocr && !transform && url.pathname !== '/v1/source/sign')
+      return json({ error: 'Not found' }, 404);
     if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
     const auth = request.headers.get('Authorization') || '';
     if (!auth.startsWith('Bearer ') || auth.length > 512)
@@ -43,6 +46,7 @@ const handler = {
       return json({ error: 'Invalid request' }, 400);
     }
     const input = payload as Record<string, unknown>;
+    if (tweet) return resolveTweet(env, input.url, tenant.id);
     const key = input.key;
     const preset =
       typeof input.preset === 'string' && Object.hasOwn(mediaPresets, input.preset)

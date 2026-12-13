@@ -14,6 +14,8 @@ export interface Env {
   MEDIA_ACCESS_CLIENT_SECRET?: string;
   MEDIA_IMAGOR_URL?: string;
   MEDIA_IMAGOR_SECRET?: string;
+  MEDIA_X_BEARER_TOKEN?: string;
+  MEDIA_FXTWITTER_ENABLED?: string;
   MEDIA_OCR_URL?: string;
   MEDIA_OCR_TOKEN?: string;
   MEDIA_OCR_ACCESS_CLIENT_ID?: string;
