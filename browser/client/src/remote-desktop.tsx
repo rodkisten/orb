@@ -231,7 +231,7 @@ export function Monitor() {
             <span className="orb-view-label">
               {viewMode === 'pan'
                 ? 'Detalhe 1:1 · arraste para explorar'
-                : 'Desktop ajustado à largura'}
+                : 'Tela inteira · sem recorte'}
             </span>
           )}
           {state !== 'connected' && (
