@@ -31,7 +31,12 @@ case "$1" in
     ;;
   chrome)
     # Não desabilita o sandbox do Chrome; o perfil permanece no volume privado.
-    exec google-chrome-stable \
+    if [ "${ORB_PRISMA:-0}" = 1 ]; then
+      set -- --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222
+    else
+      set --
+    fi
+    exec google-chrome-stable "$@" \
       --user-data-dir=/data/profiles/default \
       --start-maximized \
       --no-first-run --no-default-browser-check about:blank

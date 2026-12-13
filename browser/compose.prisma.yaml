@@ -30,6 +30,7 @@ services:
           create_host_path: false
     environment:
       DISPLAY: ':99'
+      ORB_PRISMA: '1'
     healthcheck:
       test: ['CMD', '/usr/local/bin/orbrowser-healthcheck']
       interval: 30s
