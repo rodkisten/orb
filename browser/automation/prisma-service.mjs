@@ -1,5 +1,6 @@
 import { createServer } from 'node:net';
 import { chmod, mkdir, unlink } from 'node:fs/promises';
+import { runX3Live } from './x3-live.mjs';
 import { attachPrisma } from './attach-prisma.mjs';
 
 if (process.env.ORB_PRISMA !== '1') throw new Error('Dedicated Prisma instance required');
@@ -10,6 +11,8 @@ let capture;
 let busy = false;
 let survey = null;
 let surveyTask = null;
+let liveResult = null;
+let liveTask = null;
 async function dispatch(operation) {
   if (busy) throw new Error('Capture busy');
   busy = true;
@@ -21,10 +24,15 @@ async function dispatch(operation) {
           .catch(() => { survey = []; })
           .finally(() => { surveyTask = null; });
       }
-      return { active: true, surveying: Boolean(surveyTask) };
+      if (!liveTask && !liveResult) {
+        liveTask = runX3Live().then(result => { liveResult = result; })
+          .catch(() => { liveResult = { status: 'failed', reason: 'runner unavailable' }; })
+          .finally(() => { liveTask = null; });
+      }
+      return { active: true, surveying: Boolean(surveyTask), testing: Boolean(liveTask) };
     }
     if (operation === 'status') return { active: Boolean(capture) };
-    if (operation === 'network') return capture ? { requests: capture.network(), dom: surveyTask ? null : await capture.dom(), survey: survey?.map(({name, dom, error}) => ({name, error, nodeCount: dom?.nodes.length, truncated: dom?.truncated, selectors: [...new Set(dom?.nodes.flatMap(node => node.attributes['data-testid'] ? [node.attributes['data-testid']] : []) ?? [])]})), surveying: Boolean(surveyTask) } : { requests: [], dom: null };
+    if (operation === 'network') return capture ? { liveTest: liveResult, testing: Boolean(liveTask), requests: capture.network(), dom: surveyTask ? null : await capture.dom(), survey: survey?.map(({name, dom, error}) => ({name, error, nodeCount: dom?.nodes.length, truncated: dom?.truncated, selectors: [...new Set(dom?.nodes.flatMap(node => node.attributes['data-testid'] ? [node.attributes['data-testid']] : []) ?? [])]})), surveying: Boolean(surveyTask) } : { requests: [], dom: null };
     if (operation === 'stop') {
       if (surveyTask) await surveyTask;
       if (capture) await capture.detach();
