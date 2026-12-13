@@ -427,3 +427,32 @@ button:disabled {
     touch-action: none;
   }
 }
+
+/* Keep authentication usable independently of the remote framebuffer ratio. */
+.orb-shell { overflow: hidden; min-width: 0; }
+.orb-header { height: calc(54px + env(safe-area-inset-top)); }
+.orb-main { min-width: 0; }
+.orb-main[data-view-mode='fit'] .orb-canvas-wrap:has(.orb-overlay) {
+  height: 100%;
+  aspect-ratio: auto;
+}
+.orb-overlay { align-items: safe center; }
+.orb-canvas > div { min-width: 0; min-height: 0; }
+@media (max-width: 700px) {
+  .orb-main { padding: 0; }
+  .orb-canvas-wrap { border: 0; border-radius: 0; }
+  .orb-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .orb-tool-group { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
+  .orb-tool { min-width: 0; padding: 8px 2px; min-height: 44px; }
+  .orb-view-label { display: none; }
+  .orb-main[data-view-mode='fit'] .orb-canvas-wrap:not(:has(.orb-overlay)) {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .orb-header { height: 40px; padding-top: 0; }
+  .orb-brand small { display: none; }
+  .orb-toolbar { padding-top: 2px; padding-bottom: calc(2px + env(safe-area-inset-bottom)); }
+  .orb-tool { padding: 5px; min-height: 36px; }
+}
