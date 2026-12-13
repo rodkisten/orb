@@ -66,3 +66,28 @@ Inside the dedicated container:
 
 Contract pages contain at most ten entries. The existing
 private Unix socket remains the only service transport.
+
+### Production persistence isolation
+
+The dedicated service delegates SQLite operations to a Node
+Worker Thread. The CDP event loop never executes synchronous
+database transactions.
+
+The queue defaults to 512 outstanding operations. Overflow
+drops new observations and increments a counter. Storage
+timeouts terminate the worker and report failure. A restart
+of the service is required after a terminal worker failure.
+
+Durable storage uses an explicit operation and field allowlist.
+Unknown metadata is excluded rather than persisted. This
+intentionally sacrifices coverage for conservative retention.
+
+Response bodies, authentication headers and cookies are
+not captured by this persistence pipeline.
+
+Use the sandboxed validation recipe:
+
+    bash browser/scripts/test-prisma.sh IMAGE
+
+The recipe mirrors the production seccomp and capability
+configuration without mounting production profiles or secrets.

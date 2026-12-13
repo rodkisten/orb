@@ -2,13 +2,13 @@ import { createServer } from 'node:net';
 import { chmod, mkdir, unlink } from 'node:fs/promises';
 import { runX3Live } from './x3-live.mjs';
 import { attachPrisma } from './attach-prisma.mjs';
-import { createPersistentRegistry } from './persistent-registry.mjs';
+import { createAsyncRegistry } from './async-registry.mjs';
 
 if (process.env.ORB_PRISMA !== '1') throw new Error('Dedicated Prisma instance required');
 const dir = '/tmp/orbrowser/prisma';
 const socket = dir + '/capture.sock';
 await mkdir(dir, { recursive: true, mode: 0o700 });
-const registry = createPersistentRegistry('/data/artifacts/prisma/contracts.sqlite');
+const registry = createAsyncRegistry('/data/artifacts/prisma/contracts.sqlite');
 let capture;
 let busy = false;
 let survey = null;
@@ -134,7 +134,7 @@ async function shutdown() {
   try {
     if (capture) await capture.detach();
   } finally {
-    registry.close();
+    await registry.close();
     await unlink(socket).catch(() => {});
     process.exit(0);
   }
