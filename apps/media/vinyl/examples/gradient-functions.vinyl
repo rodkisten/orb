@@ -1,0 +1,8 @@
+canvas 800x800 {
+  background: #171923
+  grid {
+    rows: 1; columns: 2; padding: 32; gap: 24
+    rect { radius: 24; fill: gradient(135deg, #171923, #7048b8, #e8a4ce) }
+    rect { radius: 24; fill: radial(#ffffff 0%, #7048b8 40%, #171923 100%) }
+  }
+}

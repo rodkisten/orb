@@ -1,0 +1,11 @@
+canvas 800x800 {
+  background: #11111b
+  stack {
+    x: 40; y: 40; width: 720; height: 720
+    rect { fill: #25154b; fillEnd: #101827; radius: 40 }
+    ellipse { x: 160; y: 70; width: 400; height: 400; fill: #8b5cf6; fillEnd: #ec4899 }
+    ellipse { x: 260; y: 170; width: 200; height: 200; fill: #17132b }
+    text "ORBITAL" { x: 60; y: 510; width: 600; height: 100; size: 88; font: bold; color: #ffffff; align: center }
+    text "VINYL / STUDIES 002" { x: 60; y: 630; width: 600; height: 50; size: 28; color: #c4b5fd; align: center }
+  }
+}
