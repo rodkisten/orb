@@ -1,12 +1,14 @@
 // Metadata-only contracts; never export headers, cookies, or payload values.
-export function requestContract(url, method = 'GET') {
+export function requestContract(url, method = 'GET', postData) {
   const target = new URL(url);
   if (!['https:', 'http:'].includes(target.protocol)) return null;
   const match = target.pathname.match(/\/graphql\/([\w-]+)\/([\w]+)\/?$/);
   if (!match) return null;
+  let body = {};
+  try { if (postData && postData.length < 262144) body = JSON.parse(postData) || {}; } catch {}
   const keys = (name) => {
     try {
-      const value = JSON.parse(target.searchParams.get(name) || '{}');
+      const value = body[name] ?? JSON.parse(target.searchParams.get(name) || '{}');
       return Object.keys(value || {})
         .filter((key) => /^[\w.-]{1,100}$/.test(key))
         .slice(0, 150);
@@ -28,7 +30,7 @@ export function observeNetwork(session, { maxEntries = 500 } = {}) {
   const entries = new Map();
   const onRequest = ({ requestId, request }) => {
     try {
-      const contract = requestContract(request.url, request.method);
+      const contract = requestContract(request.url, request.method, request.postData);
       if (!contract) return;
       entries.set(requestId, contract);
       if (entries.size > maxEntries) entries.delete(entries.keys().next().value);
