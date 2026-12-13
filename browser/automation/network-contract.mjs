@@ -1,3 +1,5 @@
+import { createContractRegistry, normalizeContract } from './contract-registry.mjs';
+
 // Metadata-only contracts; never export headers, cookies, or payload values.
 export function requestContract(url, method = 'GET', postData) {
   const target = new URL(url);
@@ -5,7 +7,9 @@ export function requestContract(url, method = 'GET', postData) {
   const match = target.pathname.match(/\/graphql\/([\w-]+)\/([\w]+)\/?$/);
   if (!match) return null;
   let body = {};
-  try { if (postData && postData.length < 262144) body = JSON.parse(postData) || {}; } catch {}
+  try {
+    if (postData && postData.length < 262144) body = JSON.parse(postData) || {};
+  } catch {}
   const keys = (name) => {
     try {
       const value = body[name] ?? JSON.parse(target.searchParams.get(name) || '{}');
@@ -16,22 +20,24 @@ export function requestContract(url, method = 'GET', postData) {
       return [];
     }
   };
-  return {
+  return normalizeContract({
     operation: match[2],
     queryId: match[1],
     endpoint: target.origin + target.pathname,
     method,
     variables: keys('variables'),
     features: keys('features'),
-  };
+  });
 }
 
 export function observeNetwork(session, { maxEntries = 500 } = {}) {
   const entries = new Map();
+  const registry = createContractRegistry();
   const onRequest = ({ requestId, request }) => {
     try {
       const contract = requestContract(request.url, request.method, request.postData);
       if (!contract) return;
+      registry.observe(contract);
       entries.set(requestId, contract);
       if (entries.size > maxEntries) entries.delete(entries.keys().next().value);
     } catch {
@@ -51,11 +57,13 @@ export function observeNetwork(session, { maxEntries = 500 } = {}) {
   session.on('Network.loadingFailed', onFailure);
   return {
     snapshot: () => structuredClone([...entries.values()]),
+    contracts: registry.snapshot,
     close: () => {
       session.off('Network.requestWillBeSent', onRequest);
       session.off('Network.responseReceived', onResponse);
       session.off('Network.loadingFailed', onFailure);
       entries.clear();
+      registry.clear();
     },
   };
 }

@@ -20,25 +20,68 @@ async function dispatch(operation) {
     if (operation === 'start') {
       if (!capture) capture = await attachPrisma();
       if (!liveTask && !liveResult) {
-        liveTask = runX3Live().then(result => { liveResult = result; })
-          .catch(() => { liveResult = { status: 'failed', reason: 'runner unavailable' }; })
-          .finally(() => { liveTask = null; });
+        liveTask = runX3Live()
+          .then((result) => {
+            liveResult = result;
+          })
+          .catch(() => {
+            liveResult = { status: 'failed', reason: 'runner unavailable' };
+          })
+          .finally(() => {
+            liveTask = null;
+          });
       }
       if (!surveyTask && !survey) {
         // Inspect the native home tab before the existing survey navigates away.
-        surveyTask = Promise.resolve(liveTask).then(() => capture.survey())
-          .then(result => { survey = result; })
-          .catch(() => { survey = []; })
-          .finally(() => { surveyTask = null; });
+        surveyTask = Promise.resolve(liveTask)
+          .then(() => capture.survey())
+          .then((result) => {
+            survey = result;
+          })
+          .catch(() => {
+            survey = [];
+          })
+          .finally(() => {
+            surveyTask = null;
+          });
       }
       return { active: true, surveying: Boolean(surveyTask), testing: Boolean(liveTask) };
     }
     if (operation === 'status') {
       // A fresh, read-only status does not start capture, navigate, or inject code.
       const nativeInspection = surveyTask || liveTask ? null : await runX3Live();
-      return { active: Boolean(capture), liveTest: liveResult, nativeInspection, testing: Boolean(liveTask), surveying: Boolean(surveyTask) };
+      return {
+        active: Boolean(capture),
+        liveTest: liveResult,
+        nativeInspection,
+        testing: Boolean(liveTask),
+        surveying: Boolean(surveyTask),
+      };
     }
-    if (operation === 'network') return capture ? { liveTest: liveResult, testing: Boolean(liveTask), requests: capture.network(), dom: surveyTask ? null : await capture.dom(), survey: survey?.map(({name, dom, error}) => ({name, error, nodeCount: dom?.nodes.length, truncated: dom?.truncated, selectors: [...new Set(dom?.nodes.flatMap(node => node.attributes['data-testid'] ? [node.attributes['data-testid']] : []) ?? [])]})), surveying: Boolean(surveyTask) } : { requests: [], dom: null };
+    if (operation === 'network')
+      return capture
+        ? {
+            liveTest: liveResult,
+            testing: Boolean(liveTask),
+            requests: capture.network(),
+            contracts: capture.contracts(),
+            dom: surveyTask ? null : await capture.dom(),
+            survey: survey?.map(({ name, dom, error }) => ({
+              name,
+              error,
+              nodeCount: dom?.nodes.length,
+              truncated: dom?.truncated,
+              selectors: [
+                ...new Set(
+                  dom?.nodes.flatMap((node) =>
+                    node.attributes['data-testid'] ? [node.attributes['data-testid']] : [],
+                  ) ?? [],
+                ),
+              ],
+            })),
+            surveying: Boolean(surveyTask),
+          }
+        : { requests: [], dom: null };
     if (operation === 'stop') {
       if (surveyTask) await surveyTask;
       if (liveTask) await liveTask;
@@ -49,14 +92,16 @@ async function dispatch(operation) {
       return { active: false };
     }
     throw new Error('Unsupported operation');
-  } finally { busy = false; }
+  } finally {
+    busy = false;
+  }
 }
-const server = createServer(client => {
+const server = createServer((client) => {
   let input = '';
   let handled = false;
   client.setTimeout(10000, () => client.destroy());
   client.on('error', () => client.destroy());
-  client.on('data', async chunk => {
+  client.on('data', async (chunk) => {
     if (handled) return;
     input += chunk.toString('utf8');
     if (input.length > 128) return client.destroy();
@@ -70,10 +115,14 @@ const server = createServer(client => {
     }
   });
 });
-server.listen(socket, async () => { await chmod(socket, 0o600); });
+server.listen(socket, async () => {
+  await chmod(socket, 0o600);
+});
 async function shutdown() {
   server.close();
-  try { if (capture) await capture.detach(); } finally {
+  try {
+    if (capture) await capture.detach();
+  } finally {
     await unlink(socket).catch(() => {});
     process.exit(0);
   }

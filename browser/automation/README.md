@@ -15,3 +15,21 @@ If authentication or timeline markers are missing, status also reports whether t
 The classification is evidence, not a causal verdict. A quiet network sample does not prove that initial requests succeeded, and a missing login selector does not prove authentication. If necessary, capture a separately authorized controlled reload before drawing conclusions about bootstrap traffic.
 
 Offline tests: `node --test browser/automation/x3-live.test.mjs browser/automation/x-bootstrap.test.mjs`.
+
+### Contract Registry v1
+
+The dedicated capture observer maintains a bounded in-memory
+registry of normalized X GraphQL request contracts. Contracts
+are identified by HTTP method and operation name, with SHA-256
+fingerprints over canonical structural metadata.
+
+Repeated observations are deduplicated. Structural changes
+produce a new revision, while returning to a retained version
+is reported as drift without creating a duplicate version.
+
+Only approved HTTPS origins are accepted. Headers, cookies,
+parameter values and response bodies are excluded. The network
+operation exposes a detached registry snapshot while capture
+is active. Closing capture clears the registry.
+
+Persistence and response schema inference are not part of v1.
