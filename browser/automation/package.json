@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "smoke": "node --test protocol.test.mjs stdio.test.mjs worker.test.mjs network-contract.test.mjs contract-registry.test.mjs contract-store.test.mjs persistent-registry.test.mjs async-registry.test.mjs schema-inference.test.mjs session-lease.test.mjs broker.test.mjs profile-store.test.mjs x3-live.test.mjs x-bootstrap.test.mjs semantic-engine.test.mjs dom-memory.test.mjs storage-hygiene.test.mjs && node smoke.mjs"
+    "smoke": "node --test protocol.test.mjs stdio.test.mjs worker.test.mjs network-contract.test.mjs contract-registry.test.mjs contract-store.test.mjs persistent-registry.test.mjs async-registry.test.mjs schema-inference.test.mjs session-lease.test.mjs broker.test.mjs profile-store.test.mjs x3-live.test.mjs x-bootstrap.test.mjs semantic-engine.test.mjs dom-memory.test.mjs storage-hygiene.test.mjs worker-supervisor.test.mjs registry-resilience.test.mjs && node smoke.mjs"
   },
   "dependencies": {
     "playwright": "1.58.2"

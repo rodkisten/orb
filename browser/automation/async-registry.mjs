@@ -1,78 +1,143 @@
-import { Worker } from 'node:worker_threads';
 import { normalizeDomContract } from './dom-contract.mjs';
 import { sanitizePersistentContract } from './persistence-policy.mjs';
+import { createWorkerSupervisor } from './worker-supervisor.mjs';
+
+const writes = new Set(['observe', 'dom-observe', 'dom-batch']);
 
 export function createAsyncRegistry(
   path,
-  { maxPending = 512, timeoutMs = 15000, storeOptions = {} } = {},
+  {
+    maxPending = 512,
+    timeoutMs = 8000,
+    storeOptions = {},
+    supervisorOptions = {},
+    domBatchSize = 32,
+    domFlushMs = 25,
+  } = {},
 ) {
-  if (!Number.isInteger(maxPending) || maxPending < 1 || maxPending > 4096) {
-    throw new RangeError('Invalid queue limit');
+  if (
+    !Number.isInteger(maxPending) ||
+    maxPending < 1 ||
+    maxPending > 4096 ||
+    !Number.isInteger(timeoutMs) ||
+    timeoutMs < 1 ||
+    timeoutMs > 60000 ||
+    !Number.isInteger(domBatchSize) ||
+    domBatchSize < 1 ||
+    domBatchSize > 128 ||
+    !Number.isInteger(domFlushMs) ||
+    domFlushMs < 1 ||
+    domFlushMs > 1000
+  ) {
+    throw new RangeError('Invalid registry limits');
   }
 
-  const worker = new Worker(new URL('./registry-worker.mjs', import.meta.url), {
-    workerData: { path, options: storeOptions },
-  });
-
   const pending = new Map();
+
   let sequence = 0;
-  let state = 'starting';
   let storage = null;
   let dropped = 0;
   let rejected = 0;
   let failures = 0;
   let completed = 0;
+  let uncertainWrites = 0;
   let latencyMs = 0;
+  let maxLatencyMs = 0;
+  let highWaterMark = 0;
+  let domBatches = 0;
+  let domObservations = 0;
+  let domBuffer = [];
+  let flushTimer = null;
   let closing = false;
+  let closePromise = null;
 
-  function failAll() {
-    for (const item of pending.values()) {
-      clearTimeout(item.timer);
-      item.resolve(null);
-    }
-    pending.clear();
+  function queued() {
+    return pending.size + domBuffer.length;
   }
 
-  worker.on('message', (message) => {
-    storage = message.health ?? storage;
+  function updateHighWater() {
+    highWaterMark = Math.max(highWaterMark, queued());
+  }
 
-    if (message.type === 'ready') {
-      state = 'running';
-      return;
+  function failAll() {
+    storage = null;
+
+    for (const item of pending.values()) {
+      clearTimeout(item.timer);
+
+      if (writes.has(item.operation)) {
+        uncertainWrites += item.weight;
+      }
+
+      item.resolve(null);
     }
 
-    const item = pending.get(message.id);
-    if (!item) return;
+    pending.clear();
 
-    clearTimeout(item.timer);
-    pending.delete(message.id);
+    // Buffered observations have not been sent.
+    // Account for their loss separately.
+    dropped += domBuffer.length;
+    domBuffer = [];
 
-    completed++;
-    latencyMs = Date.now() - item.started;
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
 
-    if (!message.ok) failures++;
+  const supervisor = createWorkerSupervisor({
+    ...supervisorOptions,
 
-    item.resolve(message.ok ? message.result : null);
+    url: new URL('./registry-worker.mjs', import.meta.url),
+
+    workerData: {
+      path,
+      options: storeOptions,
+    },
+
+    onFailure() {
+      failures++;
+      failAll();
+    },
+
+    onMessage(message) {
+      storage = message.health ?? storage;
+
+      if (message.type === 'ready') return;
+
+      const item = pending.get(message.id);
+      if (!item) return;
+
+      clearTimeout(item.timer);
+      pending.delete(message.id);
+
+      completed++;
+      latencyMs = Date.now() - item.started;
+      maxLatencyMs = Math.max(maxLatencyMs, latencyMs);
+
+      if (!message.ok) failures++;
+
+      item.resolve(message.ok ? message.result : null);
+    },
   });
 
-  worker.on('error', () => {
-    failures++;
-    state = 'failed';
-    failAll();
-  });
-
-  worker.on('exit', () => {
-    state = closing ? 'closed' : 'failed';
-    failAll();
-  });
-
-  function request(operation, payload) {
-    if (state === 'failed' || state === 'closed' || (closing && operation !== 'close')) {
+  function request(operation, payload, weight = 1) {
+    if (closing && operation !== 'close') {
       return Promise.resolve(null);
     }
 
-    if (pending.size >= maxPending && operation !== 'close') {
-      dropped++;
+    const state = supervisor.health().state;
+
+    if (!['starting', 'running'].includes(state)) {
+      if (writes.has(operation)) dropped += weight;
+      return Promise.resolve(null);
+    }
+
+    // Reserve a small control lane for reads.
+    // FIFO ordering remains intact.
+    const control = !writes.has(operation);
+    const limit = maxPending + (control ? 8 : 0);
+
+    if (pending.size >= limit && operation !== 'close') {
+      dropped += weight;
       return Promise.resolve(null);
     }
 
@@ -80,10 +145,7 @@ export function createAsyncRegistry(
       const id = ++sequence;
 
       const timer = setTimeout(() => {
-        failures++;
-        state = 'failed';
-        failAll();
-        void worker.terminate();
+        supervisor.restart('request-timeout');
       }, timeoutMs);
 
       timer.unref();
@@ -91,19 +153,53 @@ export function createAsyncRegistry(
       pending.set(id, {
         resolve,
         timer,
+        operation,
+        weight,
         started: Date.now(),
       });
 
-      try {
-        worker.postMessage({ id, operation, payload });
-      } catch {
-        failures++;
+      updateHighWater();
+
+      if (
+        !supervisor.post({
+          id,
+          operation,
+          payload,
+        })
+      ) {
         clearTimeout(timer);
-        pending.delete(id);
+
+        if (pending.delete(id)) {
+          if (writes.has(operation)) {
+            dropped += weight;
+          }
+        }
+
         resolve(null);
       }
     });
   }
+
+  function flushDom() {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+
+    if (!domBuffer.length) return;
+
+    const batch = domBuffer;
+    domBuffer = [];
+
+    domBatches++;
+
+    void request('dom-batch', batch, batch.length);
+  }
+
+  function read(operation, payload) {
+    flushDom();
+    return request(operation, payload);
+  }
+
+  supervisor.start();
 
   return {
     observe(input) {
@@ -114,64 +210,116 @@ export function createAsyncRegistry(
         return;
       }
 
+      if (closing || queued() >= maxPending) {
+        dropped++;
+        return;
+      }
+
+      flushDom();
+
       void request('observe', contract);
     },
 
     observeDom(input) {
       const contract = normalizeDomContract(input?.counts);
-      void request('dom-observe', contract);
+
+      if (!Object.values(contract.counts).some((value) => value !== null)) {
+        rejected++;
+        return;
+      }
+
+      const state = supervisor.health().state;
+
+      if (closing || queued() >= maxPending || !['starting', 'running'].includes(state)) {
+        dropped++;
+        return;
+      }
+
+      domBuffer.push(contract);
+      domObservations++;
+      updateHighWater();
+
+      if (domBuffer.length >= domBatchSize) {
+        flushDom();
+      } else if (!flushTimer) {
+        flushTimer = setTimeout(flushDom, domFlushMs);
+      }
     },
+
     observeDomBatch(inputs) {
       if (!Array.isArray(inputs) || inputs.length > 128) {
         return Promise.resolve(null);
       }
 
+      flushDom();
+
       return request(
         'dom-batch',
         inputs.map((input) => normalizeDomContract(input?.counts)),
+        inputs.length,
       );
     },
+
     domSummary() {
-      return request('dom-summary');
+      return read('dom-summary');
     },
+
     domPage(index = 0) {
-      return request('dom-page', index);
+      return read('dom-page', index);
     },
+
     domDiff() {
-      return request('dom-diff');
+      return read('dom-diff');
     },
+
+    summary() {
+      return read('summary');
+    },
+
+    page(index = 0) {
+      return read('page', index);
+    },
+
     health() {
+      const worker = supervisor.health();
+
       return {
-        version: 1,
-        state,
+        version: 2,
+        state: worker.state,
         storage,
-        pending: pending.size,
+        worker,
+        pending: queued(),
         maxPending,
+        bufferedDom: domBuffer.length,
         dropped,
         rejected,
         failures,
         completed,
+        uncertainWrites,
+        highWaterMark,
+        domBatches,
+        domObservations,
         lastLatencyMs: latencyMs,
+        maxLatencyMs,
       };
     },
 
-    summary() {
-      return request('summary');
-    },
+    close() {
+      if (closePromise) return closePromise;
 
-    page(index = 0) {
-      return request('page', index);
-    },
-
-    async close() {
-      if (closing) return;
+      flushDom();
       closing = true;
-      try {
-        await request('close');
-      } finally {
-        await worker.terminate();
-        state = 'closed';
-      }
+
+      closePromise = (async () => {
+        try {
+          await request('close');
+        } finally {
+          await supervisor.close();
+          failAll();
+        }
+      })();
+
+      return closePromise;
     },
   };
 }

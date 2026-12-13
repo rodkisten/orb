@@ -177,3 +177,45 @@ Run the repository hygiene gate before publishing:
 
 Do not stage generated files using broad directory-level
 git add commands. Stage the explicit source file list.
+
+## Registry resilience
+
+The registry worker is supervised with bounded exponential
+backoff and a configurable restart budget.
+
+A failed worker is terminated before its replacement opens
+the persistent databases. Messages from old generations
+are ignored.
+
+In-flight writes are never automatically replayed.
+Their outcome may be unknown if a crash occurs between
+SQLite commit and acknowledgement.
+
+The uncertainWrites metric counts these observations.
+Dropped observations are counted separately.
+
+DOM observations are automatically grouped into batches
+of up to 32 observations, with a default 25ms flush window.
+Reads flush the DOM buffer before entering the worker FIFO.
+
+A small reserved control lane allows read operations during
+write saturation without reordering accepted writes.
+
+The default worker request timeout is 8 seconds, below
+the service socket timeout of 10 seconds.
+
+Health metrics include:
+
+- Worker generation and restart count.
+- Crash count and last failure category.
+- Consecutive failures and exhausted restart budget.
+- Queue high-water mark.
+- Buffered DOM observations and batch count.
+- Dropped and uncertain writes.
+- Last and maximum observed request latency.
+
+No private page content or raw browser errors are emitted.
+
+GraphQL writes still use individual transactions.
+Automatic replay and exactly-once persistence are not
+provided. In-memory storage is lost on worker restart.
