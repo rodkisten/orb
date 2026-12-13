@@ -91,3 +91,33 @@ Use the sandboxed validation recipe:
 
 The recipe mirrors the production seccomp and capability
 configuration without mounting production profiles or secrets.
+
+## Semantic DOM intelligence
+
+The semantic engine provides a second, independent layer
+of read-only structural diagnostics.
+
+Modules:
+
+- selector-registry: versioned, fixed selector vocabulary.
+- dom-contract: bounded counts and unavailable markers.
+- dom-fingerprint: structural presence signature and SHA-256.
+- confidence-engine: conservative evidence classification.
+- semantic-engine: batched, read-only CDP inspection.
+
+The fingerprint excludes element counts, node IDs, text,
+URLs, cookies, account identifiers and attribute values.
+
+A semantic timeline requires a main landmark, articles,
+status links and article groups. Account-related navigation
+may indicate probable authentication but never confirms it.
+
+The existing native X3 validation remains authoritative.
+Semantic results supplement its evidence without overriding
+the existing blocked/passed decision.
+
+A missing marker means it was not observed in this snapshot,
+not that the underlying feature was removed.
+
+DOM contracts are currently returned in passive status
+responses. They are not automatically persisted.

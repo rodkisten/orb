@@ -1,5 +1,6 @@
 import { connectPage, selectHomeTarget } from './x3-cdp.mjs';
 import { inspectXBootstrap } from './x-bootstrap.mjs';
+import { inspectSemanticDom } from './semantic-engine.mjs';
 
 const mode = 'native-scriptcat-read-only';
 const accountSelector = [
@@ -27,7 +28,8 @@ export function summarizeX3(root) {
   while (nodes.length && inspected < 5000) {
     const node = nodes.pop();
     inspected++;
-    if (node.localName === 'button' && attribute(node, 'aria-label') === 'X3 settings') launch = node;
+    if (node.localName === 'button' && attribute(node, 'aria-label') === 'X3 settings')
+      launch = node;
     if (node.localName === 'dialog') dialogs++;
     if (attribute(node, 'role') === 'tab') tabs++;
     if (attribute(node, 'role') === 'switch') switches++;
@@ -35,7 +37,11 @@ export function summarizeX3(root) {
   }
   return {
     launchBackendNodeId: launch?.backendNodeId,
-    shadow: shadows.some((node) => node.shadowRootType === 'closed') ? 'closed' : shadows.length ? 'open' : 'missing',
+    shadow: shadows.some((node) => node.shadowRootType === 'closed')
+      ? 'closed'
+      : shadows.length
+        ? 'open'
+        : 'missing',
     controls: { launch: Boolean(launch), dialogs, tabs, switches },
     truncated: nodes.length > 0,
   };
@@ -80,15 +86,23 @@ export async function inspectNativeX3(cdp) {
       }
     }
   }
-  const reason = !evidence.authenticated ? 'authentication-not-confirmed'
-    : !evidence.timeline || !evidence.tweet ? 'timeline-not-ready'
-    : !evidence.viewport?.width || !evidence.viewport?.height ? 'viewport-unavailable'
-    : !evidence.x3Root ? 'x3-root-missing'
-    : evidence.shadow === 'missing' ? 'shadow-root-missing'
-    : !evidence.controls.launch || !evidence.controls.dialogs ? 'x3-controls-missing'
-    : !evidence.launchRendered ? 'x3-launch-not-rendered'
-    : evidence.truncated ? 'inspection-truncated'
-    : null;
+  const reason = !evidence.authenticated
+    ? 'authentication-not-confirmed'
+    : !evidence.timeline || !evidence.tweet
+      ? 'timeline-not-ready'
+      : !evidence.viewport?.width || !evidence.viewport?.height
+        ? 'viewport-unavailable'
+        : !evidence.x3Root
+          ? 'x3-root-missing'
+          : evidence.shadow === 'missing'
+            ? 'shadow-root-missing'
+            : !evidence.controls.launch || !evidence.controls.dialogs
+              ? 'x3-controls-missing'
+              : !evidence.launchRendered
+                ? 'x3-launch-not-rendered'
+                : evidence.truncated
+                  ? 'inspection-truncated'
+                  : null;
   return { status: reason ? 'blocked' : 'passed', ...(reason ? { reason } : {}), mode, evidence };
 }
 
@@ -104,6 +118,17 @@ export async function runX3Live() {
     if (!target) return { status: 'blocked', reason: 'home-tab-not-open', mode };
     cdp = await connectPage(target);
     const result = await inspectNativeX3(cdp);
+    try {
+      result.semantic = await inspectSemanticDom(cdp);
+    } catch {
+      result.semantic = {
+        version: 1,
+        classification: 'inspection-unavailable',
+        authentication: 'unconfirmed',
+        timeline: 'unconfirmed',
+      };
+    }
+
     if (['authentication-not-confirmed', 'timeline-not-ready'].includes(result.reason)) {
       try {
         result.bootstrap = await inspectXBootstrap(cdp);
