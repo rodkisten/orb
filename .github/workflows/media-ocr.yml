@@ -1,0 +1,61 @@
+name: '🪐 Orb Media · OCR'
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/media/api/**'
+      - 'apps/media/intelligence/**'
+      - '.github/workflows/media-ocr.yml'
+permissions:
+  contents: read
+  packages: read
+concurrency:
+  group: orb-media-ocr-production
+  cancel-in-progress: false
+jobs:
+  validate-deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.22.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: 'https://npm.pkg.github.com'
+          scope: '@rodkisten'
+      - run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: pnpm --filter @orb/media-api test
+      - name: Native Portuguese OCR fixture
+        run: |
+          docker build -t orb-ocr-test apps/media/intelligence
+          docker run --rm --network none --memory 768m --cpus 2 --pids-limit 64 --read-only --tmpfs /tmp:size=64m,mode=1777 -e PYTHONPATH=/app -e OMP_THREAD_LIMIT=2 -v "$PWD/apps/media/intelligence:/tests:ro" --entrypoint python orb-ocr-test /tests/test_ocr_fixture.py
+      - name: Load deployment credentials
+        if: vars.ORB_INFISICAL_DEPLOY == 'true'
+        uses: rodkisten/github/use-env@5f9064662946ee4982b770729005461260052e0a
+        with:
+          method: universal
+          client-id: ${{ secrets.ORB_INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.ORB_INFISICAL_CLIENT_SECRET }}
+          domain: https://secrets-kvm.migos.club
+          project-id: ${{ vars.ORB_INFISICAL_PROJECT_ID }}
+          environment: prod
+          secret-path: /orb
+          extra-headers: ${{ secrets.ORB_INFISICAL_EXTRA_HEADERS }}
+          required: CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN
+      - name: Deploy only the private media API
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[deploy]')
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          pnpm --filter @orb/media-api exec wrangler deploy --keep-vars --var APP_RELEASE:"$GITHUB_SHA"
