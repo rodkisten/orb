@@ -17,7 +17,8 @@ export async function runX3Live() {
   const blocked = new Map();
   const failures = new Map();
   const record = (map, key) => { if (map.has(key) || map.size < 80) map.set(key, (map.get(key) || 0) + 1); };
-  const diagnostics = () => ({ blocked: Object.fromEntries(blocked), failures: Object.fromEntries(failures) });
+  const operations = new Map();
+  const diagnostics = () => ({ blocked: Object.fromEntries(blocked), failures: Object.fromEntries(failures), operations: Object.fromEntries(operations) });
   let stage = 'emulation';
   try {
     await cdp.send('Emulation.setDeviceMetricsOverride', { ...viewport, screenWidth: 430, screenHeight: 932, screenOrientation: { type: 'portraitPrimary', angle: 0 } });
@@ -35,6 +36,10 @@ export async function runX3Live() {
       const readPost = request.method() === 'POST' && url.hostname === 'api.x.com' && /^\/graphql\/[\w-]+\/HomeTimeline$/.test(url.pathname);
       if (url.protocol !== 'https:' || !allowed || mutation || (!readPost && !['GET', 'HEAD', 'OPTIONS'].includes(request.method()))) {
         record(blocked, `${request.method()} ${url.hostname} ${request.resourceType()} ${!allowed ? 'host' : mutation ? 'mutation' : 'method-or-protocol'}`);
+        if (url.hostname === 'api.x.com') {
+          const operation = url.pathname.match(/^\/graphql\/[\w-]+\/([A-Za-z][A-Za-z0-9_]{0,100})$/)?.[1];
+          record(operations, `${request.method()} ${operation || 'non-graphql'}`);
+        }
         return route.abort();
       }
       return route.continue();
