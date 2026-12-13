@@ -18,7 +18,8 @@ export async function runX3Live() {
       const url = new URL(request.url());
       const allowed = /^(x\.com|www\.x\.com|api\.x\.com|abs\.twimg\.com|pbs\.twimg\.com|video\.twimg\.com)$/.test(url.hostname);
       const mutation = /mutation|ListMemberAdd|CreateTweet|DeleteTweet|Retweet|FavoriteTweet/i.test(url.pathname);
-      if (url.protocol !== 'https:' || !allowed || mutation || !['GET', 'HEAD', 'OPTIONS'].includes(request.method())) return route.abort();
+      const readPost = request.method() === 'POST' && url.hostname === 'api.x.com' && /^\/graphql\/[\w-]+\/HomeTimeline$/.test(url.pathname);
+      if (url.protocol !== 'https:' || !allowed || mutation || (!readPost && !['GET', 'HEAD', 'OPTIONS'].includes(request.method()))) return route.abort();
       return route.continue();
     });
     await page.addInitScript(() => {
@@ -33,7 +34,9 @@ export async function runX3Live() {
         const match = frame.match(/https:\/\/(abs\.twimg\.com|x\.com|api\.x\.com)\/[^\s?#)]+/);
         return match ? match[1] : 'inline-or-unknown';
       });
-      errors.push({ type: /^[A-Za-z]{1,40}$/.test(error.name) ? error.name : 'Error', frames });
+      const message = String(error.message || '');
+      const category = /indexeddb|storage/i.test(message) ? 'storage' : /cross.origin|frame/i.test(message) ? 'cross-origin' : /permission|denied/i.test(message) ? 'permission' : 'unknown';
+      errors.push({ category, type: /^[A-Za-z]{1,40}$/.test(error.name) ? error.name : 'Error', frames });
     });
     await page.goto('https://x.com/home', { waitUntil: 'domcontentloaded', timeout: 15000 });
     const authenticated = await page.locator('[data-testid="SideNav_AccountSwitcher_Button"]').first().waitFor({ timeout: 12000 }).then(() => true, () => false);
