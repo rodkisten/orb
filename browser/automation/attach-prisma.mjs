@@ -5,12 +5,14 @@ import { observeNetwork } from './network-contract.mjs';
 export async function attachPrisma() {
   const browser = await chromium.connectOverCDP('http://127.0.0.1:9222', { timeout: 5000 });
   const context = browser.contexts()[0];
-  const page = context?.pages().find(page => /^https:\/\/(?:www\.)?x\.com\//.test(page.url()));
-  if (!page) throw new Error('Open X in the dedicated Prisma desktop first');
+  if (!context) throw new Error('Prisma browser context unavailable');
+  const existing = context.pages().find(page => /^https:\/\/(?:www\.)?x\.com\//.test(page.url()));
+  const page = existing ?? await context.newPage();
   const cdp = await context.newCDPSession(page);
   const observer = observeNetwork(cdp);
   try {
     await cdp.send('Network.enable');
+    if (!existing) await page.goto('https://x.com/home', { waitUntil: 'domcontentloaded', timeout: 7000 });
   } catch (error) {
     observer.close();
     await cdp.detach();
