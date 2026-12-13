@@ -7,6 +7,7 @@ const operations = Object.freeze({
   fill: ['id', 'selector', 'value'],
   screenshot: ['id'],
   console: ['id'],
+  network: ['id'],
   close: ['id'],
 });
 const limits = { id: 36, html: 65536, selector: 512, value: 8192 };

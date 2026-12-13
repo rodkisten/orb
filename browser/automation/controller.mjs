@@ -1,3 +1,4 @@
+import { observeNetwork } from './network-contract.mjs';
 import { chromium } from 'playwright';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -36,6 +37,9 @@ export class BrowserController {
       await context.route('**/*', (route) => route.abort());
       const page = await context.newPage();
       page.setDefaultTimeout(5000);
+      const cdp = await context.newCDPSession(page);
+      const network = observeNetwork(cdp);
+      await cdp.send('Network.enable');
       const id = randomUUID();
       const logs = [];
       page.on('console', (message) => {
@@ -50,6 +54,7 @@ export class BrowserController {
         page,
         profile,
         logs,
+        network,
         tail: Promise.resolve(),
         closing: false,
         pending: 0,
@@ -122,6 +127,10 @@ export class BrowserController {
     return this.#run(id, ({ logs }) => logs.map((entry) => ({ ...entry })));
   }
 
+  network(id) {
+    return this.#run(id, ({ network }) => network.snapshot());
+  }
+
   async close(id) {
     const session = this.#sessions.get(id);
     if (!session || session.closing) throw new Error('Unknown or closing session');
@@ -129,6 +138,7 @@ export class BrowserController {
     clearTimeout(session.timer);
     try {
       await session.tail;
+      session.network.close();
       await session.context.close();
     } finally {
       try {
