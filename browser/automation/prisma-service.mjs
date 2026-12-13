@@ -17,7 +17,7 @@ async function dispatch(operation) {
       return { active: true };
     }
     if (operation === 'status') return { active: Boolean(capture) };
-    if (operation === 'network') return capture ? capture.network() : [];
+    if (operation === 'network') return capture ? { requests: capture.network(), dom: await capture.dom() } : { requests: [], dom: null };
     if (operation === 'stop') {
       if (capture) await capture.detach();
       capture = undefined;
