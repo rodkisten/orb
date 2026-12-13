@@ -1,3 +1,4 @@
+import { acquireProfile } from './profile-store.mjs';
 import { observeNetwork } from './network-contract.mjs';
 import { chromium } from 'playwright';
 import { randomUUID } from 'node:crypto';
@@ -11,11 +12,13 @@ export class BrowserController {
   #sessions = new Map();
   #busy = false;
   #ttl;
+  #persistent;
 
-  constructor({ ttlMs = 300000 } = {}) {
+  constructor({ ttlMs = 300000, persistentProfile = null } = {}) {
     if (!Number.isSafeInteger(ttlMs) || ttlMs < 100 || ttlMs > 900000)
       throw new Error('Invalid session TTL');
     this.#ttl = ttlMs;
+    this.#persistent = persistentProfile;
   }
 
   async create() {
@@ -23,8 +26,14 @@ export class BrowserController {
     this.#busy = true;
     let profile;
     let context;
+    let ownership;
     try {
-      profile = await mkdtemp(join(tmpdir(), 'orb-browser-'));
+      if (this.#persistent) {
+        ownership = await acquireProfile(this.#persistent.root, this.#persistent.name);
+        profile = ownership.profile;
+      } else {
+        profile = await mkdtemp(join(tmpdir(), 'orb-browser-'));
+      }
       context = await chromium.launchPersistentContext(profile, {
         executablePath: '/usr/bin/google-chrome-stable',
         chromiumSandbox: true,
@@ -53,6 +62,7 @@ export class BrowserController {
         context,
         page,
         profile,
+        ownership,
         logs,
         network,
         tail: Promise.resolve(),
@@ -67,11 +77,9 @@ export class BrowserController {
       session.timer.unref();
       return id;
     } catch (error) {
-      try {
-        await context?.close();
-      } finally {
-        if (profile) await rm(profile, { recursive: true, force: true });
-      }
+      await context?.close();
+      if (ownership) await ownership.release();
+      else if (profile) await rm(profile, { recursive: true, force: true });
       throw error;
     } finally {
       this.#busy = false;
@@ -136,13 +144,18 @@ export class BrowserController {
     if (!session || session.closing) throw new Error('Unknown or closing session');
     session.closing = true;
     clearTimeout(session.timer);
+    let closed = false;
     try {
       await session.tail;
       session.network.close();
       await session.context.close();
+      closed = true;
     } finally {
       try {
-        await rm(session.profile, { recursive: true, force: true });
+        if (closed) {
+          if (session.ownership) await session.ownership.release();
+          else await rm(session.profile, { recursive: true, force: true });
+        }
       } finally {
         this.#sessions.delete(id);
       }
