@@ -19,19 +19,25 @@ async function dispatch(operation) {
   try {
     if (operation === 'start') {
       if (!capture) capture = await attachPrisma();
-      if (!surveyTask && !survey) {
-        surveyTask = capture.survey().then(result => { survey = result; })
-          .catch(() => { survey = []; })
-          .finally(() => { surveyTask = null; });
-      }
       if (!liveTask && !liveResult) {
         liveTask = runX3Live().then(result => { liveResult = result; })
           .catch(() => { liveResult = { status: 'failed', reason: 'runner unavailable' }; })
           .finally(() => { liveTask = null; });
       }
+      if (!surveyTask && !survey) {
+        // Inspect the native home tab before the existing survey navigates away.
+        surveyTask = Promise.resolve(liveTask).then(() => capture.survey())
+          .then(result => { survey = result; })
+          .catch(() => { survey = []; })
+          .finally(() => { surveyTask = null; });
+      }
       return { active: true, surveying: Boolean(surveyTask), testing: Boolean(liveTask) };
     }
-    if (operation === 'status') return { active: Boolean(capture), liveTest: liveResult, testing: Boolean(liveTask), surveying: Boolean(surveyTask) };
+    if (operation === 'status') {
+      // A fresh, read-only status does not start capture, navigate, or inject code.
+      const nativeInspection = surveyTask || liveTask ? null : await runX3Live();
+      return { active: Boolean(capture), liveTest: liveResult, nativeInspection, testing: Boolean(liveTask), surveying: Boolean(surveyTask) };
+    }
     if (operation === 'network') return capture ? { liveTest: liveResult, testing: Boolean(liveTask), requests: capture.network(), dom: surveyTask ? null : await capture.dom(), survey: survey?.map(({name, dom, error}) => ({name, error, nodeCount: dom?.nodes.length, truncated: dom?.truncated, selectors: [...new Set(dom?.nodes.flatMap(node => node.attributes['data-testid'] ? [node.attributes['data-testid']] : []) ?? [])]})), surveying: Boolean(surveyTask) } : { requests: [], dom: null };
     if (operation === 'stop') {
       if (surveyTask) await surveyTask;
