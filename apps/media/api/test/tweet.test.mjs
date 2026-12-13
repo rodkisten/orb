@@ -83,3 +83,23 @@ test('never retries an upstream denied or rate-limited post with another provide
     assert.equal(calls, 1);
   }
 });
+
+test('falls back from FxTwitter to VxTwitter on upstream failure', async () => {
+  const calls = [];
+  const response = await resolveTweet({ MEDIA_X_BEARER_TOKEN: 'configured' }, 'https://x.com/example/status/123', 'fallback-test', async (target) => {
+    calls.push(target);
+    if (calls.length === 1) return new Response(null, { status: 502 });
+    return Response.json({
+      tweetID: '123', text: 'Hello', user_name: 'Example',
+      user_screen_name: 'example', user_profile_image_url: 'https://pbs.twimg.com/profile_images/a.jpg',
+      date: '2026-01-01T00:00:00Z', media_extended: [
+        { type: 'gif', url: 'https://video.twimg.com/gif/a.mp4', size: { width: 640, height: 320 } },
+      ],
+    });
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.provider, 'vx');
+  assert.equal(body.tweet.media[0].type, 'gif');
+  assert.deepEqual(calls, ['https://api.fxtwitter.com/2/status/123', 'https://api.vxtwitter.com/i/status/123']);
+});
