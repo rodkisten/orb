@@ -8,18 +8,27 @@ const socket = dir + '/capture.sock';
 await mkdir(dir, { recursive: true, mode: 0o700 });
 let capture;
 let busy = false;
+let survey = null;
+let surveyTask = null;
 async function dispatch(operation) {
   if (busy) throw new Error('Capture busy');
   busy = true;
   try {
     if (operation === 'start') {
       if (!capture) capture = await attachPrisma();
-      return { active: true };
+      if (!surveyTask && !survey) {
+        surveyTask = capture.survey().then(result => { survey = result; })
+          .catch(() => { survey = []; })
+          .finally(() => { surveyTask = null; });
+      }
+      return { active: true, surveying: Boolean(surveyTask) };
     }
     if (operation === 'status') return { active: Boolean(capture) };
-    if (operation === 'network') return capture ? { requests: capture.network(), dom: await capture.dom() } : { requests: [], dom: null };
+    if (operation === 'network') return capture ? { requests: capture.network(), dom: surveyTask ? null : await capture.dom(), survey: survey?.map(({name, dom, error}) => ({name, error, nodeCount: dom?.nodes.length, truncated: dom?.truncated, selectors: [...new Set(dom?.nodes.flatMap(node => node.attributes['data-testid'] ? [node.attributes['data-testid']] : []) ?? [])]})), surveying: Boolean(surveyTask) } : { requests: [], dom: null };
     if (operation === 'stop') {
+      if (surveyTask) await surveyTask;
       if (capture) await capture.detach();
+      survey = null;
       capture = undefined;
       return { active: false };
     }
