@@ -219,3 +219,19 @@ No private page content or raw browser errors are emitted.
 GraphQL writes still use individual transactions.
 Automatic replay and exactly-once persistence are not
 provided. In-memory storage is lost on worker restart.
+
+## Weighted queue capacity
+
+Pending writes consume capacity according to the number
+of observations they contain, not the number of worker
+messages.
+
+A batch of 32 observations consumes 32 queue slots until
+its acknowledgement arrives.
+
+Health reports pendingMessages separately from pendingWeight.
+The control reserve allows up to eight additional read
+slots without bypassing FIFO ordering.
+
+Explicit batches that exceed available capacity are
+rejected in full and counted as dropped observations.

@@ -51,8 +51,18 @@ export function createAsyncRegistry(
   let closing = false;
   let closePromise = null;
 
+  function pendingWeight() {
+    let weight = 0;
+
+    for (const item of pending.values()) {
+      weight += item.weight;
+    }
+
+    return weight;
+  }
+
   function queued() {
-    return pending.size + domBuffer.length;
+    return pendingWeight() + domBuffer.length;
   }
 
   function updateHighWater() {
@@ -136,7 +146,7 @@ export function createAsyncRegistry(
     const control = !writes.has(operation);
     const limit = maxPending + (control ? 8 : 0);
 
-    if (pending.size >= limit && operation !== 'close') {
+    if (pendingWeight() + weight > limit && operation !== 'close') {
       dropped += weight;
       return Promise.resolve(null);
     }
@@ -289,6 +299,9 @@ export function createAsyncRegistry(
         storage,
         worker,
         pending: queued(),
+        pendingMessages: pending.size,
+        pendingWeight: pendingWeight(),
+        controlReserve: 8,
         maxPending,
         bufferedDom: domBuffer.length,
         dropped,
