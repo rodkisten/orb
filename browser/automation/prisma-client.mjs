@@ -1,10 +1,14 @@
 import { createConnection } from 'node:net';
 const command = process.argv[2];
 const operation =
-  command === 'contracts' && process.argv[3] ? `contracts:${process.argv[3]}` : command;
+  ['contracts', 'dom-history'].includes(command) && process.argv[3]
+    ? `${command}:${process.argv[3]}`
+    : command;
 if (
-  !['start', 'status', 'network', 'stop', 'contracts'].includes(operation) &&
-  !/^contracts:[0-9]{1,4}$/.test(operation)
+  !['start', 'status', 'network', 'stop', 'contracts', 'dom-history', 'dom-diff'].includes(
+    operation,
+  ) &&
+  !/^(contracts|dom-history):[0-9]{1,4}$/.test(operation)
 )
   throw new Error('Unsupported operation');
 const client = createConnection('/tmp/orbrowser/prisma/capture.sock');

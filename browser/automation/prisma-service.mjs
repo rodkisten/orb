@@ -16,6 +16,11 @@ let surveyTask = null;
 let liveResult = null;
 let liveTask = null;
 async function dispatch(operation) {
+  if (operation === 'dom-history') return registry.domSummary();
+  if (operation === 'dom-diff') return registry.domDiff();
+  if (/^dom-history:[0-9]{1,4}$/.test(operation)) {
+    return registry.domPage(Number(operation.split(':')[1]));
+  }
   if (operation === 'contracts') return registry.summary();
   if (/^contracts:[0-9]{1,4}$/.test(operation)) {
     return registry.page(Number(operation.split(':')[1]));
@@ -60,6 +65,11 @@ async function dispatch(operation) {
     if (operation === 'status') {
       // A fresh, read-only status does not start capture, navigate, or inject code.
       const nativeInspection = surveyTask || liveTask ? null : await runX3Live();
+
+      // Persist only normalized structural metadata.
+      if (nativeInspection?.semantic?.contract) {
+        registry.observeDom(nativeInspection.semantic.contract);
+      }
       return {
         active: Boolean(capture),
         registry: registry.health(),

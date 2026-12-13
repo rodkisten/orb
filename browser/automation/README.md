@@ -121,3 +121,44 @@ not that the underlying feature was removed.
 
 DOM contracts are currently returned in passive status
 responses. They are not automatically persisted.
+
+## Prisma Memory v1
+
+DOM memory stores normalized structural contracts in:
+
+    /data/artifacts/prisma/dom-memory.sqlite
+
+The existing network contract database is unchanged.
+
+Memory uses the existing isolated registry worker.
+SQLite writes never execute in the CDP callback thread.
+
+Features:
+
+- Explicit storage schema version.
+- Consecutive fingerprint deduplication.
+- Historical A-B-A transitions.
+- Monotonic snapshot identifiers.
+- Bounded retention, independent of timestamp ties.
+- Transactional batches of up to 128 observations.
+- Paginated history and latest structural diff.
+- Corruption reporting without database replacement.
+- Fixed-vocabulary metadata only.
+
+Passive status inspection now persists normalized DOM
+metadata. It still does not navigate, click, inject code,
+start network capture, or confirm authentication.
+
+CLI:
+
+    node prisma-client.mjs status
+    node prisma-client.mjs dom-history
+    node prisma-client.mjs dom-history 0
+    node prisma-client.mjs dom-diff
+
+The database retains at most 256 structural transitions
+by default. Observation counts describe retained history,
+not lifetime activity.
+
+The transactional batch API is available internally.
+Automatic coalescing and worker restart remain future work.

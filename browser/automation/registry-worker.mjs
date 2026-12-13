@@ -1,11 +1,21 @@
 import { parentPort, workerData } from 'node:worker_threads';
+import { dirname, join } from 'node:path';
+import { createDomMemory } from './dom-memory-runtime.mjs';
 import { createPersistentRegistry } from './persistent-registry.mjs';
 
 const registry = createPersistentRegistry(workerData.path, workerData.options);
+const domMemory = createDomMemory(join(dirname(workerData.path), 'dom-memory.sqlite'));
+
+function health() {
+  return {
+    ...registry.health(),
+    domMemory: domMemory.health(),
+  };
+}
 
 parentPort.postMessage({
   type: 'ready',
-  health: registry.health(),
+  health: health(),
 });
 
 parentPort.on('message', (message) => {
@@ -23,7 +33,23 @@ parentPort.on('message', (message) => {
       case 'page':
         result = registry.page(payload);
         break;
+      case 'dom-observe':
+        result = domMemory.observe(payload);
+        break;
+      case 'dom-batch':
+        result = domMemory.observeBatch(payload);
+        break;
+      case 'dom-summary':
+        result = domMemory.summary();
+        break;
+      case 'dom-page':
+        result = domMemory.page(payload);
+        break;
+      case 'dom-diff':
+        result = domMemory.diff();
+        break;
       case 'close':
+        domMemory.close();
         registry.close();
         result = true;
         break;
@@ -35,7 +61,7 @@ parentPort.on('message', (message) => {
       id,
       ok: true,
       result,
-      health: registry.health(),
+      health: health(),
     });
 
     if (operation === 'close') parentPort.close();
@@ -43,7 +69,7 @@ parentPort.on('message', (message) => {
     parentPort.postMessage({
       id,
       ok: false,
-      health: registry.health(),
+      health: health(),
     });
   }
 });

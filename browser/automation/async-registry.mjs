@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads';
+import { normalizeDomContract } from './dom-contract.mjs';
 import { sanitizePersistentContract } from './persistence-policy.mjs';
 
 export function createAsyncRegistry(
@@ -116,6 +117,29 @@ export function createAsyncRegistry(
       void request('observe', contract);
     },
 
+    observeDom(input) {
+      const contract = normalizeDomContract(input?.counts);
+      void request('dom-observe', contract);
+    },
+    observeDomBatch(inputs) {
+      if (!Array.isArray(inputs) || inputs.length > 128) {
+        return Promise.resolve(null);
+      }
+
+      return request(
+        'dom-batch',
+        inputs.map((input) => normalizeDomContract(input?.counts)),
+      );
+    },
+    domSummary() {
+      return request('dom-summary');
+    },
+    domPage(index = 0) {
+      return request('dom-page', index);
+    },
+    domDiff() {
+      return request('dom-diff');
+    },
     health() {
       return {
         version: 1,
