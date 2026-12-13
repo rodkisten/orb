@@ -59,6 +59,7 @@ export function Monitor() {
   const [viewMode, setViewMode] = useState<ViewMode>('fit');
   const [hint, setHint] = useState('');
   const [showKeyboard, setShowKeyboard] = useState(false);
+  const [secureInput, setSecureInput] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [control, setControl] = useState(true);
 
@@ -107,7 +108,7 @@ export function Monitor() {
 
   const sendCombo = (keysym: number, ctrl = false, alt = false) => {
     const rfb = active.current?.rfb;
-    if (!rfb || state !== 'connected') return;
+    if (!rfb || state !== 'connected' || !control) return;
     if (ctrl) rfb.sendKey(0xffe3, 'ControlLeft', true);
     if (alt) rfb.sendKey(0xffe9, 'AltLeft', true);
     rfb.sendKey(keysym);
@@ -128,7 +129,7 @@ export function Monitor() {
   };
 
   const onMobileInput = (event: ChangeEvent<HTMLInputElement>) => {
-    if (composing.current) return;
+    if (composing.current || secureInput) return;
     const input = event.currentTarget;
     const native = event.nativeEvent as InputEvent;
     if (native.inputType?.startsWith('delete')) {
@@ -310,6 +311,7 @@ export function Monitor() {
         <div className="orb-keyboard">
           <input
             ref={keyboardInput}
+            type={secureInput ? "password" : "text"}
             aria-label="Digitar no desktop remoto"
             placeholder="Digite no Chrome remoto…"
             autoComplete="off"
@@ -321,25 +323,40 @@ export function Monitor() {
             }}
             onCompositionEnd={(event) => {
               composing.current = false;
+              if (secureInput) return;
               sendText(event.currentTarget.value);
               event.currentTarget.value = '';
             }}
             onKeyDown={(event) => {
               if (event.key === 'Enter' || event.key === 'Tab' || event.key === 'Escape') {
                 event.preventDefault();
+                if (secureInput && event.key === 'Enter') {
+                  sendText(event.currentTarget.value);
+                  event.currentTarget.value = '';
+                  return;
+                }
                 const symbols: Record<string, number> = {
                   Enter: 0xff0d,
                   Tab: 0xff09,
                   Escape: 0xff1b,
                 };
                 sendCombo(symbols[event.key]);
-              } else if (event.key === 'Backspace' && !event.currentTarget.value) {
+              } else if (!secureInput && event.key === 'Backspace' && !event.currentTarget.value) {
                 event.preventDefault();
                 sendCombo(0xff08);
               }
             }}
           />
-          <button onClick={() => sendCombo(0xff0d)}>Enter</button>
+          <button aria-pressed={secureInput} onClick={() => {
+            if (keyboardInput.current) keyboardInput.current.value = "";
+            setSecureInput(!secureInput);
+          }}><LockKeyhole size={16} /> {secureInput ? "Senha" : "Texto"}</button>
+          <button disabled={state !== "connected" || !control} onClick={() => {
+            if (secureInput && keyboardInput.current) {
+              sendText(keyboardInput.current.value);
+              keyboardInput.current.value = "";
+            } else sendCombo(0xff0d);
+          }}>{secureInput ? "Enviar" : "Enter"}</button>
           <button onClick={() => sendCombo(0xff09)}>Tab</button>
           <button onClick={() => sendCombo(0xff1b)}>Esc</button>
         </div>
