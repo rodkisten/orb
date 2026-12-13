@@ -1,7 +1,10 @@
 # Optional dedicated desktop. No public CDP or VNC ports.
 services:
   prisma:
-    build: .
+    build:
+      context: .
+      args:
+        PRISMA_SCRIPTCAT: '1'
     container_name: orbrowser-prisma
     hostname: orbrowser-prisma
     init: true

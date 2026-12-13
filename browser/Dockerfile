@@ -40,6 +40,13 @@ COPY --from=prisma-runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=prisma-runtime /opt/prisma /opt/prisma
 RUN chmod -R a+rX /opt/prisma
 
+ARG PRISMA_SCRIPTCAT=0
+RUN if [ "$PRISMA_SCRIPTCAT" = 1 ]; then \
+      mkdir -p /etc/opt/chrome/policies/managed && \
+      printf '%s\n' '{"ExtensionInstallForcelist":["ndcooeababalnlpkfedmmbbbgkljhpjf;https://clients2.google.com/service/update2/crx"]}' \
+        > /etc/opt/chrome/policies/managed/prisma-scriptcat.json; \
+    fi
+
 ENV DISPLAY=:99 HOME=/home/browser
 USER browser
 RUN test -r /home/browser/orbrowser.conf
