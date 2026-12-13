@@ -33,10 +33,16 @@ fi
 if [ -L /data/profiles/default/SingletonLock ]; then
   destino="$(readlink /data/profiles/default/SingletonLock)" || exit 1
   case "$destino" in
-    orbrowser-[0-9]*) ;;
+    "$(hostname)"-[0-9]*) ;;
     *)
       printf '%s\n' "ORBrowser: perfil bloqueado por outra instância." >&2
       exit 1
       ;;
   esac
+fi
+
+# Prisma additionally requires its private capture service and CDP endpoint.
+if [ "${ORB_PRISMA:-0}" = 1 ]; then
+  test -S /tmp/orbrowser/prisma/capture.sock
+  curl --fail --silent --show-error --max-time 2 http://127.0.0.1:9222/json/version >/dev/null
 fi
