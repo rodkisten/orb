@@ -35,7 +35,7 @@ case "$1" in
     if [ "${ORB_PRISMA:-0}" = 1 ]; then
       start_url=https://x.com/home
       # ScriptCat is provisioned only in the dedicated Prisma image.
-      set -- --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 --window-position=0,0 --window-size=430,860 --force-device-scale-factor=1
+      set -- --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 --window-position=0,0 --window-size=860,1400 --force-device-scale-factor=1
     else
       set --
     fi
