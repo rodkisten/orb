@@ -2,7 +2,14 @@ import type { Env } from './types';
 import { json } from './response';
 
 type RecordValue = Record<string, unknown>;
-type Media = { type: 'photo' | 'video'; url: string; poster?: string };
+type Media = {
+  type: 'photo' | 'video' | 'gif';
+  url: string;
+  poster?: string;
+  width?: number;
+  height?: number;
+  alt?: string;
+};
 export type Tweet = {
   id: string;
   url: string;
@@ -88,6 +95,21 @@ function normalize(input: RecordValue, media: Media[], quote?: Tweet): Tweet | u
   };
 }
 
+function dimensions(value: RecordValue) {
+  const valid = (n: unknown) =>
+    typeof n === 'number' && Number.isSafeInteger(n) && n > 0 && n <= 16384 ? n : undefined;
+  return { width: valid(value.width), height: valid(value.height) };
+}
+
+function fxVideo(data: RecordValue): string {
+  const format = array(data.formats)
+    .map(object)
+    .filter((item) => item.container === 'mp4' && (!item.codec || item.codec === 'h264') && mediaUrl(item.url, true))
+    .sort((a, b) => Number(b.bitrate ?? 0) - Number(a.bitrate ?? 0))[0];
+  const direct = mediaUrl(data.url, true);
+  return mediaUrl(format?.url, true) || (direct && new URL(direct).pathname.endsWith('.mp4') ? direct : '');
+}
+
 export function normalizeFx(value: unknown, depth = 0): Tweet | undefined {
   const post = object(value);
   const author = object(post.author);
@@ -95,13 +117,17 @@ export function normalizeFx(value: unknown, depth = 0): Tweet | undefined {
   const media = object(post.media);
   const items: Media[] = [];
   for (const item of array(media.photos)) {
-    const url = mediaUrl(object(item).url);
-    if (url) items.push({ type: 'photo', url });
+    const data = object(item);
+    const url = mediaUrl(data.url);
+    if (url) items.push({ type: 'photo', url, ...dimensions(data), alt: str(data.altText).slice(0, 1000) || undefined });
   }
   for (const item of array(media.videos)) {
     const data = object(item);
-    const url = mediaUrl(data.url, true);
-    if (url) items.push({ type: 'video', url, poster: mediaUrl(data.thumbnail_url) || undefined });
+    const url = fxVideo(data);
+    if (url) items.push({
+      type: data.type === 'gif' || data.type === 'animated_gif' ? 'gif' : 'video',
+      url, poster: mediaUrl(data.thumbnail_url) || undefined, ...dimensions(data),
+    });
   }
   return normalize(
     {
@@ -132,7 +158,7 @@ export function normalizeX(value: unknown): Tweet | undefined {
       if (!attachment) continue;
       if (attachment.type === 'photo') {
         const url = mediaUrl(attachment.url);
-        if (url) items.push({ type: 'photo', url });
+        if (url) items.push({ type: 'photo', url, ...dimensions(attachment), alt: str(attachment.alt_text).slice(0, 1000) || undefined });
       } else {
         const variants = array(attachment.variants)
           .map(object)
@@ -141,7 +167,8 @@ export function normalizeX(value: unknown): Tweet | undefined {
         const url = mediaUrl(variants[0]?.url, true);
         if (url)
           items.push({
-            type: 'video',
+            type: attachment.type === 'animated_gif' ? 'gif' : 'video',
+            ...dimensions(attachment),
             url,
             poster: mediaUrl(attachment.preview_image_url) || undefined,
           });
@@ -181,7 +208,7 @@ export async function resolveTweet(
   if (!id) return json({ error: 'Invalid post URL' }, 400);
   const provider = env.MEDIA_X_BEARER_TOKEN
     ? 'x'
-    : env.MEDIA_FXTWITTER_ENABLED === 'true'
+    : env.MEDIA_FXTWITTER_ENABLED !== 'false'
       ? 'fx'
       : null;
   if (!provider) return json({ error: 'Provider not configured' }, 503);
@@ -193,7 +220,7 @@ export async function resolveTweet(
     const target = new URL(
       provider === 'x'
         ? 'https://api.x.com/2/tweets/' + id
-        : 'https://api.fxtwitter.com/status/' + id,
+        : 'https://api.fxtwitter.com/2/status/' + id,
     );
     if (provider === 'x') {
       target.searchParams.set(
@@ -205,7 +232,7 @@ export async function resolveTweet(
         'author_id,attachments.media_keys,referenced_tweets.id,referenced_tweets.id.author_id',
       );
       target.searchParams.set('user.fields', 'profile_image_url,protected');
-      target.searchParams.set('media.fields', 'url,preview_image_url,variants');
+      target.searchParams.set('media.fields', 'url,preview_image_url,variants,width,height,alt_text');
     }
     const response = await fetcher(target.href, {
       redirect: 'error',
@@ -226,7 +253,8 @@ export async function resolveTweet(
     const rawBody = await response.text();
     if (rawBody.length > 512000) return json({ error: 'Invalid post response' }, 502);
     const data = object(JSON.parse(rawBody));
-    const tweet = provider === 'x' ? normalizeX(data) : normalizeFx(data.tweet ?? data.status);
+    if (provider === 'fx' && data.code !== 200) return json({ error: 'Post unavailable' }, 404);
+    const tweet = provider === 'x' ? normalizeX(data) : normalizeFx(data.status);
     if (!tweet || tweet.id !== id) return json({ error: 'Post unavailable' }, 404);
     if (cache.size >= 200) cache.delete(cache.keys().next().value!);
     cache.set(key, { tweet, expires: Date.now() + 60_000 });

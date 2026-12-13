@@ -43,17 +43,43 @@ test('normalizes public posts and bounds nested quotes and media hosts', () => {
   assert.equal(normalizeFx({ ...post, author: { ...post.author, protected: true } }), undefined);
 });
 
-test('requires explicit provider configuration and caches successful responses per tenant', async () => {
+test('uses FxTwitter v2 by default and caches successful responses per tenant', async () => {
   const url = 'https://x.com/example/status/123';
-  assert.equal((await resolveTweet({}, url, 'test')).status, 503);
+  assert.equal((await resolveTweet({ MEDIA_FXTWITTER_ENABLED: 'false' }, url, 'test')).status, 503);
   let calls = 0;
-  const fetcher = async () => {
+  const fetcher = async (target) => {
     calls++;
-    return Response.json({ tweet: post });
+    assert.equal(target, 'https://api.fxtwitter.com/2/status/123');
+    return Response.json({ code: 200, status: post });
   };
-  const env = { MEDIA_FXTWITTER_ENABLED: 'true' };
+  const env = {};
   assert.equal((await resolveTweet(env, url, 'a', fetcher)).status, 200);
   assert.equal((await resolveTweet(env, url, 'a', fetcher)).status, 200);
   assert.equal((await resolveTweet(env, url, 'b', fetcher)).status, 200);
   assert.equal(calls, 2);
+});
+
+test('preserves GIFs and picks compatible MP4 formats', () => {
+  const result = normalizeFx({ ...post, media: { videos: [
+    { type: 'gif', url: 'https://video.twimg.com/gif/a.mp4', width: 640, height: 320 },
+    { type: 'video', url: 'https://video.twimg.com/video/a.m3u8', formats: [
+      { container: 'mp4', codec: 'h264', bitrate: 100, url: 'https://video.twimg.com/video/a.mp4' },
+      { container: 'mp4', codec: 'hevc', bitrate: 200, url: 'https://video.twimg.com/video/b.mp4' },
+    ] },
+  ] } });
+  assert.equal(result.media[0].type, 'gif');
+  assert.equal(result.media[0].width, 640);
+  assert.equal(result.media[1].url, 'https://video.twimg.com/video/a.mp4');
+});
+
+test('never retries an upstream denied or rate-limited post with another provider', async () => {
+  for (const status of [403, 404, 429]) {
+    let calls = 0;
+    const response = await resolveTweet({ MEDIA_X_BEARER_TOKEN: 'configured' }, 'https://x.com/example/status/987', 'denied', async () => {
+      calls++;
+      return new Response(null, { status });
+    });
+    assert.equal(response.status, status);
+    assert.equal(calls, 1);
+  }
 });
