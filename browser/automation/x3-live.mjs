@@ -28,8 +28,17 @@ export async function runX3Live() {
       };
     });
     await page.addInitScript({ content: bundle });
-    page.on('pageerror', () => errors.push('pageerror'));
+    page.on('pageerror', error => {
+      const frames = String(error.stack || '').split('\n').slice(1, 7).map(frame => {
+        const match = frame.match(/https:\/\/(abs\.twimg\.com|x\.com|api\.x\.com)\/[^\s?#)]+/);
+        return match ? match[1] : 'inline-or-unknown';
+      });
+      errors.push({ type: /^[A-Za-z]{1,40}$/.test(error.name) ? error.name : 'Error', frames });
+    });
     await page.goto('https://x.com/home', { waitUntil: 'domcontentloaded', timeout: 15000 });
+    const authenticated = await page.locator('[data-testid="SideNav_AccountSwitcher_Button"]').first().waitFor({ timeout: 12000 }).then(() => true, () => false);
+    if (!authenticated) return { status: 'blocked', reason: 'authenticated-navigation-not-confirmed', checks, errors };
+    checks.push('authenticated-navigation');
     const launch = page.getByRole('button', { name: 'X3 settings' });
     await launch.waitFor({ timeout: 15000 });
     checks.push('mount');
@@ -38,6 +47,9 @@ export async function runX3Live() {
     checks.push('dialog');
     await page.getByRole('tab', { name: 'Debug' }).click();
     checks.push('debug-tab');
+    await page.getByRole('tab', { name: 'Ajustes' }).click();
+    await page.getByRole('switch', { name: /Remove Grok/ }).waitFor();
+    checks.push('settings-switch-visible');
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     checks.push('close');
     return { status: errors.length ? 'failed' : 'passed', checks, errors, bundleSha256: createHash('sha256').update(bundle).digest('hex'), mode: 'live-read-only-restricted' };
