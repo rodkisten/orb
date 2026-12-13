@@ -28,7 +28,7 @@ export async function runX3Live() {
         return original.call(this, this.id === 'x3-root' ? { ...options, mode: 'open' } : options);
       };
     });
-    await page.addInitScript({ content: bundle });
+    // Inject only after the real origin is established; avoid opaque initial documents.
     page.on('pageerror', error => {
       const frames = String(error.stack || '').split('\n').slice(1, 7).map(frame => {
         const match = frame.match(/https:\/\/(abs\.twimg\.com|x\.com|api\.x\.com)\/[^\s?#)]+/);
@@ -39,8 +39,9 @@ export async function runX3Live() {
       errors.push({ category, type: /^[A-Za-z]{1,40}$/.test(error.name) ? error.name : 'Error', frames });
     });
     await page.goto('https://x.com/home', { waitUntil: 'domcontentloaded', timeout: 15000 });
+    await page.addScriptTag({ content: bundle });
     const authenticated = await page.locator('[data-testid="SideNav_AccountSwitcher_Button"]').first().waitFor({ timeout: 12000 }).then(() => true, () => false);
-    if (!authenticated) return { status: 'blocked', reason: 'authenticated-navigation-not-confirmed', checks, errors };
+    if (!authenticated) return { status: 'blocked', reason: 'authenticated-navigation-not-confirmed', checks, errors, navigation: await page.evaluate(() => ({ home: location.pathname === '/home', login: location.pathname.includes('/login'), accountSwitcher: Boolean(document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]')), timeline: Boolean(document.querySelector('[data-testid="primaryColumn"]')), loginLink: Boolean(document.querySelector('a[href="/login"]')) })) };
     checks.push('authenticated-navigation');
     const launch = page.getByRole('button', { name: 'X3 settings' });
     await launch.waitFor({ timeout: 15000 });
