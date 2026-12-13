@@ -196,7 +196,24 @@ export function normalizeX(value: unknown): Tweet | undefined {
 }
 
 // Short-lived cache only; never persist deleted or protected posts indefinitely.
-const cache = new Map<string, { tweet: Tweet; expires: number }>();
+type Provider = 'fx' | 'vx' | 'x';
+const cache = new Map<string, { tweet: Tweet; expires: number; provider: Provider }>();
+
+export function normalizeVx(value: unknown): Tweet | undefined {
+  const post = object(value);
+  const items = array(post.media_extended).map(object).flatMap((item): Media[] => {
+    const type = item.type === 'image' ? 'photo' : item.type === 'gif' ? 'gif' : item.type === 'video' ? 'video' : null;
+    if (!type) return [];
+    const url = mediaUrl(item.url, type !== 'photo');
+    if (!url) return [];
+    return [{ type, url, poster: mediaUrl(item.thumbnail_url) || undefined, ...dimensions(object(item.size)) }];
+  });
+  return normalize({
+    id: post.tweetID, text: post.text, name: post.user_name,
+    username: post.user_screen_name, avatar: post.user_profile_image_url,
+    createdAt: post.date,
+  }, items);
+}
 
 export async function resolveTweet(
   env: Env,
@@ -206,21 +223,23 @@ export async function resolveTweet(
 ): Promise<Response> {
   const id = tweetId(raw);
   if (!id) return json({ error: 'Invalid post URL' }, 400);
-  const provider = env.MEDIA_X_BEARER_TOKEN
-    ? 'x'
-    : env.MEDIA_FXTWITTER_ENABLED !== 'false'
-      ? 'fx'
-      : null;
-  if (!provider) return json({ error: 'Provider not configured' }, 503);
-  const key = tenant + ':' + provider + ':' + id;
+  const providers: Provider[] = [];
+  if (env.MEDIA_FXTWITTER_ENABLED !== 'false') providers.push('fx', 'vx');
+  if (env.MEDIA_X_BEARER_TOKEN) providers.push('x');
+  if (!providers.length) return json({ error: 'Provider not configured' }, 503);
+  const key = tenant + ':' + providers.join(',') + ':' + id;
   const cached = cache.get(key);
-  if (cached && cached.expires > Date.now()) return json({ tweet: cached.tweet, provider });
+  if (cached && cached.expires > Date.now()) return json({ tweet: cached.tweet, provider: cached.provider });
   cache.delete(key);
+  const deadline = Date.now() + 6500;
+  for (const provider of providers) {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) break;
   try {
     const target = new URL(
       provider === 'x'
         ? 'https://api.x.com/2/tweets/' + id
-        : 'https://api.fxtwitter.com/2/status/' + id,
+        : provider === 'vx' ? 'https://api.vxtwitter.com/i/status/' + id : 'https://api.fxtwitter.com/2/status/' + id,
     );
     if (provider === 'x') {
       target.searchParams.set(
@@ -236,7 +255,7 @@ export async function resolveTweet(
     }
     const response = await fetcher(target.href, {
       redirect: 'error',
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(Math.min(remaining, 2000)),
       headers: {
         Accept: 'application/json',
         'User-Agent': 'OrbMedia/1.0',
@@ -245,21 +264,24 @@ export async function resolveTweet(
     });
     if (!response.ok) {
       await response.body?.cancel();
-      return json(
-        { error: 'Post unavailable' },
-        [403, 404, 429].includes(response.status) ? response.status : 502,
-      );
+      if ([401, 403, 404, 429, 451].includes(response.status)) return json({ error: 'Post unavailable' }, response.status);
+      continue;
     }
     const rawBody = await response.text();
-    if (rawBody.length > 512000) return json({ error: 'Invalid post response' }, 502);
+    if (rawBody.length > 512000) continue;
     const data = object(JSON.parse(rawBody));
-    if (provider === 'fx' && data.code !== 200) return json({ error: 'Post unavailable' }, 404);
-    const tweet = provider === 'x' ? normalizeX(data) : normalizeFx(data.status);
+    if (provider === 'fx' && data.code !== 200) {
+      if ([401, 403, 404, 429, 451].includes(Number(data.code))) return json({ error: 'Post unavailable' }, Number(data.code));
+      continue;
+    }
+    const tweet = provider === 'x' ? normalizeX(data) : provider === 'vx' ? normalizeVx(data) : normalizeFx(data.status);
     if (!tweet || tweet.id !== id) return json({ error: 'Post unavailable' }, 404);
     if (cache.size >= 200) cache.delete(cache.keys().next().value!);
-    cache.set(key, { tweet, expires: Date.now() + 60_000 });
+    cache.set(key, { tweet, provider, expires: Date.now() + 60_000 });
     return json({ tweet, provider });
   } catch {
-    return json({ error: 'Provider unavailable' }, 502);
+    continue;
   }
+  }
+  return json({ error: 'Provider unavailable' }, 502);
 }
