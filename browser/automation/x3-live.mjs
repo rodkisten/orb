@@ -14,9 +14,11 @@ export async function runX3Live() {
   const viewport = { width: 430, height: 932, deviceScaleFactor: 3, mobile: true };
   const errors = [];
   const checks = [];
+  let stage = 'emulation';
   try {
     await cdp.send('Emulation.setDeviceMetricsOverride', { ...viewport, screenWidth: 430, screenHeight: 932, screenOrientation: { type: 'portraitPrimary', angle: 0 } });
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    stage = 'network-routing';
     await page.route('**/*', async route => {
       const request = route.request();
       const url = new URL(request.url());
@@ -26,6 +28,7 @@ export async function runX3Live() {
       if (url.protocol !== 'https:' || !allowed || mutation || (!readPost && !['GET', 'HEAD', 'OPTIONS'].includes(request.method()))) return route.abort();
       return route.continue();
     });
+    stage = 'shadow-inspection';
     await page.addInitScript(() => {
       const original = Element.prototype.attachShadow;
       Element.prototype.attachShadow = function (options) {
@@ -42,14 +45,19 @@ export async function runX3Live() {
       const category = /indexeddb|storage/i.test(message) ? 'storage' : /cross.origin|frame/i.test(message) ? 'cross-origin' : /permission|denied/i.test(message) ? 'permission' : 'unknown';
       errors.push({ category, type: /^[A-Za-z]{1,40}$/.test(error.name) ? error.name : 'Error', frames });
     });
+    stage = 'navigation';
     await page.goto('https://x.com/home', { waitUntil: 'domcontentloaded', timeout: 15000 });
-    await page.addScriptTag({ content: bundle });
+    stage = 'bundle-injection';
+    await page.evaluate(bundle => { (0, eval)(bundle); }, bundle);
+    stage = 'viewport-validation';
     const metrics = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio, touch: navigator.maxTouchPoints }));
     if (metrics.width !== 430 || metrics.dpr !== 3 || metrics.touch < 1) return { status: 'blocked', reason: 'mobile-viewport-mismatch', metrics, checks, errors };
     checks.push('iphone-viewport');
+    stage = 'authentication';
     const authenticated = await page.locator('[data-testid="SideNav_AccountSwitcher_Button"]').first().waitFor({ timeout: 12000 }).then(() => true, () => false);
     if (!authenticated) return { status: 'blocked', reason: 'authenticated-navigation-not-confirmed', checks, errors, navigation: await page.evaluate(() => ({ home: location.pathname === '/home', login: location.pathname.includes('/login'), accountSwitcher: Boolean(document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]')), timeline: Boolean(document.querySelector('[data-testid="primaryColumn"]')), loginLink: Boolean(document.querySelector('a[href="/login"]')) })) };
     checks.push('authenticated-navigation');
+    stage = 'mount';
     const launch = page.getByRole('button', { name: 'X3 settings' });
     await launch.waitFor({ timeout: 15000 });
     checks.push('mount');
@@ -64,8 +72,8 @@ export async function runX3Live() {
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     checks.push('close');
     return { status: errors.length ? 'failed' : 'passed', checks, errors, bundleSha256: createHash('sha256').update(bundle).digest('hex'), mode: 'live-read-only-restricted' };
-  } catch {
-    return { status: 'failed', checks, errors, mode: 'live-read-only-restricted' };
+  } catch (error) {
+    return { status: 'failed', stage, errorType: /^[A-Za-z]{1,40}$/.test(error.name) ? error.name : 'Error', checks, errors, mode: 'live-read-only-restricted' };
   } finally {
     await cdp.detach().catch(() => {});
     await page.close();
