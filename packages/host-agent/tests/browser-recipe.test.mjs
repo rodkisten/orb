@@ -3,7 +3,26 @@ import assert from 'node:assert/strict';
 import { browserRecipes, getBrowserPlan } from '../src/browser-recipe.mjs';
 
 test('browser recipes are bounded and never run arbitrary shell', () => {
-  assert.equal(browserRecipes.length, 8);
+  assert.deepEqual([...browserRecipes].sort(), [
+    'browser-build',
+    'browser-config',
+    'browser-health',
+    'browser-logs',
+    'browser-metrics',
+    'browser-restart',
+    'browser-start',
+    'browser-stop',
+    'prisma-build',
+    'prisma-capture-start',
+    'prisma-capture-stop',
+    'prisma-config',
+    'prisma-health',
+    'prisma-logs',
+    'prisma-network',
+    'prisma-start',
+    'prisma-status',
+    'prisma-stop',
+  ]);
   for (const recipe of browserRecipes) {
     const plan = getBrowserPlan(recipe, 'rodkisten/orb', 'synced');
     assert.equal(plan.steps.length, 1);
