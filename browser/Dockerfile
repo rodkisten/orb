@@ -5,6 +5,12 @@ COPY client/package.json client/tsconfig.json client/vite.config.ts client/index
 COPY client/src ./src
 RUN npm install --no-audit --no-fund && npm run build
 
+FROM node:24-bookworm-slim AS prisma-runtime
+WORKDIR /opt/prisma
+COPY automation/package.json ./
+RUN npm install --omit=dev --no-audit --no-fund
+COPY automation/*.mjs ./
+
 FROM debian:bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -29,6 +35,9 @@ COPY scripts/entrypoint.sh /usr/local/bin/orbrowser-entrypoint
 COPY scripts/launch.sh /usr/local/bin/orbrowser-launch
 COPY scripts/healthcheck.sh /usr/local/bin/orbrowser-healthcheck
 RUN chmod 755 /usr/local/bin/orbrowser-entrypoint /usr/local/bin/orbrowser-launch /usr/local/bin/orbrowser-healthcheck
+
+COPY --from=prisma-runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=prisma-runtime /opt/prisma /opt/prisma
 
 ENV DISPLAY=:99 HOME=/home/browser
 USER browser
