@@ -129,7 +129,16 @@ export function registerWorktrees(server: McpServer, env: McpEnv) {
 
             return reply(
               {
+                version: 1,
                 error,
+                service: 'host-agent',
+                operation,
+                repository: body.repository,
+                outcomeConfirmed: readOnly.has(operation),
+                hint:
+                  error === 'FILE_VERSION_CONFLICT'
+                    ? 'Read the file again and use its current hash.'
+                    : 'Inspect the session and operation state before retrying.',
                 status: response.status,
                 retryable: value.retryable === true || response.status === 429,
               },
