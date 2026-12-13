@@ -14,18 +14,29 @@ export async function runX3Live() {
   const viewport = { width: 430, height: 932, deviceScaleFactor: 3, mobile: true };
   const errors = [];
   const checks = [];
+  const blocked = new Map();
+  const failures = new Map();
+  const record = (map, key) => { if (map.has(key) || map.size < 80) map.set(key, (map.get(key) || 0) + 1); };
+  const diagnostics = () => ({ blocked: Object.fromEntries(blocked), failures: Object.fromEntries(failures) });
   let stage = 'emulation';
   try {
     await cdp.send('Emulation.setDeviceMetricsOverride', { ...viewport, screenWidth: 430, screenHeight: 932, screenOrientation: { type: 'portraitPrimary', angle: 0 } });
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     stage = 'network-routing';
+    page.on('requestfailed', request => {
+      const url = new URL(request.url());
+      record(failures, `${request.method()} ${url.hostname} ${request.resourceType()}`);
+    });
     await page.route('**/*', async route => {
       const request = route.request();
       const url = new URL(request.url());
       const allowed = /^(x\.com|www\.x\.com|api\.x\.com|abs\.twimg\.com|pbs\.twimg\.com|video\.twimg\.com)$/.test(url.hostname);
       const mutation = /mutation|ListMemberAdd|CreateTweet|DeleteTweet|Retweet|FavoriteTweet/i.test(url.pathname);
       const readPost = request.method() === 'POST' && url.hostname === 'api.x.com' && /^\/graphql\/[\w-]+\/HomeTimeline$/.test(url.pathname);
-      if (url.protocol !== 'https:' || !allowed || mutation || (!readPost && !['GET', 'HEAD', 'OPTIONS'].includes(request.method()))) return route.abort();
+      if (url.protocol !== 'https:' || !allowed || mutation || (!readPost && !['GET', 'HEAD', 'OPTIONS'].includes(request.method()))) {
+        record(blocked, `${request.method()} ${url.hostname} ${request.resourceType()} ${!allowed ? 'host' : mutation ? 'mutation' : 'method-or-protocol'}`);
+        return route.abort();
+      }
       return route.continue();
     });
     stage = 'shadow-inspection';
@@ -47,16 +58,16 @@ export async function runX3Live() {
     });
     stage = 'navigation';
     await page.goto('https://x.com/home', { waitUntil: 'domcontentloaded', timeout: 15000 });
-    stage = 'bundle-injection';
-    await page.evaluate(bundle => { (0, eval)(bundle); }, bundle);
     stage = 'viewport-validation';
     const metrics = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio, touch: navigator.maxTouchPoints }));
     if (metrics.width !== 430 || metrics.dpr !== 3 || metrics.touch < 1) return { status: 'blocked', reason: 'mobile-viewport-mismatch', metrics, checks, errors };
     checks.push('iphone-viewport');
     stage = 'authentication';
     const authenticated = await page.locator('[data-testid="SideNav_AccountSwitcher_Button"], [data-testid="AppTabBar_Profile_Link"], a[data-testid="AppTabBar_DirectMessage_Link"]').first().waitFor({ timeout: 25000 }).then(() => true, () => false);
-    if (!authenticated) return { status: 'blocked', reason: 'authenticated-navigation-not-confirmed', checks, errors, navigation: await page.evaluate(() => ({ home: location.pathname === '/home', login: location.pathname.includes('/login'), accountSwitcher: Boolean(document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]')), timeline: Boolean(document.querySelector('[data-testid="primaryColumn"]')), loginLink: Boolean(document.querySelector('a[href="/login"]')), testIds: [...new Set(Array.from(document.querySelectorAll('[data-testid]'), el => el.getAttribute('data-testid')).filter(value => /^[A-Za-z][A-Za-z_-]{0,80}$/.test(value)))].slice(0, 100) })) };
+    if (!authenticated) return { status: 'blocked', reason: 'authenticated-navigation-not-confirmed', checks, errors, diagnostics: diagnostics(), navigation: await page.evaluate(() => ({ home: location.pathname === '/home', login: location.pathname.includes('/login'), accountSwitcher: Boolean(document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]')), timeline: Boolean(document.querySelector('[data-testid="primaryColumn"]')), loginLink: Boolean(document.querySelector('a[href="/login"]')), testIds: [...new Set(Array.from(document.querySelectorAll('[data-testid]'), el => el.getAttribute('data-testid')).filter(value => /^[A-Za-z][A-Za-z_-]{0,80}$/.test(value)))].slice(0, 100) })) };
     checks.push('authenticated-navigation');
+    stage = 'bundle-injection';
+    await page.evaluate(bundle => { (0, eval)(bundle); }, bundle);
     stage = 'mount';
     const launch = page.getByRole('button', { name: 'X3 settings' });
     await launch.waitFor({ timeout: 15000 });
@@ -71,9 +82,9 @@ export async function runX3Live() {
     checks.push('settings-switch-visible');
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     checks.push('close');
-    return { status: errors.length ? 'failed' : 'passed', checks, errors, bundleSha256: createHash('sha256').update(bundle).digest('hex'), mode: 'live-read-only-restricted' };
+    return { status: errors.length ? 'failed' : 'passed', checks, errors, diagnostics: diagnostics(), bundleSha256: createHash('sha256').update(bundle).digest('hex'), mode: 'live-read-only-restricted' };
   } catch (error) {
-    return { status: 'failed', stage, errorType: /^[A-Za-z]{1,40}$/.test(error.name) ? error.name : 'Error', checks, errors, mode: 'live-read-only-restricted' };
+    return { status: 'failed', stage, errorType: /^[A-Za-z]{1,40}$/.test(error.name) ? error.name : 'Error', checks, errors, diagnostics: diagnostics(), mode: 'live-read-only-restricted' };
   } finally {
     await cdp.detach().catch(() => {});
     await page.close();
