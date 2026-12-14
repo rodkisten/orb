@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { dockerEnvironment } from './docker-env.mjs';
 import { executePreparedImage } from './executor.mjs';
 import { readFile, stat } from 'node:fs/promises';
@@ -136,7 +137,10 @@ export async function startService(env = process.env) {
     resources.push(queue);
     const logs = openLogs(join(config.data, 'logs.sqlite'));
     resources.push(logs);
-    const images = openPreparedImages(join(config.data, 'images.sqlite'));
+    const preparationIdentity = createHash('sha256')
+      .update(JSON.stringify(['orb-preparation-v4', releaseSha, baseImages]))
+      .digest('hex');
+    const images = openPreparedImages(join(config.data, 'images.sqlite'), preparationIdentity);
     resources.push(images);
     storage = createStorageGate({
       config: config.storage,
