@@ -248,10 +248,12 @@ test('unexpected errors never expose internal stderr', async () => {
       id,
     });
 
-    assert.equal(response.status, 400);
+    assert.equal(response.status, 500);
 
-    assert.deepEqual(await response.json(), {
-      error: 'WORKTREE_OPERATION_FAILED',
-    });
+    const body = await response.json();
+    assert.equal(body.error, 'WORKTREE_OPERATION_FAILED');
+    assert.equal(body.retryable, false);
+    assert.match(body.diagnosticId, /^[a-f0-9-]{36}$/);
+    assert.equal(JSON.stringify(body).includes('private internal stderr'), false);
   });
 });
