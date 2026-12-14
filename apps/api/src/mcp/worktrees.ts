@@ -132,6 +132,10 @@ export function registerWorktrees(server: McpServer, env: McpEnv) {
                 version: 1,
                 error,
                 service: 'host-agent',
+                ...(typeof value.diagnosticId === 'string' &&
+                /^[a-f0-9-]{36}$/.test(value.diagnosticId)
+                  ? { diagnosticId: value.diagnosticId }
+                  : {}),
                 operation,
                 repository: body.repository,
                 outcomeConfirmed: readOnly.has(operation),
