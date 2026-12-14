@@ -275,7 +275,7 @@ fn read_bounded(reader: impl Read) -> io::Result<Vec<u8>> {
 ///
 /// The renderer's exit status never replaces the operation's
 /// semantic exit status. No operation is executed or retried.
-fn render_with_rodlog(result: &OrbResult) -> io::Result<()> {
+pub(crate) fn render_with_rodlog(result: &OrbResult) -> io::Result<()> {
     use std::process::Command;
 
     let summary = result.summary();

@@ -4,6 +4,8 @@ use std::{io, process::ExitCode};
 
 mod plugins;
 mod protocol;
+mod mcp_transport;
+mod runner;
 mod run;
 mod watch;
 
@@ -17,6 +19,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Execute and inspect isolated runner tasks.
+    Runner(runner::Runner),
     /// Validate and render a versioned Orb operation response.
     Result {
         /// Read a JSON file instead of standard input.
@@ -101,7 +105,7 @@ fn native_fast_path() -> Option<io::Result<ExitCode>> {
             let _ = Cli::parse();
             None
         }
-        "run" | "watch" | "result" => Some(
+        "run" | "watch" | "result" | "runner" => Some(
             execute_native(Cli::parse().command)
         ),
         "completion"
@@ -173,6 +177,7 @@ fn complete_plugin(command: Commands) -> io::Result<()> {
 /// Share native execution between fast and full parsing paths.
 fn execute_native(command: Commands) -> io::Result<ExitCode> {
     match command {
+        Commands::Runner(runner) => runner::execute(runner),
         Commands::Run { target, args } => run::execute(target, args),
         Commands::Result { file, json, pretty } =>
             protocol::execute(file, json, pretty),
@@ -238,7 +243,7 @@ fn run() -> io::Result<ExitCode> {
     }
     let cli = Cli::from_arg_matches(&matches).map_err(io::Error::other)?;
     let result: io::Result<()> = match cli.command {
-        command @ (Commands::Run { .. } | Commands::Result { .. }) => {
+        command @ (Commands::Run { .. } | Commands::Result { .. } | Commands::Runner(_)) => {
             return execute_native(command);
         },
 
@@ -260,6 +265,7 @@ fn run() -> io::Result<ExitCode> {
         Commands::Ls => {
             println!("run\tExecute local scripts");
             println!("result\tValidate Orb operation responses");
+            println!("runner\tExecute isolated runner tasks");
             println!("watch\tFollow Orb jobs");
             println!("ls\tList commands");
             println!("plugins\tManage plugins");
