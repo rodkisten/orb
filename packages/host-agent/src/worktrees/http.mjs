@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 const MAX_BODY = 2 * 1024 * 1024;
 const MAX_RESPONSE = 4 * 1024 * 1024;
 const MAX_ACTIVE = 4;
@@ -154,8 +156,9 @@ export function createWorktreeHandler({ engine, projects, inspectExternal, gcPol
 
     active++;
 
+    const operation = url.pathname.slice('/worktrees/'.length);
+
     try {
-      const operation = url.pathname.slice('/worktrees/'.length);
 
       if (!Object.hasOwn(operations, operation))
         return reply(404, {
@@ -299,8 +302,13 @@ export function createWorktreeHandler({ engine, projects, inspectExternal, gcPol
 
       // Nunca retorna stderr, caminhos absolutos,
       // stack traces ou credenciais do Host Agent.
-      return reply(400, {
+      const diagnosticId = randomUUID();
+      console.error(JSON.stringify({ event: 'worktree_operation_failed', diagnosticId, operation: Object.hasOwn(operations, operation) ? operation : 'unknown' }));
+
+      return reply(500, {
         error: 'WORKTREE_OPERATION_FAILED',
+        diagnosticId,
+        retryable: false,
       });
     } finally {
       active--;
