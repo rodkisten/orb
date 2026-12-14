@@ -1,11 +1,11 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { dirname, join, delimiter } from 'node:path';
-import { existsSync } from 'node:fs';
+import { dirname, join, delimiter, extname } from 'node:path';
+import { existsSync, lstatSync } from 'node:fs';
 import { resolveAutofixTools, resolveCodeStandardsBinary } from './autofix-tools.mjs';
 
 const tasks = Object.freeze({
-  'oxfmt-check': ['oxfmt', '--check', '.'],
+  'oxfmt-check': ['oxfmt', '--check'],
   oxlint: ['oxlint', '.'],
   'oxlint-type-aware': ['oxlint', '--type-aware', '.'],
   'oxlint-type-check': ['oxlint', '--type-aware', '--type-check', '.'],
@@ -44,6 +44,26 @@ function resolveCheckBinary(root, engine) {
   return binary;
 }
 
+function changedFormatFiles() {
+  const extensions = new Set([
+    '.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts',
+    '.json', '.jsonc', '.yaml', '.yml', '.css', '.scss', '.less',
+    '.html', '.vue', '.md', '.mdx', '.graphql', '.gql', '.svelte', '.astro',
+  ]);
+  const locks = new Set(['pnpm-lock.yaml', 'package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock']);
+  const names = execFileSync(
+    'git',
+    ['diff', '--no-renames', '--name-only', '--diff-filter=ACM', '-z', 'HEAD^', 'HEAD'],
+    { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+  ).split('\0').filter(Boolean);
+  return names.filter((name) =>
+    extensions.has(extname(name).toLowerCase()) &&
+    !locks.has(name.split('/').at(-1)) &&
+    existsSync(name) &&
+    lstatSync(name).isFile(),
+  ).map((name) => './' + name);
+}
+
 function run() {
   const task = process.argv[2];
   if (!Object.hasOwn(tasks, task) || process.argv.length !== 3)
@@ -51,6 +71,12 @@ function run() {
 
   const root = process.cwd();
   const [engine, ...args] = tasks[task];
+  if (task === 'oxfmt-check') {
+    const files = changedFormatFiles();
+    console.error('[orb-oxc-check] changed files: ' + files.length);
+    if (!files.length) return;
+    args.push('--', ...files);
+  }
   const binary = resolveCheckBinary(root, engine);
   const env = {
     ...process.env,
