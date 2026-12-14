@@ -84,3 +84,170 @@ fn accepts_piped_mcp_result() {
 
     assert_eq!(value["resumeRequired"], true);
 }
+
+#[cfg(unix)]
+mod rodlog {
+    use super::*;
+    use std::{
+        fs,
+        os::unix::fs::PermissionsExt,
+        sync::atomic::{AtomicU64, Ordering},
+    };
+
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+
+    struct Sandbox(PathBuf);
+
+    impl Sandbox {
+        fn new() -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "orb-protocol-rodlog-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+
+            fs::create_dir(&path).unwrap();
+
+            Self(path)
+        }
+
+        fn install(&self, body: &str) {
+            let path = self.0.join("rodlog");
+
+            fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+
+            fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+        }
+
+        fn command(&self) -> Command {
+            let mut command = Command::new(env!("CARGO_BIN_EXE_orb"));
+
+            let path = format!("{}:/usr/bin:/bin", self.0.display());
+
+            command.env("PATH", path);
+
+            command
+        }
+    }
+
+    impl Drop for Sandbox {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn pretty_invokes_existing_renderer() {
+        let sandbox = Sandbox::new();
+
+        sandbox.install(
+            r#"
+printf 'RODLOG_ACTIVE\n'
+while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
+    shift
+done
+shift
+exec "$@"
+"#,
+        );
+
+        let output = sandbox
+            .command()
+            .args(["result", "--pretty", "--file"])
+            .arg(fixture("succeeded"))
+            .output()
+            .unwrap();
+
+        assert!(output.status.success());
+
+        let stdout = String::from_utf8_lossy(&output.stdout);
+
+        assert!(stdout.contains("RODLOG_ACTIVE"));
+        assert!(stdout.contains("ORB RESULT V1"));
+    }
+
+    #[test]
+    fn renderer_preserves_semantic_exit_codes() {
+        let sandbox = Sandbox::new();
+
+        sandbox.install(
+            r#"
+while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
+    shift
+done
+shift
+exec "$@"
+"#,
+        );
+
+        for (name, code) in [
+            ("succeeded", 0),
+            ("running", 75),
+            ("failed", 42),
+            ("ambiguous", 75),
+        ] {
+            let output = sandbox
+                .command()
+                .args(["result", "--pretty", "--file"])
+                .arg(fixture(name))
+                .output()
+                .unwrap();
+
+            assert_eq!(output.status.code(), Some(code), "{name}");
+        }
+    }
+
+    #[test]
+    fn renderer_failure_cannot_hide_operation_failure() {
+        let sandbox = Sandbox::new();
+
+        sandbox.install("exit 99");
+
+        let output = sandbox
+            .command()
+            .args(["result", "--pretty", "--file"])
+            .arg(fixture("failed"))
+            .output()
+            .unwrap();
+
+        assert_eq!(output.status.code(), Some(42));
+
+        assert!(String::from_utf8_lossy(&output.stdout).contains("ORB RESULT V1"));
+
+        assert!(String::from_utf8_lossy(&output.stderr).contains("renderer failed"));
+    }
+
+    #[test]
+    fn json_never_invokes_renderer() {
+        let sandbox = Sandbox::new();
+
+        sandbox.install("printf 'UNEXPECTED_RENDERER'; exit 99");
+
+        let output = sandbox
+            .command()
+            .args(["result", "--json", "--file"])
+            .arg(fixture("succeeded"))
+            .output()
+            .unwrap();
+
+        assert!(output.status.success());
+
+        let result: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+
+        assert_eq!(result["status"], "succeeded");
+    }
+
+    #[test]
+    fn json_and_pretty_are_mutually_exclusive() {
+        let sandbox = Sandbox::new();
+
+        let output = sandbox
+            .command()
+            .args(["result", "--json", "--pretty", "--file"])
+            .arg(fixture("succeeded"))
+            .output()
+            .unwrap();
+
+        assert_eq!(output.status.code(), Some(2));
+    }
+}

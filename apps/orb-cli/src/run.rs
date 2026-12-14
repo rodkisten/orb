@@ -97,7 +97,7 @@ fn log_width() -> u16 {
         })
 }
 
-fn execute_with_logs(cmd: &mut Command) -> io::Result<std::process::ExitStatus> {
+pub(crate) fn execute_with_logs(cmd: &mut Command) -> io::Result<std::process::ExitStatus> {
     // Rodlog owns the child and its streaming output. Never retry a started child.
     let mut wrapper = Command::new("rodlog");
     wrapper.args(["exec", "--tool=auto", "--mode=transform"])

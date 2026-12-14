@@ -271,7 +271,41 @@ fn read_bounded(reader: impl Read) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-pub fn execute(file: Option<PathBuf>, json: bool) -> io::Result<ExitCode> {
+/// Render only the validated, bounded summary.
+///
+/// The renderer's exit status never replaces the operation's
+/// semantic exit status. No operation is executed or retried.
+fn render_with_rodlog(result: &OrbResult) -> io::Result<()> {
+    use std::process::Command;
+
+    let summary = result.summary();
+
+    // The summary contains only validated identifiers, numeric
+    // metadata, enum values and fixed labels.
+    //
+    // printf is executed directly, without shell interpolation.
+    let mut command = Command::new("printf");
+    command.args(["%s\n", summary.as_str()]);
+
+    match crate::run::execute_with_logs(&mut command) {
+        Ok(status) if status.success() => Ok(()),
+        Ok(_) => {
+            eprintln!("orb: renderer failed; using plain summary");
+            println!("{summary}");
+            Ok(())
+        }
+        Err(error) => {
+            eprintln!(
+                "orb: renderer unavailable ({:?}); using plain summary",
+                error.kind()
+            );
+            println!("{summary}");
+            Ok(())
+        }
+    }
+}
+
+pub fn execute(file: Option<PathBuf>, json: bool, pretty: bool) -> io::Result<ExitCode> {
     let input = match file {
         Some(path) => read_bounded(File::open(path)?)?,
         None => read_bounded(io::stdin().lock())?,
@@ -284,6 +318,8 @@ pub fn execute(file: Option<PathBuf>, json: bool) -> io::Result<ExitCode> {
             "{}",
             serde_json::to_string(&result).map_err(io::Error::other)?
         );
+    } else if pretty {
+        render_with_rodlog(&result)?;
     } else {
         println!("{}", result.summary());
     }

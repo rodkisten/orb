@@ -121,3 +121,22 @@ The default text output excludes arbitrary response data.
 JSON output is intended for trusted programmatic consumers.
 
 The existing Rodlog execution pipeline is unchanged.
+
+### Rodlog presentation
+
+    orb result --pretty --file response.json
+
+Pretty mode reuses the existing Rodlog execution wrapper
+to display a validated summary.
+
+It never sends arbitrary response data to the renderer.
+JSON output bypasses Rodlog entirely.
+
+The renderer's process status cannot override the
+operation's semantic exit code.
+
+If rendering fails, the CLI falls back to plain text.
+No original operation is restarted or retried.
+
+Existing local execution and watch streaming remain
+unchanged.

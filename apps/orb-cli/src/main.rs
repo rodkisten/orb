@@ -25,6 +25,9 @@ enum Commands {
         /// Emit the validated envelope as JSON.
         #[arg(long)]
         json: bool,
+        /// Render the validated summary through Rodlog.
+        #[arg(long, conflicts_with = "json")]
+        pretty: bool,
     },
     /// Execute a local file or package script.
     Run { target: std::ffi::OsString, #[arg(trailing_var_arg = true, allow_hyphen_values = true)] args: Vec<std::ffi::OsString> },
@@ -171,7 +174,8 @@ fn complete_plugin(command: Commands) -> io::Result<()> {
 fn execute_native(command: Commands) -> io::Result<ExitCode> {
     match command {
         Commands::Run { target, args } => run::execute(target, args),
-        Commands::Result { file, json } => protocol::execute(file, json),
+        Commands::Result { file, json, pretty } =>
+            protocol::execute(file, json, pretty),
         Commands::Watch {
             job_id,
             repo,
