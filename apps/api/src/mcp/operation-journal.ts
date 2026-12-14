@@ -4,9 +4,9 @@ import {
   assertOperationTransition,
   type OperationControl,
   type OperationState,
-} from "./operation-state";
+} from './operation-state';
 
-import { redact } from "../../../../core/protocol/result.mjs";
+import { redact } from '../../../../core/protocol/result.mjs';
 
 export interface OperationRecord {
   repository: string;
@@ -58,7 +58,7 @@ export interface OperationInput {
 }
 
 interface FinishOptions {
-  state: "succeeded" | "failed" | "blocked" | "paused" | "cancelled";
+  state: 'succeeded' | 'failed' | 'blocked' | 'paused' | 'cancelled';
 
   evidence?: unknown[];
   error?: unknown;
@@ -71,11 +71,8 @@ const MAX_JSON_BYTES = 256 * 1024;
 function boundedJson(value: unknown): string {
   const json = JSON.stringify(value ?? null);
 
-  if (
-    typeof json !== "string" ||
-    new TextEncoder().encode(json).length > MAX_JSON_BYTES
-  ) {
-    throw new Error("OPERATION_PAYLOAD_TOO_LARGE");
+  if (typeof json !== 'string' || new TextEncoder().encode(json).length > MAX_JSON_BYTES) {
+    throw new Error('OPERATION_PAYLOAD_TOO_LARGE');
   }
 
   return json;
@@ -86,7 +83,7 @@ function canonical(value: unknown): unknown {
     return value.map(canonical);
   }
 
-  if (value !== null && typeof value === "object") {
+  if (value !== null && typeof value === 'object') {
     return Object.fromEntries(
       Object.entries(value)
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -100,11 +97,9 @@ function canonical(value: unknown): unknown {
 async function digestOf(value: unknown): Promise<string> {
   const bytes = new TextEncoder().encode(boundedJson(canonical(value)));
 
-  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
 
-  return Array.from(new Uint8Array(hash), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 export class OperationJournal {
@@ -129,7 +124,7 @@ export class OperationJournal {
     const row = await this.get(repository, id);
 
     if (!row) {
-      throw new Error("OPERATION_NOT_FOUND");
+      throw new Error('OPERATION_NOT_FOUND');
     }
 
     return row;
@@ -139,7 +134,7 @@ export class OperationJournal {
     assertOperationIdentity(input.repository, input.id);
 
     if (!/^[a-z][a-z0-9_.-]{0,63}$/.test(input.kind)) {
-      throw new Error("OPERATION_INVALID_KIND");
+      throw new Error('OPERATION_INVALID_KIND');
     }
 
     const repository = input.repository.toLowerCase();
@@ -171,22 +166,13 @@ export class OperationJournal {
       ON CONFLICT(repository, id) DO NOTHING
     `,
       )
-      .bind(
-        repository,
-        input.id,
-        input.kind,
-        digest,
-        crypto.randomUUID(),
-        inputJson,
-        now,
-        now,
-      )
+      .bind(repository, input.id, input.kind, digest, crypto.randomUUID(), inputJson, now, now)
       .run();
 
     const row = await this.require(repository, input.id);
 
     if (row.digest !== digest) {
-      throw new Error("OPERATION_IDEMPOTENCY_CONFLICT");
+      throw new Error('OPERATION_IDEMPOTENCY_CONFLICT');
     }
 
     return {
@@ -281,10 +267,7 @@ export class OperationJournal {
   ): Promise<boolean> {
     const checkpointJson = boundedJson(redact(checkpoint));
 
-    const evidenceJson =
-      evidence === undefined
-        ? row.evidence_json
-        : boundedJson(redact(evidence));
+    const evidenceJson = evidence === undefined ? row.evidence_json : boundedJson(redact(evidence));
 
     const result = await this.db
       .prepare(
@@ -326,36 +309,28 @@ export class OperationJournal {
     options: FinishOptions,
     now = Date.now(),
   ): Promise<boolean> {
-    assertOperationTransition("running", options.state);
+    assertOperationTransition('running', options.state);
 
     const confirmed = options.outcomeConfirmed !== false;
     const retryable = options.retryable === true;
 
     if (!confirmed && retryable) {
-      throw new Error("OPERATION_AMBIGUOUS_RETRY");
+      throw new Error('OPERATION_AMBIGUOUS_RETRY');
     }
 
-    if (
-      options.state === "succeeded" &&
-      (!confirmed || retryable || options.error != null)
-    ) {
-      throw new Error("OPERATION_INVALID_SUCCESS");
+    if (options.state === 'succeeded' && (!confirmed || retryable || options.error != null)) {
+      throw new Error('OPERATION_INVALID_SUCCESS');
     }
 
-    if (options.state === "failed" && options.error == null) {
-      throw new Error("OPERATION_ERROR_REQUIRED");
+    if (options.state === 'failed' && options.error == null) {
+      throw new Error('OPERATION_ERROR_REQUIRED');
     }
 
     const evidence =
-      options.evidence === undefined
-        ? JSON.parse(row.evidence_json)
-        : options.evidence;
+      options.evidence === undefined ? JSON.parse(row.evidence_json) : options.evidence;
 
-    if (
-      options.state === "succeeded" &&
-      (!Array.isArray(evidence) || evidence.length === 0)
-    ) {
-      throw new Error("OPERATION_EVIDENCE_REQUIRED");
+    if (options.state === 'succeeded' && (!Array.isArray(evidence) || evidence.length === 0)) {
+      throw new Error('OPERATION_EVIDENCE_REQUIRED');
     }
 
     const result = await this.db
@@ -410,12 +385,12 @@ export class OperationJournal {
 
   async requestControl(
     row: OperationRecord,
-    control: "pause" | "cancel",
+    control: 'pause' | 'cancel',
     now = Date.now(),
   ): Promise<boolean> {
-    const next = control === "pause" ? "paused" : "cancelled";
+    const next = control === 'pause' ? 'paused' : 'cancelled';
 
-    if (row.state === "running") {
+    if (row.state === 'running') {
       // Cancellation supersedes pause, never the reverse.
       const result = await this.db
         .prepare(
@@ -442,7 +417,7 @@ export class OperationJournal {
     assertOperationTransition(row.state, next);
 
     if (!row.outcome_confirmed) {
-      throw new Error("OPERATION_RECONCILIATION_REQUIRED");
+      throw new Error('OPERATION_RECONCILIATION_REQUIRED');
     }
 
     const result = await this.db
@@ -467,10 +442,7 @@ export class OperationJournal {
     return result.meta.changes === 1;
   }
 
-  async recoverExpired(
-    row: OperationRecord,
-    now = Date.now(),
-  ): Promise<boolean> {
+  async recoverExpired(row: OperationRecord, now = Date.now()): Promise<boolean> {
     // An expired lease is not evidence of failure.
     // Never automatically replay an interrupted mutation.
     const result = await this.db
@@ -495,8 +467,8 @@ export class OperationJournal {
       )
       .bind(
         JSON.stringify({
-          code: "AMBIGUOUS_OUTCOME",
-          message: "Execution lease expired",
+          code: 'AMBIGUOUS_OUTCOME',
+          message: 'Execution lease expired',
         }),
         now,
         row.repository,
@@ -509,24 +481,108 @@ export class OperationJournal {
     return result.meta.changes === 1;
   }
 
+  /**
+   * Internal reconciliation boundary.
+   *
+   * Callers must obtain authoritative evidence from
+   * the original execution provider before invoking this.
+   * Never expose this method directly as a public MCP tool.
+   */
+  async reconcile(
+    row: OperationRecord,
+    proof: {
+      operationId: string;
+      repository: string;
+      fence: number;
+      state: 'succeeded' | 'failed' | 'cancelled';
+      evidence: unknown[];
+      error?: unknown;
+      retryable?: boolean;
+    },
+    now = Date.now(),
+  ): Promise<boolean> {
+    if (row.state !== 'blocked' || row.outcome_confirmed !== 0 || row.lease_token !== null) {
+      throw new Error('OPERATION_NOT_RECONCILABLE');
+    }
+
+    if (
+      proof.operationId !== row.id ||
+      proof.repository.toLowerCase() !== row.repository ||
+      proof.fence !== row.fence
+    ) {
+      throw new Error('OPERATION_EVIDENCE_MISMATCH');
+    }
+
+    if (
+      !['succeeded', 'failed', 'cancelled'].includes(proof.state) ||
+      !Array.isArray(proof.evidence) ||
+      proof.evidence.length === 0
+    ) {
+      throw new Error('OPERATION_EVIDENCE_REQUIRED');
+    }
+
+    if (proof.state === 'failed' && proof.error == null) {
+      throw new Error('OPERATION_ERROR_REQUIRED');
+    }
+
+    if (proof.state !== 'failed' && (proof.retryable || proof.error != null)) {
+      throw new Error('OPERATION_INVALID_RECONCILIATION');
+    }
+
+    const result = await this.db
+      .prepare(`
+      UPDATE development_operations
+      SET
+        state = ?,
+        outcome_confirmed = 1,
+        retryable = ?,
+        evidence_json = ?,
+        error_json = ?,
+        control = 'none',
+        revision = revision + 1,
+        updated_at = ?
+      WHERE repository = ?
+        AND id = ?
+        AND revision = ?
+        AND fence = ?
+        AND state = 'blocked'
+        AND outcome_confirmed = 0
+        AND lease_token IS NULL
+    `)
+      .bind(
+        proof.state,
+        proof.retryable === true ? 1 : 0,
+        boundedJson(redact(proof.evidence)),
+        boundedJson(redact(proof.error ?? null)),
+        now,
+        row.repository,
+        row.id,
+        row.revision,
+        row.fence,
+      )
+      .run();
+
+    return result.meta.changes === 1;
+  }
+
   async requeue(
     row: OperationRecord,
-    mode: "resume" | "retry",
+    mode: 'resume' | 'retry',
     now = Date.now(),
   ): Promise<boolean> {
     if (!row.outcome_confirmed) {
-      throw new Error("OPERATION_RECONCILIATION_REQUIRED");
+      throw new Error('OPERATION_RECONCILIATION_REQUIRED');
     }
 
-    if (mode === "retry" && (row.state !== "failed" || !row.retryable)) {
-      throw new Error("OPERATION_NOT_RETRYABLE");
+    if (mode === 'retry' && (row.state !== 'failed' || !row.retryable)) {
+      throw new Error('OPERATION_NOT_RETRYABLE');
     }
 
-    if (mode === "resume" && !["paused", "blocked"].includes(row.state)) {
-      throw new Error("OPERATION_NOT_RESUMABLE");
+    if (mode === 'resume' && !['paused', 'blocked'].includes(row.state)) {
+      throw new Error('OPERATION_NOT_RESUMABLE');
     }
 
-    assertOperationTransition(row.state, "queued");
+    assertOperationTransition(row.state, 'queued');
 
     const result = await this.db
       .prepare(
@@ -553,11 +609,11 @@ export class OperationJournal {
     return result.meta.changes === 1;
   }
 
-  async history(repository: string, after = "", limit = 50) {
-    assertOperationIdentity(repository, after || "history");
+  async history(repository: string, after = '', limit = 50) {
+    assertOperationIdentity(repository, after || 'history');
 
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
-      throw new Error("OPERATION_INVALID_CURSOR");
+      throw new Error('OPERATION_INVALID_CURSOR');
     }
 
     const result = await this.db
@@ -592,7 +648,7 @@ export class OperationJournal {
       limit < 1 ||
       limit > 200
     ) {
-      throw new Error("OPERATION_INVALID_CURSOR");
+      throw new Error('OPERATION_INVALID_CURSOR');
     }
 
     const result = await this.db
@@ -614,8 +670,7 @@ export class OperationJournal {
 
     return {
       events: rows,
-      nextCursor:
-        result.results.length > limit ? String(rows.at(-1)!.sequence) : null,
+      nextCursor: result.results.length > limit ? String(rows.at(-1)!.sequence) : null,
     };
   }
 }
