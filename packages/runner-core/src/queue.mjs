@@ -31,7 +31,7 @@ function initializeQueueDatabase(filename) {
   return db;
 }
 
-function enqueueJob(db, allowedRepositories, input, canEnqueue) {
+function enqueueJob(db, allowedRepositories, input, canEnqueue, ownsTransaction = true) {
   const plan = createExecutionPlan(input, allowedRepositories);
   const key = input.idempotencyKey;
   const cliArgs = input.args === undefined ? null : JSON.stringify(input.args);
@@ -39,7 +39,7 @@ function enqueueJob(db, allowedRepositories, input, canEnqueue) {
     throw new Error('Invalid idempotency key');
   // The lookup and insert share a write transaction, including across
   // separate SQLite connections. Existing jobs remain readable while draining.
-  db.exec('BEGIN IMMEDIATE');
+  if (ownsTransaction) db.exec('BEGIN IMMEDIATE');
   try {
     if (key !== undefined) {
       const existing = db
@@ -58,7 +58,7 @@ function enqueueJob(db, allowedRepositories, input, canEnqueue) {
           error.code = 'IDEMPOTENCY_CONFLICT';
           throw error;
         }
-        db.exec('COMMIT');
+        if (ownsTransaction) db.exec('COMMIT');
         return existing.id;
       }
     }
@@ -79,10 +79,10 @@ function enqueueJob(db, allowedRepositories, input, canEnqueue) {
     }
     if (key !== undefined)
       db.prepare('INSERT INTO job_idempotency(key,job_id) VALUES(?,?)').run(key, id);
-    db.exec('COMMIT');
+    if (ownsTransaction) db.exec('COMMIT');
     return id;
   } catch (error) {
-    db.exec('ROLLBACK');
+    if (ownsTransaction) db.exec('ROLLBACK');
     throw error;
   }
 }
@@ -107,6 +107,40 @@ export function openQueue(filename, allowedRepositories, { canEnqueue = () => tr
     },
     enqueue(input) {
       return enqueueJob(db, allowedRepositories, input, canEnqueue);
+    },
+    enqueueBatch(inputs) {
+      if (!Array.isArray(inputs) || inputs.length < 1 || inputs.length > 32) {
+        throw new Error('Invalid batch size');
+      }
+
+      const keys = new Set();
+
+      for (const input of inputs) {
+        createExecutionPlan(input, allowedRepositories);
+
+        const key = input.idempotencyKey;
+
+        if (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key) || keys.has(key)) {
+          throw new Error('Invalid batch idempotency key');
+        }
+
+        keys.add(key);
+      }
+
+      db.exec('BEGIN IMMEDIATE');
+
+      try {
+        const ids = inputs.map((input) =>
+          enqueueJob(db, allowedRepositories, input, canEnqueue, false),
+        );
+
+        db.exec('COMMIT');
+
+        return ids;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
     },
     claim() {
       return (
