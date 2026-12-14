@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 
-// Versioned registry: v3 requires build-verified credential-free Git workspace metadata.
+// Versioned registry: v4 scopes prepared images to the trusted runtime identity.
 // Preserve legacy rows and Docker layers; rebuild on first use.
 export function openPreparedImages(filename, identity = 'legacy') {
   const db = new DatabaseSync(filename);
@@ -52,8 +52,8 @@ export function openPreparedImages(filename, identity = 'legacy') {
       if (!/^sha256:[a-f0-9]{64}$/.test(image)) return false;
       const removed =
         db
-          .prepare('DELETE FROM prepared_images_v4 WHERE repository=? AND sha=? AND image=? AND preparation_identity=?')
-          .run(repository.toLowerCase(), sha, image, identity).changes === 1;
+          .prepare('DELETE FROM prepared_images_v4 WHERE repository=? AND sha=? AND image=?')
+          .run(repository.toLowerCase(), sha, image).changes > 0;
       if (removed)
         db.prepare(`DELETE FROM prepared_image_usage WHERE image=?
         AND NOT EXISTS(SELECT 1 FROM prepared_images_v4 WHERE image=?)`).run(image, image);
