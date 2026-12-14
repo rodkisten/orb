@@ -1,6 +1,7 @@
 import { registerTools } from "../../../../core/tool-registry";
 import { pulse, withPulseSpan, withPulseTrace } from "../pulse.ts";
 import { registerRunner } from "./runner";
+import { registerRunnerExecution } from "./runner-execution";
 import { registerHostAgent } from "./host-agent";
 import { registerFileIntelligence } from "./file-intelligence";
 import { registerWorkspaceMemory } from "./workspace-memory";
@@ -69,6 +70,7 @@ async function serveMcp(request: Request, env: McpEnv): Promise<Response> {
   });
   registerJardim(server, env);
   registerJobEngine(server, env);
+  registerRunnerExecution(server, env);
   registerWorktrees(server, env);
   registerDelivery(server, env);
   registerOperations(server, env);
