@@ -553,6 +553,35 @@ export class OperationJournal {
     return result.meta.changes === 1;
   }
 
+  async history(repository: string, after = "", limit = 50) {
+    assertOperationIdentity(repository, after || "history");
+
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      throw new Error("OPERATION_INVALID_CURSOR");
+    }
+
+    const result = await this.db
+      .prepare(
+        `
+      SELECT *
+      FROM development_operations
+      WHERE repository = ?
+        AND id > ?
+      ORDER BY id ASC
+      LIMIT ?
+    `,
+      )
+      .bind(repository.toLowerCase(), after, limit + 1)
+      .all<OperationRecord>();
+
+    const rows = result.results.slice(0, limit);
+
+    return {
+      rows,
+      nextCursor: result.results.length > limit ? rows.at(-1)!.id : null,
+    };
+  }
+
   async events(repository: string, id: string, after = 0, limit = 100) {
     assertOperationIdentity(repository, id);
 
