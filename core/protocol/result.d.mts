@@ -1,33 +1,33 @@
 export type OrbStatus =
-  | 'queued'
-  | 'running'
-  | 'succeeded'
-  | 'failed'
-  | 'blocked'
-  | 'paused'
-  | 'cancelled'
-  | 'partial';
+  | "queued"
+  | "running"
+  | "succeeded"
+  | "failed"
+  | "blocked"
+  | "paused"
+  | "cancelled"
+  | "partial";
 
 export type OrbErrorCode =
-  | 'INVALID_INPUT'
-  | 'UNAUTHORIZED'
-  | 'FORBIDDEN'
-  | 'UNSUPPORTED_CAPABILITY'
-  | 'STALE_HEAD'
-  | 'CONCURRENT_MUTATION'
-  | 'DIRTY_WORKTREE'
-  | 'WORKTREE_LIMIT'
-  | 'LOCK_CONTENTION'
-  | 'TIMEOUT'
-  | 'CANCELLED'
-  | 'PROCESS_FAILURE'
-  | 'DEPENDENCY_FAILURE'
-  | 'VALIDATION_FAILURE'
-  | 'SERVICE_UNAVAILABLE'
-  | 'AMBIGUOUS_OUTCOME'
-  | 'RECOVERY_REQUIRED'
-  | 'IDEMPOTENCY_CONFLICT'
-  | 'INTERNAL_FAILURE';
+  | "INVALID_INPUT"
+  | "UNAUTHORIZED"
+  | "FORBIDDEN"
+  | "UNSUPPORTED_CAPABILITY"
+  | "STALE_HEAD"
+  | "CONCURRENT_MUTATION"
+  | "DIRTY_WORKTREE"
+  | "WORKTREE_LIMIT"
+  | "LOCK_CONTENTION"
+  | "TIMEOUT"
+  | "CANCELLED"
+  | "PROCESS_FAILURE"
+  | "DEPENDENCY_FAILURE"
+  | "VALIDATION_FAILURE"
+  | "SERVICE_UNAVAILABLE"
+  | "AMBIGUOUS_OUTCOME"
+  | "RECOVERY_REQUIRED"
+  | "IDEMPOTENCY_CONFLICT"
+  | "INTERNAL_FAILURE";
 
 export interface OrbError {
   code: OrbErrorCode;
@@ -55,11 +55,16 @@ export interface OrbResult<T = unknown> {
   nextCursor: string | null;
 }
 
-export type OrbResultInput<T = unknown> =
-  Pick<OrbResult<T>, 'operationId' | 'traceId' | 'status'> &
-  Partial<Omit<OrbResult<T>,
-    'version' | 'operationId' | 'traceId' |
-    'status' | 'error' | 'retryable'>> & {
+export type OrbResultInput<T = unknown> = Pick<
+  OrbResult<T>,
+  "operationId" | "traceId" | "status"
+> &
+  Partial<
+    Omit<
+      OrbResult<T>,
+      "version" | "operationId" | "traceId" | "status" | "error" | "retryable"
+    >
+  > & {
     error?: unknown;
   };
 
@@ -71,7 +76,7 @@ export class OrbProtocolError extends Error {
   constructor(
     code: OrbErrorCode,
     message: string,
-    options?: Partial<Omit<OrbError, 'code' | 'message'>>,
+    options?: Partial<Omit<OrbError, "code" | "message">>,
   );
 
   code: OrbErrorCode;

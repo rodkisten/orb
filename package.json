@@ -9,7 +9,7 @@
     "build": "pnpm -r --if-present build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test core/protocol/*.test.mjs && node --test packages/runner-core/tests/*.test.mjs packages/host-agent/tests/*.test.mjs packages/file-intelligence/*.test.mjs deploy/runner/supervisor-contract.test.mjs && pnpm test:media",
+    "test": "node scripts/sync-protocol.mjs --check && node --test core/protocol/*.test.mjs && node --test packages/runner-core/tests/*.test.mjs packages/host-agent/tests/*.test.mjs packages/file-intelligence/*.test.mjs deploy/runner/supervisor-contract.test.mjs && pnpm test:media",
     "test:host": "node --test packages/host-agent/tests/*.test.mjs",
     "quality:check": "rod-standards . --full --baseline .rod-baseline.json",
     "quality:report": "rod-standards . --full --report-only",
@@ -20,7 +20,9 @@
     "format:ox:check": "rod-standards format -c .oxfmtrc.json --check",
     "repair": "node scripts/repair-dry-run.mjs --dry-run",
     "test:media": "pnpm --filter @orb/media-api --filter @orb/media-gateway test",
-    "test:protocol": "node --test core/protocol/*.test.mjs"
+    "test:protocol": "node scripts/sync-protocol.mjs --check && node --test core/protocol/*.test.mjs",
+    "protocol:sync": "node scripts/sync-protocol.mjs",
+    "protocol:check": "node scripts/sync-protocol.mjs --check"
   },
   "devDependencies": {
     "@rodkisten/code-standards": "main",
