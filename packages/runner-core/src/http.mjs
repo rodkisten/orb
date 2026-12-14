@@ -45,6 +45,11 @@ export function createRunnerServer({
             single: true,
             atomicBatch: typeof queue.enqueueBatch === 'function',
             maxBatchJobs: 32,
+            pipeline: typeof queue.enqueuePipeline === 'function',
+            maxPipelineJobs: 32,
+            dependencyScheduling: typeof queue.enqueuePipeline === 'function',
+            failFastQueuedJobs: typeof queue.enqueuePipeline === 'function',
+
             immutableSha: true,
             idempotency: true,
             arbitraryShell: false,
@@ -78,6 +83,66 @@ export function createRunnerServer({
         const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
 
         return reply(202, submitExecutionBatch(queue, input));
+      }
+
+      if (url.pathname === '/v1/execution/pipeline') {
+        if (req.method === 'POST') {
+          if (typeof queue.enqueuePipeline !== 'function') {
+            req.resume();
+            return reply(503, {
+              error: 'Pipeline execution unavailable',
+            });
+          }
+
+          let size = 0;
+          const chunks = [];
+
+          for await (const chunk of req) {
+            size += chunk.length;
+
+            if (size > 65536) {
+              req.destroy();
+              return;
+            }
+
+            chunks.push(chunk);
+          }
+
+          const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+
+          return reply(202, queue.enqueuePipeline(input));
+        }
+
+        if (req.method === 'GET') {
+          req.resume();
+
+          const repository = url.searchParams.get('repository');
+          const operationId = url.searchParams.get('operationId');
+
+          if (
+            !repository ||
+            !/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repository) ||
+            !operationId ||
+            !/^[a-zA-Z0-9_.:-]{1,128}$/.test(operationId)
+          ) {
+            return reply(400, {
+              error: 'Invalid pipeline identity',
+            });
+          }
+
+          if (typeof queue.getPipeline !== 'function') {
+            return reply(503, {
+              error: 'Pipeline execution unavailable',
+            });
+          }
+
+          const result = queue.getPipeline(repository, operationId);
+
+          return result ? reply(200, result) : reply(404, { error: 'Pipeline not found' });
+        }
+
+        req.resume();
+        return reply(405, { error: 'Method not allowed' });
       }
 
       if (req.method === 'GET' && url.pathname === '/admission') {
@@ -237,6 +302,11 @@ export function createRunnerServer({
         'Invalid CLI arguments': 'invalid_cli_arguments',
         'Invalid input': 'invalid_input',
         'Invalid batch input': 'invalid_batch_input',
+        'Invalid pipeline input': 'invalid_pipeline_input',
+        'Invalid pipeline job': 'invalid_pipeline_job',
+        'Invalid pipeline dependencies': 'invalid_pipeline_dependencies',
+        'Pipeline dependency cycle': 'pipeline_dependency_cycle',
+
         'Invalid batch job': 'invalid_batch_job',
         'Invalid batch size': 'invalid_batch_size',
         'Invalid batch idempotency key': 'invalid_batch_key',

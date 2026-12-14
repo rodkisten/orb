@@ -1,3 +1,10 @@
+import {
+  initializePipelineStore,
+  enqueuePipeline,
+  readPipeline,
+  claimReadyJob,
+  cancelBlockedPipelineJobs,
+} from './pipeline-store.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { createExecutionPlan } from './index.mjs';
@@ -28,6 +35,7 @@ function initializeQueueDatabase(filename) {
       .some((c) => c.name === 'cli_args')
   )
     db.exec('ALTER TABLE jobs ADD COLUMN cli_args TEXT');
+  initializePipelineStore(db);
   return db;
 }
 
@@ -142,14 +150,17 @@ export function openQueue(filename, allowedRepositories, { canEnqueue = () => tr
         throw error;
       }
     },
-    claim() {
-      return (
-        db
-          .prepare(
-            "UPDATE jobs SET state='running',started_at=? WHERE id=(SELECT id FROM jobs WHERE state='queued' ORDER BY created_at,id LIMIT 1) AND state='queued' RETURNING *",
-          )
-          .get(Date.now()) ?? null
+    enqueuePipeline(input) {
+      return enqueuePipeline(db, input, (job) =>
+        enqueueJob(db, allowedRepositories, job, canEnqueue, false),
       );
+    },
+    getPipeline(repository, operationId) {
+      cancelBlockedPipelineJobs(db);
+      return readPipeline(db, repository, operationId);
+    },
+    claim() {
+      return claimReadyJob(db);
     },
     finish(id, result) {
       if (!['succeeded', 'failed', 'timed_out', 'canceled'].includes(result.status))
