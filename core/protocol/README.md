@@ -75,3 +75,22 @@ Clients may request the versioned envelope using:
 Unsupported versions are rejected before request execution.
 Binary downloads and SSE streams retain their existing
 transport formats.
+
+## Client compatibility
+
+`client.mjs` validates negotiated response envelopes.
+
+The HTTP response header determines whether the response
+uses the versioned contract. Legacy responses remain
+compatible even when they contain their own version field.
+
+`requestService` supports opt-in protocol negotiation.
+The Job Engine requests protocol version 1 while retaining
+support for older executors that return legacy JSON.
+
+The MCP `job_status` and `job_wait` tools expose an additive
+`protocol` field. Existing response fields remain available.
+
+`formatProtocolSummary` provides a dependency-free text
+representation for consumers. Actual CLI and terminal
+renderer integration is a separate integration task.
