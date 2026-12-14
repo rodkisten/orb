@@ -1,5 +1,5 @@
-import { createServer } from 'node:net';
-import { chmod, mkdir, unlink } from 'node:fs/promises';
+import { createConnection, createServer } from 'node:net';
+import { chmod, lstat, mkdir, unlink } from 'node:fs/promises';
 import { runX3Live } from './x3-live.mjs';
 import { attachPrisma } from './attach-prisma.mjs';
 import { createAsyncRegistry } from './async-registry.mjs';
@@ -8,6 +8,33 @@ if (process.env.ORB_PRISMA !== '1') throw new Error('Dedicated Prisma instance r
 const dir = '/tmp/orbrowser/prisma';
 const socket = dir + '/capture.sock';
 await mkdir(dir, { recursive: true, mode: 0o700 });
+// Recover a socket left behind by an abrupt host shutdown.
+async function recoverSocket() {
+  const previous = await lstat(socket).catch((error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (!previous) return;
+  if (!previous.isSocket()) throw new Error('Capture socket path is not a socket');
+  await new Promise((resolve, reject) => {
+    const probe = createConnection(socket);
+    probe.setTimeout(2000, () => probe.destroy(new Error('Capture socket probe timed out')));
+    probe.once('connect', () => {
+      probe.destroy();
+      reject(new Error('Capture socket already has an active listener'));
+    });
+    probe.once('error', (error) => {
+      if (error.code === 'ECONNREFUSED') resolve();
+      else reject(error);
+    });
+  });
+  const current = await lstat(socket);
+  if (current.dev !== previous.dev || current.ino !== previous.ino)
+    throw new Error('Capture socket changed during recovery');
+  await unlink(socket);
+  console.info('Recovered stale Prisma capture socket');
+}
+await recoverSocket();
 const registry = createAsyncRegistry('/data/artifacts/prisma/contracts.sqlite');
 let capture;
 let busy = false;
@@ -136,16 +163,17 @@ const server = createServer((client) => {
     }
   });
 });
-server.listen(socket, async () => {
-  await chmod(socket, 0o600);
+await new Promise((resolve, reject) => {
+  server.once('error', reject);
+  server.listen(socket, resolve);
 });
+await chmod(socket, 0o600);
 async function shutdown() {
   server.close();
   try {
     if (capture) await capture.detach();
   } finally {
     await registry.close();
-    await unlink(socket).catch(() => {});
     process.exit(0);
   }
 }
