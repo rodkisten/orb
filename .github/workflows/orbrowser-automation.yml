@@ -1,28 +1,35 @@
-name: '🧪 ORBrowser · Automation'
+name: '🧪 Browser · Prisma'
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'browser/**'
+      - '.github/workflows/orbrowser-automation.yml'
   pull_request:
     paths:
-      - 'browser/automation/**'
-      - 'browser/seccomp_profile.json'
+      - 'browser/**'
       - '.github/workflows/orbrowser-automation.yml'
   workflow_dispatch:
 permissions:
-  packages: read
   contents: read
+  packages: read
 concurrency:
-  group: orbrowser-automation-${{ github.ref }}
+  group: browser-prisma-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  smoke:
+  prisma:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: '🐳 Build isolated browser'
-        run: docker build -t orb-automation-smoke browser/automation
-      - name: '🧪 Offline Playwright smoke'
-        run: |
-          docker run --rm --network none --shm-size=1g --memory=2g --cpus=2 \
-            --cap-drop ALL --cap-add SYS_CHROOT \
-            --security-opt no-new-privileges:true \
-            --security-opt seccomp=browser/seccomp_profile.json orb-automation-smoke
+      - name: Storage hygiene
+        run: bash browser/scripts/check-storage-hygiene.sh
+      - name: Validate Compose
+        run: docker compose -f browser/compose.prisma.yaml config --quiet
+      - name: Build production runtime
+        run: docker build --build-arg PRISMA_SCRIPTCAT=1 -t browser-prisma:ci browser
+      - name: Sandboxed browser tests
+        run: bash browser/scripts/test-prisma.sh browser-prisma:ci
+      - name: Storage hygiene after tests
+        if: always()
+        run: bash browser/scripts/check-storage-hygiene.sh
