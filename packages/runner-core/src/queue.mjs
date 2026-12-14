@@ -1,3 +1,4 @@
+import { initializeBatchStore, persistExecutionBatch } from "./batch-store.mjs";
 import {
   initializeSessionStore,
   openExecutionSession,
@@ -44,6 +45,7 @@ function initializeQueueDatabase(filename) {
     db.exec("ALTER TABLE jobs ADD COLUMN cli_args TEXT");
   initializePipelineStore(db);
   initializeSessionStore(db);
+  initializeBatchStore(db);
   return db;
 }
 
@@ -165,6 +167,13 @@ function enqueueBatchJobs(db, allowedRepositories, inputs, canEnqueue) {
   }
 }
 
+function createBatchSubmitter(db, allowedRepositories, canEnqueue) {
+  return (input, jobs) =>
+    persistExecutionBatch(db, input, jobs, (job) =>
+      enqueueJob(db, allowedRepositories, job, canEnqueue, false),
+    );
+}
+
 export function openQueue(
   filename,
   allowedRepositories,
@@ -198,6 +207,7 @@ export function openQueue(
     enqueueBatch(inputs) {
       return enqueueBatchJobs(db, allowedRepositories, inputs, canEnqueue);
     },
+    submitBatch: createBatchSubmitter(db, allowedRepositories, canEnqueue),
     openSession(input) {
       return openExecutionSession(db, input, allowedRepositories);
     },

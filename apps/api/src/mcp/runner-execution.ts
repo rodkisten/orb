@@ -17,7 +17,7 @@ import {
 const root = "/v1/execution";
 
 const identity = z.string().regex(/^[a-zA-Z0-9_.:-]{1,128}$/);
-const sha = z.string().regex(/^[a-f0-9]{40}$/i);
+const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const args = z
   .array(
     z
@@ -91,7 +91,7 @@ type RunnerConfig = McpEnv & {
   ORB_RUNNER_ACCESS_SECRET?: string;
 };
 
-function credentials(env: RunnerConfig): ServiceCredentials {
+export function credentials(env: RunnerConfig): ServiceCredentials {
   return {
     url: env.ORB_RUNNER_URL,
     token: env.ORB_RUNNER_TOKEN,
@@ -111,12 +111,13 @@ export async function callRunnerExecution(
   config: ServiceCredentials,
   path: string,
   body?: unknown,
+  timeoutMs = 8000,
 ) {
   if (!config.url || !config.token) {
     throw new Error("RUNNER_UNCONFIGURED");
   }
 
-  const response = await requestService(config, path, body, 8000, {
+  const response = await requestService(config, path, body, timeoutMs, {
     protocol: 1,
   });
 
