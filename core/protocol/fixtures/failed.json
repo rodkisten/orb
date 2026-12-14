@@ -1,0 +1,1 @@
+{"version":1,"operationId":"job-123","traceId":"trace-123","status":"failed","durationMs":1248,"exitCode":42,"data":null,"error":{"code":"PROCESS_FAILURE","message":"Process failed","retryable":false,"outcomeConfirmed":true,"details":null},"diagnostics":[],"artifacts":[],"evidence":[],"nextActions":[],"retryable":false,"resumeRequired":false,"nextCursor":null}

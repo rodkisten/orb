@@ -94,3 +94,30 @@ The MCP `job_status` and `job_wait` tools expose an additive
 `formatProtocolSummary` provides a dependency-free text
 representation for consumers. Actual CLI and terminal
 renderer integration is a separate integration task.
+
+## Rust CLI consumer
+
+Validate a canonical result or an MCP object containing
+a `protocol` field:
+
+    orb result --file response.json
+    orb result --json --file response.json
+    cat response.json | orb result
+
+Exit status policy:
+
+- 0: confirmed success.
+- 75: continuation or reconciliation required.
+- 130: confirmed cancellation.
+- Other nonzero codes: confirmed process failure or
+  invalid input.
+
+The command never executes a next action automatically.
+
+Canonical JavaScript fixtures are exercised by Rust CLI
+integration tests to detect cross-language incompatibility.
+
+The default text output excludes arbitrary response data.
+JSON output is intended for trusted programmatic consumers.
+
+The existing Rodlog execution pipeline is unchanged.

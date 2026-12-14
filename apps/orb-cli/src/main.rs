@@ -3,6 +3,7 @@ use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use std::{io, process::ExitCode};
 
 mod plugins;
+mod protocol;
 mod run;
 mod watch;
 
@@ -16,6 +17,15 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Validate and render a versioned Orb operation response.
+    Result {
+        /// Read a JSON file instead of standard input.
+        #[arg(long)]
+        file: Option<std::path::PathBuf>,
+        /// Emit the validated envelope as JSON.
+        #[arg(long)]
+        json: bool,
+    },
     /// Execute a local file or package script.
     Run { target: std::ffi::OsString, #[arg(trailing_var_arg = true, allow_hyphen_values = true)] args: Vec<std::ffi::OsString> },
     /// Generate shell completion setup.
@@ -88,7 +98,7 @@ fn native_fast_path() -> Option<io::Result<ExitCode>> {
             let _ = Cli::parse();
             None
         }
-        "run" | "watch" => Some(
+        "run" | "watch" | "result" => Some(
             execute_native(Cli::parse().command)
         ),
         "completion"
@@ -161,6 +171,7 @@ fn complete_plugin(command: Commands) -> io::Result<()> {
 fn execute_native(command: Commands) -> io::Result<ExitCode> {
     match command {
         Commands::Run { target, args } => run::execute(target, args),
+        Commands::Result { file, json } => protocol::execute(file, json),
         Commands::Watch {
             job_id,
             repo,
@@ -223,7 +234,7 @@ fn run() -> io::Result<ExitCode> {
     }
     let cli = Cli::from_arg_matches(&matches).map_err(io::Error::other)?;
     let result: io::Result<()> = match cli.command {
-        command @ Commands::Run { .. } => {
+        command @ (Commands::Run { .. } | Commands::Result { .. }) => {
             return execute_native(command);
         },
 
@@ -244,6 +255,7 @@ fn run() -> io::Result<ExitCode> {
         Commands::Plugins { action } => plugins::manager::run(action),
         Commands::Ls => {
             println!("run\tExecute local scripts");
+            println!("result\tValidate Orb operation responses");
             println!("watch\tFollow Orb jobs");
             println!("ls\tList commands");
             println!("plugins\tManage plugins");

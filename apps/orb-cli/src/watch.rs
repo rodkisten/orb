@@ -779,7 +779,7 @@ fn render_job_cards(
     if area.height == 0 || jobs.is_empty() {
         return;
     }
-    let count = ((area.width / 26).max(1).min(3) as usize).min(jobs.len());
+    let count = ((area.width / 26).clamp(1, 3) as usize).min(jobs.len());
     let start = selected
         .and_then(|id| jobs.keys().position(|key| key == id))
         .unwrap_or(0);

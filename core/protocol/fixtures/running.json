@@ -1,0 +1,1 @@
+{"version":1,"operationId":"job-123","traceId":"trace-123","status":"running","durationMs":1248,"exitCode":null,"data":null,"error":null,"diagnostics":[],"artifacts":[],"evidence":[],"nextActions":[],"retryable":false,"resumeRequired":true,"nextCursor":null}
