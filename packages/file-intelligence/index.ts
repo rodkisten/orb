@@ -1,4 +1,4 @@
-import ts from 'typescript';
+import ts from './legacy-compiler.mjs';
 
 export type EdgeKind = 'import' | 'type_only' | 'reexport' | 'dynamic_import';
 
