@@ -31,12 +31,30 @@ case "$command" in
     echo
     ;;
   submit)
+    if [[ $# -lt 4 ]]; then
+      echo "Usage: submit REPO SHA TASK [ARGS...]" >&2
+      exit 2
+    fi
+
     repo=$2
     sha=$3
     task=$4
+
+    shift 4
+
+    payload=$("$node" -e '
+      const [repository, sha, task, ...args] = process.argv.slice(1);
+      process.stdout.write(JSON.stringify({
+        repository,
+        sha,
+        task,
+        ...(args.length ? { args } : {}),
+      }));
+    ' -- "$repo" "$sha" "$task" "$@")
+
     request -X POST "$base/jobs" \
       -H 'Content-Type: application/json' \
-      --data "{\"repository\":\"$repo\",\"sha\":\"$sha\",\"task\":\"$task\"}"
+      --data "$payload"
     echo
     ;;
   watch)
@@ -98,7 +116,7 @@ case "$command" in
     done
     ;;
   *)
-    echo "Usage: $0 {info|submit REPO SHA TASK|status ID|logs ID [CURSOR] [LIMIT]|watch ID|all [--format pretty|json|raw]|cancel ID}" >&2
+    echo "Usage: $0 {info|submit REPO SHA TASK [ARGS...]|status ID|logs ID [CURSOR] [LIMIT]|watch ID|all [--format pretty|json|raw]|cancel ID}" >&2
     exit 2
     ;;
 esac
