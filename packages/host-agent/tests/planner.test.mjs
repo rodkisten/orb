@@ -172,6 +172,27 @@ test('partial standards configuration preserves legacy checks', () => {
   assert.ok(createPlan(context, 'verify').steps.some((s) => s.name === 'oxlint'));
 });
 
+test('Oxfmt recipes honor project format configuration consistently', () => {
+  for (const manager of ['pnpm', 'npm']) {
+    const context = {
+      ...nodeContext,
+      manager,
+      scripts: {
+        ...nodeContext.scripts,
+        format: 'oxfmt -c oxfmt.config.mjs .',
+        'format:check': 'oxfmt -c oxfmt.config.mjs --check .',
+      },
+    };
+    const write = createPlan(context, 'oxfmt-write');
+    assert.deepEqual(write.steps[1].argv, [manager, 'run', 'format']);
+    assert.deepEqual(write.steps[2].argv, [manager, 'run', 'format:check']);
+    assert.deepEqual(createPlan(context, 'oxfmt').steps[1].argv, write.steps[2].argv);
+    const checks = createPlan(context, 'verify').steps.filter((step) => step.name === 'oxfmt');
+    assert.equal(checks.length, 1);
+    assert.deepEqual(checks[0].argv, write.steps[2].argv);
+  }
+});
+
 test('explicit write recipes preserve check-only recipes', () => {
   const context = {
     ...nodeContext,

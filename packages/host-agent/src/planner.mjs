@@ -57,6 +57,24 @@ export async function inspectProject(directory) {
   };
 }
 
+function oxfmtScripts(scripts) {
+  for (const [write, check] of [
+    ['format:ox', 'format:ox:check'],
+    ['format', 'format:check'],
+    ['fmt', 'fmt:check'],
+  ]) {
+    if (
+      scripts[write] &&
+      scripts[check] &&
+      /\b(?:oxfmt|rod-standards)\b/.test(scripts[write]) &&
+      /\b(?:oxfmt|rod-standards)\b/.test(scripts[check])
+    ) {
+      return { write, check };
+    }
+  }
+  return null;
+}
+
 function addNodeChecks(steps, context, mode = 'all') {
   const { manager, scripts, packages } = context;
   if (!manager) return;
@@ -87,7 +105,8 @@ function addNodeChecks(steps, context, mode = 'all') {
     return;
   }
 
-  if (scripts['format:check'])
+  const ox = oxfmtScripts(scripts);
+  if (scripts['format:check'] && ox?.check !== 'format:check')
     steps.push({ name: 'prettier', argv: script(manager, 'format:check') });
   else if (packages.prettier)
     steps.push({
@@ -104,13 +123,15 @@ function addNodeChecks(steps, context, mode = 'all') {
           : nodeExec(manager, 'oxlint', ['.']),
     });
 
-  if (packages.oxfmt || String(scripts['fmt:check'] ?? '').includes('oxfmt'))
+  if (ox || packages.oxfmt || String(scripts['fmt:check'] ?? '').includes('oxfmt'))
     steps.push({
       name: 'oxfmt',
       argv:
-        scripts['fmt:check'] && String(scripts['fmt:check']).includes('oxfmt')
-          ? script(manager, 'fmt:check')
-          : nodeExec(manager, 'oxfmt', ['--check', '.']),
+        ox
+          ? script(manager, ox.check)
+          : scripts['fmt:check'] && String(scripts['fmt:check']).includes('oxfmt')
+            ? script(manager, 'fmt:check')
+            : nodeExec(manager, 'oxfmt', ['--check', '.']),
     });
 
   if (scripts.test) steps.push({ name: manager + ':test', argv: script(manager, 'test') });
@@ -301,17 +322,17 @@ export function createPlan(context, recipe) {
     const tool = recipe === 'oxfmt-write' ? 'oxfmt' : 'prettier';
     const { manager, scripts, packages } = context;
     if (!manager) throw new Error('No Node package manager detected');
-    const centralized = tool === 'oxfmt' && packages['@rodkisten/code-standards'];
+    const ox = tool === 'oxfmt' ? oxfmtScripts(scripts) : null;
     const write =
-      centralized && scripts['format:ox']
-        ? script(manager, 'format:ox')
+      ox
+        ? script(manager, ox.write)
         : packages[tool]
           ? nodeExec(manager, tool, tool === 'oxfmt' ? ['.'] : ['--write', '.'])
           : null;
     if (!write) throw new Error(tool + ' is not configured for writing');
     const check =
-      centralized && scripts['format:ox:check']
-        ? script(manager, 'format:ox:check')
+      ox
+        ? script(manager, ox.check)
         : nodeExec(manager, tool, ['--check', '.']);
     return {
       steps: [
@@ -331,6 +352,11 @@ export function createPlan(context, recipe) {
       name: context.manager + ':install',
       argv: install(context.manager),
     });
+    const ox = tool === 'oxfmt' ? oxfmtScripts(context.scripts) : null;
+    if (ox) {
+      steps.push({ name: tool, argv: script(context.manager, ox.check) });
+      return { steps, producesBuild };
+    }
     const centralizedScript = { oxlint: 'lint:ox', oxfmt: 'format:ox:check' }[tool];
     if (
       context.packages['@rodkisten/code-standards'] &&
