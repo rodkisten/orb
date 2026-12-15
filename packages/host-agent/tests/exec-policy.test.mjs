@@ -37,7 +37,7 @@ test("blocks traversal, arbitrary flags and unsupported executables", () => {
     ["rg", "--files", "/etc"],
     ["node", "--version", "--eval", "id"],
     ["sh", "-c", "id"],
-    ["ls", "--color=always"],
+    ["ls", "--color=unsupported"],
     ["ls", "-la", "--output"],
     ["ls", "a\0b"],
     ["ls", "x\ny"],
