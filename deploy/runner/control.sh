@@ -22,6 +22,71 @@ case "$command" in
     request "$base/jobs/$2"
     echo
     ;;
+  manifest)
+    [[ $# == 2 ]] || exit 2
+    id=$2
+    [[ "$id" =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$ ]] || exit 2
+
+    request --max-time 15 \
+      --max-filesize 65536 \
+      "$base/jobs/$id/manifest"
+
+    echo
+    ;;
+  artifact)
+    [[ $# == 2 ]] || exit 2
+    id=$2
+    [[ "$id" =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$ ]] || exit 2
+
+    stage=$(mktemp -d)
+    trap 'rm -rf -- "$stage"' EXIT
+
+    request --max-time 15 \
+      --max-filesize 65536 \
+      "$base/jobs/$id/manifest" \
+      > "$stage/manifest.json"
+
+    request --max-time 30 \
+      --max-filesize 8388608 \
+      "$base/jobs/$id/artifact" \
+      > "$stage/changes.patch"
+
+    "$node" -e '
+      const fs = require("node:fs");
+      const crypto = require("node:crypto");
+
+      const [root, jobId] = process.argv.slice(1);
+
+      const manifest = JSON.parse(
+        fs.readFileSync(root + "/manifest.json", "utf8")
+      );
+
+      const path = root + "/changes.patch";
+      const size = fs.statSync(path).size;
+
+      if (
+        manifest.kind !== "git-patch" ||
+        manifest.jobId !== jobId ||
+        manifest.filename !== "changes.patch" ||
+        !/^[a-f0-9]{40}$/.test(manifest.baseSha) ||
+        !Number.isSafeInteger(manifest.bytes) ||
+        manifest.bytes < 0 ||
+        manifest.bytes > 8388608 ||
+        manifest.bytes !== size
+      ) throw new Error("Invalid patch manifest");
+
+      const bytes = fs.readFileSync(path);
+
+      const digest = crypto.createHash("sha256")
+        .update(bytes)
+        .digest("hex");
+
+      if (digest !== manifest.sha256)
+        throw new Error("Artifact checksum mismatch");
+
+      process.stdout.write(bytes);
+    ' -- "$stage" "$id"
+    ;;
   logs)
     request "$base/jobs/$2/logs?after=${3:-0}&limit=${4:-64}"
     echo
@@ -116,7 +181,7 @@ case "$command" in
     done
     ;;
   *)
-    echo "Usage: $0 {info|submit REPO SHA TASK [ARGS...]|status ID|logs ID [CURSOR] [LIMIT]|watch ID|all [--format pretty|json|raw]|cancel ID}" >&2
+    echo "Usage: $0 {info|submit REPO SHA TASK [ARGS...]|status ID|logs ID [CURSOR] [LIMIT]|watch ID|all [--format pretty|json|raw]|cancel ID|manifest ID|artifact ID}" >&2
     exit 2
     ;;
 esac

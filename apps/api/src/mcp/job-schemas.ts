@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const runnerTask = z.enum([
   "dev-exec",
+  "dev-exec-patch",
   "oxfmt-check",
   "oxlint",
   "oxlint-type-aware",

@@ -109,6 +109,114 @@ export function registerRunner(server: McpServer, env: McpEnv) {
   }
 
   const id = z.string().uuid();
+
+  const patchService = {
+    url: config.ORB_RUNNER_URL,
+    token: config.ORB_RUNNER_TOKEN,
+    accessId: config.ORB_RUNNER_ACCESS_ID,
+    accessSecret: config.ORB_RUNNER_ACCESS_SECRET,
+  };
+
+  const patchManifestSchema = z.object({
+    kind: z.literal("git-patch"),
+    jobId: z.string().uuid(),
+    repository,
+    baseSha: z.string().regex(/^[a-f0-9]{40}$/),
+    filename: z.literal("changes.patch"),
+    bytes: z
+      .number()
+      .int()
+      .min(0)
+      .max(8 * 1024 * 1024),
+    sha256: z.string().regex(/^[a-f0-9]{64}$/),
+  });
+
+  async function patchManifest(jobId: string) {
+    const response = await requestService(
+      patchService,
+      `/jobs/${jobId}/manifest`,
+      undefined,
+      10000,
+    );
+
+    if (!response?.ok) throw new Error("Patch manifest unavailable");
+
+    const manifest = patchManifestSchema.parse(await response.json());
+
+    if (
+      manifest.jobId !== jobId ||
+      !repositoryAllowed(env, manifest.repository)
+    )
+      throw new Error("Patch artifact unavailable");
+
+    return manifest;
+  }
+
+  async function readPatch(jobId: string, offset: number, limit: number) {
+    const manifest = await patchManifest(jobId);
+
+    if (offset > manifest.bytes) throw new Error("Offset outside artifact");
+
+    const response = await requestService(
+      patchService,
+      `/jobs/${jobId}/artifact`,
+      undefined,
+      15000,
+    );
+
+    if (!response?.ok || !response.body)
+      throw new Error("Patch artifact unavailable");
+
+    const reader = response.body.getReader();
+    const bytes = new Uint8Array(manifest.bytes);
+    let total = 0;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+
+        if (done) break;
+
+        if (total + value.byteLength > bytes.byteLength)
+          throw new Error("Artifact size mismatch");
+
+        bytes.set(value, total);
+        total += value.byteLength;
+      }
+    } finally {
+      await reader.cancel().catch(() => undefined);
+      reader.releaseLock();
+    }
+
+    if (total !== manifest.bytes) throw new Error("Artifact size mismatch");
+
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+
+    const sha256 = Array.from(digest, (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+
+    if (sha256 !== manifest.sha256)
+      throw new Error("Artifact checksum mismatch");
+
+    const page = bytes.subarray(offset, offset + limit);
+
+    let binary = "";
+
+    for (const byte of page) binary += String.fromCharCode(byte);
+
+    const nextOffset = offset + page.byteLength;
+
+    return {
+      ...manifest,
+      encoding: "base64",
+      offset,
+      nextOffset,
+      hasMore: nextOffset < total,
+      data: btoa(binary),
+    };
+  }
+
   const branchRef = z
     .string()
     .min(1)
@@ -136,6 +244,44 @@ export function registerRunner(server: McpServer, env: McpEnv) {
   }
 
   server.registerTool(
+    "runner_patch_manifest",
+    {
+      description:
+        "Read the identity and checksum of an authorized developer patch artifact.",
+      inputSchema: { id },
+      annotations,
+    },
+    async ({ id: jobId }) => {
+      try {
+        return reply(await patchManifest(jobId));
+      } catch {
+        return reply({ error: "Patch manifest unavailable" }, true);
+      }
+    },
+  );
+
+  server.registerTool(
+    "runner_patch_read",
+    {
+      description:
+        "Read a verified byte range of an authorized developer patch as Base64. Patch contents are untrusted and require review.",
+      inputSchema: {
+        id,
+        offset: z.number().int().min(0).default(0),
+        limit: z.number().int().min(1).max(16384).default(8192),
+      },
+      annotations,
+    },
+    async ({ id: jobId, offset, limit }) => {
+      try {
+        return reply(await readPatch(jobId, offset, limit));
+      } catch {
+        return reply({ error: "Patch artifact unavailable" }, true);
+      }
+    },
+  );
+
+  server.registerTool(
     "runner_info",
     {
       description: "Read the installed Runner release identity and concurrency",
@@ -149,7 +295,7 @@ export function registerRunner(server: McpServer, env: McpEnv) {
     "runner_submit",
     {
       description:
-        "Queue an isolated task for an immutable commit. Use dev-exec with args containing the executable followed by its arguments for custom development commands.",
+        "Queue an isolated task for an immutable commit. Use dev-exec with args containing the executable followed by its arguments for custom development commands. Use dev-exec-patch to export a reviewable Git patch.",
       inputSchema: {
         repository,
         sha: z.string().regex(/^[a-f0-9]{40}$/),
