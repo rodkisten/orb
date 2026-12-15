@@ -185,6 +185,26 @@ export function openSessionRegistry(
     return get(id);
   }
 
+  function failLease(id, leaseId) {
+    const result = db
+      .prepare(
+        `
+      UPDATE developer_sessions
+      SET state = 'failed',
+          lease_id = NULL,
+          updated_at = ?
+      WHERE id = ?
+        AND state = 'busy'
+        AND lease_id = ?
+    `,
+      )
+      .run(now(), id, leaseId);
+
+    if (result.changes !== 1) throw new Error("Invalid session lease");
+
+    return get(id);
+  }
+
   function beginClose(id) {
     const result = db
       .prepare(
@@ -285,6 +305,7 @@ export function openSessionRegistry(
     markReady,
     acquire,
     release,
+    failLease,
     beginClose,
     finishClose,
     expire,
