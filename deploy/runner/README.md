@@ -20,3 +20,45 @@ Python requires hashed wheel dependencies including pytest/ruff where needed. Ru
 - Access: service-auth only
 - Expected anonymous response: HTTP `403`
 - Expected authenticated Runner probe: Access-only `401`, Access + Runner bearer `404` for a nonexistent job
+
+## Developer execution
+
+The `dev-exec` task executes custom development commands inside
+the existing isolated Runner environment.
+
+Example MCP request using `runner_submit_ref`:
+
+    {
+      "repository": "rodkisten/orb",
+      "ref": "main",
+      "task": "dev-exec",
+      "args": ["pnpm", "--filter", "@orb/api", "typecheck"]
+    }
+
+The first argument is the executable. Remaining arguments are
+passed directly to the process without shell interpolation.
+
+Supported use cases include custom package scripts, workspace
+commands, compilers, test runners, formatters and local shell
+commands when their executables exist in the prepared image.
+
+### Execution boundaries
+
+- Repository authorization remains mandatory.
+- Branch references resolve to immutable commit SHAs.
+- Execution uses the existing digest-pinned prepared image.
+- Developer execution cannot select persistent fast mode.
+- Network access is disabled.
+- Container root filesystem remains read-only.
+- Linux capabilities are dropped.
+- Processes run as the existing unprivileged container user.
+- CPU, memory, process count, output and duration remain bounded.
+- No production Docker socket or host credentials are mounted.
+- Dependencies come from trusted image preparation.
+- Workspace changes are temporary and are not automatically committed.
+
+Use `runner_status`, `runner_logs` and `runner_cancel` for
+observation and cancellation.
+
+Fixed tasks preserve their predefined arguments. Use `dev-exec`
+when custom arguments or a different executable are required.
