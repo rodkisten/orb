@@ -5,6 +5,7 @@ use std::{io, process::ExitCode};
 mod plugins;
 mod run;
 mod watch;
+mod quality;
 
 /// Observe Orb runner jobs.
 #[derive(Parser)]
@@ -16,6 +17,16 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Format changed files with Oxfmt.
+    Format {
+        #[arg(long)]
+        check: bool,
+    },
+    /// Lint changed files with Oxlint.
+    Lint {
+        #[arg(long)]
+        fix: bool,
+    },
     /// Execute a local file or package script.
     Run { target: std::ffi::OsString, #[arg(trailing_var_arg = true, allow_hyphen_values = true)] args: Vec<std::ffi::OsString> },
     /// Generate shell completion setup.
@@ -88,7 +99,7 @@ fn native_fast_path() -> Option<io::Result<ExitCode>> {
             let _ = Cli::parse();
             None
         }
-        "run" | "watch" => Some(
+        "run" | "watch" | "format" | "lint" => Some(
             execute_native(Cli::parse().command)
         ),
         "completion"
@@ -161,6 +172,8 @@ fn complete_plugin(command: Commands) -> io::Result<()> {
 fn execute_native(command: Commands) -> io::Result<ExitCode> {
     match command {
         Commands::Run { target, args } => run::execute(target, args),
+        Commands::Format { check } => quality::execute(false, check),
+        Commands::Lint { fix } => quality::execute(true, fix),
         Commands::Watch {
             job_id,
             repo,
@@ -223,7 +236,9 @@ fn run() -> io::Result<ExitCode> {
     }
     let cli = Cli::from_arg_matches(&matches).map_err(io::Error::other)?;
     let result: io::Result<()> = match cli.command {
-        command @ Commands::Run { .. } => {
+        command @ (Commands::Run { .. }
+            | Commands::Format { .. }
+            | Commands::Lint { .. }) => {
             return execute_native(command);
         },
 
@@ -244,6 +259,8 @@ fn run() -> io::Result<ExitCode> {
         Commands::Plugins { action } => plugins::manager::run(action),
         Commands::Ls => {
             println!("run\tExecute local scripts");
+            println!("format\tFormat changed files");
+            println!("lint\tLint changed files");
             println!("watch\tFollow Orb jobs");
             println!("ls\tList commands");
             println!("plugins\tManage plugins");
