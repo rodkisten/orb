@@ -81,6 +81,7 @@ export async function generatePatch({ cwd, baseSha, maxBytes = MAX_BYTES }) {
         ".",
         ":(exclude,glob)**/node_modules/**",
         ":(exclude,glob)**/.venv/**",
+        ":(exclude,glob).orb-trusted-format/**",
       ],
       env,
     );

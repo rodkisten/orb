@@ -198,3 +198,13 @@ test("generated patch round trips through Git", async () => {
     }
   });
 });
+
+test("excludes internal trusted tooling", async () => {
+  await fixture(async ({ cwd, baseSha }) => {
+    const dir = join(cwd, ".orb-trusted-format");
+    await mkdir(dir);
+    await writeFile(join(dir, "internal.mjs"), "internal");
+    const patch = await generatePatch({ cwd, baseSha });
+    assert.equal(patch.length, 0);
+  });
+});

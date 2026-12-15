@@ -244,7 +244,8 @@ export function createExecutionPlan(input, allowedRepositories) {
   if (typeof sha !== "string" || !/^[a-f0-9]{40}$/.test(sha))
     throw new Error("Immutable commit SHA required");
 
-  const isDeveloperExecution = task === "dev-exec";
+  const isDeveloperExecution =
+    task === "dev-exec" || task === "dev-exec-patch";
   const isDirectBinary = directBinaries.has(task);
   const isMappedTask = Object.hasOwn(tasks, task);
 

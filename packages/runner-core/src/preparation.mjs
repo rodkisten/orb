@@ -68,7 +68,7 @@ export function createPreparationPlan(input, allowedRepositories, baseImage, loc
 
   const cacheKey = digest(
     JSON.stringify([
-      'orb-preparation-v11',
+      'orb-preparation-v12',
       input.dependencyDigest ?? null,
       dependencyFiles,
       repository,
@@ -151,7 +151,15 @@ export function preparationDockerfile(plan) {
         })
       : []),
     ...(split ? [sourceCopy, verifySha] : []),
-    ...['format-diff', 'autofix-tools', 'oxc-check', 'affected-workspaces', 'affected-check'].map(
+    ...[
+      'format-diff',
+      'autofix-tools',
+      'oxc-check',
+      'affected-workspaces',
+      'affected-check',
+      'patch-generator',
+      'dev-exec-patch',
+    ].map(
       (tool) =>
         `COPY --chown=10001:10001 .orb-trusted-format/${tool}.mjs /opt/orb-tools/${tool}.mjs`,
     ),
