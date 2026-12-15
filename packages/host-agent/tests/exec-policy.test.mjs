@@ -158,3 +158,37 @@ test("development extensions retain restricted operations", () => {
     assert.equal(validateHostExecArgv(argv), false, JSON.stringify(argv));
   }
 });
+
+
+test("supports quality inspection and npm workspace scripts", () => {
+  for (const argv of [
+    ["oxlint", "src/"],
+    ["oxlint", "--type-aware", "src/"],
+    ["oxlint", "--type-check", "src/"],
+    ["oxlint", "--version"],
+    ["oxfmt", "--check", "src/"],
+    ["oxfmt", "--version"],
+    ["npm", "--workspace", "@orb/api", "run", "build"],
+    ["npm", "-w", "@orb/api", "run", "typecheck"],
+    ["ls", "--color=always"],
+    ["ls", "--color=auto", "src/"],
+  ]) {
+    assert.equal(validateHostExecArgv(argv), true, JSON.stringify(argv));
+  }
+});
+
+test("quality inspection preserves write and path restrictions", () => {
+  for (const argv of [
+    ["oxlint", "--fix", "src/"],
+    ["oxlint", "../outside"],
+    ["oxlint", "/etc"],
+    ["oxfmt", "src/"],
+    ["oxfmt", "--write", "src/"],
+    ["oxfmt", "--check", "../outside"],
+    ["npm", "--workspace", "../outside", "run", "build"],
+    ["npm", "--workspace", "@orb/api", "install"],
+    ["ls", "--color=invalid"],
+  ]) {
+    assert.equal(validateHostExecArgv(argv), false, JSON.stringify(argv));
+  }
+});

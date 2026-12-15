@@ -1,6 +1,9 @@
 // Shared between the MCP Worker and the VPS Host Agent.
 
 export const RUNTIME_EXECUTABLES = Object.freeze([
+  "oxlint",
+  "oxfmt",
+
   // Shell (apenas execução de scripts locais do repositório, nunca -c)
   "bash",
   "zsh",
@@ -416,6 +419,9 @@ const inspectionPolicies = Object.freeze({
       "--all",
       "--long",
       "--human-readable",
+      "--color=always",
+      "--color=auto",
+      "--color=never",
     ]),
     allowPositional: true,
     allowPattern: false,
@@ -777,7 +783,57 @@ function hasDevelopmentFlag(executable, flag, group) {
   return (group[executable] ?? []).includes(flag);
 }
 
+
+const qualityInspectionPolicies = Object.freeze({
+  oxlint: new Set([
+    "--version",
+    "--quiet",
+    "--type-aware",
+    "--type-check",
+    "--deny-warnings",
+  ]),
+  oxfmt: new Set([
+    "--version",
+    "--check",
+  ]),
+});
+
+function validateQualityInspection(executable, args) {
+  const flags = qualityInspectionPolicies[executable];
+
+  if (!flags || args.length === 0) return false;
+
+  if (args.length === 1 && args[0] === "--version") {
+    return true;
+  }
+
+  if (executable === "oxfmt" && !args.includes("--check")) {
+    return false;
+  }
+
+  return args.every((arg) => {
+    if (arg.startsWith("-")) return flags.has(arg);
+    return safePath(arg);
+  });
+}
+
 function validateDevelopmentSpecialCase(executable, args) {
+  if (Object.hasOwn(qualityInspectionPolicies, executable)) {
+    return validateQualityInspection(executable, args);
+  }
+
+  if (
+    executable === "npm" &&
+    args.length >= 4 &&
+    ["--workspace", "-w"].includes(args[0]) &&
+    /^@?[a-zA-Z0-9_-]+(?:[/.:-][a-zA-Z0-9_-]+)*$/.test(args[1]) &&
+    !args[1].includes("..") &&
+    args[2] === "run"
+  ) {
+    return validateSubcommand("npm", args.slice(2));
+  }
+
+
   if (
     executable === "git" &&
     args.length === 2 &&
