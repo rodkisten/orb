@@ -14,6 +14,71 @@ request() {
 
 command="${1:-}"
 case "$command" in
+  session)
+    action=${2:?Missing session action}
+    shift 2
+
+    case "$action" in
+      create)
+        [[ $# == 2 ]] || exit 2
+        payload=$("$node" -e '
+          const [repository,sha]=process.argv.slice(1);
+          console.log(JSON.stringify({repository,sha}));
+        ' -- "$@")
+        request -X POST "$base/sessions" \
+          -H 'Content-Type: application/json' \
+          --data "$payload"
+        ;;
+      list)
+        [[ $# == 0 ]] || exit 2
+        request "$base/sessions"
+        ;;
+      status|history|run|cancel|rollback|close|patch)
+        id=${1:?Missing session ID}
+        shift
+        [[ "$id" =~ ^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$ ]] || exit 2
+
+        case "$action" in
+          status)
+            request "$base/sessions/$id"
+            ;;
+          history)
+            request "$base/sessions/$id/history"
+            ;;
+          patch)
+            request "$base/sessions/$id/patch?offset=${1:-0}&limit=8192"
+            ;;
+          run)
+            [[ $# -gt 0 ]] || exit 2
+            payload=$("$node" -e '
+              console.log(JSON.stringify({
+                argv:process.argv.slice(1)
+              }));
+            ' -- "$@")
+            request -X POST "$base/sessions/$id/run" \
+              -H 'Content-Type: application/json' \
+              --data "$payload"
+            ;;
+          rollback)
+            [[ $# == 1 && "$1" =~ ^[0-9]+$ ]] || exit 2
+            request -X POST "$base/sessions/$id/rollback" \
+              -H 'Content-Type: application/json' \
+              --data "{\"generation\":$1}"
+            ;;
+          cancel|close)
+            request -X POST "$base/sessions/$id/$action" \
+              -H 'Content-Type: application/json' \
+              --data '{}'
+            ;;
+        esac
+        ;;
+      *)
+        echo "Unknown session action" >&2
+        exit 2
+        ;;
+    esac
+    echo
+    ;;
   info)
     request "$base/info"
     echo

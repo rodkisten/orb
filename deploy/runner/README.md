@@ -98,3 +98,24 @@ Use a newly prepared revision when testing this feature.
 
 Artifacts are untrusted output. Review their contents and verify
 applicability against the original revision before applying them.
+
+## Developer sessions V2.2
+
+Sessions preserve cumulative Git checkpoints between isolated containers.
+
+Commands:
+
+- `sudo orb-runner session create REPO SHA`
+- `sudo orb-runner session run SESSION node --version`
+- `sudo orb-runner watch JOB`
+- `sudo orb-runner session status SESSION`
+- `sudo orb-runner session history SESSION`
+- `sudo orb-runner session patch SESSION OFFSET`
+- `sudo orb-runner session rollback SESSION GENERATION`
+- `sudo orb-runner session close SESSION`
+
+Session commands share Runner concurrency, storage admission and administrative
+drain with ordinary jobs. Checkpoints preserve Git-visible changes, not ignored
+files, dependency installations or arbitrary filesystem state.
+
+Interrupted sessions are quarantined rather than replayed automatically.

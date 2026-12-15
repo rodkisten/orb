@@ -292,6 +292,113 @@ export function registerRunner(server: McpServer, env: McpEnv) {
   );
 
   server.registerTool(
+    "runner_session_create",
+    {
+      description: "Create a checkpoint-backed isolated developer session.",
+      inputSchema: {
+        repository,
+        sha: z.string().regex(/^[a-f0-9]{40}$/),
+        ttlMs: z.number().int().min(1000).max(86400000).optional(),
+      },
+      annotations: writeAnnotations,
+    },
+    async (input) =>
+      repositoryAllowed(env, input.repository)
+        ? call("/sessions", input)
+        : reply({ error: "Repository not allowed" }, true),
+  );
+
+  server.registerTool(
+    "runner_session_run",
+    {
+      description:
+        "Submit a command to a developer session. Returns a job ID for runner_status and runner_logs.",
+      inputSchema: {
+        sessionId: id,
+        argv: z.array(z.string()).min(1).max(64),
+      },
+      annotations: writeAnnotations,
+    },
+    async ({ sessionId, argv }) => call(`/sessions/${sessionId}/run`, { argv }),
+  );
+
+  server.registerTool(
+    "runner_session_status",
+    {
+      description: "Read developer session state and checkpoint generation.",
+      inputSchema: { sessionId: id },
+      annotations,
+    },
+    async ({ sessionId }) => call(`/sessions/${sessionId}`),
+  );
+
+  server.registerTool(
+    "runner_session_list",
+    {
+      description: "List developer sessions for an authorized repository.",
+      inputSchema: { repository },
+      annotations,
+    },
+    async (input) =>
+      repositoryAllowed(env, input.repository)
+        ? call(`/sessions?repository=${encodeURIComponent(input.repository)}`)
+        : reply({ error: "Repository not allowed" }, true),
+  );
+
+  server.registerTool(
+    "runner_session_history",
+    {
+      description: "List immutable checkpoint generations.",
+      inputSchema: { sessionId: id },
+      annotations,
+    },
+    async ({ sessionId }) => call(`/sessions/${sessionId}/history`),
+  );
+
+  server.registerTool(
+    "runner_session_patch",
+    {
+      description:
+        "Read a bounded base64 chunk of a verified session checkpoint.",
+      inputSchema: {
+        sessionId: id,
+        generation: z.number().int().positive().optional(),
+        offset: z.number().int().nonnegative().default(0),
+        limit: z.number().int().min(1).max(16384).default(8192),
+      },
+      annotations,
+    },
+    async ({ sessionId, generation, offset, limit }) =>
+      call(
+        `/sessions/${sessionId}/patch?offset=${offset}&limit=${limit}${generation === undefined ? "" : `&generation=${generation}`}`,
+      ),
+  );
+
+  server.registerTool(
+    "runner_session_rollback",
+    {
+      description: "Restore an earlier checkpoint as a new generation.",
+      inputSchema: {
+        sessionId: id,
+        generation: z.number().int().positive(),
+      },
+      annotations: writeAnnotations,
+    },
+    async ({ sessionId, generation }) =>
+      call(`/sessions/${sessionId}/rollback`, { generation }),
+  );
+
+  server.registerTool(
+    "runner_session_close",
+    {
+      description: "Close a developer session and remove its checkpoints.",
+      inputSchema: { sessionId: id },
+      annotations: writeAnnotations,
+    },
+    async ({ sessionId }) => call(`/sessions/${sessionId}/close`, {}),
+  );
+
+  server.registerTool(
     "runner_submit",
     {
       description:

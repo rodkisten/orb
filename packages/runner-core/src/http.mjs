@@ -17,6 +17,7 @@ export function createRunnerServer({
   fileIndex,
   artifactRoot,
   storageStatus,
+  sessions,
 }) {
   if (typeof token !== "string" || token.length < 32)
     throw new Error("Runner token must contain at least 32 characters");
@@ -37,6 +38,113 @@ export function createRunnerServer({
       }
       try {
         const url = new URL(req.url, "http://localhost");
+
+        if (
+          url.pathname === "/sessions" ||
+          url.pathname.startsWith("/sessions/")
+        ) {
+          if (!sessions) return reply(503, { error: "Sessions unavailable" });
+
+          const match =
+            /^\/sessions(?:\/([a-f0-9-]{36})(?:\/(run|cancel|history|rollback|close|patch))?)?$/.exec(
+              url.pathname,
+            );
+
+          if (!match) return reply(404, { error: "Not found" });
+
+          const [, id, action] = match;
+
+          let body = {};
+
+          if (req.method === "POST") {
+            const chunks = [];
+            let bytes = 0;
+
+            for await (const chunk of req) {
+              bytes += chunk.length;
+              if (bytes > 8192) {
+                req.destroy();
+                return;
+              }
+              chunks.push(chunk);
+            }
+
+            if (bytes)
+              body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          } else {
+            req.resume();
+          }
+
+          if (req.method === "GET") {
+            if (!id)
+              return reply(
+                200,
+                sessions.list({
+                  repository: url.searchParams.get("repository") || undefined,
+                }),
+              );
+
+            if (!action) return reply(200, sessions.get(id));
+
+            if (action === "history") return reply(200, sessions.history(id));
+
+            if (action === "patch") {
+              const generation = url.searchParams.get("generation");
+              const offset = Number(url.searchParams.get("offset") ?? 0);
+              const limit = Number(url.searchParams.get("limit") ?? 8192);
+
+              if (
+                !Number.isSafeInteger(offset) ||
+                offset < 0 ||
+                !Number.isSafeInteger(limit) ||
+                limit < 1 ||
+                limit > 16384
+              )
+                return reply(400, { error: "Invalid patch range" });
+
+              const checkpoint = sessions.read(
+                id,
+                generation === null ? undefined : Number(generation),
+              );
+
+              if (!checkpoint)
+                return reply(404, { error: "Checkpoint unavailable" });
+
+              const { payload, ...metadata } = checkpoint;
+
+              if (offset > payload.length)
+                return reply(400, { error: "Invalid patch offset" });
+
+              const end = Math.min(payload.length, offset + limit);
+
+              return reply(200, {
+                ...metadata,
+                offset,
+                nextOffset: end,
+                hasMore: end < payload.length,
+                data: payload.subarray(offset, end).toString("base64"),
+              });
+            }
+          }
+
+          if (req.method === "POST") {
+            if (!id) return reply(201, sessions.create(body));
+
+            if (action === "run")
+              return reply(202, sessions.submit(id, body.argv));
+
+            if (action === "cancel")
+              return reply(200, { accepted: sessions.cancel(id) });
+
+            if (action === "rollback")
+              return reply(200, await sessions.rollback(id, body.generation));
+
+            if (action === "close") return reply(200, sessions.close(id));
+          }
+
+          return reply(405, { error: "Method not allowed" });
+        }
+
         if (req.method === "GET" && url.pathname === "/admission") {
           req.resume();
           const admission = queue.admissionStatus();
@@ -197,7 +305,7 @@ export function createRunnerServer({
         }
         if (req.method === "POST" && action === "cancel") {
           req.resume();
-          const accepted = worker.cancel(id);
+          const accepted = sessions?.cancelJob(id) || worker.cancel(id);
           return reply(accepted ? 202 : 409, { accepted });
         }
         return reply(405, { error: "Method not allowed" });
