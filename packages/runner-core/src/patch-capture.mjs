@@ -1,3 +1,4 @@
+import { validatePatch } from "./patch-validation.mjs";
 import { Readable } from "node:stream";
 import { MAX_PATCH_BYTES, persistPatch } from "./patch-artifact.mjs";
 
@@ -39,13 +40,16 @@ export function createPatchCapture({
     async publish({ root, jobId, repository, baseSha }) {
       if (overflow) throw new Error("Patch limit exceeded");
 
+      const payload = Buffer.concat(chunks);
+      await validatePatch(payload);
+
       return persistPatch({
         root,
         jobId,
         repository,
         baseSha,
         maxBytes,
-        stream: Readable.from(chunks),
+        stream: Readable.from([payload]),
       });
     },
   };

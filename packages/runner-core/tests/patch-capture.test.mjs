@@ -25,8 +25,20 @@ test("capture publishes byte-exact chunked payload", async () => {
   await fixture(async (input) => {
     const capture = createPatchCapture();
 
-    capture.append(Buffer.from("diff --git\n"));
-    capture.append(Buffer.from("second chunk\n"));
+    const payload = [
+      "diff --git a/example.txt b/example.txt",
+      "new file mode 100644",
+      "--- /dev/null",
+      "+++ b/example.txt",
+      "@@ -0,0 +1 @@",
+      "+hello",
+      "",
+    ].join("\n");
+
+    const bytes = Buffer.from(payload);
+
+    capture.append(bytes.subarray(0, 12));
+    capture.append(bytes.subarray(12));
 
     const manifest = await capture.publish(input);
 
@@ -35,7 +47,7 @@ test("capture publishes byte-exact chunked payload", async () => {
 
     assert.equal(
       await readFile(join(input.root, jobId, "changes.patch"), "utf8"),
-      "diff --git\nsecond chunk\n",
+      payload,
     );
   });
 });
