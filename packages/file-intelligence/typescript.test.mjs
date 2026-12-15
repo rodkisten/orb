@@ -31,4 +31,6 @@ test('builds context from source and finds indirect tests', () => {
   });
   assert.equal(result.tests[0].distance, 2);
   assert.equal(result.complete, false);
+  assert.equal(result.scopeComplete, true);
+  assert.equal(result.safeToTransform, false);
 });

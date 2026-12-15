@@ -195,7 +195,9 @@ export function analyzeFileContext(ts, { files, path, aliases = {}, depth = 3 })
     tests,
     unresolved: graph.unresolved,
     warnings,
-    complete: isComplete,
+    complete: false,
+    scopeComplete: isComplete,
+    safeToTransform: false,
     scope: 'provided_files',
     resolution: 'heuristic',
   };

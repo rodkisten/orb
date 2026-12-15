@@ -297,7 +297,9 @@ export function queryCompilerIndex(index, path, depth = 3) {
     evidence,
     unresolved,
     warnings,
-    complete: isComplete,
+    complete: isComplete && unresolved.length === 0,
+    scopeComplete: isComplete,
+    safeToTransform: false,
     scope: 'provided_files',
     resolution: 'typescript_virtual_filesystem',
   };

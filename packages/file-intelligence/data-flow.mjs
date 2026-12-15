@@ -291,7 +291,9 @@ export function analyzeBlockUsage(ts, checker, block, enclosing) {
       .filter((v) => !v.local && v.writes > 0)
       .map((v) => v.name),
     hazards: [...hazards],
-    complete: isComplete,
+    complete: isComplete && hazards.size === 0 && !values.some((v) => !v.local && v.writes > 0),
+    scopeComplete: isComplete && !hazards.has('nested-function'),
+    safeToTransform: false,
     truncated,
   };
 }
