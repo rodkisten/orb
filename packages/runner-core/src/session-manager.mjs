@@ -19,6 +19,21 @@ export function createSessionManager({
 }) {
   const allowed = new Set(allowedRepositories);
   const active = new Map();
+  const operations = new Set();
+
+  function track(operation) {
+    operations.add(operation);
+
+    const finished = () => operations.delete(operation);
+
+    operation.then(finished, finished);
+
+    return operation;
+  }
+
+  async function idle() {
+    while (operations.size) await Promise.allSettled([...operations]);
+  }
 
   let stopping = false;
 
@@ -282,14 +297,22 @@ export function createSessionManager({
     create,
     get: describe,
     list,
-    run,
+    run: (...args) => track(run(...args)),
     cancel,
     history,
     read,
-    rollback,
+    rollback: (...args) => track(rollback(...args)),
     close,
     collect,
     stop,
+    idle,
+    async shutdown() {
+      stop();
+      await idle();
+    },
+    get pendingOperations() {
+      return operations.size;
+    },
     get activeCount() {
       return active.size;
     },
