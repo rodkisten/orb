@@ -48,6 +48,7 @@ export function createWorker({
             },
             {
               allowedRepositories,
+              jobId: job.id,
               resolvePreparedImage: (repo, sha) =>
                 resolvePreparedImage(
                   {

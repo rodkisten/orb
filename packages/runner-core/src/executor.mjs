@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createExecutionPlan } from './index.mjs';
 import { workspaceBootstrap } from './workspace-bootstrap.mjs';
+import { createPatchCapture } from './patch-capture.mjs';
 
 export function containerArguments(plan, image, name) {
   if (!/^(?:[a-z0-9][a-z0-9./:_-]*@)?sha256:[a-f0-9]{64}$/.test(image))
@@ -67,7 +68,14 @@ export function containerArguments(plan, image, name) {
     '-c',
     workspaceBootstrap,
     'orb-task',
-    ...plan.argv,
+    ...(plan.task === 'dev-exec-patch'
+      ? [
+          'node',
+          '/opt/orb-tools/dev-exec-patch.mjs',
+          plan.sha,
+          ...plan.argv,
+        ]
+      : plan.argv),
   ];
 }
 
@@ -141,6 +149,10 @@ function createOutputCapture(plan, options, commandId, stop) {
 
 export async function executePreparedImage(input, options) {
   const plan = createExecutionPlan(input, options.allowedRepositories);
+  const exportsPatch = plan.task === 'dev-exec-patch';
+
+  if (exportsPatch && (!options.artifactRoot || !options.jobId))
+    throw new Error('Patch artifact destination required');
   // Only trusted preparation code may resolve an image for this exact commit.
   const image = await options.resolvePreparedImage(plan.repository, plan.sha);
   const name = 'orb-run-' + randomUUID();
@@ -178,7 +190,14 @@ export async function executePreparedImage(input, options) {
     void remove().finally(() => child.kill('SIGKILL'));
   };
   const output = createOutputCapture(plan, options, commandId, stop);
-  child.stdout.on('data', (chunk) => output.capture('stdout', chunk));
+  const patch = exportsPatch
+    ? createPatchCapture({ onOverflow: () => stop('failed') })
+    : null;
+
+  child.stdout.on('data', (chunk) => {
+    if (patch) patch.append(chunk);
+    else output.capture('stdout', chunk);
+  });
   child.stderr.on('data', (chunk) => output.capture('stderr', chunk));
   const abort = () => stop('canceled');
   options.signal?.addEventListener('abort', abort, { once: true });
@@ -192,7 +211,36 @@ export async function executePreparedImage(input, options) {
     const cleanupConfirmed =
       stopReason || result.error || result.code === 125 ? await remove() : true;
     const { truncated, chunks, formatterChunks } = output;
-    const status = stopReason ?? (result.code === 0 && !truncated ? 'succeeded' : 'failed');
+    let status =
+      stopReason ??
+      (result.code === 0 && !truncated && !patch?.overflow
+        ? 'succeeded'
+        : 'failed');
+
+    let artifact;
+    let reason;
+
+    if (patch && status === 'succeeded') {
+      try {
+        options.signal?.throwIfAborted();
+
+        artifact = await patch.publish({
+          root: options.artifactRoot,
+          jobId: options.jobId,
+          repository: plan.repository,
+          baseSha: plan.sha,
+        });
+
+        options.signal?.throwIfAborted();
+      } catch {
+        status = options.signal?.aborted ? 'canceled' : 'failed';
+        reason = 'patch_artifact_publication_failed';
+        artifact = undefined;
+      }
+    }
+
+    if (patch?.overflow)
+      reason = 'patch_artifact_limit_exceeded';
     emit('command.finished', {
       status,
       exitCode: result.code,
@@ -209,6 +257,8 @@ export async function executePreparedImage(input, options) {
         ? { formatPayload: Buffer.concat(formatterChunks).toString('utf8') }
         : {}),
       cleanupConfirmed,
+      ...(artifact ? { artifact } : {}),
+      ...(reason ? { reason } : {}),
     };
   } finally {
     clearTimeout(timer);

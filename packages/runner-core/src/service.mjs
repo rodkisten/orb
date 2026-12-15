@@ -181,7 +181,12 @@ export async function startService(env = process.env) {
         ensureImage,
         assertCapacity: () => storage.assertCapacity(),
         execute: (input, options) =>
-          executePreparedImage(input, { ...options, dockerHost, dockerConfig }),
+          executePreparedImage(input, {
+            ...options,
+            dockerHost,
+            dockerConfig,
+            artifactRoot: join(config.data, 'artifacts'),
+          }),
         prepare: (input, signal) => preparationCoordinator.run(input, signal),
       }),
     );
