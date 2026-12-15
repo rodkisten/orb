@@ -82,3 +82,36 @@ test("shorthand preserves existing administrative restrictions", () => {
     assert.equal(validateHostExecArgv(argv), false, JSON.stringify(argv));
   }
 });
+
+
+test("supports pnpm workspace script selectors", () => {
+  for (const argv of [
+    ["pnpm", "--filter", "@orb/api", "typecheck"],
+    ["pnpm", "--filter=@orb/api", "typecheck"],
+    ["pnpm", "-F", "@orb/api", "build"],
+    ["pnpm", "-r", "typecheck"],
+    ["pnpm", "-r", "--if-present", "typecheck"],
+    ["pnpm", "--recursive", "build"],
+    ["pnpm", "-w", "typecheck"],
+    ["pnpm", "--workspace-root", "run", "build"],
+    ["pnpm", "--filter", "@orb/api", "--filter", "@orb/media-api", "test"],
+    ["pnpm", "--filter", "@orb/api", "run", "quality:check"],
+  ]) {
+    assert.equal(validateHostExecArgv(argv), true, JSON.stringify(argv));
+  }
+});
+
+test("workspace selectors preserve administrative restrictions", () => {
+  for (const argv of [
+    ["pnpm", "--filter", "@orb/api", "install"],
+    ["pnpm", "-r", "publish"],
+    ["pnpm", "-r", "exec", "sh"],
+    ["pnpm", "--filter", "../outside", "build"],
+    ["pnpm", "--filter", "/etc", "build"],
+    ["pnpm", "--filter"],
+    ["pnpm", "-r"],
+    ["pnpm", "--filter", "@orb/api", "--config.script-shell=bash", "test"],
+  ]) {
+    assert.equal(validateHostExecArgv(argv), false, JSON.stringify(argv));
+  }
+});
