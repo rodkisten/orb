@@ -19,7 +19,7 @@ update_id="${ORB_HOST_UPDATE_ID:-}"
 # acontece dentro da nova unidade, então ela já pertence a outro cgroup antes de
 # reiniciar orb-host-agent e não é morta junto com o processo que a agendou.
 if [[ ${1:-} != --apply ]]; then
-  unit="orb-host-update-$(date +%s)-$"
+  unit="orb-host-update-$(date +%s)-$$"
   systemd-run --user --quiet --collect --unit="$unit" \
     --setenv="ORB_HOST_REPOSITORY_DIR=$repo" \
     --setenv="ORB_HOST_UPDATE_ID=$update_id" \
