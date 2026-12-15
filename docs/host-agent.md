@@ -88,7 +88,7 @@ The Zsh precmd hook displays queued update outcome notifications on the next pro
 
 ## Workflow outcome verification
 
-The self-update dispatch polls authenticated /info after the scheduling job succeeds. It ignores status timestamps older than the request, tolerates temporary connection failures during restart, requires healthy plus matching runtimeSha and targetSha, and fails on rollback or timeout. New runtimes propagate the job ID through ORB_HOST_UPDATE_ID to the transient supervisor and persist updateId. Manual invocations generate a UUID. Legacy status without an ID uses timestamp fallback during migration, which still assumes synchronized clocks and no concurrent external updates.
+The self-update dispatch verifies the authenticated /self-update/status contract (and runtime identity) after the scheduling job succeeds. It ignores status timestamps older than the request, tolerates temporary connection failures during restart, requires healthy plus matching runtimeSha and targetSha, and fails on rollback or timeout. New runtimes propagate the job ID through ORB_HOST_UPDATE_ID to the transient supervisor and persist updateId. Manual invocations generate a UUID. Legacy status without an ID uses timestamp fallback during migration, which still assumes synchronized clocks and no concurrent external updates.
 
 ## Validation and open work
 
@@ -156,11 +156,7 @@ Routes:
 
 The `/v1/*` surface never accepts `ORB_HOST_TOKEN`. It requires a distinct `ORB_EXEC_TOKEN`, and the Host Agent rejects reuse of the administrative credential.
 
-Direct exec is constrained to registered projects, `runtime=host`, local checkout mode, a bounded timeout and an executable allowlist:
-
-Legacy toolchains: `node`, `python3`, `bash`, `zsh`, `cargo`, `rustc`, `go`, `npm`, `pnpm`.
-
-Additional inspection commands: `ls`, `pwd`, `tree`, `cat`, `head`, `tail`, `stat`, `file`, `wc`, `rg`, `grep`, `sort`, `uniq`, `cut`, `diff`, `uname`, `uptime`, `df`, `du`, `free`, `ps`. The command grammar is deliberately restrictive: arguments are bounded; absolute paths, parent traversal, unrecognized flags and output-file options are rejected. `find`, `jq` and `git` remain outside the inspection surface until their argument grammars have been audited. Validation is shared through `packages/host-agent/src/exec-policy.mjs` and applied by both the MCP and Host Agent. Legacy toolchain entries retain historical behavior; they are not a sandbox.
+Direct exec runs argv directly in a registered trusted VPS checkout, with bounded timeout and shared policy in packages/host-agent/src/exec-policy.mjs. It is not a sandbox. The December 15 policy expansion supports pnpm/yarn script shorthand, pnpm workspace filters and recursive commands, npm workspaces, additional runtime flags, Python pytest, Cargo, Git stash/worktree listing, oxlint/oxfmt and ls colors. Exact allowed grammar is defined by the policy source, not this summary. Arbitrary package scripts execute with host user permissions; use [isolated Runner developer execution](runner.md) for untrusted code. The installed policy smoke passed 11/11 at 759c22b. The client-side MCP schema may lag the installed policy; git ls-remote was rejected by the connected tool during the documentation audit.
 
 The authenticated admin route `POST /admin/exec-token` rotates the dedicated token. Rotation validates a 64-character lowercase hex token, persists it atomically in the private Host Agent env file with mode 0600 and updates the live `/v1/*` authentication digest without restarting the service.
 

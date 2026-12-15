@@ -19,6 +19,12 @@ All shareable navigation state belongs in the URL: selected workspace, search, f
 
 Use **only Tailwind CSS v4 and shadcn/ui**. The uploaded Next.js component catalog is a reference to migrate into `apps/web` as a Vite application, not a reason to adopt Next.js.
 
-## Status
+## Execution documentation
 
-Planning and initial repository documentation. See [workboard](docs/WORKBOARD.md). Implementation is not yet complete.
+- [Runner architecture and developer sessions](docs/runner.md)
+- [Patch artifacts and checkpoints](docs/runner-artifacts.md)
+- [Administrative deployment](docs/runner-admin-deployment.md)
+- [Host Agent](docs/host-agent.md)
+- [Operational validation](docs/runner-validation.md)
+
+Developer execution V1, patch export V2.1 and checkpoint-backed sessions V2.2 are validated on the VPS. See validation for exact evidence and remaining MCP discovery gates. Other initiatives are tracked in the [workboard](docs/WORKBOARD.md).

@@ -1,161 +1,96 @@
 # Orb Runner
 
-The Orb Runner executes a small allowlisted set of tasks for immutable Git commit SHAs on a dedicated VPS. It never accepts arbitrary shell commands or mutable refs.
+Canonical architecture and operating guide. Validated runtime: 2c94116 (2026-12-15). See [validation](runner-validation.md), [administration](runner-admin-deployment.md), [artifacts](runner-artifacts.md) and [deployment bootstrap](../deploy/runner/README.md).
 
-## Trust boundary
+## Choose an execution surface
 
-Execution is split into two phases.
+| Surface                  | Purpose                                                       | Persistence            |
+| ------------------------ | ------------------------------------------------------------- | ---------------------- |
+| Host Agent               | Trusted VPS checkout operations, deployments and host tooling | Real host files        |
+| Fixed Runner task        | Standard checks, builds and diagnostics at an immutable SHA   | None                   |
+| dev-exec (V1)            | Custom executable and argv in an isolated container           | None                   |
+| dev-exec-patch (V2.1)    | Custom command plus reviewable cumulative Git patch           | Immutable artifact     |
+| Developer session (V2.2) | Multiple commands against evolving Git-visible workspace      | Checkpoint generations |
 
-### Preparation
+The Host Agent is not a sandbox. Prefer Runner for untrusted repository code. Fixed tasks test/typecheck/build/format reject argument overrides; use dev-exec for custom argv. The first argument is the executable; subsequent arguments are passed separately, without implicit shell interpolation. An explicit shell is possible if installed in the image. Repository authorization and immutable 40-character commit SHA remain mandatory. Branch resolution via runner_submit_ref happens in the trusted control plane.
 
-Preparation may use network access. The runner:
+## Architecture
 
-- checks out an allowlisted repository at an immutable 40-character commit SHA;
-- validates the repository package-manager profile;
-- verifies the lockfile and supply-chain policy;
-- installs dependencies with the exact pinned package-manager version;
-- builds and publishes a digest-pinned prepared image;
-- registers the image only when repository, SHA and lockfile provenance match.
+MCP Worker -> Cloudflare Access -> runner.orb.migos.club -> loopback HTTP service (127.0.0.1:8789) -> SQLite queue and shared execution admission -> trusted preparation -> dedicated rootless Docker -> bounded output/checkpoints.
 
-Credentials used during checkout or image publication are not passed to the job container.
+Preparation can access the network: fetch exact Git SHA, reconstruct credential-free shallow Git metadata, validate lockfiles and dependency profile, install pinned dependencies, build digest-pinned image, register repository/SHA/runtime preparation identity. Concurrent requests for the same revision share preparation. TypeScript/pnpm, npm, Rust/Cargo and Python profiles are supported; Python needs hashed wheel dependencies, Rust Cargo.lock. Patch/session wrappers require Node inside the prepared image; live acceptance so far is Node/pnpm, not every language profile.
 
-### Execution
+Execution copies /workspace into /scratch; dependencies are linked from immutable image. Git metadata is retained across profiles. Runtime pnpm uses offline=true and verify-deps-before-run=false, preserving preparation-time frozen install verification. Remote git pull is unavailable in offline execution.
 
-Repository code and package scripts are untrusted. Jobs run in disposable rootless Docker containers with:
+## Isolation and limits
 
-- `--network=none`;
-- a read-only root filesystem;
-- non-root UID/GID `10001:10001`;
-- all Linux capabilities dropped;
-- `no-new-privileges`;
-- bounded CPU, memory, PID count, timeout and log output;
-- writable tmpfs only for `/tmp` and `/scratch`;
-- digest-pinned images with `--pull=never`;
-- no Docker socket or host credentials.
+- Dedicated rootless Docker; digest-pinned image, pull=never.
+- Network none, read-only root, UID/GID 10001, dropped capabilities, no-new-privileges.
+- No host mounts, Docker socket or host credentials in job containers.
+- Writable tmpfs: /tmp 128 MiB and /scratch 512 MiB.
+- Developer tasks: 600 seconds, 4 GiB memory, 2 CPU, 128 PIDs, 1 MiB captured command output; Node heap 3072 MiB. Other task limits depend on execution plan.
+- Up to 64 argv entries and 6000 encoded bytes; NUL rejected.
+- Developer tasks cannot select persistent fast mode.
+- Shared concurrency defaults to two, configurable 1–4. Session work also uses storage gate.
 
-The prepared workspace remains immutable. Source files are copied into `/scratch`. For pnpm workspaces, `/scratch/node_modules` is a real writable directory so pnpm can maintain its task-run state, while dependency entries point back to the immutable prepared image.
+## Jobs and logs
 
-## pnpm offline execution
+queued -> running -> succeeded / failed / timed_out / canceled. Session execution returns a regular job ID with task session-operation, recorded as running for administrative drain even while awaiting a slot. Poll status and cursor-paginated logs; cancel by job ID. Watch pretty/json/raw formats; watch all tags concurrent output. Command timing is not total queue/preparation latency. Interrupted jobs require explicit operator recovery after orphan cleanup; do not replay automatically.
 
-Prepared TypeScript images are created with a frozen lockfile and supply-chain verification before execution. Runtime jobs therefore set:
+## Developer sessions
 
-`pnpm --config.verify-deps-before-run=false …`
+A session is not a long-running container or Docker volume. Each command starts a fresh isolated container from the same immutable base SHA. The trusted wrapper receives the previous cumulative patch on stdin, verifies checksum and base identity, checks clean tracked workspace, applies the patch, executes argv, and generates a new cumulative binary-safe patch on stdout. Command output goes separately to logs. Only successful, validated, cleanup-confirmed execution publishes a checkpoint. Failed/canceled commands retain the previous checkpoint (publication/cancellation race remains a hardening item).
 
-This disables pnpm's pre-script dependency reconciliation, which would otherwise spawn another `pnpm install` inside the network-isolated container. It does not disable the preparation-time frozen install or lockfile verification.
+Registry: sessions.sqlite; checkpoint store: session-checkpoints.sqlite. States creating, ready, busy, closing, closed, failed, expired. A lease serializes commands; checkpoint generation is separate from lease generation. Compare-and-swap publication prevents stale writes. Rollback republishes an older checkpoint as a new generation, never rewinds the generation counter.
 
-The runner also reuses the verified pnpm metadata cache from the prepared image. Runtime network access remains disabled.
+Defaults: eight sessions, one-hour renewable TTL (1 second to 24 hours), five retained generations, 8 MiB per patch, 320 MiB aggregate logical checkpoint payload budget. SQLite WAL/index overhead is not included in that budget. Collection runs periodically; closing removes checkpoint history. Ignored files, dependency installs, caches and process state are not persisted. No automatic commit or host patch application. Session volume adapter and database maintenance helpers exist but are not wired into production session persistence.
 
-## Lifecycle
+## CLI quickstart
 
-Jobs move through:
+```bash
+sudo orb-runner info
+sudo orb-runner submit REPO SHA dev-exec pnpm --filter @orb/api typecheck
+sudo orb-runner watch JOB
+sudo orb-runner session create REPO SHA
+sudo orb-runner session run SESSION node --version
+sudo orb-runner watch JOB
+sudo orb-runner session status SESSION
+sudo orb-runner session history SESSION
+sudo orb-runner session patch SESSION 0
+sudo orb-runner session rollback SESSION 1
+sudo orb-runner session cancel SESSION
+sudo orb-runner session close SESSION
+```
 
-`queued → running → succeeded | failed | timed_out | canceled`
+Session patch CLI returns JSON with a Base64 range, not raw patch bytes. See [artifact retrieval](runner-artifacts.md).
 
-The worker persists bounded binary logs with cursors, exposes authenticated status/log/cancel operations, recovers interrupted jobs as failed after startup cleanup, and runs a bounded worker pool. `ORB_RUNNER_CONCURRENCY` defaults to 2 and accepts 1 through 4 slots. Jobs for the same immutable commit share one preparation build while retaining independent execution cancellation.
+## HTTP and MCP contracts
 
-## Remote edge
+All HTTP routes require Runner bearer authentication; remote edge also requires Access. POST bodies are bounded to 8192 bytes for submission/session routes.
 
-The local HTTP service listens on loopback and is exposed through the dedicated Cloudflare Tunnel at `runner.orb.migos.club`. Cloudflare Access service authentication protects the edge, and the Runner itself requires a separate Bearer [REDACTED]
+| HTTP                                               | MCP                                             |
+| -------------------------------------------------- | ----------------------------------------------- |
+| GET /info                                          | runner_info                                     |
+| POST /jobs                                         | runner_submit, runner_submit_ref                |
+| GET /jobs/:id                                      | runner_status                                   |
+| GET /jobs/:id/logs                                 | runner_logs                                     |
+| POST /jobs/:id/cancel                              | runner_cancel                                   |
+| GET /jobs/:id/manifest                             | runner_patch_manifest                           |
+| GET /jobs/:id/artifact                             | runner_patch_read (verified ranges)             |
+| POST /sessions {repository,sha,ttlMs?}             | runner_session_create                           |
+| GET /sessions?repository=...                       | runner_session_list                             |
+| GET /sessions/:id                                  | runner_session_status                           |
+| POST /sessions/:id/run {argv}                      | runner_session_run                              |
+| GET /sessions/:id/history                          | runner_session_history                          |
+| GET /sessions/:id/patch?generation=&offset=&limit= | runner_session_patch                            |
+| POST /sessions/:id/rollback {generation}           | runner_session_rollback                         |
+| POST /sessions/:id/close {}                        | runner_session_close                            |
+| POST /sessions/:id/cancel {}                       | CLI session cancel or runner_cancel with job ID |
 
-The authenticated `/info` endpoint reports the exact installed Git release SHA, configured concurrency and Node.js runtime version. The local control CLI exposes the same data through `orb-runner info`.
+Run returns HTTP 202 and job ID; poll rather than keeping a request open. Patch range limit 1–16384 bytes, default 8192. Pin generation when paging to avoid mixing checkpoints. Verify final length and SHA-256. Source registration, Worker deployment and client tool discovery are separate checks. Current ChatGPT connector still advertises the old task enum and does not expose the eight session tools; runner_info works.
 
-The Orb MCP server exposes fixed tools for runner identity, submit, status, logs and cancellation. Production deploy smoke tests verify both Access protection and MCP-to-Runner routing.
+## Troubleshooting and source map
 
-## Git-aware Node workspaces
+503 can indicate drain or storage maintenance; inspect /admission and /info, wait for collection, verify session state before retrying. Never blindly resubmit an ambiguous accepted request. Session recovery after abrupt interruption is not yet production-tested; interrupted registry rows are marked failed, not replayed. Orphan cleanup and recovery of administrative job rows require operator attention.
 
-Node/npm/pnpm Runner jobs keep the immutable-SHA execution model but now retain shallow Git metadata inside the prepared workspace.
-
-Preparation still performs the authenticated fetch outside the untrusted job container. After the exact SHA is verified, the Node workspace receives a new local `.git` database created from that already-fetched object graph. It is detached at the requested SHA, has a normal public `origin` URL and contains no GitHub credential or authorization header.
-
-This enables local repository-aware commands during execution, including:
-
-- `git status`;
-- `git rev-parse HEAD`;
-- `git log`;
-- `git diff`;
-- version/changelog tools that inspect Git metadata.
-
-The Node base image explicitly installs `git` and CA certificates. During execution the workspace copy includes `.git`; before the requested task starts, the executor requires `git rev-parse --verify HEAD` to succeed and emits `git_workspace_ready`.
-
-Runtime network isolation remains unchanged. Job containers still use `--network=none`, receive no GitHub token and cannot perform an authenticated remote `git pull`.
-
-### Safe equivalent of pull
-
-Use `runner_submit_ref` when the desired behavior is “update this branch and run the task”. The MCP tool resolves an allowlisted GitHub branch through the Orbot GitHub App, obtains its current 40-character SHA, then submits that immutable SHA to the Runner.
-
-This keeps remote synchronization in the trusted control plane while repository scripts remain offline and credential-free.
-
-### Direct Git tasks for Node profiles
-
-The Runner task allowlist now includes four local-only Git diagnostics for Node/npm/pnpm repositories:
-
-- `git-status` → `git status --short --branch`;
-- `git-head` → `git rev-parse HEAD`;
-- `git-log` → `git log -1 --oneline --decorate=short`;
-- `git-diff` → `git diff --stat`.
-
-These tasks remain offline and credential-free. Submission against Rust or Python profiles is rejected during preparation.
-
-## Git checkout parity across all language profiles
-
-Every supported Runner profile now receives the same local Git contract:
-
-- TypeScript / pnpm;
-- npm;
-- Rust / Cargo;
-- Python.
-
-The trusted checkout phase authenticates to GitHub outside the execution container, fetches the exact immutable commit, exports tracked files, and reconstructs a shallow credential-free `.git` directory at that exact SHA. The prepared image copies both source and repository metadata into `/workspace`; execution copies them into writable `/scratch`.
-
-Inside every supported runner, local repository commands can therefore use:
-
-- `git rev-parse HEAD`;
-- `git status`;
-- `git log`;
-- `git diff`.
-
-Execution remains `--network=none` and no GitHub token is present in `.git/config`, the prepared image or the execution environment. Remote synchronization remains a control-plane operation: `runner_submit_ref` resolves a branch through the Orbot GitHub App and queues the resulting immutable SHA.
-
-The Node, Rust and Python base images all install `git` and `ca-certificates` explicitly. Administrative activation refreshes all three digest-pinned base images, verifies `git --version` inside each published digest and updates `ORB_RUNNER_BASE_IMAGE`, `ORB_RUNNER_NPM_IMAGE`, `ORB_RUNNER_RUST_IMAGE` and `ORB_RUNNER_PYTHON_IMAGE` atomically. Activation rollback restores the previous image bindings together with the previous runtime release.
-
-Validation before live activation completed on the VPS checkout at `f75cb52d47b0588fa357d152d0ac4e303d0c380c`: Node tests, typecheck and Bash checks all passed.
-
-### Activation retry after first all-profile image refresh failure
-
-The first live activation attempt for all-profile Git parity did not replace the running Runner. `orb-runner-upgrade.service` exited with failure and the live release remained `855a3aed4f92b94c45b267ae3bcb60f0ece10309`.
-
-Reviewing the new image refresh path found that it runs `resolve-images.sh` as the rootless `orb-runner` user while that script invokes `node` by command name. The trusted Node runtime lives at `/opt/orb/runtime/bin/node` and was not guaranteed to be present in the restricted refresh `PATH`.
-
-The refresh environment now explicitly uses:
-
-`/opt/orb/runtime/bin:/usr/sbin:/usr/bin:/sbin:/bin`
-
-This keeps image resolution on the trusted runtime and avoids depending on a system-wide Node installation. VPS validation after the fix passed `node-test`, `typecheck` and `bash-check` at `d5ad8d98efc573d5539edeb6c04cc870521d476f`.
-
-## Independent runtime upgrades and base image publication
-
-Runtime activation no longer refreshes or pulls runner base images. It reuses the already approved, digest-pinned image bindings from the protected `/etc/orb-runner.env`. Updates to the Runner source can therefore activate without waiting for GHCR or GitHub Actions.
-
-Base image refresh remains an independent privileged administrative operation. Use `refresh-base-images.sh` separately when Node, Rust or Python base ingredients change and images have been published. It resolves and smoke-tests all three profiles before updating their protected bindings. An activation failure still restores the previous systemd unit, image bindings and runtime release through the existing rollback path.
-
-The separation does not itself introduce local BuildKit-based base publication, automatic fingerprint invalidation or retry reuse of an incomplete candidate. Those require separate changes before the full local image-build design is complete.
-
-## CI-owned base image publication
-
-Base image compilation no longer happens during the privileged VPS activation.
-
-The workflow `.github/workflows/runner-base-images.yml` publishes Node, Rust and Python bases to GHCR from GitHub Actions with `packages: write`. Each profile resolves its upstream image to an immutable digest, builds the Orb base, publishes both the release SHA tag and the `prepared` alias, records the source revision label, pulls the resulting digest and proves `git --version` with networking disabled.
-
-The root-owned `refresh-base-images.sh` now only resolves already-published GHCR tags through the existing rootless `orb-runner` Docker credentials, converts them to immutable digest references, pulls/smoke-tests each digest and atomically updates the four protected Runner image bindings. It contains no `docker buildx build` path and never needs the rootless user to traverse the private `/opt/orb-admin` tree.
-
-This reduces the administrative activation boundary to digest consumption, smoke verification and atomic runtime/env switching.
-
-### Watch command events
-
-`sudo /opt/orb/bin/orb-runner watch JOB_ID --format pretty` (default) displays
-command boundaries. Use `watch all` for concurrent jobs with tagged output,
-`--format json` for newline-delimited events (output remains base64), or
-`--format raw` for unchanged output bytes, suitable for other log filters.
-Pretty mode uses plain text and can be piped through `hl`.
-The runner tracks the isolated top-level task, not arbitrary subprocesses
-inside the container. Duration includes container startup and cleanup.
+Source: packages/runner-core/src/{index,executor,workspace-bootstrap,preparation,prepared-image,queue,worker-pool,execution-admission,storage-gc,session-registry,session-checkpoints,session-restore,session-runtime,session-transport,session-manager,session-service,http}.mjs. MCP: apps/api/src/mcp/runner.ts and job-schemas.ts. CLI: deploy/runner/control.sh.
