@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./browser": "./src/browser.ts",
-    "./vite": "./src/vite.ts"
+    "./vite": "./src/vite.ts",
+    "./debug-id": "./src/debug-id.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
