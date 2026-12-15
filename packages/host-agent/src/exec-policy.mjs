@@ -737,6 +737,89 @@ function isSafePattern(value) {
   return true;
 }
 
+
+// Additional development options, shared by MCP and Host Agent.
+const developmentRuntimeFlags = Object.freeze({
+  tsc: ["-p", "--project", "--incremental", "--diagnostics", "--extendedDiagnostics"],
+  vitest: ["--coverage", "--passWithNoTests", "--run", "--silent"],
+  jest: ["--coverage", "--passWithNoTests", "--verbose"],
+  bun: ["--coverage", "--version"],
+  python3: ["--version"],
+  pytest: ["--cov", "--cov-report", "--durations", "--version"],
+  ruff: ["--statistics", "--show-files", "--version"],
+  mypy: ["--version"],
+  eslint: ["--version", "--cache"],
+  prettier: ["--version"],
+});
+
+const developmentSubcommandFlags = Object.freeze({
+  cargo: [
+    "-p", "--package", "--all", "--features",
+    "--target", "--test", "--bin", "--example",
+    "--examples", "--tests", "--benches",
+    "--color", "--frozen",
+  ],
+  go: [
+    "-coverprofile", "-covermode", "-timeout",
+    "-run", "-bench", "-benchmem", "-parallel",
+    "-count", "-shuffle", "-failfast",
+  ],
+  git: [
+    "--check", "--numstat", "--summary",
+    "--full-index", "--no-ext-diff",
+  ],
+  npm: ["--coverage", "--fix", "--mode", "--watch"],
+  pnpm: ["--coverage", "--fix", "--mode", "--watch"],
+  yarn: ["--coverage", "--fix", "--mode", "--watch"],
+});
+
+function hasDevelopmentFlag(executable, flag, group) {
+  return (group[executable] ?? []).includes(flag);
+}
+
+function validateDevelopmentSpecialCase(executable, args) {
+  if (
+    executable === "git" &&
+    args.length === 2 &&
+    ["stash", "worktree"].includes(args[0]) &&
+    args[1] === "list"
+  ) return true;
+
+  if (
+    executable === "python3" &&
+    args.length === 2 &&
+    args[0] === "-m" &&
+    args[1] === "pytest"
+  ) return true;
+
+  if (executable === "cargo") {
+    const separator = args.indexOf("--");
+
+    if (separator > 0) {
+      const base = args.slice(0, separator);
+      const forwarded = args.slice(separator + 1);
+
+      if (!validateSubcommand(executable, base)) return false;
+
+      if (base[0] === "test") {
+        return forwarded.length > 0 &&
+          forwarded.every((arg) =>
+            ["--nocapture", "--show-output", "--ignored",
+             "--include-ignored", "--exact", "--list"].includes(arg)
+          );
+      }
+
+      if (base[0] === "clippy") {
+        return forwarded.length === 2 &&
+          ["-D", "-W", "-A"].includes(forwarded[0]) &&
+          /^[a-zA-Z0-9_:-]+$/.test(forwarded[1]);
+      }
+    }
+  }
+
+  return false;
+}
+
 function validateRuntime(executable, args) {
   const policy = runtimePolicies[executable];
   if (!policy || args.length > policy.maxArgs) return false;
@@ -745,7 +828,14 @@ function validateRuntime(executable, args) {
   if (
     args.length === 1 &&
     args[0] === "--version" &&
-    policy.flags.has("--version")
+    (
+      policy.flags.has("--version") ||
+      hasDevelopmentFlag(
+        executable,
+        "--version",
+        developmentRuntimeFlags
+      )
+    )
   ) {
     return true;
   }
@@ -756,7 +846,11 @@ function validateRuntime(executable, args) {
     if (arg.startsWith("-")) {
       // Suporte a flags compostas com '=' apenas se a chave base estiver permitida
       const flagBase = arg.includes("=") ? arg.split("=")[0] : arg;
-      if (!policy.flags.has(arg) && !policy.flags.has(flagBase)) return false;
+      if (
+        !policy.flags.has(arg) &&
+        !policy.flags.has(flagBase) &&
+        !hasDevelopmentFlag(executable, flagBase, developmentRuntimeFlags)
+      ) return false;
       if (arg.includes("=")) {
         const val = arg.slice(arg.indexOf("=") + 1);
         if (!isSafeScalarToken(val)) return false;
@@ -938,7 +1032,12 @@ function validateSubcommand(executable, args) {
   // Package managers e toolchains podem expor sua versão sem escolher subcomando.
   if (args.length === 1 && args[0] === "--version") return true;
 
-  const [subcmd, ...rest] = args;
+  const [subcmd, ...rawRest] = args;
+  const rest =
+    ["npm", "pnpm", "yarn"].includes(executable) &&
+    subcmd === "run"
+      ? rawRest.filter((arg) => arg !== "--")
+      : rawRest;
   if (!policy.allowedSubcommands.has(subcmd)) return false;
 
   // Bloqueio específico para 'git': impede 'git branch -D' ou 'git tag -d' (deleção)
@@ -975,7 +1074,11 @@ function validateSubcommand(executable, args) {
 
     if (arg.startsWith("-")) {
       const flagBase = arg.includes("=") ? arg.split("=")[0] : arg;
-      if (!policy.flags.has(arg) && !policy.flags.has(flagBase)) return false;
+      if (
+        !policy.flags.has(arg) &&
+        !policy.flags.has(flagBase) &&
+        !hasDevelopmentFlag(executable, flagBase, developmentSubcommandFlags)
+      ) return false;
       if (arg.includes("=")) {
         const val = arg.slice(arg.indexOf("=") + 1);
         if (!isSafeScalarToken(val)) return false;
@@ -1048,6 +1151,10 @@ export function validateHostExecArgv(argv) {
     args[0] === "--version"
   )
     return true;
+
+  if (validateDevelopmentSpecialCase(executable, args)) {
+    return true;
+  }
 
   if (runtimeSet.has(executable)) {
     return validateRuntime(executable, args);

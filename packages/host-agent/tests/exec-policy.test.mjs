@@ -115,3 +115,46 @@ test("workspace selectors preserve administrative restrictions", () => {
     assert.equal(validateHostExecArgv(argv), false, JSON.stringify(argv));
   }
 });
+
+
+test("supports common development toolchain options", () => {
+  for (const argv of [
+    ["pnpm", "run", "test", "--", "--coverage"],
+    ["pnpm", "run", "lint", "--fix"],
+    ["pnpm", "run", "build", "--mode", "production"],
+    ["npm", "run", "test", "--", "--coverage"],
+    ["yarn", "run", "test", "--coverage"],
+    ["bun", "test", "--coverage"],
+    ["cargo", "test", "-p", "rodlang"],
+    ["cargo", "test", "--", "--nocapture"],
+    ["cargo", "clippy", "--", "-D", "warnings"],
+    ["cargo", "fmt", "--all", "--check"],
+    ["go", "test", "-coverprofile=coverage.out", "./..."],
+    ["python3", "--version"],
+    ["python3", "-m", "pytest"],
+    ["tsc", "-p", "tsconfig.json", "--noEmit"],
+    ["vitest", "run", "--coverage"],
+    ["git", "diff", "--check"],
+    ["git", "stash", "list"],
+    ["git", "worktree", "list"],
+  ]) {
+    assert.equal(validateHostExecArgv(argv), true, JSON.stringify(argv));
+  }
+});
+
+test("development extensions retain restricted operations", () => {
+  for (const argv of [
+    ["git", "stash", "drop"],
+    ["git", "worktree", "remove", "other"],
+    ["python3", "-m", "http.server"],
+    ["python3", "-c", "print(1)"],
+    ["cargo", "publish"],
+    ["cargo", "test", "--", "--unknown"],
+    ["cargo", "clippy", "--", "--unknown"],
+    ["pnpm", "publish"],
+    ["npm", "install", "example"],
+    ["sudo", "ls"],
+  ]) {
+    assert.equal(validateHostExecArgv(argv), false, JSON.stringify(argv));
+  }
+});
