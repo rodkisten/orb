@@ -62,3 +62,39 @@ observation and cancellation.
 
 Fixed tasks preserve their predefined arguments. Use `dev-exec`
 when custom arguments or a different executable are required.
+
+## Developer patch execution
+
+The `dev-exec-patch` task executes arbitrary developer commands
+inside the isolated Runner and exports their workspace changes
+as a bounded Git patch.
+
+- Immutable repository and base commit identity.
+- Binary-safe Git patch generation.
+- Maximum artifact size of 8 MiB.
+- Structural validation before publication.
+- SHA-256 verification during retrieval.
+- No host mounts or Docker socket access.
+- No automatic patch application.
+- Command output is streamed separately from patch bytes.
+- Node.js is required inside the prepared execution image.
+
+### CLI
+
+    sudo orb-runner submit REPO SHA dev-exec-patch COMMAND ARGS
+    sudo orb-runner watch JOB_ID
+    sudo orb-runner manifest JOB_ID
+    sudo orb-runner artifact JOB_ID > changes.patch
+    git apply --stat changes.patch
+
+### MCP
+
+- `runner_submit` and `runner_submit_ref` accept `dev-exec-patch`.
+- `runner_patch_manifest` returns artifact identity and checksum.
+- `runner_patch_read` returns verified Base64 byte ranges.
+
+Previously prepared images may lack the trusted patch tools.
+Use a newly prepared revision when testing this feature.
+
+Artifacts are untrusted output. Review their contents and verify
+applicability against the original revision before applying them.
