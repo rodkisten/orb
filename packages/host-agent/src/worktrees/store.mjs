@@ -18,6 +18,12 @@ export function openWorktreeStore(filename) {
       updated_at INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS worktree_validations (
+      session_id TEXT PRIMARY KEY,
+      fingerprint TEXT NOT NULL,
+      validated_at INTEGER NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS worktree_leases (
       session_id TEXT NOT NULL,
       job_id TEXT NOT NULL,
@@ -46,6 +52,23 @@ export function openWorktreeStore(filename) {
   `);
 
   return {
+    recordValidation(id, fingerprint) {
+      const result = db.prepare(`
+        INSERT INTO worktree_validations (session_id, fingerprint, validated_at)
+        SELECT id, ?, ? FROM worktrees WHERE id=? AND state='ready'
+        ON CONFLICT(session_id) DO UPDATE SET fingerprint=excluded.fingerprint, validated_at=excluded.validated_at
+      `).run(fingerprint, Date.now(), id);
+      if (result.changes !== 1) throw new Error('WORKTREE_NOT_READY');
+    },
+
+    clearValidation(id) {
+      db.prepare('DELETE FROM worktree_validations WHERE session_id=?').run(id);
+    },
+
+    validation(id) {
+      return db.prepare('SELECT * FROM worktree_validations WHERE session_id=?').get(id) ?? null;
+    },
+
     findOperation(project, operationId) {
       return (
         db

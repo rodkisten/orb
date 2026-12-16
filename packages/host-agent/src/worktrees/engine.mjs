@@ -1,3 +1,4 @@
+import { runWorktreeRecipe } from './run.mjs';
 import { classifyWorktree } from './gc-policy.mjs';
 import { exportChangeSet } from './changeset.mjs';
 import { createPathGuard } from './path-guard.mjs';
@@ -127,6 +128,25 @@ export function createWorktreeEngine({
   }
 
   return {
+    async run(id, { recipe, fingerprint }) {
+      return locked(id, async () => {
+        const value = session(id);
+        if (value.state !== 'ready') throw new Error('WORKTREE_NOT_READY');
+        projectFor(value);
+        const directory = await directoryFor(value);
+        await checkFreeSpace(directory);
+        const before = await createSnapshot(directory, value.base_sha);
+        if (before.fingerprint !== fingerprint) throw new Error('SNAPSHOT_FINGERPRINT_MISMATCH');
+        store.clearValidation(id);
+        const result = await runWorktreeRecipe(directory, recipe);
+        const after = await createSnapshot(directory, value.base_sha);
+        const validated = result.status === 'succeeded' && recipe === 'typecheck' && before.fingerprint === after.fingerprint;
+        if (validated) store.recordValidation(id, after.fingerprint);
+        return { ...result, recipe, fingerprint: after.fingerprint,
+          changed: before.fingerprint !== after.fingerprint, validated };
+      });
+    },
+
     async changeset(id, { fingerprint }) {
       return locked(id, async () => {
         const value = session(id);
@@ -137,6 +157,7 @@ export function createWorktreeEngine({
 
         const directory = await directoryFor(value);
 
+        if (store.validation(id)?.fingerprint !== fingerprint) throw new Error('WORKTREE_VALIDATION_REQUIRED');
         return exportChangeSet(directory, id, value.base_sha, fingerprint, runGit);
       });
     },

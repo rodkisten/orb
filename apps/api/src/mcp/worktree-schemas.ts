@@ -116,6 +116,11 @@ export const worktreeSchemas = {
     })
     .strict(),
 
+  run: z.object({
+    ...identity,
+    fingerprint: hash,
+    recipe: z.enum(['typecheck', 'oxlint', 'oxfmt', 'oxfmt-write', 'rust-check', 'rust-format-check', 'go-check', 'python-check']),
+  }).strict(),
   diff: z.object(identity).strict(),
   snapshot: z.object(identity).strict(),
   discard: z.object(identity).strict(),

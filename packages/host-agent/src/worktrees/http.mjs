@@ -24,6 +24,7 @@ const operations = Object.freeze({
   diff: [],
   snapshot: [],
   changeset: ['fingerprint'],
+  run: ['recipe', 'fingerprint'],
   discard: [],
 });
 
@@ -31,6 +32,8 @@ const noInput = new Set(['status', 'diff', 'snapshot', 'discard']);
 
 const publicErrors = new Set([
   'INVALID_WORKTREE_ID',
+  'WORKTREE_RECIPE_NOT_ALLOWED',
+  'WORKTREE_VALIDATION_REQUIRED',
   'INVALID_SNAPSHOT_FINGERPRINT',
   'SNAPSHOT_FINGERPRINT_MISMATCH',
   'INVALID_SNAPSHOT_OBJECT',
@@ -77,6 +80,7 @@ const publicErrors = new Set([
 
 function statusFor(code) {
   if (code === 'WORKTREE_NOT_FOUND') return 404;
+  if (code === 'WORKTREE_VALIDATION_REQUIRED') return 409;
   if (code === 'PROJECT_NOT_ALLOWED') return 403;
   if (code === 'WORKTREE_BUSY') return 429;
   if (code === 'WORKTREE_DISK_LOW') return 507;
@@ -193,7 +197,7 @@ export function createWorktreeHandler({ engine, projects, inspectExternal, gcPol
         });
 
       if (
-        operation === 'changeset' &&
+        ['changeset', 'run'].includes(operation) &&
         (typeof args.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(args.fingerprint))
       )
         return reply(400, {
