@@ -98,7 +98,7 @@ export function createPreparationPlan(
 
   const cacheKey = digest(
     JSON.stringify([
-      'orb-preparation-v15',
+      'orb-preparation-v16',
       input.dependencyDigest ?? null,
       dependencyFiles,
       repository,
@@ -117,6 +117,7 @@ export function createPreparationPlan(
     baseImage,
     lockDigest,
     cacheKey,
+    storeKey: digest(JSON.stringify(['orb-pnpm-store-v1', repository, baseImage, packageManagerVersion])),
     profile,
     packageManagerVersion,
     nestedDirectories,
@@ -169,9 +170,9 @@ export function preparationDockerfile(plan) {
             ]
           : [
               "RUN --mount=type=cache,id=orb-" +
-                plan.cacheKey +
+                (plan.storeKey ?? plan.cacheKey) +
                 ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked --mount=type=cache,id=orb-meta-" +
-                plan.cacheKey +
+                (plan.storeKey ?? plan.cacheKey) +
                 ",target=/opt/pnpm-cache,uid=10001,gid=10001,sharing=locked --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 pnpm install --frozen-lockfile --prefer-offline --ignore-pnpmfile --ignore-scripts --store-dir=/tmp/pnpm-store --cache-dir=/opt/pnpm-cache",
             ]),
     ...(["npm", "typescript"].includes(plan.profile)
@@ -192,8 +193,10 @@ export function preparationDockerfile(plan) {
       : []),
     ...(plan.profile === "typescript"
       ? (plan.nestedPnpmDirectories ?? []).map((path) =>
-          "RUN cd /workspace/" + path +
-          " && pnpm install --ignore-workspace --frozen-lockfile --ignore-pnpmfile --ignore-scripts --prefer-offline",
+          "RUN --mount=type=cache,id=orb-" + (plan.storeKey ?? plan.cacheKey) +
+          ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked --mount=type=cache,id=orb-meta-" + (plan.storeKey ?? plan.cacheKey) +
+          ",target=/opt/pnpm-cache,uid=10001,gid=10001,sharing=locked --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 cd /workspace/" + path +
+          " && pnpm install --ignore-workspace --frozen-lockfile --ignore-pnpmfile --ignore-scripts --prefer-offline --store-dir=/tmp/pnpm-store --cache-dir=/opt/pnpm-cache",
         )
       : []),
     ...(split ? [sourceCopy, verifySha] : []),
