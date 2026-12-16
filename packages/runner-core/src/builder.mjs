@@ -7,11 +7,12 @@ import { join } from 'node:path';
 export async function discoverNestedLocks(root) {
   const hash = createHash('sha256');
   const directories = [];
+  const pnpmDirectories = [];
 
   let visited = 0;
 
   async function recordNestedLock(entry, relative, path) {
-    if (!relative || !entry.isFile() || entry.name !== 'package-lock.json') return;
+    if (!relative || !entry.isFile() || !['package-lock.json', 'pnpm-lock.yaml'].includes(entry.name)) return;
 
     if (!/^[a-zA-Z0-9_@.-]+(?:\/[a-zA-Z0-9_@.-]+)*$/.test(relative))
       throw new Error('Invalid nested package path');
@@ -22,10 +23,11 @@ export async function discoverNestedLocks(root) {
 
     const lock = await lstat(join(root, path));
 
-    if (lock.size > 8 * 1024 * 1024 || directories.length >= 64)
+    if (lock.size > 8 * 1024 * 1024 || directories.length + pnpmDirectories.length >= 64)
       throw new Error('Nested lockfile limit exceeded');
 
-    directories.push(relative);
+    if (entry.name === 'pnpm-lock.yaml') pnpmDirectories.push(relative);
+    else directories.push(relative);
     hash.update(
       JSON.stringify([
         path,
@@ -62,7 +64,7 @@ export async function discoverNestedLocks(root) {
   }
   await scan();
 
-  return { directories, digest: hash.digest('hex') };
+  return { directories, pnpmDirectories, digest: hash.digest('hex') };
 }
 
 async function dependencyStat(root, name) {
@@ -160,7 +162,7 @@ async function planCheckout(input, source, options) {
     : null;
   const dependencyInputs =
     (source.profile ?? 'typescript') === 'typescript'
-      ? await discoverDependencyInputs(source.context, source.lockfile, nested?.directories)
+      ? await discoverDependencyInputs(source.context, source.lockfile, [...(nested?.directories ?? []), ...(nested?.pnpmDirectories ?? [])])
       : null;
   return createPreparationPlan(
     {
@@ -170,6 +172,7 @@ async function planCheckout(input, source, options) {
       dependencyFiles: dependencyInputs?.files,
       dependencyDigest: dependencyInputs?.digest,
       nestedDirectories: nested?.directories,
+      nestedPnpmDirectories: nested?.pnpmDirectories,
       packageManagerVersion: source.packageManagerVersion,
     },
     allowedRepositories,

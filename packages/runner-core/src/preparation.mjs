@@ -85,19 +85,20 @@ export function createPreparationPlan(
   validateProfile(profile, packageManagerVersion);
   const nestedDirectories = Object.freeze([...(input.nestedDirectories ?? [])]);
 
-  validateNestedDirectories(nestedDirectories);
+  const nestedPnpmDirectories = Object.freeze([...(input.nestedPnpmDirectories ?? [])]);
+  validateNestedDirectories([...nestedDirectories, ...nestedPnpmDirectories]);
 
   const dependencyFiles = Object.freeze([...(input.dependencyFiles ?? [])]);
   validateDependencyFiles(
     dependencyFiles,
     profile,
-    nestedDirectories,
+    [...nestedDirectories, ...nestedPnpmDirectories],
     input.dependencyDigest,
   );
 
   const cacheKey = digest(
     JSON.stringify([
-      'orb-preparation-v14',
+      'orb-preparation-v15',
       input.dependencyDigest ?? null,
       dependencyFiles,
       repository,
@@ -105,6 +106,7 @@ export function createPreparationPlan(
       lockDigest,
       input.nestedLockDigest ?? null,
       nestedDirectories,
+      nestedPnpmDirectories,
       profile,
       packageManagerVersion ?? null,
     ]),
@@ -118,6 +120,7 @@ export function createPreparationPlan(
     profile,
     packageManagerVersion,
     nestedDirectories,
+    nestedPnpmDirectories,
     dependencyFiles,
   });
 }
@@ -128,6 +131,7 @@ export function preparationDockerfile(plan) {
     !/^[a-f0-9]{64}$/.test(plan.cacheKey)
   )
     throw new Error("Invalid preparation plan");
+  validateNestedDirectories(plan.nestedPnpmDirectories ?? []);
   const split = Boolean(plan.dependencyFiles?.length);
   const sourceCopy = "COPY --chown=10001:10001 . .";
   const verifySha =
@@ -185,6 +189,12 @@ export function preparationDockerfile(plan) {
             " && npm ci --userconfig=/dev/null --globalconfig=/dev/null --registry=https://registry.npmjs.org --ignore-scripts --no-audit --no-fund"
           );
         })
+      : []),
+    ...(plan.profile === "typescript"
+      ? (plan.nestedPnpmDirectories ?? []).map((path) =>
+          "RUN cd /workspace/" + path +
+          " && pnpm install --ignore-workspace --frozen-lockfile --ignore-pnpmfile --ignore-scripts --prefer-offline",
+        )
       : []),
     ...(split ? [sourceCopy, verifySha] : []),
     ...[
