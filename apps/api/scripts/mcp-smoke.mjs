@@ -45,7 +45,17 @@ const transport = new StreamableHTTPClientTransport(
 
 try {
   await client.connect(transport);
-  const { tools } = await client.listTools();
+  const tools = [];
+  const seenCursors = new Set();
+  let cursor;
+
+  do {
+    const page = await client.listTools(cursor ? { cursor } : {});
+    tools.push(...page.tools);
+    cursor = page.nextCursor;
+    if (cursor && seenCursors.has(cursor)) throw new Error('Repeated MCP catalog cursor');
+    if (cursor) seenCursors.add(cursor);
+  } while (cursor);
   const names = new Set(tools.map((tool) => tool.name));
   const base = new URL(process.env.ORB_MCP_URL ?? 'https://api.orb.migos.club/mcp');
   const docsHeaders = {
