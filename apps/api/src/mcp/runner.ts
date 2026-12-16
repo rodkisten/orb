@@ -322,6 +322,65 @@ export function registerRunner(server: McpServer, env: McpEnv) {
     async ({ sessionId, argv }) => call(`/sessions/${sessionId}/run`, { argv }),
   );
 
+
+  const toolkitPath = z.string().min(1).max(1024);
+  const toolkitHash = z.string().regex(/^[a-f0-9]{64}$/);
+  async function toolkit(sessionId: string, operation: string, input: unknown) {
+    const response = await requestService(patchService, `/sessions/${sessionId}`, undefined, 10000);
+    if (!response?.ok) return reply({ error: "Session unavailable" }, true);
+    const session = await response.json() as { repository?: string };
+    if (!session.repository || !repositoryAllowed(env, session.repository))
+      return reply({ error: "Session unavailable" }, true);
+    const payload = JSON.stringify(input);
+    const argv = ["node", "/opt/orb-tools/session-toolkit-cli.mjs", operation, payload];
+    if (new TextEncoder().encode(JSON.stringify(argv)).length > 6000)
+      return reply({ error: "Toolkit input exceeds command budget" }, true);
+    return call(`/sessions/${sessionId}/run`, { argv });
+  }
+
+  server.registerTool("runner_session_read", {
+    description: "Queue a bounded file read. Retrieve JSON output using runner_logs after runner_status succeeds.",
+    inputSchema: { sessionId: id, path: toolkitPath, start: z.number().int().min(1).default(1), count: z.number().int().min(1).max(500).default(100) },
+    annotations: writeAnnotations,
+  }, async ({sessionId, ...input}) => toolkit(sessionId, "read", input));
+
+  server.registerTool("runner_session_tree", {
+    description: "Queue a directory listing inside a developer session. Read results with runner_logs.",
+    inputSchema: { sessionId: id, path: toolkitPath.default(".") },
+    annotations: writeAnnotations,
+  }, async ({sessionId, ...input}) => toolkit(sessionId, "tree", input));
+
+  server.registerTool("runner_session_search", {
+    description: "Queue bounded literal text search. Read results with runner_logs.",
+    inputSchema: { sessionId: id, query: z.string().min(1).max(1024), limit: z.number().int().min(1).max(500).default(100) },
+    annotations: writeAnnotations,
+  }, async ({sessionId, ...input}) => toolkit(sessionId, "search", input));
+
+  server.registerTool("runner_session_edit", {
+    description: "Replace exactly one matching text fragment with optimistic SHA-256 validation.",
+    inputSchema: { sessionId: id, path: toolkitPath, expectedSha256: toolkitHash, search: z.string().min(1).max(5000), replacement: z.string().max(5000) },
+    annotations: writeAnnotations,
+  }, async ({sessionId, ...input}) => toolkit(sessionId, "edit", input));
+
+  server.registerTool("runner_session_write", {
+    description: "Create a file exclusively or replace it with an expected SHA-256. Small text payloads only.",
+    inputSchema: { sessionId: id, path: toolkitPath, text: z.string().max(5000), expectedSha256: toolkitHash.optional() },
+    annotations: writeAnnotations,
+  }, async ({sessionId, ...input}) => toolkit(sessionId, "write", input));
+
+  server.registerTool("runner_session_diff", {
+    description: "Read the current cumulative checkpoint diff as a bounded Base64 page.",
+    inputSchema: { sessionId: id, offset: z.number().int().nonnegative().default(0), limit: z.number().int().min(1).max(16384).default(8192) },
+    annotations,
+  }, async ({sessionId, offset, limit}) => {
+    const response = await requestService(patchService, `/sessions/${sessionId}`, undefined, 10000);
+    if (!response?.ok) return reply({ error: "Session unavailable" }, true);
+    const session = await response.json() as { repository?: string };
+    if (!session.repository || !repositoryAllowed(env, session.repository))
+      return reply({ error: "Session unavailable" }, true);
+    return call(`/sessions/${sessionId}/patch?offset=${offset}&limit=${limit}`);
+  });
+
   server.registerTool(
     "runner_session_status",
     {
