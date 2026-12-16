@@ -97,7 +97,7 @@ export function createPreparationPlan(
 
   const cacheKey = digest(
     JSON.stringify([
-      "orb-preparation-v13",
+      'orb-preparation-v14',
       input.dependencyDigest ?? null,
       dependencyFiles,
       repository,
@@ -199,6 +199,8 @@ export function preparationDockerfile(plan) {
       "session-restore",
       "session-runtime",
       "dev-session-exec",
+      'session-toolkit',
+      'session-toolkit-cli',
     ].map(
       (tool) =>
         `COPY --chown=10001:10001 .orb-trusted-format/${tool}.mjs /opt/orb-tools/${tool}.mjs`,

@@ -29,6 +29,8 @@ export async function stageTrustedFormatter(context) {
       "session-restore.mjs",
       "session-runtime.mjs",
       "dev-session-exec.mjs",
+      'session-toolkit.mjs',
+      'session-toolkit-cli.mjs',
     ])
       await copyFile(new URL("./" + file, import.meta.url), join(dir, file));
   } catch (error) {
