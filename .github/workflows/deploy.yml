@@ -227,12 +227,12 @@ jobs:
           cursor=0
           state=queued
           for _ in $(seq 1 1800); do
-            status=$(curl --fail --silent --show-error \
+            status=$(curl --fail --silent --show-error --connect-timeout 5 --max-time 15 --retry 5 --retry-delay 2 --retry-max-time 60 \
               -H "CF-Access-Client-Id: $ACCESS_ID" \
               -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
               -H "Authorization: Bearer $HOST_TOKEN" \
               "$HOST_URL/jobs/$JOB_ID")
-            page=$(curl --fail --silent --show-error \
+            page=$(curl --fail --silent --show-error --connect-timeout 5 --max-time 15 --retry 5 --retry-delay 2 --retry-max-time 60 \
               -H "CF-Access-Client-Id: $ACCESS_ID" \
               -H "CF-Access-Client-Secret: $ACCESS_SECRET" \
               -H "Authorization: Bearer $HOST_TOKEN" \
