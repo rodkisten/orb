@@ -70,3 +70,50 @@ export async function listWorkspaceDirectory(root, path) {
   const entries = (await readdir(dir, { withFileTypes: true })).filter(e => !reserved.has(e.name.toLowerCase())).sort((a,b) => a.name.localeCompare(b.name));
   return { entries: entries.slice(0, 500).map(e => ({ name: e.name, type: e.isDirectory() ? "directory" : e.isFile() ? "file" : "other" })), truncated: entries.length > 500 };
 }
+
+export async function writeWorkspaceFile(root, path, { text, expectedSha256 = null }) {
+  if (typeof text !== "string" || Buffer.byteLength(text) > MAX_BYTES || text.includes("\0"))
+    throw new Error("Invalid output");
+  const file = await workspacePath(root, path, { missing: true });
+  if (expectedSha256 === null) {
+    await writeFile(file, text, { flag: "wx" });
+  } else {
+    const previous = await readText(file);
+    if (previous.sha256 !== expectedSha256) throw new Error("File content conflict");
+    await writeFile(file, text);
+  }
+  return { path, sha256: hash(text) };
+}
+
+export async function searchWorkspace(root, query, { limit = 100 } = {}) {
+  if (typeof query !== "string" || !query || query.length > 1024 ||
+      !Number.isSafeInteger(limit) || limit < 1 || limit > 500)
+    throw new Error("Invalid search");
+  const matches = [];
+  const pending = [""];
+  let visited = 0;
+  let scannedBytes = 0;
+  while (pending.length && visited < 5000 && scannedBytes < 16 * 1024 * 1024) {
+    const prefix = pending.pop();
+    const dir = prefix ? await workspacePath(root, prefix) : await realpath(root);
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      if (++visited > 5000) return { matches, truncated: true };
+      if (reserved.has(entry.name.toLowerCase()) || entry.isSymbolicLink()) continue;
+      const path = prefix ? prefix + "/" + entry.name : entry.name;
+      if (entry.isDirectory()) { pending.push(path); continue; }
+      if (!entry.isFile()) continue;
+      let text;
+      try { ({ text } = await readText(await workspacePath(root, path))); }
+      catch { continue; }
+      scannedBytes += Buffer.byteLength(text);
+      if (scannedBytes > 16 * 1024 * 1024) return { matches, truncated: true };
+      for (const [i, line] of text.split("\n").entries()) {
+        const column = line.indexOf(query);
+        if (column < 0) continue;
+        matches.push({ path, line: i + 1, column: column + 1, text: line.slice(Math.max(0, column - 100), column + query.length + 100) });
+        if (matches.length >= limit) return { matches, truncated: true };
+      }
+    }
+  }
+  return { matches, truncated: pending.length > 0 };
+}
