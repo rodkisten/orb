@@ -32,8 +32,8 @@ Supervisor completed 2c94116be140def80f019c475c563301bcd4e263 at 23:00:55 UTC. S
 
 ## MCP audit
 
-Direct ChatGPT runner_info call returned live 2c94116, concurrency 2 and normal storage. Host exec read-only Git listing also succeeded. The connected catalog still lacks runner_session_* and runner_patch_* and its runner_submit task enum lacks dev-exec/dev-exec-patch. Therefore new MCP calls are not end-to-end verified from this client. Refresh/reconnect the connector and test discovery, create/run/status/history/patch/rollback/close, then verify cancellation and failure behavior. CLI/HTTP evidence is not a substitute for MCP discovery.
+Direct MCP verification against live release 2c94116 passed: all eight session tools, both patch retrieval tools and dev-exec submission. Session 74650e4a-34f8-43a6-b629-540a7238a2b4 completed two commands, restored a checkpoint, rolled back and closed. Session 9a1ba04d-ac22-4135-8ff0-b138c35ddff0 preserved generation 1 after exit 17, restored the original file with identical SHA-256 at generation 2, and canceled job 0d907097-99d7-4cfc-8017-62c99e0d0c18 with exit 137, confirmed cleanup and unchanged checkpoint generation 2. The session was then closed. Concurrent submission returned HTTP 500 rather than 409; a correction was published in 4a04e11; runtime activation remains pending.
 
 ## Remaining gates
 
-Abrupt restart/orphan recovery, physical checkpoint storage maintenance, cancellation/publication race, transient 503 UX, non-Node profile patch/session compatibility, MCP catalog refresh and direct end-to-end session test. No automatic patch application or commit. Keep existing isolation and administrative boundaries.
+Abrupt restart/orphan recovery, physical checkpoint storage maintenance, cancellation/publication race, transient 503 UX, non-Node profile patch/session compatibility. No automatic patch application or commit. Keep existing isolation and administrative boundaries.

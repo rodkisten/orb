@@ -87,7 +87,7 @@ All HTTP routes require Runner bearer authentication; remote edge also requires 
 | POST /sessions/:id/close {}                        | runner_session_close                            |
 | POST /sessions/:id/cancel {}                       | CLI session cancel or runner_cancel with job ID |
 
-Run returns HTTP 202 and job ID; poll rather than keeping a request open. Patch range limit 1–16384 bytes, default 8192. Pin generation when paging to avoid mixing checkpoints. Verify final length and SHA-256. Source registration, Worker deployment and client tool discovery are separate checks. Current ChatGPT connector still advertises the old task enum and does not expose the eight session tools; runner_info works.
+Run returns HTTP 202 and job ID; poll rather than keeping a request open. Patch range limit 1–16384 bytes, default 8192. Pin generation when paging to avoid mixing checkpoints. Verify final length and SHA-256. Source registration, Worker deployment and client tool discovery are separate checks. The ChatGPT connector now exposes all eight session tools, both patch retrieval tools, and both developer task enum values. Direct MCP session lifecycle, patch retrieval, rollback, failure and cancellation have been verified against live release 2c94116.
 
 ## Troubleshooting and source map
 
