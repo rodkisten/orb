@@ -310,6 +310,8 @@ export function createRunnerServer({
         }
         return reply(405, { error: "Method not allowed" });
       } catch (error) {
+        if (error?.code === "SESSION_BUSY")
+          return reply(409, { error: "Session is busy", code: "session_busy" });
         if (error?.code === "IDEMPOTENCY_CONFLICT")
           return reply(409, { error: "Idempotency key already used" });
         if (error?.code === "RUNNER_STORAGE_MAINTENANCE")

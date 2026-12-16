@@ -6,6 +6,7 @@ export function createSessionService({
   logs,
 }) {
   const operations = new Map();
+  const busyError = () => Object.assign(new Error('Session is busy'), { code: 'SESSION_BUSY' });
   let stopping = false;
 
   function assertAdmission() {
@@ -26,7 +27,7 @@ export function createSessionService({
     const session = manager.get(id);
 
     if (session.state !== "ready" || operations.has(id))
-      throw new Error("Session is busy");
+      throw busyError();
 
     const controller = new AbortController();
 
@@ -121,7 +122,7 @@ export function createSessionService({
   async function rollback(id, generation) {
     assertAdmission();
 
-    if (operations.has(id)) throw new Error("Session is busy");
+    if (operations.has(id)) throw busyError();
 
     const session = manager.get(id);
 
@@ -142,7 +143,7 @@ export function createSessionService({
   }
 
   function close(id) {
-    if (operations.has(id)) throw new Error("Session is busy");
+    if (operations.has(id)) throw busyError();
 
     return manager.close(id);
   }

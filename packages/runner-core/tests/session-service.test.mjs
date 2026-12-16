@@ -131,6 +131,17 @@ test("session HTTP lifecycle participates in runner drain", async (t) => {
 
   assert.equal(executions, 1);
 
+  for (const [action, body] of [
+    ['run', { argv: ['node', '--version'] }],
+    ['rollback', { generation: 1 }],
+    ['close', {}],
+  ]) {
+    const conflict = await request(`/sessions/${id}/${action}`, body);
+    assert.equal(conflict.status, 409);
+    assert.equal(conflict.data.code, 'session_busy');
+  }
+  assert.equal(queue.admissionStatus().running, 1);
+
   queue.setDraining(true);
 
   const draining = await request("/admission");
