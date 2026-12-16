@@ -1,0 +1,72 @@
+import { lstat, realpath, readFile, writeFile, readdir } from "node:fs/promises";
+import { resolve, relative, sep } from "node:path";
+import { createHash } from "node:crypto";
+
+const MAX_BYTES = 256 * 1024;
+const reserved = new Set([".git", "node_modules", ".venv", ".orb-trusted-format"]);
+
+export async function workspacePath(root, path, { missing = false } = {}) {
+  if (typeof path !== "string" || !path || path.includes("\\") || path.includes("\0"))
+    throw new Error("Invalid workspace path");
+  const parts = path.split("/");
+  if (parts.some(p => !p || p === "." || p === ".." || reserved.has(p.toLowerCase())))
+    throw new Error("Invalid workspace path");
+  const base = await realpath(root);
+  let current = base;
+  for (const [i, part] of parts.entries()) {
+    current = resolve(current, part);
+    const rel = relative(base, current);
+    if (rel === ".." || rel.startsWith(".." + sep)) throw new Error("Path outside workspace");
+    try {
+      const info = await lstat(current);
+      if (info.isSymbolicLink()) throw new Error("Symbolic links are not supported");
+    } catch (error) {
+      if (!(missing && i === parts.length - 1 && error.code === "ENOENT")) throw error;
+    }
+  }
+  return current;
+}
+
+const hash = data => createHash("sha256").update(data).digest("hex");
+
+async function readText(file) {
+  const info = await lstat(file);
+  if (!info.isFile() || info.size > MAX_BYTES) throw new Error("Unsupported file size or type");
+  const data = await readFile(file);
+  if (data.length > MAX_BYTES) throw new Error("File too large");
+  const text = new TextDecoder("utf-8", { fatal: true }).decode(data);
+  if (text.includes("\0")) throw new Error("Binary file");
+  return { text, sha256: hash(data) };
+}
+
+export async function readWorkspaceFile(root, path, start = 1, count = 100) {
+  if (!Number.isSafeInteger(start) || start < 1 || !Number.isSafeInteger(count) || count < 1 || count > 500)
+    throw new Error("Invalid line range");
+  const { text, sha256 } = await readText(await workspacePath(root, path));
+  const lines = text.split("\n");
+  return { path, sha256, totalLines: lines.length, start, lines: lines.slice(start - 1, start - 1 + count) };
+}
+
+export async function editWorkspaceFile(root, path, { expectedSha256, search, replacement }) {
+  const file = await workspacePath(root, path);
+  const { text, sha256 } = await readText(file);
+  if (sha256 !== expectedSha256) throw new Error("File content conflict");
+  if (typeof search !== "string" || !search || typeof replacement !== "string")
+    throw new Error("Invalid replacement");
+  const first = text.indexOf(search);
+  if (first < 0 || text.indexOf(search, first + 1) >= 0) throw new Error("Expected exactly one match");
+  const next = text.slice(0, first) + replacement + text.slice(first + search.length);
+  if (Buffer.byteLength(next) > MAX_BYTES || next.includes("\0")) throw new Error("Invalid output");
+  await writeFile(file, next, { flag: "r+" }).then(async () => {
+    // writeFile with r+ does not truncate; explicitly truncate to the new byte length.
+    const { truncate } = await import("node:fs/promises");
+    await truncate(file, Buffer.byteLength(next));
+  });
+  return { path, sha256: hash(next) };
+}
+
+export async function listWorkspaceDirectory(root, path) {
+  const dir = path === "." ? await realpath(root) : await workspacePath(root, path);
+  const entries = (await readdir(dir, { withFileTypes: true })).filter(e => !reserved.has(e.name.toLowerCase())).sort((a,b) => a.name.localeCompare(b.name));
+  return { entries: entries.slice(0, 500).map(e => ({ name: e.name, type: e.isDirectory() ? "directory" : e.isFile() ? "file" : "other" })), truncated: entries.length > 500 };
+}
