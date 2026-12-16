@@ -94,3 +94,27 @@ Run returns HTTP 202 and job ID; poll rather than keeping a request open. Patch 
 503 can indicate drain or storage maintenance; inspect /admission and /info, wait for collection, verify session state before retrying. Never blindly resubmit an ambiguous accepted request. Session recovery after abrupt interruption is not yet production-tested; interrupted registry rows are marked failed, not replayed. Orphan cleanup and recovery of administrative job rows require operator attention.
 
 Source: packages/runner-core/src/{index,executor,workspace-bootstrap,preparation,prepared-image,queue,worker-pool,execution-admission,storage-gc,session-registry,session-checkpoints,session-restore,session-runtime,session-transport,session-manager,session-service,http}.mjs. MCP: apps/api/src/mcp/runner.ts and job-schemas.ts. CLI: deploy/runner/control.sh.
+
+
+## Developer Toolkit (V2.3)
+
+The MCP toolkit operates on an isolated checkpoint-backed developer session, not the host checkout. Preparation v14 stages the toolkit in /opt/orb-tools. Create a session pinned to a repository and commit SHA before invoking these tools.
+
+| MCP tool | Inputs besides sessionId | Result |
+| --- | --- | --- |
+| runner_session_read | path, start (1), count (100, max 500) | Lines and file SHA-256 |
+| runner_session_tree | path (.) | Immediate directory entries, max 500 |
+| runner_session_search | query, limit (100, max 500) | Literal matches with line and column |
+| runner_session_edit | path, expectedSha256, search, replacement | Unique exact replacement |
+| runner_session_write | path, text, optional expectedSha256 | Exclusive creation or hash-checked replacement |
+| runner_session_diff | offset, limit (8192, max 16384) | Verified cumulative patch, Base64 page |
+
+The first five operations return a job ID. Poll runner_status until terminal, then retrieve JSON command output via runner_logs (Base64-encoded log events). Diff reads the current checkpoint directly. Submit operations sequentially within a session. Read, tree and search currently publish redundant checkpoint generations; diff does not.
+
+Text files are limited to 256 KiB, and serialized command arguments to 6000 bytes, so MCP writes and replacements have a smaller effective payload budget. Search is literal, bounded to 5000 entries and 16 MiB scanned. Reserved paths, traversal and symlink access are rejected by toolkit primitives. Close the session when finished. No toolkit operation pushes a Git commit.
+
+### Production evidence (2026-12-16)
+
+Runner release 84b35f0129b13b58d126d3e8c5ebf11865c9319c; session 933b4214-af21-47a6-8cd6-2e24e5476591. All six MCP tools passed basic live smoke tests: write created a text file, read returned its content and hash, edit replaced alpha with beta, search found the file at line 1, tree listed the file, and diff returned the expected cumulative patch. All five execution jobs succeeded with cleanup confirmed. The session was closed without publishing its changes. Initial write took approximately 107 seconds end-to-end; command duration was 430 ms. Subsequent read, search and tree command durations were 532, 839 and 416 ms respectively.
+
+This is basic functional validation, not exhaustive adversarial, restart or concurrency testing. Git delivery remains a separate future feature.
