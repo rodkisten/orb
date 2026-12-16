@@ -1,3 +1,6 @@
+import { createCommitBatchHandler } from './git';
+import { sessionDeliveryFiles } from './session-delivery';
+import { commitBatchSchema } from './commit-batch-schema';
 import { requestService } from "../../../../core/transport/service-http";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -379,6 +382,71 @@ export function registerRunner(server: McpServer, env: McpEnv) {
     if (!session.repository || !repositoryAllowed(env, session.repository))
       return reply({ error: "Session unavailable" }, true);
     return call(`/sessions/${sessionId}/patch?offset=${offset}&limit=${limit}`);
+  });
+
+  const deliveryInput = {
+    sessionId: id,
+    generation: z.number().int().positive(),
+    sha256: toolkitHash,
+    branch: branchRef,
+    message: z.string().min(1).max(4000),
+    allowDefaultBranch: z.boolean().optional(),
+    operationId: z.string().min(8).max(100).regex(/^[A-Za-z0-9_.-]+$/).optional(),
+    resumePrepared: z.boolean().optional(),
+    dryRun: z.boolean().default(true),
+  };
+
+  server.registerTool("runner_session_commit", {
+    description: "Deliver an immutable text checkpoint through the existing commit journal and Quality Gate. Dry run by default. Pin generation and checksum; branch must match session base. Resume with identical inputs.",
+    inputSchema: deliveryInput,
+    annotations: writeAnnotations,
+  }, async ({sessionId, generation, sha256, ...input}) => {
+    try {
+      const response = await requestService(patchService, `/sessions/${sessionId}`, undefined, 10000);
+      if (!response?.ok) throw new Error("Session unavailable");
+      const session = z.object({id: z.string().uuid(), repository, base_sha: z.string().regex(/^[a-f0-9]{40}$/)}).parse(await response.json());
+      if (session.id !== sessionId || !repositoryAllowed(env, session.repository))
+        throw new Error("Session unavailable");
+      const bytes: number[] = [];
+      let offset = 0;
+      let total: number | undefined;
+      for (let page = 0; page < 16; page++) {
+        const response = await requestService(patchService, `/sessions/${sessionId}/patch?generation=${generation}&offset=${offset}&limit=16384`, undefined, 10000);
+        if (!response?.ok) throw new Error("Checkpoint unavailable");
+        const chunk = z.object({
+          generation: z.literal(generation),
+          sha256: z.literal(sha256),
+          bytes: z.number().int().min(1).max(262144),
+          offset: z.literal(offset),
+          nextOffset: z.number().int(),
+          hasMore: z.boolean(),
+          data: z.string().max(21848),
+        }).parse(await response.json());
+        total ??= chunk.bytes;
+        const decoded = atob(chunk.data);
+        if (chunk.bytes !== total || !decoded.length || decoded.length > 16384 ||
+            chunk.nextOffset !== offset + decoded.length || chunk.nextOffset > total ||
+            chunk.hasMore !== (chunk.nextOffset < total))
+          throw new Error("Invalid checkpoint page");
+        for (const char of decoded) bytes.push(char.charCodeAt(0));
+        offset = chunk.nextOffset;
+        if (!chunk.hasMore) break;
+      }
+      if (offset !== total) throw new Error("Incomplete checkpoint");
+      const payload = Uint8Array.from(bytes);
+      const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", payload)), b => b.toString(16).padStart(2, "0")).join("");
+      if (digest !== sha256) throw new Error("Checkpoint checksum mismatch");
+      const files = sessionDeliveryFiles(new TextDecoder("utf-8", {fatal:true, ignoreBOM:true}).decode(payload));
+      return await createCommitBatchHandler(env)(commitBatchSchema.parse({
+        ...input,
+        repository: session.repository,
+        expectedHeadSha: session.base_sha,
+        allowSafeRebase: false,
+        files,
+      }));
+    } catch {
+      return reply({error:"Session delivery rejected: unavailable checkpoint, unsupported patch or invalid input"}, true);
+    }
   });
 
   server.registerTool(
