@@ -5,6 +5,7 @@ import {
   encodeFrame,
   failure,
   MAX_REQUEST_BYTES,
+  ProtocolError,
   success,
 } from './session-protocol.mjs';
 
@@ -14,6 +15,14 @@ function attachClient(client, dispatch, options) {
   const reader = createFrameReader(MAX_REQUEST_BYTES);
 
   let handled = false;
+
+  const deadline = setTimeout(() => client.destroy(), options.timeoutMs);
+
+  deadline.unref();
+
+  client.once('close', () => {
+    clearTimeout(deadline);
+  });
 
   client.setTimeout(options.timeoutMs, () => {
     client.destroy();
@@ -71,8 +80,12 @@ export async function startSessionServer({
   dispatch,
   timeoutMs = 30000,
   maxConnections = 16,
+  maxInFlight = 16,
 }) {
   if (
+    !Number.isSafeInteger(maxInFlight) ||
+    maxInFlight < 1 ||
+    maxInFlight > 128 ||
     !Number.isSafeInteger(maxConnections) ||
     maxConnections < 1 ||
     maxConnections > 128 ||
@@ -86,6 +99,24 @@ export async function startSessionServer({
   await prepareSocket(path);
 
   const clients = new Set();
+  const inFlight = new Set();
+  let stopping = false;
+
+  async function boundedDispatch(request) {
+    if (stopping || inFlight.size >= maxInFlight) {
+      throw new ProtocolError('SERVICE_BUSY', 'Session service capacity unavailable');
+    }
+
+    const operation = Promise.resolve().then(() => dispatch(request));
+
+    inFlight.add(operation);
+
+    try {
+      return await operation;
+    } finally {
+      inFlight.delete(operation);
+    }
+  }
 
   const server = createServer((client) => {
     if (clients.size >= maxConnections) {
@@ -99,7 +130,7 @@ export async function startSessionServer({
       clients.delete(client);
     });
 
-    attachClient(client, dispatch, { timeoutMs });
+    attachClient(client, boundedDispatch, { timeoutMs });
   });
 
   await listen(server, path);
@@ -119,6 +150,7 @@ export async function startSessionServer({
     path,
 
     close() {
+      stopping = true;
       closing ??= new Promise((resolve, reject) => {
         server.close((error) => {
           if (error) reject(error);
@@ -128,7 +160,9 @@ export async function startSessionServer({
         for (const client of clients) {
           client.destroy();
         }
-      }).finally(cleanup);
+      })
+        .then(() => Promise.allSettled(inFlight))
+        .finally(cleanup);
 
       return closing;
     },

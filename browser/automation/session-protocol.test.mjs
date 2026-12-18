@@ -117,3 +117,69 @@ test('rejects multiple frames per connection', () => {
 
   assert.throws(() => reader.push('{}\n{}\n'));
 });
+
+test('rejects malformed semantic references', () => {
+  for (const ref of [null, 1, [], ['e1'], 'e0', 'e1000']) {
+    assert.throws(() =>
+      validateRequest(
+        request('session.run', {
+          sessionId,
+          action: 'click',
+          ref,
+          token: sessionId,
+        }),
+      ),
+    );
+  }
+});
+
+test('rejects semantic references mixed with selectors', () => {
+  assert.throws(() =>
+    validateRequest(
+      request('session.run', {
+        sessionId,
+        action: 'click',
+        ref: 'e1',
+        token: sessionId,
+        selector: 'button',
+      }),
+    ),
+  );
+});
+
+test('rejects semantic references without valid tokens', () => {
+  assert.throws(() =>
+    validateRequest(
+      request('session.run', {
+        sessionId,
+        action: 'click',
+        ref: 'e1',
+        token: 'invalid',
+      }),
+    ),
+  );
+});
+
+test('rejects snapshot tokens without references', () => {
+  assert.throws(() =>
+    validateRequest(
+      request('session.run', {
+        sessionId,
+        action: 'click',
+        selector: 'button',
+        token: sessionId,
+      }),
+    ),
+  );
+});
+
+test('accepts valid semantic references', () => {
+  const input = request('session.run', {
+    sessionId,
+    action: 'click',
+    ref: 'e1',
+    token: sessionId,
+  });
+
+  assert.deepEqual(validateRequest(input), input);
+});

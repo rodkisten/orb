@@ -94,6 +94,14 @@ export function createSessionClient({ path, timeoutMs = 30000 }) {
   return {
     request,
 
+    snapshot: (sessionId) => request('session.snapshot', { sessionId }),
+
+    history: (sessionId, index = 0) => request('session.history', { sessionId, index }),
+
+    diff: (sessionId, from, to) => request('session.diff', { sessionId, from, to }),
+
+    memoryHealth: () => request('session.memory.health'),
+
     health: () => request('health'),
 
     create: () => request('session.create'),

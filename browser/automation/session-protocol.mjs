@@ -10,6 +10,10 @@ const operations = new Set([
   'session.run',
   'session.close',
   'session.takeover',
+  'session.snapshot',
+  'session.history',
+  'session.diff',
+  'session.memory.health',
 ]);
 
 const actions = new Set(['navigate', 'snapshot', 'click', 'fill', 'activate']);
@@ -33,39 +37,84 @@ function string(value, max) {
   return typeof value === 'string' && value.length > 0 && value.length <= max;
 }
 
+function validateSemanticReference(params) {
+  if (params.ref === undefined) {
+    if (params.token !== undefined) {
+      invalid('Unexpected snapshot token');
+    }
+
+    return;
+  }
+
+  if (
+    !['click', 'fill'].includes(params.action) ||
+    typeof params.ref !== 'string' ||
+    !/^e[1-9][0-9]{0,2}$/.test(params.ref) ||
+    !validUuid(params.token) ||
+    params.selector !== undefined
+  ) {
+    invalid('Invalid semantic reference');
+  }
+}
+
+function validateNavigation(params) {
+  if (!string(params.url, 4096)) {
+    invalid('Invalid URL');
+  }
+
+  let url;
+
+  try {
+    url = new URL(params.url);
+  } catch {
+    invalid('Invalid URL');
+  }
+
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+    invalid('Unsupported URL');
+  }
+}
+
+function validateTarget(params) {
+  if (params.ref === undefined && !string(params.selector, 512)) {
+    invalid('Invalid selector');
+  }
+}
+
+function validateFill(params) {
+  if (typeof params.value !== 'string' || params.value.length > 8192) {
+    invalid('Invalid input value');
+  }
+}
+
 function validateAction(params) {
   if (!actions.has(params.action)) {
     invalid('Unsupported action');
   }
 
-  if (params.action === 'navigate') {
-    if (!string(params.url, 4096)) {
-      invalid('Invalid URL');
-    }
+  validateSemanticReference(params);
 
-    let url;
+  switch (params.action) {
+    case 'navigate':
+      validateNavigation(params);
+      break;
 
-    try {
-      url = new URL(params.url);
-    } catch {
-      invalid('Invalid URL');
-    }
+    case 'click':
+      validateTarget(params);
+      break;
 
-    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
-      invalid('Unsupported URL');
-    }
+    case 'fill':
+      validateTarget(params);
+      validateFill(params);
+      break;
   }
+}
 
-  if (['click', 'fill'].includes(params.action) && !string(params.selector, 512)) {
-    invalid('Invalid selector');
-  }
-
-  if (
-    params.action === 'fill' &&
-    (typeof params.value !== 'string' || params.value.length > 8192)
-  ) {
-    invalid('Invalid input value');
-  }
+function validUuid(value) {
+  return (
+    typeof value === 'string' &&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value)
+  );
 }
 
 export function validateRequest(request) {
@@ -85,10 +134,16 @@ export function validateRequest(request) {
   }
 
   if (
-    ['session.status', 'session.run', 'session.close', 'session.takeover'].includes(
-      request.operation,
-    ) &&
-    !/^[a-f0-9-]{36}$/.test(params.sessionId ?? '')
+    [
+      'session.status',
+      'session.run',
+      'session.close',
+      'session.takeover',
+      'session.snapshot',
+      'session.history',
+      'session.diff',
+    ].includes(request.operation) &&
+    !validUuid(params.sessionId)
   ) {
     invalid('Invalid session identity');
   }
