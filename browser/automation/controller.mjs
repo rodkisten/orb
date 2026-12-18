@@ -35,7 +35,7 @@ export class BrowserController {
         profile = await mkdtemp(join(tmpdir(), 'orb-browser-'));
       }
       context = await chromium.launchPersistentContext(profile, {
-        executablePath: '/usr/bin/google-chrome-stable',
+        executablePath: process.env.ORB_BROWSER_EXECUTABLE || '/usr/bin/google-chrome-stable',
         chromiumSandbox: true,
         headless: true,
         timeout: 30000,

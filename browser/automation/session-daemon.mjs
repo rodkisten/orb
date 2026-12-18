@@ -1,0 +1,116 @@
+import { createSessionRegistry } from './session-registry.mjs';
+
+export function createSessionDaemon({
+  context,
+  ttlMs = 300_000,
+  maxSessions = 4,
+  sweepMs = 5_000,
+  now = Date.now,
+  onError = () => {},
+}) {
+  if (!Number.isSafeInteger(sweepMs) || sweepMs < 100) {
+    throw new Error('Invalid sweep interval');
+  }
+
+  const registry = createSessionRegistry({
+    context,
+    ttlMs,
+    maxSessions,
+    now,
+  });
+
+  let stopping = false;
+  let sweeping = null;
+  let shutdown = null;
+
+  function assertRunning() {
+    if (stopping) {
+      throw new Error('Session daemon stopping');
+    }
+  }
+
+  function sweep() {
+    if (stopping) return Promise.resolve([]);
+
+    sweeping ??= registry.sweep().finally(() => {
+      sweeping = null;
+    });
+
+    return sweeping;
+  }
+
+  const timer = setInterval(() => {
+    sweep().catch(onError);
+  }, sweepMs);
+
+  timer.unref();
+
+  return {
+    async create() {
+      assertRunning();
+      await sweep();
+      assertRunning();
+      return registry.open();
+    },
+
+    list() {
+      return registry.list();
+    },
+
+    status(id) {
+      const session = registry.list().find((item) => item.id === id);
+
+      if (!session) {
+        throw new Error('Session unavailable');
+      }
+
+      return session;
+    },
+
+    async run(id, operation) {
+      assertRunning();
+      return registry.run(id, operation);
+    },
+
+    async close(id) {
+      assertRunning();
+      await registry.close(id);
+      return { closed: true };
+    },
+
+    async takeover(id) {
+      assertRunning();
+      await registry.takeover(id);
+      return { released: true };
+    },
+
+    sweep,
+
+    health() {
+      const sessions = registry.list();
+
+      return {
+        version: 1,
+        state: stopping ? 'stopping' : 'running',
+        sessions: sessions.length,
+        busy: sessions.filter((item) => item.busy).length,
+        capacity: maxSessions,
+        ttlMs,
+        sweepMs,
+      };
+    },
+
+    stop() {
+      if (shutdown) return shutdown;
+
+      stopping = true;
+      clearInterval(timer);
+
+      shutdown = Promise.resolve(sweeping)
+        .catch(onError)
+        .then(() => registry.stop());
+
+      return shutdown;
+    },
+  };
+}
