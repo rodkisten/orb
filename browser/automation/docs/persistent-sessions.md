@@ -138,3 +138,66 @@ for permanent release.
 Ownership is currently enforced at the persistent session daemon.
 Selkies input arbitration and production shared Chrome attachment
 require separate runtime integration.
+
+## Selkies production runtime
+
+The persistent session sidecar joins the existing
+`prisma-selkies-lab` network namespace.
+
+It does not launch Chrome or create another browser
+profile. CDP remains bound to the private namespace.
+
+### Host transport
+
+The host socket lives at:
+
+`~/.local/state/prisma-selkies/sessions/sessions.sock`
+
+The directory uses mode 0700 and the socket uses
+mode 0600. The sidecar runs with the host UID/GID.
+
+This avoids systemd PrivateTmp namespace conflicts.
+
+### Release packaging
+
+Host Agent releases contain their own transport
+modules under `src/prisma-transport`.
+
+Canonical transport sources remain in
+`browser/automation`.
+
+Synchronize and verify using:
+
+```sh
+bash deploy/prisma/sync-transport.sh
+bash deploy/prisma/sync-transport.sh --check
+```
+
+### Lifecycle
+
+The sidecar supports eight concurrent sessions.
+
+Automation ownership expires after five minutes
+of inactivity. Manual sessions do not expire.
+
+The deployment helper checks for active sessions
+before replacing the sidecar.
+
+Failed activation restores the previous image
+when one exists.
+
+Session IDs are process-local. Structural memory
+survives sidecar replacement through SQLite.
+
+Physical Selkies input is not intercepted or locked.
+Manual ownership is an automation-side guarantee.
+
+### Operations
+
+```sh
+bash deploy/prisma/sessions.sh status
+bash deploy/prisma/sessions.sh logs
+```
+
+No public CDP port or additional Chrome profile
+is required.

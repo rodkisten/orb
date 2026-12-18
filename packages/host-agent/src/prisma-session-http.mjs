@@ -1,10 +1,12 @@
-import { createSessionHostBridge } from '../../../browser/automation/session-host-bridge.mjs';
+import { createSessionHostBridge } from './prisma-transport/session-host-bridge.mjs';
 
 const MAX_BODY = 32 * 1024;
 const BODY_TIMEOUT = 10000;
 
 const dispatchSession = createSessionHostBridge({
-  path: process.env.ORB_PRISMA_SESSION_SOCKET || '/tmp/orbrowser/prisma/sessions.sock',
+  path:
+    process.env.ORB_PRISMA_SESSION_SOCKET ||
+    `${process.env.HOME}/.local/state/prisma-selkies/sessions/sessions.sock`,
 });
 
 class RequestError extends Error {

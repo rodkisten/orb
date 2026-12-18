@@ -1,0 +1,26 @@
+FROM node:24-bookworm-slim
+
+WORKDIR /opt/automation
+
+ENV NODE_ENV=production
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+
+COPY package.json ./
+
+RUN npm install \
+  --omit=dev \
+  --no-audit \
+  --no-fund
+
+COPY session-*.mjs ./
+
+USER node
+
+HEALTHCHECK \
+  --interval=15s \
+  --timeout=5s \
+  --start-period=20s \
+  --retries=3 \
+  CMD ["node", "/opt/automation/session-healthcheck.mjs"]
+
+ENTRYPOINT ["node", "/opt/automation/session-runtime.mjs"]
