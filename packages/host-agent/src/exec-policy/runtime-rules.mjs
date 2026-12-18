@@ -36,20 +36,20 @@ export const runtimePolicies = Object.freeze({
   },
   tsc: {
     flags: new Set(['--noEmit', '--pretty', '--listFiles', '--showConfig', '--watch']),
-    maxArgs: 8,
+    maxArgs: 63,
   },
   eslint: {
     flags: new Set(['--quiet', '--max-warnings', '0', '--format', 'json', 'stylish']),
-    maxArgs: 16,
+    maxArgs: 63,
   },
-  prettier: { flags: new Set(['--check', '--list-different']), maxArgs: 16 }, // Apenas leitura (--write bloqueado)
+  prettier: { flags: new Set(['--check', '--list-different']), maxArgs: 63 }, // Development formatting
   vitest: {
     flags: new Set(['run', '--reporter', 'json', 'verbose', '--bail']),
-    maxArgs: 16,
+    maxArgs: 63,
   },
   jest: {
     flags: new Set(['--json', '--bail', '--runInBand', '--listTests']),
-    maxArgs: 16,
+    maxArgs: 63,
   },
   deno: { flags: new Set(['check', 'lint', 'fmt', '--check']), maxArgs: 16 },
   bun: { flags: new Set(['test', '--bail']), maxArgs: 16 },
@@ -76,11 +76,11 @@ export const runtimePolicies = Object.freeze({
   },
   ruff: {
     flags: new Set(['check', 'format', '--check', '--diff', '--output-format', 'json', 'concise']),
-    maxArgs: 16,
+    maxArgs: 63,
   },
   mypy: {
     flags: new Set(['--strict', '--ignore-missing-imports', '--no-error-summary', '--pretty']),
-    maxArgs: 16,
+    maxArgs: 63,
   },
 
   // Rust & Go (ferramentas isoladas)

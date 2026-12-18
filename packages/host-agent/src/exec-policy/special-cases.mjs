@@ -2,21 +2,27 @@ import { safePath } from './tokens.mjs';
 
 import { validateSubcommand } from './subcommand.mjs';
 const qualityInspectionPolicies = Object.freeze({
-  oxlint: new Set(['--version', '--quiet', '--type-aware', '--type-check', '--deny-warnings']),
-  oxfmt: new Set(['--version', '--check']),
+  oxlint: new Set([
+    '--version',
+    '--quiet',
+    '--type-aware',
+    '--type-check',
+    '--deny-warnings',
+    '--fix',
+    '--fix-suggestions',
+    '--no-ignore',
+    '--help',
+  ]),
+  oxfmt: new Set(['--version', '--check', '--write', '--list-different', '--no-ignore', '--help']),
 });
 
 function validateQualityInspection(executable, args) {
   const flags = qualityInspectionPolicies[executable];
 
-  if (!flags || args.length === 0) return false;
+  if (!flags) return false;
 
   if (args.length === 1 && args[0] === '--version') {
     return true;
-  }
-
-  if (executable === 'oxfmt' && !args.includes('--check')) {
-    return false;
   }
 
   return args.every((arg) => {

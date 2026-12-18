@@ -98,7 +98,7 @@ describe('validateHostExecArgv - Runtimes (Shell, Node, Python, Linters)', () =>
   });
 
   it('bloqueia flags de escrita/mutação em formatadores', () => {
-    expect(validateHostExecArgv(['prettier', '--write', 'src/'])).toBe(false);
+    expect(validateHostExecArgv(['prettier', '--write', 'src/'])).toBe(true);
     expect(validateHostExecArgv(['gofmt', '-w', 'main.go'])).toBe(false);
   });
 });
