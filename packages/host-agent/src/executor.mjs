@@ -1,6 +1,7 @@
 import { requireFormatCheckout, publishFormatting } from './format-publish.mjs';
 
 import { spawn } from 'node:child_process';
+import { executePrismaBatch } from './prisma-executor.mjs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { inspectProject, createPlan } from './planner.mjs';
@@ -81,6 +82,19 @@ export async function executeHostJob(
   { project, recipe, jobId, mode = 'synced', exec },
   { dataDirectory, stateDirectory, path, env = process.env, signal, onOutput },
 ) {
+  if (recipe === 'prisma-batch') {
+    if (project?.repository !== 'rodkisten/orb') {
+      return {
+        status: 'failed',
+        reason: 'invalid_prisma_project',
+      };
+    }
+    return executePrismaBatch(exec, {
+      env,
+      path,
+      signal,
+    });
+  }
   const startedAt = Date.now();
   await notifyTerminal(
     stateDirectory,

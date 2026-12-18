@@ -42,7 +42,11 @@ export function openHostStore(filename, projects) {
     db.exec('ALTER TABLE jobs ADD COLUMN exec_payload TEXT');
   return {
     hasActiveProjectJobs(project) {
-      return Boolean(db.prepare("SELECT 1 FROM jobs WHERE project=? AND state IN ('queued','running') LIMIT 1").get(project));
+      return Boolean(
+        db
+          .prepare("SELECT 1 FROM jobs WHERE project=? AND state IN ('queued','running') LIMIT 1")
+          .get(project),
+      );
     },
     listExec() {
       return db
@@ -82,7 +86,9 @@ export function openHostStore(filename, projects) {
       if (Buffer.byteLength(payload) > 1024 * 1024) throw new Error('Result too large');
       return (
         db
-          .prepare("UPDATE jobs SET state=?,result=?,finished_at=? WHERE id=? AND state='running'")
+          .prepare(
+            "UPDATE jobs SET state=?,result=?,finished_at=?,exec_payload=NULL WHERE id=? AND state='running'",
+          )
           .run(result.status, payload, Date.now(), id).changes === 1
       );
     },
@@ -90,7 +96,7 @@ export function openHostStore(filename, projects) {
       return (
         db
           .prepare(
-            "UPDATE jobs SET state='canceled',finished_at=?,result=? WHERE id=? AND state='queued'",
+            "UPDATE jobs SET state='canceled',finished_at=?,result=?,exec_payload=NULL WHERE id=? AND state='queued'",
           )
           .run(
             Date.now(),
@@ -104,7 +110,9 @@ export function openHostStore(filename, projects) {
     },
     recoverInterrupted() {
       return db
-        .prepare("UPDATE jobs SET state='failed',finished_at=?,result=? WHERE state='running'")
+        .prepare(
+          "UPDATE jobs SET state='failed',finished_at=?,result=?,exec_payload=NULL WHERE state='running'",
+        )
         .run(
           Date.now(),
           JSON.stringify({

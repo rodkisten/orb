@@ -54,6 +54,7 @@ async function serveMcp(request: Request, env: McpEnv): Promise<Response> {
   registerTools(server, env, {
     registerRunner,
     registerHostAgent,
+
     registerFileIntelligence,
     registerWorkflows,
     registerCiDiagnosis,

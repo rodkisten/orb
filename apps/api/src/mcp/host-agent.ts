@@ -1,3 +1,4 @@
+import { registerPrisma } from './prisma';
 import { requestService } from '../../../../core/transport/service-http';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
@@ -6,6 +7,7 @@ import { annotations, writeAnnotations, reply, type McpEnv } from './shared';
 import { validateHostExecArgv } from '../../../../packages/host-agent/src/exec-policy.mjs';
 
 export function registerHostAgent(server: McpServer, env: McpEnv) {
+  registerPrisma(server, env);
   const config = env as McpEnv & {
     ORB_HOST_AGENT_URL?: string;
     ORB_HOST_AGENT_TOKEN?: string;

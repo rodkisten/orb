@@ -3,6 +3,7 @@ import { createWorktreeHandler } from './worktrees/http.mjs';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createServer } from 'node:http';
+import { handlePrismaRequest } from './prisma-http.mjs';
 import { assertJobInput } from './config.mjs';
 import { validateHostExecArgv } from './exec-policy.mjs';
 import { handleRodlogRequest } from './rodlog-http.mjs';
@@ -120,13 +121,16 @@ export function createHostServer({
           return reply(accepted ? 202 : 409, { accepted });
         }
         if (req.method === 'GET' && !action) {
-          const { result, ...job } = store.get(id);
+          const { result, exec_payload, ...job } = store.get(id);
           return reply(200, {
             ...job,
             result: result ? JSON.parse(result) : null,
           });
         }
         return reply(405, { error: 'Method not allowed' });
+      }
+      if (url.pathname.startsWith('/prisma/')) {
+        return await handlePrismaRequest(req, reply, url, { store, worker, projects });
       }
       if (url.pathname.startsWith('/worktrees/')) {
         if (!handleWorktree) {
@@ -218,9 +222,10 @@ export function createHostServer({
       if (!match) return reply(404, { error: 'Not found' });
       const [, id, action] = match;
       const job = store.get(id);
-      if (!job || job.recipe === 'exec') return reply(404, { error: 'Not found' });
+      if (!job || ['exec', 'prisma-batch'].includes(job.recipe))
+        return reply(404, { error: 'Not found' });
       if (req.method === 'GET' && !action) {
-        const { result, ...metadata } = job;
+        const { result, exec_payload, ...metadata } = job;
         return reply(200, {
           ...metadata,
           result: result ? JSON.parse(result) : null,
