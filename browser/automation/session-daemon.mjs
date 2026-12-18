@@ -1,5 +1,19 @@
 import { createSessionRegistry } from './session-registry.mjs';
 
+function describeHealth(sessions, { stopping, maxSessions, ttlMs, sweepMs }) {
+  return {
+    version: 1,
+    state: stopping ? 'stopping' : 'running',
+    sessions: sessions.length,
+    busy: sessions.filter((item) => item.busy).length,
+    manual: sessions.filter((item) => item.mode === 'manual').length,
+    draining: sessions.filter((item) => item.mode === 'draining').length,
+    capacity: maxSessions,
+    ttlMs,
+    sweepMs,
+  };
+}
+
 export function createSessionDaemon({
   context,
   ttlMs = 300_000,
@@ -78,6 +92,16 @@ export function createSessionDaemon({
       return { closed: true };
     },
 
+    async pause(id) {
+      assertRunning();
+      return registry.pause(id);
+    },
+
+    async resume(id) {
+      assertRunning();
+      return registry.resume(id);
+    },
+
     async takeover(id) {
       assertRunning();
       await registry.takeover(id);
@@ -87,17 +111,12 @@ export function createSessionDaemon({
     sweep,
 
     health() {
-      const sessions = registry.list();
-
-      return {
-        version: 1,
-        state: stopping ? 'stopping' : 'running',
-        sessions: sessions.length,
-        busy: sessions.filter((item) => item.busy).length,
-        capacity: maxSessions,
+      return describeHealth(registry.list(), {
+        stopping,
+        maxSessions,
         ttlMs,
         sweepMs,
-      };
+      });
     },
 
     stop() {

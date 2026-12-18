@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import { pauseSession, resumeSession } from './session-ownership.mjs';
+import { ProtocolError } from './session-protocol.mjs';
 
 function describe(session) {
   return {
     id: session.id,
     expiresAt: session.expiresAt,
     busy: session.busy,
+    mode: session.mode,
     closing: session.closing,
   };
 }
@@ -15,6 +18,7 @@ function createSession(page, expiresAt) {
     page,
     expiresAt,
     busy: false,
+    mode: 'automation',
     closing: false,
     pending: null,
     controller: null,
@@ -22,6 +26,9 @@ function createSession(page, expiresAt) {
 }
 
 async function runOperation(session, operation, renew) {
+  if (session.mode !== 'automation') {
+    throw new ProtocolError('SESSION_MANUAL', 'Resume the session before running automation');
+  }
   if (session.busy) {
     throw new Error('Session busy');
   }
@@ -44,6 +51,28 @@ async function runOperation(session, operation, renew) {
   }
 }
 
+async function releaseSession(session, preserve, remove) {
+  if (session.closing) {
+    throw new Error('Session closing');
+  }
+
+  session.closing = true;
+  session.controller?.abort();
+
+  try {
+    await session.pending;
+
+    if (!preserve && !session.page.isClosed()) {
+      await session.page.close();
+    }
+
+    remove(session.id);
+  } catch (error) {
+    session.closing = false;
+    throw error;
+  }
+}
+
 export function createSessionRegistry({
   context,
   ttlMs = 300000,
@@ -59,36 +88,32 @@ export function createSessionRegistry({
   function get(id) {
     const session = sessions.get(id);
 
-    if (!session || session.closing || session.expiresAt <= now()) {
+    if (
+      !session ||
+      session.closing ||
+      (session.mode === 'automation' && session.expiresAt <= now())
+    ) {
       throw new Error('Session unavailable');
     }
 
     return session;
   }
 
-  async function release(session, preserve = false) {
-    if (session.closing) {
-      throw new Error('Session closing');
-    }
-
-    session.closing = true;
-    session.controller?.abort();
-
-    try {
-      await session.pending;
-
-      if (!preserve && !session.page.isClosed()) {
-        await session.page.close();
-      }
-
-      sessions.delete(session.id);
-    } catch (error) {
-      session.closing = false;
-      throw error;
-    }
-  }
+  const release = (session, preserve = false) =>
+    releaseSession(session, preserve, (id) => sessions.delete(id));
 
   return {
+    async pause(id) {
+      const session = await pauseSession(get(id), (key) => sessions.delete(key));
+
+      return describe(session);
+    },
+
+    resume(id) {
+      const session = resumeSession(get(id), renew, (key) => sessions.delete(key));
+
+      return describe(session);
+    },
     async open() {
       if (stopping || sessions.size + opening >= maxSessions) {
         throw new Error('Session capacity unavailable');
@@ -123,19 +148,36 @@ export function createSessionRegistry({
     },
 
     async close(id) {
-      await release(get(id));
+      const session = get(id);
+
+      if (session.mode !== 'automation') {
+        throw new ProtocolError('SESSION_MANUAL', 'Manual tabs cannot be closed by automation');
+      }
+
+      await release(session);
     },
 
     async takeover(id) {
-      await release(get(id), true);
+      const session = get(id);
+
+      if (session.mode === 'draining') {
+        throw new ProtocolError('SESSION_BUSY', 'Ownership transfer in progress');
+      }
+
+      await release(session, true);
     },
 
     async sweep() {
       const expired = [...sessions.values()].filter(
-        (session) => !session.closing && session.expiresAt <= now(),
+        (session) =>
+          !session.closing &&
+          (session.page.isClosed() ||
+            (session.mode === 'automation' && session.expiresAt <= now())),
       );
 
-      return Promise.allSettled(expired.map((session) => release(session)));
+      return Promise.allSettled(
+        expired.map((session) => release(session, session.mode !== 'automation')),
+      );
     },
 
     async stop() {
@@ -144,7 +186,7 @@ export function createSessionRegistry({
       return Promise.allSettled(
         [...sessions.values()]
           .filter((session) => !session.closing)
-          .map((session) => release(session)),
+          .map((session) => release(session, session.mode !== 'automation')),
       );
     },
   };

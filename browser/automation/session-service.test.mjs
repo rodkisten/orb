@@ -26,6 +26,8 @@ async function fixture(t, options = {}) {
           return this.closed;
         },
 
+        async bringToFront() {},
+
         async close() {
           this.closed = true;
         },
@@ -213,4 +215,19 @@ test('regular files are never replaced', async (t) => {
   );
 
   assert.equal((await lstat(path)).isFile(), true);
+});
+
+test('pause and resume traverse the Unix socket', async (t) => {
+  const { client, pages } = await fixture(t);
+  const { id } = await client.create();
+
+  assert.equal((await client.pause(id)).mode, 'manual');
+
+  await assert.rejects(client.run(id, { action: 'snapshot' }), { code: 'SESSION_MANUAL' });
+
+  assert.equal((await client.resume(id)).mode, 'automation');
+
+  assert.equal((await client.run(id, { action: 'snapshot' })).count, 1);
+
+  assert.equal(pages.length, 1);
 });

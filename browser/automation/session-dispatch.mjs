@@ -24,6 +24,12 @@ export function createSessionDispatcher(daemon, execute = executeSessionAction) 
       case 'session.close':
         return daemon.close(sessionId);
 
+      case 'session.pause':
+        return daemon.pause(sessionId);
+
+      case 'session.resume':
+        return daemon.resume(sessionId);
+
       case 'session.takeover':
         return daemon.takeover(sessionId);
 

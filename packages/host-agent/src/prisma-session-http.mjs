@@ -98,6 +98,7 @@ function statusFor(result) {
       return 413;
 
     case 'STALE_REFERENCE':
+    case 'SESSION_MANUAL':
     case 'SESSION_BUSY':
       return 409;
 

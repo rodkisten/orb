@@ -60,6 +60,8 @@ export function registerSessionLifecycle(server: McpServer, call: Call) {
     async (input) => call('session.close', input),
   );
 
+  registerOwnershipTools(server, call);
+
   server.registerTool(
     'prisma_session_takeover',
     {
@@ -69,5 +71,28 @@ export function registerSessionLifecycle(server: McpServer, call: Call) {
       annotations: writeAnnotations,
     },
     async (input) => call('session.takeover', input),
+  );
+}
+
+function registerOwnershipTools(server: McpServer, call: Call) {
+  server.registerTool(
+    'prisma_session_pause',
+    {
+      description: 'Drain automation and hand the same browser tab to the user.',
+      inputSchema: { sessionId },
+      annotations: writeAnnotations,
+    },
+    async (input) => call('session.pause', input),
+  );
+
+  server.registerTool(
+    'prisma_session_resume',
+    {
+      description:
+        'Explicitly resume automation on a manually controlled tab. Capture a fresh snapshot afterwards.',
+      inputSchema: { sessionId },
+      annotations: writeAnnotations,
+    },
+    async (input) => call('session.resume', input),
   );
 }

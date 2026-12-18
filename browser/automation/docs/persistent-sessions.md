@@ -110,3 +110,31 @@ Production activation requires:
 - A production smoke test through the MCP endpoint.
 
 A source-code commit does not activate the runtime.
+
+## Bidirectional manual ownership
+
+Persistent sessions support three ownership states:
+
+- `automation`: MCP actions are accepted.
+- `draining`: an ownership transfer is in progress.
+- `manual`: automation is blocked and the original page is preserved.
+
+Use `prisma_session_pause` to drain an active operation and
+activate the existing browser tab.
+
+Use `prisma_session_resume` only after the operator explicitly
+returns control to automation.
+
+Capture a fresh semantic snapshot after resumption. Previous
+element references must not be reused.
+
+Manual tabs are excluded from automatic expiration and are
+preserved during daemon shutdown. Closed manual tabs are removed
+from the registry during the next sweep.
+
+The legacy `prisma_session_takeover` operation remains available
+for permanent release.
+
+Ownership is currently enforced at the persistent session daemon.
+Selkies input arbitration and production shared Chrome attachment
+require separate runtime integration.

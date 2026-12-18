@@ -53,6 +53,17 @@ export function createMemoryDispatcher(daemon, memory, execute) {
           return action(page, signal, params);
         });
 
+      case 'session.pause': {
+        try {
+          return await base(request);
+        } finally {
+          await semantic.invalidate(sessionId);
+        }
+      }
+
+      case 'session.resume':
+        return base(request);
+
       case 'session.close':
       case 'session.takeover': {
         const result = await base(request);

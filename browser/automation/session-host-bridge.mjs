@@ -15,9 +15,14 @@ const OPERATIONS = new Set([
   'session.diff',
   'session.close',
   'session.takeover',
+  'session.pause',
+  'session.resume',
 ]);
 
 const ERROR_MESSAGES = new Map([
+  ['SESSION_MANUAL', 'Resume the session before automation'],
+  ['SESSION_BUSY', 'Session ownership is busy'],
+  ['SESSION_UNAVAILABLE', 'Session unavailable'],
   ['INVALID_REQUEST', 'Invalid session request'],
   ['STALE_REFERENCE', 'Capture a fresh snapshot'],
   ['SERVICE_BUSY', 'Session service is busy'],

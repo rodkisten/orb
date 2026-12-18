@@ -118,6 +118,8 @@ export function createSessionClient({ path, timeoutMs = 30000 }) {
 
     close: (sessionId) => request('session.close', { sessionId }),
 
+    pause: (sessionId) => request('session.pause', { sessionId }),
+    resume: (sessionId) => request('session.resume', { sessionId }),
     takeover: (sessionId) => request('session.takeover', { sessionId }),
   };
 }

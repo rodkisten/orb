@@ -11,7 +11,9 @@ type SessionOperation =
   | 'session.history'
   | 'session.diff'
   | 'session.close'
-  | 'session.takeover';
+  | 'session.takeover'
+  | 'session.pause'
+  | 'session.resume';
 
 type HostConfig = McpEnv & {
   ORB_HOST_AGENT_URL?: string;
