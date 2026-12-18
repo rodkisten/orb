@@ -65,3 +65,38 @@ test('zero sampling produces no spans', () => {
   );
   assert.equal(telemetry.stats().queued, 0);
 });
+
+test('limits batch size and allows manual draining', async () => {
+  const batches = [];
+  const telemetry = createTelemetry({
+    sampleRate: 1,
+    maxBatchSize: 2,
+    exportSpans: (batch) => batches.push(batch),
+  });
+  for (let i = 0; i < 5; i++) telemetry.startSpan('work', () => i);
+  await telemetry.flush();
+  await telemetry.flush();
+  await telemetry.flush();
+  assert.deepEqual(
+    batches.map((batch) => batch.length),
+    [2, 2, 1],
+  );
+});
+
+test('automatic flush and stop', async () => {
+  let resolveExport;
+  const exported = new Promise((resolve) => {
+    resolveExport = resolve;
+  });
+  const telemetry = createTelemetry({
+    sampleRate: 1,
+    flushIntervalMs: 5,
+    exportSpans: resolveExport,
+  });
+  telemetry.startSpan('work', () => 1);
+  const batch = await exported;
+  telemetry.stop();
+  assert.equal(batch.length, 1);
+  telemetry.startSpan('stopped', () => 2);
+  assert.equal(telemetry.stats().dropped, 1);
+});

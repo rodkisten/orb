@@ -7,6 +7,8 @@ export interface Span {
 export interface TelemetryOptions {
   sampleRate?: number;
   maxQueueSize?: number;
+  maxBatchSize?: number;
+  flushIntervalMs?: number;
   exportSpans: (spans: readonly Span[]) => void | Promise<void>;
   captureError?: (error: unknown) => void;
 }
@@ -17,6 +19,13 @@ export function createTelemetry(options: TelemetryOptions) {
   if (!Number.isFinite(rate) || rate < 0 || rate > 1) throw new RangeError('Invalid sample rate');
   if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError('Invalid queue size');
 
+  const batchSize = options.maxBatchSize ?? 100;
+  const interval = options.flushIntervalMs ?? 0;
+  if (!Number.isSafeInteger(batchSize) || batchSize < 1) throw new RangeError('Invalid batch size');
+  if (!Number.isSafeInteger(interval) || interval < 0)
+    throw new RangeError('Invalid flush interval');
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
   const queue: Span[] = [];
   let dropped = 0;
   let failures = 0;
@@ -31,11 +40,12 @@ export function createTelemetry(options: TelemetryOptions) {
   }
 
   function record(span: Span) {
-    if (queue.length >= limit) {
+    if (stopped || queue.length >= limit) {
       dropped++;
       return;
     }
     queue.push(span);
+    schedule();
   }
 
   function startSpan<T>(name: string, run: () => T): T {
@@ -74,10 +84,21 @@ export function createTelemetry(options: TelemetryOptions) {
     };
   }
 
+  function schedule() {
+    if (stopped || !interval || timer !== undefined || flushing || !queue.length) return;
+    timer = setTimeout(
+      () => {
+        timer = undefined;
+        void flush();
+      },
+      queue.length >= batchSize ? 0 : interval,
+    );
+  }
+
   async function flush() {
     if (flushing || queue.length === 0) return;
     flushing = true;
-    const batch = queue.splice(0);
+    const batch = queue.splice(0, batchSize);
     try {
       await options.exportSpans(batch);
     } catch {
@@ -85,6 +106,7 @@ export function createTelemetry(options: TelemetryOptions) {
       dropped += batch.length;
     } finally {
       flushing = false;
+      schedule();
     }
   }
 
@@ -93,6 +115,11 @@ export function createTelemetry(options: TelemetryOptions) {
     startSpan,
     captureException,
     flush,
+    stop() {
+      stopped = true;
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+    },
     stats: () => ({ queued: queue.length, dropped, failures }),
   };
 }
