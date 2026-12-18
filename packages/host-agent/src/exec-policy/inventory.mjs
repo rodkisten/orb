@@ -1,3 +1,4 @@
+import { DEVELOPMENT_TOOLS } from './development-tools.mjs';
 export const RUNTIME_EXECUTABLES = Object.freeze([
   'oxlint',
   'oxfmt',
@@ -85,7 +86,10 @@ export const INSPECTION_EXECUTABLES = Object.freeze([
 ]);
 
 export const HOST_EXECUTABLES = Object.freeze([
-  ...RUNTIME_EXECUTABLES,
-  ...SUBCOMMAND_EXECUTABLES,
-  ...INSPECTION_EXECUTABLES,
+  ...new Set([
+    ...RUNTIME_EXECUTABLES,
+    ...SUBCOMMAND_EXECUTABLES,
+    ...INSPECTION_EXECUTABLES,
+    ...DEVELOPMENT_TOOLS,
+  ]),
 ]);

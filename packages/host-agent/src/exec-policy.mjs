@@ -1,4 +1,9 @@
 import {
+  isDevelopmentTool,
+  isReservedManagerCommand,
+  validateDevelopmentTool,
+} from './exec-policy/development-tools.mjs';
+import {
   RUNTIME_EXECUTABLES,
   SUBCOMMAND_EXECUTABLES,
   INSPECTION_EXECUTABLES,
@@ -63,6 +68,18 @@ export function validateHostExecArgv(argv) {
   }
 
   const [executable, ...args] = argv;
+
+  if (isDevelopmentTool(executable)) {
+    return validateDevelopmentTool(executable, args);
+  }
+
+  if (validateDevelopmentTool(executable, args)) {
+    return true;
+  }
+
+  if (isReservedManagerCommand(executable, args)) {
+    return false;
+  }
 
   if (executable.includes('/') || executable.includes('\\')) {
     return false;
