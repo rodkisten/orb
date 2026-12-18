@@ -1,4 +1,5 @@
 import { registerPrisma } from './prisma';
+import { registerPrismaSessions } from './prisma-session-tools';
 import { requestService } from '../../../../core/transport/service-http';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
@@ -6,8 +7,7 @@ import { hostRecipe } from './job-schemas';
 import { annotations, writeAnnotations, reply, type McpEnv } from './shared';
 import { validateHostExecArgv } from '../../../../packages/host-agent/src/exec-policy.mjs';
 
-export function registerHostAgent(server: McpServer, env: McpEnv) {
-  registerPrisma(server, env);
+function createHostAgentTransport(env: McpEnv) {
   const config = env as McpEnv & {
     ORB_HOST_AGENT_URL?: string;
     ORB_HOST_AGENT_TOKEN?: string;
@@ -95,18 +95,16 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
   const callExec = (path: string, body?: unknown) =>
     callWithToken(path, body, config.ORB_HOST_AGENT_EXEC_TOKEN, 'Host exec not configured');
 
+  return { call, callExec };
+}
+
+type HostAgentTransport = ReturnType<typeof createHostAgentTransport>;
+
+function registerHostRecipeTools(server: McpServer, { call }: HostAgentTransport) {
   const id = z.string().uuid();
+
   const project = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/);
-  const execArg = z
-    .string()
-    .min(1)
-    .max(2048)
-    .refine((value) => !value.includes('\0'), 'NUL bytes are not allowed');
-  const execArgv = z
-    .array(execArg)
-    .min(1)
-    .max(64)
-    .refine(validateHostExecArgv, 'Executable or arguments are not allowlisted');
+
   const recipe = hostRecipe;
 
   server.registerTool(
@@ -173,6 +171,24 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
     },
     async ({ id }) => call('/jobs/' + id + '/cancel', {}),
   );
+}
+
+function registerHostExecTools(server: McpServer, { callExec }: HostAgentTransport) {
+  const id = z.string().uuid();
+
+  const project = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/);
+
+  const execArg = z
+    .string()
+    .min(1)
+    .max(2048)
+    .refine((value) => !value.includes('\\0'), 'NUL bytes are not allowed');
+
+  const execArgv = z
+    .array(execArg)
+    .min(1)
+    .max(64)
+    .refine(validateHostExecArgv, 'Executable or arguments are not allowlisted');
 
   server.registerTool(
     'host_exec',
@@ -234,4 +250,14 @@ export function registerHostAgent(server: McpServer, env: McpEnv) {
     },
     async ({ id }) => callExec('/v1/jobs/' + id + '/cancel', {}),
   );
+}
+
+export function registerHostAgent(server: McpServer, env: McpEnv) {
+  const transport = createHostAgentTransport(env);
+
+  registerPrisma(server, env);
+  registerPrismaSessions(server, env);
+
+  registerHostRecipeTools(server, transport);
+  registerHostExecTools(server, transport);
 }

@@ -182,3 +182,45 @@ describe('validateHostExecArgv - Comandos de Inspeção e Utilitários', () => {
     expect(validateHostExecArgv(['ps', 'aux', '../secret'])).toBe(false);
   });
 });
+
+describe('Prisma policy reconciliation', () => {
+  it('accepts Zsh environment arguments after a local script', () => {
+    expect(validateHostExecArgv(['zsh', 'scripts/check.zsh', '--env', 'staging'])).toBe(true);
+  });
+
+  it('rejects environment arguments before the local script', () => {
+    expect(validateHostExecArgv(['zsh', '--env', 'scripts/check.zsh'])).toBe(false);
+  });
+
+  it('continues to reject inline shell execution', () => {
+    expect(validateHostExecArgv(['zsh', '-c', 'whoami'])).toBe(false);
+  });
+
+  it('accepts read-only branch enumeration', () => {
+    for (const flag of ['-a', '-r', '--list']) {
+      expect(validateHostExecArgv(['git', 'branch', flag])).toBe(true);
+    }
+  });
+
+  it('rejects branch creation and deletion', () => {
+    expect(validateHostExecArgv(['git', 'branch', 'new-branch'])).toBe(false);
+
+    expect(validateHostExecArgv(['git', 'branch', '-D', 'main'])).toBe(false);
+  });
+
+  it('rejects annotated tag creation', () => {
+    expect(validateHostExecArgv(['git', 'tag', '-a', 'release'])).toBe(false);
+  });
+
+  it('rejects command substitution in inspection arguments', () => {
+    for (const executable of ['rg', 'grep', 'cat']) {
+      for (const token of ['$(whoami)', '`id`']) {
+        expect(validateHostExecArgv([executable, token])).toBe(false);
+      }
+    }
+  });
+
+  it('preserves ordinary regular expression searches', () => {
+    expect(validateHostExecArgv(['rg', 'a..b', 'src/'])).toBe(true);
+  });
+});

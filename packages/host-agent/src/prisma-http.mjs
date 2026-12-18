@@ -1,3 +1,4 @@
+import { handlePrismaSessionRequest } from './prisma-session-http.mjs';
 import { access } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join } from 'node:path';
@@ -17,81 +18,111 @@ const actions = new Set([
   'close',
 ]);
 
+function validateNavigationStep(step, result) {
+  if (typeof step.url !== 'string' || step.url.length > 4096) {
+    throw new Error('Invalid URL');
+  }
+
+  const url = new URL(step.url);
+
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+    throw new Error('Invalid URL');
+  }
+
+  result.url = url.href;
+}
+
+function validateReferenceStep(step, result) {
+  if (!Number.isSafeInteger(step.ref) || step.ref < 1 || step.ref > 200) {
+    throw new Error('Invalid reference');
+  }
+
+  result.ref = step.ref;
+}
+
+function validateFillStep(step, result) {
+  if (typeof step.text !== 'string' || step.text.length > 4096) {
+    throw new Error('Invalid text');
+  }
+
+  result.text = step.text;
+}
+
+function validatePressStep(step, result) {
+  const keys = ['Enter', 'Escape', 'Tab', 'ArrowDown', 'ArrowUp', 'Backspace'];
+
+  if (!keys.includes(step.key)) {
+    throw new Error('Invalid key');
+  }
+
+  result.key = step.key;
+}
+
+function validateScrollStep(step, result) {
+  if (!Number.isFinite(step.deltaY) || Math.abs(step.deltaY) > 4096) {
+    throw new Error('Invalid scroll');
+  }
+
+  result.deltaY = step.deltaY;
+}
+
+function validateWaitStep(step, result) {
+  if (!Number.isSafeInteger(step.ms) || step.ms < 0 || step.ms > 3000) {
+    throw new Error('Invalid wait');
+  }
+
+  result.ms = step.ms;
+}
+
+function validateStep(step) {
+  if (!step || !actions.has(step.action)) {
+    throw new Error('Invalid action');
+  }
+
+  const { action } = step;
+  const result = { action };
+
+  if (['click', 'fill', 'press'].includes(action)) {
+    validateReferenceStep(step, result);
+  }
+
+  switch (action) {
+    case 'navigate':
+      validateNavigationStep(step, result);
+      break;
+
+    case 'fill':
+      validateFillStep(step, result);
+      break;
+
+    case 'press':
+      validatePressStep(step, result);
+      break;
+
+    case 'scroll':
+      validateScrollStep(step, result);
+      break;
+
+    case 'wait':
+      validateWaitStep(step, result);
+      break;
+  }
+
+  return result;
+}
+
 export function validatePrismaRequest(input) {
   if (!input || !Array.isArray(input.steps) || input.steps.length < 1 || input.steps.length > 24) {
     throw new Error('Invalid batch');
   }
 
-  const steps = input.steps.map((step) => {
-    if (!step || !actions.has(step.action)) {
-      throw new Error('Invalid action');
-    }
-
-    const action = step.action;
-    const result = { action };
-
-    if (action === 'navigate') {
-      if (typeof step.url !== 'string' || step.url.length > 4096) {
-        throw new Error('Invalid URL');
-      }
-
-      const url = new URL(step.url);
-
-      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
-        throw new Error('Invalid URL');
-      }
-
-      result.url = url.href;
-    }
-
-    if (['click', 'fill', 'press'].includes(action)) {
-      if (!Number.isSafeInteger(step.ref) || step.ref < 1 || step.ref > 200) {
-        throw new Error('Invalid reference');
-      }
-
-      result.ref = step.ref;
-    }
-
-    if (action === 'fill') {
-      if (typeof step.text !== 'string' || step.text.length > 4096) {
-        throw new Error('Invalid text');
-      }
-
-      result.text = step.text;
-    }
-
-    if (action === 'press') {
-      if (!['Enter', 'Escape', 'Tab', 'ArrowDown', 'ArrowUp', 'Backspace'].includes(step.key)) {
-        throw new Error('Invalid key');
-      }
-
-      result.key = step.key;
-    }
-
-    if (action === 'scroll') {
-      if (!Number.isFinite(step.deltaY) || Math.abs(step.deltaY) > 4096) {
-        throw new Error('Invalid scroll');
-      }
-
-      result.deltaY = step.deltaY;
-    }
-
-    if (action === 'wait') {
-      if (!Number.isSafeInteger(step.ms) || step.ms < 0 || step.ms > 3000) {
-        throw new Error('Invalid wait');
-      }
-
-      result.ms = step.ms;
-    }
-
-    return result;
-  });
+  const steps = input.steps.map(validateStep);
 
   return { steps };
 }
 
 export function publicPrismaJob(job) {
-  const { exec_payload, result, ...metadata } = job;
+  const { exec_payload: _execPayload, result, ...metadata } = job;
 
   return {
     ...metadata,
@@ -99,79 +130,76 @@ export function publicPrismaJob(job) {
   };
 }
 
-export async function handlePrismaRequest(req, reply, url, { store, worker, projects }) {
-  if (url.pathname === '/prisma/health') {
-    req.resume();
+async function handlePrismaHealth(req, reply, projects) {
+  req.resume();
 
-    if (req.method !== 'GET') {
-      return reply(405, {
-        error: 'Method not allowed',
-      });
-    }
-
-    const executable = join(
-      process.env.HOME,
-      '.local/state/prisma-selkies/automation/run-batch.sh',
-    );
-
-    const available = await access(executable, constants.X_OK).then(
-      () => true,
-      () => false,
-    );
-
-    return reply(200, {
-      version: 1,
-      available,
-      projectRegistered: projects.has('orb'),
-      transport: 'private-cdp',
+  if (req.method !== 'GET') {
+    return reply(405, {
+      error: 'Method not allowed',
     });
   }
 
-  if (req.method === 'POST' && url.pathname === '/prisma/jobs') {
-    if (!projects.has('orb')) {
-      return reply(503, {
-        error: 'Prisma unavailable',
-      });
-    }
+  const executable = join(process.env.HOME, '.local/state/prisma-selkies/automation/run-batch.sh');
 
-    const chunks = [];
-    let size = 0;
+  const available = await access(executable, constants.X_OK).then(
+    () => true,
+    () => false,
+  );
 
-    for await (const chunk of req) {
-      size += chunk.length;
+  return reply(200, {
+    version: 1,
+    available,
+    projectRegistered: projects.has('orb'),
+    transport: 'private-cdp',
+  });
+}
 
-      if (size > MAX_BODY) {
-        return reply(413, {
-          error: 'Payload too large',
-        });
-      }
-
-      chunks.push(chunk);
-    }
-
-    let batch;
-
-    try {
-      batch = validatePrismaRequest(JSON.parse(Buffer.concat(chunks).toString('utf8')));
-    } catch {
-      return reply(400, {
-        error: 'Invalid Prisma batch',
-      });
-    }
-
-    const id = store.enqueue({
-      project: 'orb',
-      recipe: 'prisma-batch',
-      mode: 'local',
-      exec: batch,
-    });
-
-    return reply(202, {
-      id,
-      state: 'queued',
+async function handlePrismaCreateJob(req, reply, store, projects) {
+  if (!projects.has('orb')) {
+    return reply(503, {
+      error: 'Prisma unavailable',
     });
   }
 
+  const chunks = [];
+  let size = 0;
+
+  for await (const chunk of req) {
+    size += chunk.length;
+
+    if (size > MAX_BODY) {
+      return reply(413, {
+        error: 'Payload too large',
+      });
+    }
+
+    chunks.push(chunk);
+  }
+
+  let batch;
+
+  try {
+    batch = validatePrismaRequest(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+  } catch {
+    return reply(400, {
+      error: 'Invalid Prisma batch',
+    });
+  }
+
+  const id = store.enqueue({
+    project: 'orb',
+    recipe: 'prisma-batch',
+    mode: 'local',
+    exec: batch,
+  });
+
+  return reply(202, {
+    id,
+    state: 'queued',
+  });
+}
+
+function handlePrismaJobRequest(req, reply, url, store, worker) {
   req.resume();
 
   const match = /^\/prisma\/jobs\/([a-f0-9-]{36})(?:\/(logs|cancel))?$/.exec(url.pathname);
@@ -218,4 +246,22 @@ export async function handlePrismaRequest(req, reply, url, { store, worker, proj
   return reply(405, {
     error: 'Method not allowed',
   });
+}
+
+export async function handlePrismaRequest(req, reply, url, { store, worker, projects }) {
+  if (url.pathname === '/prisma/sessions') {
+    return handlePrismaSessionRequest(req, reply, {
+      projects,
+    });
+  }
+
+  if (url.pathname === '/prisma/health') {
+    return handlePrismaHealth(req, reply, projects);
+  }
+
+  if (req.method === 'POST' && url.pathname === '/prisma/jobs') {
+    return handlePrismaCreateJob(req, reply, store, projects);
+  }
+
+  return handlePrismaJobRequest(req, reply, url, store, worker);
 }

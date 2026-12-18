@@ -1,0 +1,112 @@
+# Prisma Persistent Sessions
+
+## Architecture
+
+Orb MCP calls the authenticated Host Agent HTTP service.
+The Host Agent forwards allowlisted session operations
+through the private Unix socket.
+
+Default socket:
+
+    /tmp/orbrowser/prisma/sessions.sock
+
+The Unix socket must never be exposed publicly.
+
+## Session lifecycle
+
+1. Call prisma_session_create.
+2. Save the returned session ID.
+3. Navigate using prisma_session_run.
+4. Capture prisma_session_snapshot.
+5. Use the returned ref and token for click or fill.
+6. Capture another snapshot after mutations.
+7. Close the session or release it for manual takeover.
+
+## Tool inventory
+
+- prisma_session_health
+- prisma_session_create
+- prisma_session_list
+- prisma_session_status
+- prisma_session_run
+- prisma_session_snapshot
+- prisma_session_history
+- prisma_session_diff
+- prisma_session_close
+- prisma_session_takeover
+
+## Snapshot consistency
+
+Semantic references are bound to an in-memory snapshot
+token. Structural versions may be deduplicated, but
+each new snapshot receives a new action token.
+
+A stale reference requires a fresh snapshot.
+
+## Persistence
+
+Structural snapshot history is retained in SQLite.
+Element names, form values, tokens and browser
+credentials are not part of persisted session structures.
+
+Browser ownership does not survive daemon restarts.
+
+## Errors
+
+- INVALID_REQUEST: malformed or unsupported operation.
+- STALE_REFERENCE: capture a new snapshot.
+- SERVICE_BUSY: bounded execution capacity reached.
+- SERVICE_UNAVAILABLE: session service unavailable.
+- OPERATION_FAILED: browser operation failed.
+- TIMEOUT: request deadline exceeded.
+
+Do not automatically retry mutations after ambiguous
+transport failures. Their outcome may be uncertain.
+
+## HTTP transport
+
+The Host Agent mounts POST /prisma/sessions through
+its existing Prisma request handler.
+
+Request envelope:
+
+    {
+      "operation": "session.create",
+      "params": {}
+    }
+
+Successful response:
+
+    {
+      "ok": true,
+      "result": {}
+    }
+
+The endpoint uses the existing Host Agent
+authentication boundary. No additional public
+listener is introduced.
+
+The request body is limited to 32 KiB and has a
+10-second body deadline. Unix requests have a
+separate 30-second deadline.
+
+The socket path can be configured with
+ORB_PRISMA_SESSION_SOCKET.
+
+The MCP remote interface does not accept arbitrary
+CSS selectors or JavaScript evaluation.
+
+## Integration status
+
+The MCP tools and Host Agent HTTP route are
+registered in source code.
+
+Production activation requires:
+
+- A running Prisma session service.
+- A private socket reachable by the Host Agent.
+- Shared Chrome runtime integration.
+- Verification of the deployed authentication boundary.
+- A production smoke test through the MCP endpoint.
+
+A source-code commit does not activate the runtime.

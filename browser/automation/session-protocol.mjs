@@ -117,6 +117,24 @@ function validUuid(value) {
   );
 }
 
+function validateMemoryParams(operation, params) {
+  if (operation === 'session.history') {
+    const index = params.index ?? 0;
+
+    if (!Number.isSafeInteger(index) || index < 0 || index > 9999) {
+      invalid('Invalid history index');
+    }
+  }
+
+  if (operation === 'session.diff') {
+    for (const value of [params.from, params.to]) {
+      if (!Number.isSafeInteger(value) || value < 1) {
+        invalid('Invalid snapshot version');
+      }
+    }
+  }
+}
+
 export function validateRequest(request) {
   if (
     !record(request) ||
@@ -151,6 +169,8 @@ export function validateRequest(request) {
   if (request.operation === 'session.run') {
     validateAction(params);
   }
+
+  validateMemoryParams(request.operation, params);
 
   return {
     version: PROTOCOL_VERSION,
