@@ -1,3 +1,4 @@
+import { prepareDevelopmentCommand } from './development-path.mjs';
 import { requireFormatCheckout, publishFormatting } from './format-publish.mjs';
 
 import { spawn } from 'node:child_process';
@@ -191,9 +192,15 @@ export async function executeHostJob(
           .filter((key) => baseEnv[key] !== undefined)
           .map((key) => [key, baseEnv[key]]),
       );
-      await spawnCommand(exec.argv, {
+      const prepared = prepareDevelopmentCommand(exec.argv, {
         cwd: project.directory,
+        root: project.directory,
         env: commandEnv,
+      });
+
+      await spawnCommand(prepared.argv, {
+        cwd: project.directory,
+        env: prepared.env,
         signal: commandSignal,
         onOutput,
       });
