@@ -130,7 +130,10 @@ function buildFailureCategory(error, fallback) {
 }
 
 function buildDiagnosticError(error) {
-  const output = String(error.stderr ?? '');
+  const output = [error.stderr, error.stdout, error.message]
+    .filter(Boolean)
+    .map(String)
+    .join('\\n');
   const { category, hints, errorCodes } = classifyBuildFailure(output, error.killed);
 
   return Object.assign(new Error('BuildKit preparation failed'), {
@@ -142,7 +145,8 @@ function buildDiagnosticError(error) {
         typeof error.signal === 'string' && /^SIG[A-Z0-9]+$/.test(error.signal)
           ? error.signal
           : null,
-      stderrBytes: Buffer.byteLength(output),
+      stderrBytes: Buffer.byteLength(String(error.stderr ?? '')),
+      stdoutBytes: Buffer.byteLength(String(error.stdout ?? '')),
       hints,
       errorCodes,
       message: hints.join('; ') || 'BuildKit preparation failed; inspect trusted builder logs',
