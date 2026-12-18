@@ -1,0 +1,169 @@
+export const PROTOCOL_VERSION = 1;
+export const MAX_REQUEST_BYTES = 32 * 1024;
+export const MAX_RESPONSE_BYTES = 256 * 1024;
+
+const operations = new Set([
+  'health',
+  'session.create',
+  'session.list',
+  'session.status',
+  'session.run',
+  'session.close',
+  'session.takeover',
+]);
+
+const actions = new Set(['navigate', 'snapshot', 'click', 'fill', 'activate']);
+
+export class ProtocolError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+function invalid(message) {
+  throw new ProtocolError('INVALID_REQUEST', message);
+}
+
+function record(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function string(value, max) {
+  return typeof value === 'string' && value.length > 0 && value.length <= max;
+}
+
+function validateAction(params) {
+  if (!actions.has(params.action)) {
+    invalid('Unsupported action');
+  }
+
+  if (params.action === 'navigate') {
+    if (!string(params.url, 4096)) {
+      invalid('Invalid URL');
+    }
+
+    let url;
+
+    try {
+      url = new URL(params.url);
+    } catch {
+      invalid('Invalid URL');
+    }
+
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+      invalid('Unsupported URL');
+    }
+  }
+
+  if (['click', 'fill'].includes(params.action) && !string(params.selector, 512)) {
+    invalid('Invalid selector');
+  }
+
+  if (
+    params.action === 'fill' &&
+    (typeof params.value !== 'string' || params.value.length > 8192)
+  ) {
+    invalid('Invalid input value');
+  }
+}
+
+export function validateRequest(request) {
+  if (
+    !record(request) ||
+    request.version !== PROTOCOL_VERSION ||
+    !string(request.id, 128) ||
+    !operations.has(request.operation)
+  ) {
+    invalid('Invalid protocol envelope');
+  }
+
+  const params = request.params ?? {};
+
+  if (!record(params)) {
+    invalid('Invalid parameters');
+  }
+
+  if (
+    ['session.status', 'session.run', 'session.close', 'session.takeover'].includes(
+      request.operation,
+    ) &&
+    !/^[a-f0-9-]{36}$/.test(params.sessionId ?? '')
+  ) {
+    invalid('Invalid session identity');
+  }
+
+  if (request.operation === 'session.run') {
+    validateAction(params);
+  }
+
+  return {
+    version: PROTOCOL_VERSION,
+    id: request.id,
+    operation: request.operation,
+    params,
+  };
+}
+
+export function encodeFrame(value, maxBytes = MAX_RESPONSE_BYTES) {
+  const frame = JSON.stringify(value) + '\n';
+
+  if (Buffer.byteLength(frame) > maxBytes) {
+    throw new ProtocolError('FRAME_TOO_LARGE', 'Frame exceeds protocol limit');
+  }
+
+  return frame;
+}
+
+export function createFrameReader(maxBytes) {
+  let buffer = Buffer.alloc(0);
+
+  return {
+    push(chunk) {
+      const next = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+
+      if (buffer.length + next.length > maxBytes) {
+        throw new ProtocolError('FRAME_TOO_LARGE', 'Frame exceeds protocol limit');
+      }
+
+      buffer = Buffer.concat([buffer, next]);
+
+      const end = buffer.indexOf(10);
+
+      if (end === -1) {
+        return null;
+      }
+
+      if (end !== buffer.length - 1) {
+        invalid('Expected one request per connection');
+      }
+
+      try {
+        return JSON.parse(buffer.subarray(0, end).toString('utf8'));
+      } catch {
+        invalid('Malformed JSON');
+      }
+    },
+  };
+}
+
+export function success(id, result) {
+  return {
+    version: PROTOCOL_VERSION,
+    id,
+    ok: true,
+    result: result ?? null,
+  };
+}
+
+export function failure(id, error) {
+  return {
+    version: PROTOCOL_VERSION,
+    id,
+    ok: false,
+    error: {
+      code: error instanceof ProtocolError ? error.code : 'OPERATION_FAILED',
+      message: error instanceof ProtocolError ? error.message : 'Session operation failed',
+    },
+  };
+}
