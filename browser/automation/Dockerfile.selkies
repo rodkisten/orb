@@ -1,0 +1,18 @@
+FROM node:24-bookworm-slim
+
+WORKDIR /opt/automation
+
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+
+COPY package.json ./
+
+RUN npm install --omit=dev --no-audit --no-fund
+
+COPY browser-engine.mjs ./
+COPY session-lease.mjs ./
+COPY selkies-batch.mjs ./
+COPY selkies-cli.mjs ./
+
+USER node
+
+ENTRYPOINT ["node", "/opt/automation/selkies-cli.mjs"]
