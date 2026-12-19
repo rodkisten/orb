@@ -1,4 +1,5 @@
 import { openContractStore } from './contract-store.mjs';
+import { contractKey, validFingerprint } from './contract-drift.mjs';
 
 const PAGE_SIZE = 10;
 
@@ -41,6 +42,17 @@ export function createPersistentRegistry(path, options = {}) {
     }
   }
 
+  function readHistory(fn) {
+    if (!store) return null;
+    try {
+      return fn(store);
+    } catch {
+      state = 'degraded';
+      failures++;
+      return null;
+    }
+  }
+
   return {
     observe(contract) {
       if (!store) {
@@ -74,6 +86,7 @@ export function createPersistentRegistry(path, options = {}) {
         versions: rows.length,
         pageSize: PAGE_SIZE,
         pages: Math.ceil(rows.length / PAGE_SIZE),
+        history: readHistory((db) => db.historySummary()),
       };
     },
 
@@ -90,6 +103,21 @@ export function createPersistentRegistry(path, options = {}) {
         pageSize: PAGE_SIZE,
         entries: rows.slice(index * PAGE_SIZE, (index + 1) * PAGE_SIZE),
       };
+    },
+
+    history(input) {
+      contractKey(input);
+      const index = input.index ?? 0;
+      if (!Number.isSafeInteger(index) || index < 0 || index > 9999)
+        throw new RangeError('Invalid history page');
+      return readHistory((db) => db.history(input));
+    },
+
+    diff(input) {
+      contractKey(input);
+      if (!validFingerprint(input.from) || !validFingerprint(input.to))
+        throw new RangeError('Invalid contract fingerprint');
+      return readHistory((db) => db.diff(input));
     },
 
     close() {

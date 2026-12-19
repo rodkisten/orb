@@ -23,6 +23,8 @@ const operations = new Set([
   'network.clear',
   'network.contracts.summary',
   'network.contracts.page',
+  'network.contracts.history',
+  'network.contracts.diff',
   'session.memory.health',
 ]);
 
@@ -134,12 +136,19 @@ function validUuid(value) {
 }
 
 function validateMemoryParams(operation, params) {
-  if (operation === 'session.history' || operation === 'network.contracts.page') {
+  if (operation === 'session.history' || ['network.contracts.page', 'network.contracts.history'].includes(operation)) {
     const index = params.index ?? 0;
 
     if (!Number.isSafeInteger(index) || index < 0 || index > 9999) {
       invalid('Invalid history index');
     }
+  }
+
+  if (['network.contracts.history', 'network.contracts.diff'].includes(operation)) {
+    if (typeof params.operation !== 'string' || !/^[A-Za-z_]\w{0,99}$/.test(params.operation) ||
+      !['GET', 'POST'].includes(params.method ?? 'GET')) invalid('Invalid contract identity');
+    if (operation === 'network.contracts.diff' && [params.from, params.to].some((value) =>
+      typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value))) invalid('Invalid contract fingerprint');
   }
 
   if (operation === 'session.diff') {

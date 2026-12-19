@@ -38,6 +38,12 @@ parentPort.on('message', (message) => {
       case 'page':
         result = registry.page(payload);
         break;
+      case 'history':
+        result = registry.history(payload);
+        break;
+      case 'diff':
+        result = registry.diff(payload);
+        break;
       case 'dom-observe':
         result = domMemory.observe(payload);
         break;

@@ -292,6 +292,14 @@ export function createAsyncRegistry(
       return read('page', index);
     },
 
+    history(input) {
+      return read('history', input);
+    },
+
+    diff(input) {
+      return read('diff', input);
+    },
+
     health() {
       const worker = supervisor.health();
 

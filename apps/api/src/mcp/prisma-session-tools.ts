@@ -32,6 +32,29 @@ export function registerPrismaSessions(server: McpServer, env: McpEnv) {
     },
     async (input) => call('network.contracts.page', input),
   );
+  const contractIdentity = {
+    operation: z.string().regex(/^[A-Za-z_]\w{0,99}$/),
+    method: z.enum(['GET', 'POST']).default('GET'),
+  };
+  const fingerprint = z.string().regex(/^[a-f0-9]{64}$/);
+  server.registerTool(
+    'prisma_contract_registry_history',
+    {
+      description: 'Read chronological retained GraphQL contract transitions for an operation, including revisits and schema availability.',
+      inputSchema: { ...contractIdentity, index: z.number().int().min(0).max(9999).default(0) },
+      annotations,
+    },
+    async (input) => call('network.contracts.history', input),
+  );
+  server.registerTool(
+    'prisma_contract_registry_diff',
+    {
+      description: 'Compare two retained sanitized GraphQL contract fingerprints for the same operation and method.',
+      inputSchema: { ...contractIdentity, from: fingerprint, to: fingerprint },
+      annotations,
+    },
+    async (input) => call('network.contracts.diff', input),
+  );
   server.registerTool(
     'prisma_network_get',
     {

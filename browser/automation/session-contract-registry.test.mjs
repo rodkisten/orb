@@ -107,6 +107,18 @@ test('capture persists only sanitized contract versions, including after restart
   );
   assert.equal((await bridge({ operation: 'network.contracts.summary' })).result.versions, 2);
   assert.equal((await client.health()).contractRegistry.versions, 2);
+  const identity = { operation: 'HomeTimeline', method: 'GET' };
+  const history = await bridge({ operation: 'network.contracts.history', params: identity });
+  assert.equal(history.ok, true);
+  assert.equal(history.result.total, 2);
+  assert.equal(history.result.entries[0].changes.classification, 'request');
+  const { from, to } = history.result.entries[0];
+  const diff = await bridge({ operation: 'network.contracts.diff', params: { ...identity, from, to } });
+  assert.equal(diff.ok, true);
+  assert.equal(diff.result.changes.queryId.after, 'synthetic2');
+  assert.equal((await bridge({ operation: 'network.contracts.diff', params: { ...identity, from: 'bad', to } })).ok, false);
+  assert.equal((await client.health()).contractRegistry.history.changes, 1);
+  assert.doesNotMatch(JSON.stringify(history), /private_dynamic|private-value|private-scalar/);
   await service.close();
   const raw = await readFile(registryPath);
   assert.doesNotMatch(
@@ -117,6 +129,7 @@ test('capture persists only sanitized contract versions, including after restart
   service = await start();
   const reopened = await request('network.contracts.page', { index: 0 });
   assert.deepEqual(reopened.entries, page.entries);
+  assert.deepEqual(await request('network.contracts.history', identity), history.result);
 });
 
 test('legacy fingerprints and bounded response schema normalization remain stable', () => {

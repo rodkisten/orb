@@ -2,15 +2,19 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync, chmodSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { normalizeContract, contractFingerprint } from './contract-registry.mjs';
+import { createContractHistory } from './contract-history.mjs';
 
-export function openContractStore(path, { maxOperations = 256, maxVersions = 8 } = {}) {
+export function openContractStore(path, { maxOperations = 256, maxVersions = 8, maxTransitions = 32, now = Date.now } = {}) {
   if (
     !Number.isInteger(maxOperations) ||
     maxOperations < 1 ||
     maxOperations > 4096 ||
     !Number.isInteger(maxVersions) ||
     maxVersions < 1 ||
-    maxVersions > 64
+    maxVersions > 64 ||
+    !Number.isInteger(maxTransitions) ||
+    maxTransitions < 1 ||
+    maxTransitions > 128
   )
     throw new RangeError('Invalid store limits');
 
@@ -23,6 +27,7 @@ export function openContractStore(path, { maxOperations = 256, maxVersions = 8 }
 
   const db = new DatabaseSync(path);
 
+  let history;
   try {
     if (path !== ':memory:') chmodSync(path, 0o600);
 
@@ -44,6 +49,7 @@ export function openContractStore(path, { maxOperations = 256, maxVersions = 8 }
       CREATE INDEX IF NOT EXISTS contracts_seen
       ON contracts(last_seen);
     `);
+    history = createContractHistory(db, maxTransitions);
   } catch (error) {
     db.close();
     throw error;
@@ -66,7 +72,7 @@ export function openContractStore(path, { maxOperations = 256, maxVersions = 8 }
     AND fingerprint NOT IN (
       SELECT fingerprint FROM contracts
       WHERE operation_key = ?
-      ORDER BY last_seen DESC, fingerprint
+      ORDER BY (fingerprint = ?) DESC, last_seen DESC, fingerprint
       LIMIT ?
     )
   `);
@@ -76,7 +82,7 @@ export function openContractStore(path, { maxOperations = 256, maxVersions = 8 }
     WHERE operation_key NOT IN (
       SELECT operation_key FROM contracts
       GROUP BY operation_key
-      ORDER BY MAX(last_seen) DESC, operation_key
+      ORDER BY (operation_key = ?) DESC, MAX(last_seen) DESC, operation_key
       LIMIT ?
     )
   `);
@@ -93,13 +99,15 @@ export function openContractStore(path, { maxOperations = 256, maxVersions = 8 }
 
       const fingerprint = contractFingerprint(contract);
       const key = `${contract.method}:${contract.operation}`;
-      const now = Date.now();
+      const timestamp = now();
 
       db.exec('BEGIN IMMEDIATE');
       try {
-        upsert.run(key, fingerprint, JSON.stringify(contract), now, now);
-        pruneVersions.run(key, key, maxVersions);
-        pruneOperations.run(maxOperations);
+        history.record(key, fingerprint, contract, timestamp);
+        upsert.run(key, fingerprint, JSON.stringify(contract), timestamp, timestamp);
+        pruneVersions.run(key, key, fingerprint, maxVersions);
+        pruneOperations.run(key, maxOperations);
+        history.pruneOrphans();
         db.exec('COMMIT');
       } catch (error) {
         db.exec('ROLLBACK');
@@ -126,6 +134,10 @@ export function openContractStore(path, { maxOperations = 256, maxVersions = 8 }
         };
       });
     },
+
+    history: (input) => history.page(input),
+    diff: (input) => history.diff(input),
+    historySummary: () => history.summary(),
 
     close() {
       db.close();

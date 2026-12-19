@@ -21,7 +21,9 @@ type SessionOperation =
   | 'network.get'
   | 'network.clear'
   | 'network.contracts.summary'
-  | 'network.contracts.page';
+  | 'network.contracts.page'
+  | 'network.contracts.history'
+  | 'network.contracts.diff';
 
 type HostConfig = McpEnv & {
   ORB_HOST_AGENT_URL?: string;

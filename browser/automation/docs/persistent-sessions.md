@@ -92,6 +92,30 @@ the summary and worker counters; transient write failures or dropped
 observations are visible rather than retried silently. Catalog storage
 health is checked during sidecar deployment.
 
+### Contract drift and comparison
+
+Each operation/method pair records a monotonic transition ID when the
+observed fingerprint changes; repeated identical observations only increment
+the existing version. Returning to a still-retained fingerprint is marked
+as a revisit. The first observation per operation after migration becomes a
+baseline; old version rows are retained but no history is fabricated.
+Transitions and observations share one SQLite transaction. History is bounded
+to 32 events per operation (and pruned with the operation); comparison
+summaries survive individual version eviction until their history is pruned.
+
+Read ten newest transitions with `prisma_contract_registry_history`
+(operation, method, index), or compare retained SHA-256 fingerprints using
+`prisma_contract_registry_diff` (operation, method, from, to). A missing
+version returns `not-retained` rather than inventing a difference.
+Request differences include query ID, endpoint and added/removed variable,
+feature and field-toggle names. Response differences report bounded sampled
+schema paths and type/coverage/array-variant changes. Availability changes
+by themselves are not counted as contract drift. Observed schema differences
+are evidence, not proof of breaking API changes. No raw response is retained.
+
+Health includes retained transition and change counts. The API REST follow-up
+remains queued behind earlier Prisma tasks.
+
 The sidecar health payload reports `networkInspector` and
 `networkCaptures`. An active capture or session prevents sidecar replacement.
 The release helper builds both the sessions and tab-discovery images,

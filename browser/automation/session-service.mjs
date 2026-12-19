@@ -68,6 +68,10 @@ export async function startSessionService({
             return requireRegistry().summary();
           case 'network.contracts.page':
             return requireRegistry().page(params.index ?? 0);
+          case 'network.contracts.history':
+            return requireRegistry().history(params);
+          case 'network.contracts.diff':
+            return requireRegistry().diff(params);
           case 'network.start':
             return inspector.start(params);
           case 'network.stop':

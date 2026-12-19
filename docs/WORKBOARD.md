@@ -157,3 +157,17 @@ Updated: 2026-11-21
 - [x] Allow the native binaries required by the locked workspace. Verify API tests, Wrangler dry-run, and the web build.
 - [x] Add a manual production workflow on main that checks Access, applies D1 migrations, deploys the Worker, and checks protected health.
 - [ ] Configure the GitHub production environment and the dedicated Access service-token policy, then run the first deployment.
+
+## Prisma REST API (queued last, 2026-12-19)
+
+This follow-up is planned, not deployed. Keep it at the end of the
+existing Prisma implementation queue; do not interrupt earlier items.
+The persistent Network Inspector registry is already live through MCP.
+
+- [ ] Share the existing authenticated session transport and sanitized registry service between MCP and REST; do not expose the private Host Agent or CDP socket.
+- [ ] Add `GET /prisma/health`, `GET /prisma/contracts`, `GET /prisma/contracts/:operation`, `GET /prisma/contracts/:operation/versions`, and `GET /prisma/contracts/:operation/diff` to the Orb API.
+- [ ] Add `POST /prisma/captures`, `GET /prisma/captures/:id`, and `POST /prisma/captures/:id/stop` with ownership, TTL, and input limits.
+- [ ] Enforce Cloudflare Access authentication, appropriate authorization, bounded pagination, rate limits, and the existing contract sanitization policy. Never expose raw credentials or payloads.
+- [ ] Publish OpenAPI schemas and Scalar documentation; validate the API response contracts for X3 integration.
+- [ ] Run formatting, tests, typecheck, and production authorization checks on the VPS, commit, deploy, and validate real authenticated REST calls and REST/MCP parity through Orb.
+

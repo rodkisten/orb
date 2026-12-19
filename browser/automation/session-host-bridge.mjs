@@ -21,6 +21,8 @@ const OPERATIONS = new Set([
   'network.clear',
   'network.contracts.summary',
   'network.contracts.page',
+  'network.contracts.history',
+  'network.contracts.diff',
   'session.close',
   'session.takeover',
   'session.pause',
