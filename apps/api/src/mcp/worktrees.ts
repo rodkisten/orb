@@ -35,6 +35,7 @@ const descriptions: Record<WorktreeOperation, string> = {
   diff: 'Inspect changes against the immutable base using a validated snapshot.',
   snapshot: 'Create and pin an immutable Git tree snapshot. This does not publish a commit.',
   run: 'Run an authorized validation recipe on the exact worktree fingerprint. Typecheck success authorizes that snapshot only.',
+  reconcile: 'Reconcile an immutable snapshot against an exact remote HEAD in a separate candidate and run fresh quality gates. Does not publish. Inspect candidate state before retrying.',
   discard: 'Remove a clean worktree. Refuses unpublished changes and ignored files.',
 };
 
@@ -110,7 +111,7 @@ export function registerWorktrees(server: McpServer, env: McpEnv) {
 
         try {
           const route = operation === 'gc_plan' ? 'gc-plan' : operation;
-          const response = await requestService(credentials, `/worktrees/${route}`, body, operation === 'run' ? 150000 : 30000);
+          const response = await requestService(credentials, `/worktrees/${route}`, body, operation === 'reconcile' ? 900000 : operation === 'run' ? 150000 : 30000);
 
           if (!response)
             return reply(
