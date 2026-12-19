@@ -51,7 +51,8 @@
 ### Estado do remoto
 
 - Branch de trabalho: `feat/orb-flow`.
-- Últimos SHAs: `1e876e4` → `9791cbe` → `29ba1f5`.
+- Últimos SHAs: `1e876e4` → `9791cbe` → `29ba1f5` → `df8f0a2` → `dd89f27` →
+  `4555a79`.
 - `deploy/flow/docker-compose.yml` valida com env de teste.
 
 ### Lote D — Commit journal autônomo
@@ -60,7 +61,21 @@
 
 ### Lote E — Prisma persistente
 
-- [ ] Transporte, lifecycle, ownership, identidade de aba, scroll, batches.
+- [x] Taxonomia de erro de transporte (ProtocolError; SESSION_UNAVAILABLE→404,
+      SESSION_BUSY/MANUAL/STALE→409, UNSUPPORTED_*→400, REMOTE_ERROR→503;
+      fim do 422 genérico para lookups). `df8f0a2`.
+- [x] Identidade de aba em `describe()`: url sanitizada, state, ttlMs,
+      ownership, lastActivityAt, tabId; e código de erro estável por sessão.
+- [x] Network Inspector por `sessionId`: resolvedor de CDP target id real
+      (`Target.getTargetInfo`, cacheado), captura por sessão em
+      start/stop/status/get/list/clear, MCP `prisma_network_start` aceita
+      `sessionId` (tabId legado), protocolo valida a identidade. `dd89f27`.
+- [x] Batches limitados: `session.batch` (máx 32) de
+      navigate/wait/scroll/activate/snapshot sob um único lock, `wait`
+      abortável, fail-fast, refs semânticas invalidadas; clique/fill seguem
+      single-step. MCP `prisma_session_batch`. `4555a79`.
+- [ ] Testes de scroll owner na API.
+- [ ] Validação live na VPS (depende de acesso SSH).
 
 ### Lote F — Network Inspector
 
