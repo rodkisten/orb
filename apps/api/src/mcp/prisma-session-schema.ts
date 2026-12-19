@@ -44,6 +44,13 @@ export const sessionAction = z.discriminatedUnion('action', [
 
   z
     .object({
+      action: z.literal('wait'),
+      ms: z.number().int().min(0).max(10000),
+    })
+    .strict(),
+
+  z
+    .object({
       action: z.literal('click'),
       ...target,
     })
