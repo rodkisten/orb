@@ -1,5 +1,6 @@
 import { runWorktreeRecipe } from './run.mjs';
 import { classifyWorktree } from './gc-policy.mjs';
+import { planReconciliation } from './reconcile.mjs';
 import { exportChangeSet } from './changeset.mjs';
 import { createPathGuard } from './path-guard.mjs';
 import { pinSnapshot } from './pins.mjs';
@@ -159,6 +160,32 @@ export function createWorktreeEngine({
 
         if (store.validation(id)?.fingerprint !== fingerprint) throw new Error('WORKTREE_VALIDATION_REQUIRED');
         return exportChangeSet(directory, id, value.base_sha, fingerprint, runGit);
+      });
+    },
+
+    async reconcilePlan(id, { fingerprint, remoteSha }) {
+      return locked(id, async () => {
+        const value = session(id);
+        if (value.state !== 'ready') throw new Error('WORKTREE_NOT_READY');
+        const project = projectFor(value);
+        const directory = await directoryFor(value);
+        await verifyOrigin(project);
+        assertSha(remoteSha);
+        const ref = 'refs/orb-host/reconcile/' + randomUUID();
+
+        try {
+          await runGit(project.directory, [
+            'fetch', '--no-tags', '--no-write-fetch-head', 'origin',
+            'refs/heads/' + value.branch + ':' + ref,
+          ]);
+          const actual = (await runGit(project.directory, ['rev-parse', ref])).trim();
+          if (actual !== remoteSha) throw new Error('REMOTE_HEAD_CHANGED');
+          const changeset = await exportChangeSet(directory, id, value.base_sha, fingerprint, runGit);
+          const plan = await planReconciliation(directory, changeset, remoteSha, runGit);
+          return { ...plan, sourceId: id, fingerprint, remoteSha, branch: value.branch };
+        } finally {
+          await runGit(project.directory, ['update-ref', '-d', ref]);
+        }
       });
     },
 
