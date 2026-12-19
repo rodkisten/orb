@@ -25,17 +25,20 @@
 
 - [x] Repo, workspace e scripts mapeados (`pnpm@12.22.0`, Node >= 22).
 - [x] `docs/orb-flow` criado (este checkpoint).
-- [ ] Auditoria Runner (fila, worker, admission, recovery).
-- [ ] Auditoria Prisma persistente.
-- [ ] Auditoria commit journal.
+- [x] Auditoria Runner (fila, worker, admission, recovery).
+- [x] Auditoria Prisma persistente (subagente).
+- [x] Auditoria commit journal (subagente).
 - [ ] Auditoria deploy supervisor.
 
 ### Lote B — Execution reliability
 
-- [ ] Observabilidade da fila.
-- [ ] Heartbeat e leases.
-- [ ] Watchdog e timeouts por fase.
-- [ ] Recuperação.
+- [x] Observabilidade da fila (`diagnostics()` + `GET /admission`).
+- [x] Heartbeat e leases (`claimed_at/executor_id/stage/heartbeat_at`,
+      `heartbeat()`, `expireLeases()`).
+- [x] Watchdog e timeouts por fase (`phase-timeout.mjs`, `PHASE_TIMEOUT`).
+- [x] Recuperação conservadora preservada (`worker_interrupted`,
+      `lease_expired`; mutações nunca replicadas às cegas).
+- [x] 391 testes runner-core verdes. Commits `b795e5f`, `9a92aff`.
 
 ### Lote C — Orb Flow (Hatchet)
 
