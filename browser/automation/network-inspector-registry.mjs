@@ -158,6 +158,9 @@ export function createNetworkInspector({
       }
       return { total: items.length, items: page };
     },
+    activeCount() {
+      return reserved.size + [...captures.values()].filter((entry) => !entry.stopped).length;
+    },
     stop,
     clear,
     async close() {

@@ -75,7 +75,7 @@ assert_idle() {
         fs.readFileSync(0, "utf8"),
       );
 
-      if (state.sessions !== 0) {
+      if (state.sessions !== 0 || (state.networkCaptures ?? 0) !== 0) {
         console.error(
           "Refusing replacement with active sessions",
         );
@@ -124,7 +124,28 @@ deploy() {
   return 1
 }
 
+release() {
+  local root sha session_image batch_image
+  root="$(cd "$(dirname "$0")/../.." && pwd)"
+  sha="$(git -C "$root" rev-parse HEAD)"
+  [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+  session_image="orb-prisma-sessions:$sha"
+  batch_image="orb-prisma-automation:$sha"
+
+  docker build -f "$root/browser/automation/Dockerfile.sessions" \
+    -t "$session_image" "$root/browser/automation"
+  docker build -f "$root/browser/automation/Dockerfile.selkies" \
+    -t "$batch_image" "$root/browser/automation"
+
+  deploy "$session_image"
+  docker tag "$batch_image" orb-prisma-automation:v1
+  echo "PASS: Prisma sessions and tab discovery released at $sha"
+}
+
 case "${1:-status}" in
+  release)
+    release
+    ;;
   deploy)
     deploy "${2:?Image required}"
     ;;
@@ -139,7 +160,7 @@ case "${1:-status}" in
     docker stop --timeout 45 "$name"
     ;;
   *)
-    echo "Usage: sessions.sh deploy IMAGE|status|logs|stop"
+    echo "Usage: sessions.sh release|deploy IMAGE|status|logs|stop"
     exit 2
     ;;
 esac

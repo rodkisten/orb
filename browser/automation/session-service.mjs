@@ -41,6 +41,8 @@ export async function startSessionService({
       dispatch: async (request) => {
         const { operation, params } = validateRequest(request);
         switch (operation) {
+          case 'health':
+            return { ...daemon.health(), networkInspector: true, networkCaptures: inspector.activeCount() };
           case 'network.start':
             return inspector.start(params);
           case 'network.stop':

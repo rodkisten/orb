@@ -6,6 +6,7 @@ import {
   safeUrl,
   redact,
   runBatch,
+  listCaptureTabs,
 } from "./selkies-batch.mjs";
 
 test("valid batch accepted", () => {
@@ -97,6 +98,10 @@ test("existing user tabs are not closed", async () => {
   let closed = false;
 
   const context = {
+    newCDPSession: async () => ({
+      send: async () => ({ targetInfo: { targetId: "CHROME123" } }),
+      detach: async () => {},
+    }),
     pages: () => [{
       url: () => "https://example.com",
       title: async () => "Existing tab",
@@ -112,6 +117,27 @@ test("existing user tabs are not closed", async () => {
 
   assert.equal(result.ok, true);
   assert.equal(closed, false);
+});
+
+test("capture tab identity survives independent batch calls", async () => {
+  let detached = 0;
+  const context = {
+    pages: () => [{
+      url: () => "https://x.com/home?secret=hidden",
+      title: async () => "Home",
+    }],
+    newCDPSession: async () => ({
+      send: async method => {
+        assert.equal(method, "Target.getTargetInfo");
+        return { targetInfo: { targetId: "ABCDEF1234" } };
+      },
+      detach: async () => { detached++; },
+    }),
+  };
+  const expected = [{ id: "ABCDEF1234", url: "https://x.com/home", title: "Home" }];
+  assert.deepEqual(await listCaptureTabs(context), expected);
+  assert.deepEqual(await listCaptureTabs(context), expected);
+  assert.equal(detached, 2);
 });
 
 test("mutating action requires owned tab", async () => {

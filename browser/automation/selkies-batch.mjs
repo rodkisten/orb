@@ -133,6 +133,27 @@ export function safeUrl(value) {
   }
 }
 
+// Chrome target identities survive separate batch processes. Never expose the CDP URL.
+export async function listCaptureTabs(context) {
+  return Promise.all(context.pages().map(async page => {
+    const cdp = await context.newCDPSession(page);
+    try {
+      const { targetInfo } = await cdp.send("Target.getTargetInfo");
+      const id = targetInfo?.targetId;
+      if (typeof id !== "string" || !/^[\w-]{1,128}$/.test(id)) {
+        throw new Error("Invalid Chrome target identity");
+      }
+      return {
+        id,
+        url: safeUrl(page.url()),
+        title: redact(await page.title()),
+      };
+    } finally {
+      await cdp.detach();
+    }
+  }));
+}
+
 const SELECTOR = [
   "a[href]",
   "button",
@@ -266,11 +287,7 @@ export async function runBatch(context, rawInput) {
         try {
           switch (step.action) {
             case "tabs":
-              result = (await engine.tabs()).map(item => ({
-                ...item,
-                url: safeUrl(item.url),
-                title: redact(item.title),
-              }));
+              result = await listCaptureTabs(context);
               break;
 
             case "open": {

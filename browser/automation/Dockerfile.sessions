@@ -13,6 +13,9 @@ RUN npm install \
   --no-fund
 
 COPY session-*.mjs ./
+COPY network-inspector-registry.mjs graphql-inspector.mjs schema-inference.mjs x3-cdp.mjs ./
+
+RUN node --input-type=module -e "await import('./session-service.mjs')"
 
 USER node
 

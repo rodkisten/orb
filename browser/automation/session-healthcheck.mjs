@@ -8,8 +8,16 @@ try {
 
   const health = await client.health();
   const memory = await client.memoryHealth();
+  const inspector = await client.request('network.status', {
+    captureId: '00000000-0000-4000-8000-000000000000',
+  });
 
-  if (health.state !== 'running' || memory?.state !== 'ready') {
+  if (
+    health.state !== 'running' ||
+    memory?.state !== 'ready' ||
+    health.networkInspector !== true ||
+    inspector !== null
+  ) {
     throw new Error('Session service unavailable');
   }
 
@@ -21,6 +29,8 @@ try {
       capacity: health.capacity,
       manual: health.manual,
       busy: health.busy,
+      networkInspector: health.networkInspector,
+      networkCaptures: health.networkCaptures,
       memory,
     }),
   );
