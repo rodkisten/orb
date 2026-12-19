@@ -20,6 +20,36 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+  speech:
+    profiles: ['asr']
+    networks: [default, rod-edge]
+    build:
+      context: ./intelligence
+      dockerfile: Dockerfile.asr
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8010:8080'
+    environment:
+      ASR_SERVICE_TOKEN: ${ASR_SERVICE_TOKEN:-}
+      ASR_MODEL_PATH: /models/whisper
+      ASR_LANGUAGE: ${ASR_LANGUAGE:-pt}
+    volumes:
+      - type: bind
+        source: ${ASR_MODEL_DIR:-/srv/orb/models/whisper}
+        target: /models/whisper
+        read_only: true
+        bind:
+          create_host_path: false
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 128
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
   imagor:
     build:
       context: .

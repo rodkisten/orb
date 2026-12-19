@@ -1,6 +1,7 @@
 import { decodePalette } from './palette';
 import { recognizeSource } from './ocr';
 import { audioWaveform } from './waveform';
+import { audioTranscript } from './transcript';
 import { renderDerivative } from './derivatives';
 import { mediaPresets } from './presets';
 import type { Env, Tenant } from './types';
@@ -19,7 +20,15 @@ const handler = {
     const ocr = url.pathname === '/v1/image/ocr';
     const tweet = url.pathname === '/v1/social/tweet';
     const waveform = url.pathname === '/v1/audio/waveform';
-    if (!waveform && !tweet && !ocr && !transform && url.pathname !== '/v1/source/sign')
+    const transcript = url.pathname === '/v1/audio/transcribe';
+    if (
+      !transcript &&
+      !waveform &&
+      !tweet &&
+      !ocr &&
+      !transform &&
+      url.pathname !== '/v1/source/sign'
+    )
       return json({ error: 'Not found' }, 404);
     if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
     const auth = request.headers.get('Authorization') || '';
@@ -61,6 +70,7 @@ const handler = {
     if (transform && !options) return json({ error: 'Invalid transform' }, 400);
     if (!validKey(key, tenant.sourcePrefix)) return json({ error: 'Forbidden' }, 403);
     if (waveform) return audioWaveform(env, tenant, key);
+    if (transcript) return audioTranscript(env, tenant, key);
     if (ocr) {
       const candidate = request.headers.get('X-OCR-Correlation-ID') ?? '';
       const correlationId = /^[a-f0-9-]{36}$/i.test(candidate) ? candidate : crypto.randomUUID();

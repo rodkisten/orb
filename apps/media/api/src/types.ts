@@ -20,4 +20,9 @@ export interface Env {
   MEDIA_OCR_TOKEN?: string;
   MEDIA_OCR_ACCESS_CLIENT_ID?: string;
   MEDIA_OCR_ACCESS_CLIENT_SECRET?: string;
+  MEDIA_ASR_URL?: string;
+  MEDIA_ASR_TOKEN?: string;
+  MEDIA_ASR_ACCESS_CLIENT_ID?: string;
+  MEDIA_ASR_ACCESS_CLIENT_SECRET?: string;
+  MEDIA_ASR_PROFILE?: string;
 }
