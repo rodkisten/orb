@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import { createWorktreeCommitHandler, boundedJson } from './worktree-commit';
 import { worktreeCommitSchema } from './worktree-publication';
+import { createReconciliationStepHandler, reconciliationStepSchema } from './reconciliation-handler';
 
 import { requestService, type ServiceCredentials } from '../../../../core/transport/service-http';
 
@@ -68,6 +69,17 @@ export function registerWorktrees(server: McpServer, env: McpEnv) {
       annotations: writeAnnotations,
     },
     createWorktreeCommitHandler(env),
+  );
+
+  server.registerTool(
+    'worktree_reconciliation_step',
+    {
+      description:
+        'Advance one persistent reconciliation stage without publishing. Retry identical input until the attempt reaches validated, conflict or already_applied.',
+      inputSchema: reconciliationStepSchema.shape,
+      annotations: writeAnnotations,
+    },
+    createReconciliationStepHandler(env, credentials),
   );
 
   for (const operation of Object.keys(worktreeSchemas) as WorktreeOperation[]) {
