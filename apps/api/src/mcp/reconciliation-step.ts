@@ -33,3 +33,36 @@ export async function advanceReconciliationGate(
 
   return journal.advance(row, next);
 }
+
+type Materialization = {
+  status: string;
+  candidateId?: string;
+  fingerprint?: string;
+  sourceId: string;
+  remoteSha: string;
+};
+
+export async function advanceReconciliation(
+  journal: ReconciliationJournal,
+  row: ReconciliationAttempt,
+  materialize: (row: ReconciliationAttempt) => Promise<Materialization>,
+  run: (id: string, fingerprint: string, recipe: Gate) => Promise<GateResult>,
+) {
+  if (row.state !== 'pending')
+    return advanceReconciliationGate(journal, row, run);
+
+  const result = await materialize(row);
+  if (result.sourceId !== row.source_id || result.remoteSha !== row.remote_sha)
+    throw new Error('RECONCILIATION_IDENTITY_CONFLICT');
+
+  if (result.status === 'conflict' || result.status === 'already_applied')
+    return journal.advance(row, result.status);
+
+  if (result.status !== 'candidate_ready' || !result.candidateId || !result.fingerprint)
+    throw new Error('RECONCILIATION_INVALID_CANDIDATE');
+
+  return journal.advance(row, 'candidate_ready', {
+    id: result.candidateId,
+    fingerprint: result.fingerprint,
+  });
+}
