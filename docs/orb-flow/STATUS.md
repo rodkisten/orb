@@ -1,0 +1,98 @@
+# Orb Flow — Checkpoint persistente
+
+> Leia este arquivo primeiro. Confronte com o Git remoto e os serviços reais
+> antes de agir. Continue de onde parou; não reinicie etapas concluídas.
+> Faça commits e pushes frequentes. Nunca force push.
+
+## Convenção
+
+- Formato de status: `[PROJETO] [ETAPA] [STATUS] [SHA] [PRÓXIMA AÇÃO]`
+- Commits intermediários: `[skip ci]`. Commit final de lote: `[deploy]`.
+- Checkpoint remoto a cada unidade funcional concluída.
+
+## Branches e PRs
+
+| Item | Valor |
+| --- | --- |
+| Repositório | `rodkisten/orb` |
+| main (base) | `70090736f4b29c2ebb313155e233f2a4c4514f3a` |
+| Branch de trabalho | (a criar por lote) |
+| PRs abertos | #62 `feat/media-asr-service`, #61 `docs/telemetry-foundation` |
+
+## Etapas
+
+### Lote A — Auditoria e checkpoint
+
+- [x] Repo, workspace e scripts mapeados (`pnpm@12.22.0`, Node >= 22).
+- [x] `docs/orb-flow` criado (este checkpoint).
+- [ ] Auditoria Runner (fila, worker, admission, recovery).
+- [ ] Auditoria Prisma persistente.
+- [ ] Auditoria commit journal.
+- [ ] Auditoria deploy supervisor.
+
+### Lote B — Execution reliability
+
+- [ ] Observabilidade da fila.
+- [ ] Heartbeat e leases.
+- [ ] Watchdog e timeouts por fase.
+- [ ] Recuperação.
+
+### Lote C — Orb Flow (Hatchet)
+
+- [ ] Provisionamento Hatchet OSS + PostgreSQL.
+- [ ] SDK e workflow mínimo real.
+
+### Lote D — Commit journal autônomo
+
+- [ ] Workflow durável do commit journal.
+
+### Lote E — Prisma persistente
+
+- [ ] Transporte, lifecycle, ownership, identidade de aba, scroll, batches.
+
+### Lote F — Network Inspector
+
+- [ ] Captura por sessionId, response body, registry.
+
+### Lote G — Validação real no X
+
+- [ ] Captura de curtidas e contrato para X3/Mosaico.
+
+### Lote H — Observabilidade
+
+- [ ] Rodlog, OpenTelemetry, notificações.
+
+## Achados da auditoria (Runner)
+
+- `packages/runner-core/src/worker-pool.mjs`: o pool já chama `admission.tryRun`
+  por slot. Cada slot tenta reivindicar capacidade antes de acionar
+  `worker.tick()`. `worker.tick()` reivindica o job via `queue.claim()` (SQL
+  `UPDATE ... WHERE state='queued' ORDER BY created_at`).
+- `execution-admission.mjs`: `capacity` (1..4), `maxPending` (1..128), fila
+  `pending` com abort por `AbortSignal`, `status()` retorna
+  `{capacity, active, pending, available, stopping}`.
+- `queue.mjs`: `jobs` com `created_at/started_at/finished_at/result`, índice
+  `(state, created_at)`, idempotência por chave `sha256` hex, admissão
+  `draining` em `runner_admission`. `claim()` não registra estágio nem
+  heartbeat.
+- `worker.mjs`: emite estágios via `logs.append` (`resolving_image`,
+  `execution_finished`) e `queueDurationMs`. Cancelamento cooperativo por
+  `AbortController`; `stop()` aborta o job ativo.
+- `recovery-transaction.mjs`: exige `draining=1`; marca `running` como
+  `failed/worker_interrupted`. Não distingue execução órfã real.
+- `http.mjs` `GET /admission`: retorna `draining/queued/running` mais `slots`
+  (`total/active/available/activeIds`).
+- Ausência de estágio de job, heartbeat e idade do job mais antigo em
+  `/admission` — ponto de partida da observabilidade (Lote B).
+
+## Bloqueios reais
+
+- Sem acesso SSH configurado neste ambiente; operações na VPS dependem de
+  aprovação externa. Código, testes e docs são preservados no remoto.
+- Ausência de um `AGENTS.md` no repositório; seguir convenções de
+  `.orb.yml` (`orb:typescript/pnpm`) e dos scripts do `package.json`.
+
+## Próxima ação concreta
+
+Concluir auditoria dos módulos de deploy e commit journal, então iniciar o Lote
+B (observabilidade da fila no Runner).
