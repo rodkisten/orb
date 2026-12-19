@@ -194,8 +194,15 @@ export function createWorktreeEngine({
 
     async reconcile(id, { fingerprint, remoteSha, operationId }) {
       const plan = await this.reconcilePlan(id, { fingerprint, remoteSha });
-      if (plan.status !== 'ready') return plan;
-      if (!plan.changes.length) return { ...plan, status: 'already_applied' };
+      if (plan.status !== 'ready' || !plan.changes.length) {
+        return {
+          status: plan.status === 'ready' ? 'already_applied' : plan.status,
+          conflicts: plan.conflicts,
+          sourceId: id,
+          remoteSha,
+          fingerprint,
+        };
+      }
 
       if (typeof operationId !== 'string' || !/^[A-Za-z0-9_.-]{8,100}$/.test(operationId))
         throw new Error('INVALID_OPERATION_ID');
@@ -217,7 +224,23 @@ export function createWorktreeEngine({
         const files = createFileEngine(directory);
         const initial = await createSnapshot(directory, remoteSha);
         const baseTree = (await runGit(directory, ['rev-parse', remoteSha + '^{tree}'])).trim();
-        if (initial.treeSha !== baseTree) throw new Error('WORKTREE_HAS_UNPUBLISHED_CHANGES');
+        if (initial.treeSha !== baseTree) {
+          const existing = await pinSnapshot(directory, candidate.id, initial, runGit);
+          const changeset = await exportChangeSet(directory, candidate.id, remoteSha, existing.fingerprint, runGit);
+          const normalize = (entries) => JSON.stringify(entries.map((entry) =>
+            entry.delete ? [entry.path, null] : [entry.path, entry.content],
+          ).sort((a, b) => a[0].localeCompare(b[0])));
+          if (normalize(changeset.files) !== normalize(plan.changes))
+            throw new Error('WORKTREE_HAS_UNPUBLISHED_CHANGES');
+          return {
+            status: 'candidate_ready',
+            sourceId: id,
+            candidateId: candidate.id,
+            remoteSha,
+            fingerprint: existing.fingerprint,
+            validated: store.validation(candidate.id)?.fingerprint === existing.fingerprint,
+          };
+        }
 
         for (const change of plan.changes) await guard.assertAllowed(change.path);
         store.clearValidation(candidate.id);
