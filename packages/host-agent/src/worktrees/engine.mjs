@@ -180,6 +180,9 @@ export function createWorktreeEngine({
           ]);
           const actual = (await runGit(project.directory, ['rev-parse', ref])).trim();
           if (actual !== remoteSha) throw new Error('REMOTE_HEAD_CHANGED');
+          if (store.validation(id)?.fingerprint !== fingerprint)
+            throw new Error('WORKTREE_VALIDATION_REQUIRED');
+          await runGit(directory, ['merge-base', '--is-ancestor', value.base_sha, remoteSha]);
           const changeset = await exportChangeSet(directory, id, value.base_sha, fingerprint, runGit);
           const plan = await planReconciliation(directory, changeset, remoteSha, runGit);
           return { ...plan, sourceId: id, fingerprint, remoteSha, branch: value.branch };
@@ -202,7 +205,7 @@ export function createWorktreeEngine({
         operationId,
       });
 
-      const materialized = await locked(candidate.id, async () => {
+      return locked(candidate.id, async () => {
         if (session(candidate.id).state !== 'ready') throw new Error('WORKTREE_NOT_READY');
         const directory = await directoryFor(candidate);
         const guard = createPathGuard(directory, runGit);
@@ -237,21 +240,6 @@ export function createWorktreeEngine({
         };
       });
 
-      const gates = [];
-      for (const recipe of ['oxfmt', 'oxlint', 'typecheck']) {
-        const result = await this.run(candidate.id, {
-          recipe,
-          fingerprint: materialized.fingerprint,
-        });
-        gates.push({ recipe, status: result.status, changed: result.changed });
-        if (result.status !== 'succeeded' || result.changed) {
-          return { ...materialized, status: 'validation_failed', gates };
-        }
-        if (recipe === 'typecheck' && !result.validated) {
-          return { ...materialized, status: 'validation_failed', gates };
-        }
-      }
-      return { ...materialized, status: 'validated', validated: true, gates };
     },
 
     async snapshot(id) {
