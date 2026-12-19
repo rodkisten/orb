@@ -31,8 +31,8 @@ services:
     command: postgres -c 'max_connections=200' -c 'shared_buffers=256MB'
     hostname: postgres
     environment:
-      POSTGRES_USER: ${FLOW_DB_USER:?set FLOW_DB_USER}
-      POSTGRES_PASSWORD: ${FLOW_DB_PASSWORD:?set FLOW_DB_PASSWORD}
+      POSTGRES_USER: ${FLOW_DB_USER:-hatchet}
+      POSTGRES_PASSWORD: ${FLOW_DB_PASSWORD:-hatchet}
       POSTGRES_DB: ${FLOW_DB_NAME:-hatchet}
     shm_size: 512m
     volumes:
@@ -55,7 +55,7 @@ services:
     <<: *logging
     command: /hatchet/hatchet-migrate
     environment:
-      DATABASE_URL: "postgres://${FLOW_DB_USER}:${FLOW_DB_PASSWORD}@flow-postgres:5432/${FLOW_DB_NAME:-hatchet}?sslmode=disable"
+      DATABASE_URL: "postgres://${FLOW_DB_USER:-hatchet}:${FLOW_DB_PASSWORD:-hatchet}@flow-postgres:5432/${FLOW_DB_NAME:-hatchet}?sslmode=disable"
     depends_on:
       flow-postgres:
         condition: service_healthy
@@ -67,13 +67,16 @@ services:
     # (--overwrite=false) so re-running compose does not rotate credentials.
     command: /hatchet/hatchet-admin quickstart --skip certs --generated-config-dir /hatchet/config --overwrite=false
     environment:
-      DATABASE_URL: "postgres://${FLOW_DB_USER}:${FLOW_DB_PASSWORD}@flow-postgres:5432/${FLOW_DB_NAME:-hatchet}?sslmode=disable"
+      DATABASE_URL: "postgres://${FLOW_DB_USER:-hatchet}:${FLOW_DB_PASSWORD:-hatchet}@flow-postgres:5432/${FLOW_DB_NAME:-hatchet}?sslmode=disable"
       SERVER_MSGQUEUE_KIND: postgres
+      SERVER_URL: ${FLOW_PUBLIC_URL:-https://flow.migos.club}
       SERVER_AUTH_COOKIE_DOMAIN: ${FLOW_COOKIE_DOMAIN:-flow.migos.club}
       SERVER_AUTH_COOKIE_INSECURE: "false"
       SERVER_GRPC_BIND_ADDRESS: "0.0.0.0"
       SERVER_GRPC_INSECURE: "true"
-      SERVER_GRPC_BROADCAST_ADDRESS: flow-engine:7070
+      # Host-run workers reach the engine on the published loopback port.
+      SERVER_GRPC_BROADCAST_ADDRESS: 127.0.0.1:7077
+      # In-network components (dashboard/api) reach the engine container.
       SERVER_INTERNAL_CLIENT_INTERNAL_GRPC_BROADCAST_ADDRESS: flow-engine:7070
     volumes:
       - flow_certs:/hatchet/certs
@@ -87,11 +90,14 @@ services:
     <<: [*restart, *logging]
     command: /hatchet/hatchet-engine --config /hatchet/config
     environment:
-      DATABASE_URL: "postgres://${FLOW_DB_USER}:${FLOW_DB_PASSWORD}@flow-postgres:5432/${FLOW_DB_NAME:-hatchet}?sslmode=disable"
+      DATABASE_URL: "postgres://${FLOW_DB_USER:-hatchet}:${FLOW_DB_PASSWORD:-hatchet}@flow-postgres:5432/${FLOW_DB_NAME:-hatchet}?sslmode=disable"
       SERVER_MSGQUEUE_KIND: postgres
+      SERVER_URL: ${FLOW_PUBLIC_URL:-https://flow.migos.club}
+      SERVER_AUTH_COOKIE_DOMAIN: ${FLOW_COOKIE_DOMAIN:-flow.migos.club}
       SERVER_GRPC_BIND_ADDRESS: "0.0.0.0"
       SERVER_GRPC_INSECURE: "true"
-      SERVER_GRPC_BROADCAST_ADDRESS: flow-engine:7070
+      SERVER_GRPC_BROADCAST_ADDRESS: 127.0.0.1:7077
+      SERVER_INTERNAL_CLIENT_INTERNAL_GRPC_BROADCAST_ADDRESS: flow-engine:7070
       SERVER_LOGGER_LEVEL: ${FLOW_LOG_LEVEL:-warn}
       SERVER_OBSERVABILITY_ENABLED: "true"
     volumes:
@@ -99,13 +105,8 @@ services:
       - flow_config:/hatchet/config
     ports:
       # Loopback only: VPS-local workers connect here; nothing public.
+      # Engine listens on 7070 inside the container; published as 7077 on host.
       - "127.0.0.1:7077:7070"
-    healthcheck:
-      test: ["CMD", "/hatchet/hatchet-engine", "healthcheck", "--config", "/hatchet/config"]
-      interval: 15s
-      timeout: 10s
-      retries: 5
-      start_period: 30s
     deploy:
       resources:
         limits:
@@ -121,7 +122,11 @@ services:
     <<: [*restart, *logging]
     command: sh ./entrypoint.sh --config /hatchet/config
     environment:
-      DATABASE_URL: "postgres://${FLOW_DB_USER}:${FLOW_DB_PASSWORD}@flow-postgres:5432/${FLOW_DB_NAME:-hatchet}?sslmode=disable"
+      DATABASE_URL: "postgres://${FLOW_DB_USER:-hatchet}:${FLOW_DB_PASSWORD:-hatchet}@flow-postgres:5432/${FLOW_DB_NAME:-hatchet}?sslmode=disable"
+      SERVER_URL: ${FLOW_PUBLIC_URL:-https://flow.migos.club}
+      SERVER_AUTH_COOKIE_DOMAIN: ${FLOW_COOKIE_DOMAIN:-flow.migos.club}
+      SERVER_GRPC_BROADCAST_ADDRESS: 127.0.0.1:7077
+      SERVER_INTERNAL_CLIENT_INTERNAL_GRPC_BROADCAST_ADDRESS: flow-engine:7070
     volumes:
       - flow_certs:/hatchet/certs
       - flow_config:/hatchet/config

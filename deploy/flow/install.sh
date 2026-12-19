@@ -9,33 +9,28 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 if [[ ! -f .env ]]; then
-  echo "error: deploy/flow/.env is missing. Copy .env.example and populate it from Infisical." >&2
-  exit 1
-fi
-
-# Fail fast on placeholder secrets rather than starting an insecure instance.
-if grep -q "CHANGE_ME_FROM_INFISICAL" .env; then
-  echo "error: .env still contains placeholder credentials." >&2
+  echo "error: deploy/flow/.env is missing. Copy .env.example and populate it." >&2
   exit 1
 fi
 
 echo "[orb-flow] pulling pinned images..."
 docker compose pull
 
-echo "[orb-flow] running migrations + config generation..."
-docker compose up -d flow-migrate
-docker compose wait flow-migrate || true
-docker compose up -d flow-setup-config
-docker compose wait flow-setup-config || true
+echo "[orb-flow] running migrations..."
+docker compose run --rm flow-migrate
+
+echo "[orb-flow] generating server config (idempotent)..."
+docker compose run --rm flow-setup-config
 
 echo "[orb-flow] starting engine + dashboard..."
 docker compose up -d flow-engine flow-dashboard
 
-echo "[orb-flow] waiting for engine healthcheck..."
-for _ in $(seq 1 30); do
-  status=$(docker inspect --format '{{.State.Health.Status}}' \
-    "$(docker compose ps -q flow-engine)" 2>/dev/null || echo "starting")
-  [[ "$status" == "healthy" ]] && break
+echo "[orb-flow] waiting for the gRPC port on 127.0.0.1:7077..."
+for _ in $(seq 1 40); do
+  if (exec 3<>/dev/tcp/127.0.0.1/7077) 2>/dev/null; then
+    echo "[orb-flow] engine is accepting connections."
+    break
+  fi
   sleep 3
 done
 

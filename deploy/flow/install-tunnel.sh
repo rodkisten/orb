@@ -11,7 +11,19 @@
 # application protecting it. The tunnel token is read from Infisical.
 set -euo pipefail
 
-: "${FLOW_TUNNEL_TOKEN:?set FLOW_TUNNEL_TOKEN from Infisical}"
+cd "$(dirname "$0")"
+
+# The tunnel token usually lives in .env; allow an explicit env override too.
+if [[ -z "${FLOW_TUNNEL_TOKEN:-}" && -f .env ]]; then
+  # shellcheck disable=SC1091
+  set -a; . ./.env; set +a
+fi
+
+token="${FLOW_TUNNEL_TOKEN:-}"
+if [[ -z "$token" ]]; then
+  echo "error: FLOW_TUNNEL_TOKEN is not set (put it in deploy/flow/.env)." >&2
+  exit 1
+fi
 
 if ! command -v cloudflared >/dev/null 2>&1; then
   echo "[orb-flow] installing cloudflared from Cloudflare APT repo..."
@@ -24,6 +36,6 @@ if ! command -v cloudflared >/dev/null 2>&1; then
 fi
 
 # Install as a system service, token passed via environment (not argv history).
-cloudflared service install "${FLOW_TUNNEL_TOKEN}"
+cloudflared service install "${token}"
 systemctl enable --now cloudflared
 echo "[orb-flow] cloudflared installed. Verify flow.migos.club behind Access."
