@@ -192,3 +192,21 @@ test('quality tools support local development writes', () => {
     assert.equal(validateHostExecArgv(argv), true, JSON.stringify(argv));
   }
 });
+
+test('permits explicit path-scoped git commits', () => {
+  assert.equal(
+    validateHostExecArgv([
+      'git', 'commit', '-m', 'fix(build): normalize Go module metadata',
+      '--', 'go.mod', 'go.sum',
+    ]),
+    true,
+  );
+  for (const argv of [
+    ['git', 'commit', '-m', 'message'],
+    ['git', 'commit', '-m', 'message', '--', '../outside'],
+    ['git', 'commit', '-m', 'message', '--', '/etc/passwd'],
+    ['git', 'commit', '--amend', '-m', 'message', '--', 'go.mod'],
+  ]) {
+    assert.equal(validateHostExecArgv(argv), false, JSON.stringify(argv));
+  }
+});
