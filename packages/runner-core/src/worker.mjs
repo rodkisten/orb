@@ -12,19 +12,39 @@ export function createWorker({
   ensureImage,
   assertCapacity = () => {},
   execute = executePreparedImage,
+  executorId = null,
+  heartbeatMs = 5000,
+  setIntervalFn = setInterval,
+  clearIntervalFn = clearInterval,
 }) {
   let active = null;
   let stopping = false;
   return {
     async tick() {
       if (active || stopping) return false;
-      const job = queue.claim();
+      const job = queue.claim(executorId);
       if (!job) return false;
       const controller = new AbortController();
       active = { id: job.id, controller };
+      // Persist a liveness heartbeat so stalls and orphaned executors are
+      // distinguishable from freshly claimed work.
+      const heartbeat = () => {
+        try {
+          queue.heartbeat?.(job.id, { executorId });
+        } catch {}
+      };
+      const heartbeatTimer =
+        Number.isFinite(heartbeatMs) && heartbeatMs > 0
+          ? setIntervalFn(heartbeat, heartbeatMs)
+          : null;
+      heartbeatTimer?.unref?.();
       try {
         let result;
         const stage = (name, detail = {}) => {
+          // Renew the lease whenever a new phase starts and record the phase.
+          try {
+            queue.heartbeat?.(job.id, { stage: name, executorId });
+          } catch {}
           try {
             logs?.append(
               job.id,
@@ -94,6 +114,7 @@ export function createWorker({
         if (result.status === 'failed') reportRunnerError(job, result.reason ?? 'task_failed');
         return true;
       } finally {
+        if (heartbeatTimer) clearIntervalFn(heartbeatTimer);
         active = null;
       }
     },
