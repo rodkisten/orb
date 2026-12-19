@@ -8,7 +8,7 @@ import { assertFreeSpace, resourceLimits } from './resource-guard.mjs';
 import { createSnapshot } from './snapshot.mjs';
 import { createExplorer } from './explorer.mjs';
 import { createFileEngine } from './files.mjs';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, lstat, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { git, assertSha, assertBranch, normalizeOrigin } from './git.mjs';
@@ -197,12 +197,17 @@ export function createWorktreeEngine({
       if (plan.status !== 'ready') return plan;
       if (!plan.changes.length) return { ...plan, status: 'already_applied' };
 
+      if (typeof operationId !== 'string' || !/^[A-Za-z0-9_.-]{8,100}$/.test(operationId))
+        throw new Error('INVALID_OPERATION_ID');
+      const candidateOperationId = 'reconcile-' + createHash('sha256')
+        .update(JSON.stringify([id, fingerprint, remoteSha, operationId]))
+        .digest('hex');
       const source = session(id);
       const candidate = await this.create({
         project: source.project,
         branch: source.branch,
         baseSha: remoteSha,
-        operationId,
+        operationId: candidateOperationId,
       });
 
       return locked(candidate.id, async () => {
@@ -217,9 +222,13 @@ export function createWorktreeEngine({
         for (const change of plan.changes) await guard.assertAllowed(change.path);
         store.clearValidation(candidate.id);
 
+        const prepared = [];
         for (const change of plan.changes) {
-          const existing = await runGit(directory, ['ls-tree', '-z', remoteSha, '--', change.path]);
+          const existing = await runGit(directory, ['--literal-pathspecs', 'ls-tree', '-z', remoteSha, '--', change.path]);
           const expectedHash = existing ? (await files.read({ path: change.path })).hash : null;
+          prepared.push({ change, expectedHash });
+        }
+        for (const { change, expectedHash } of prepared) {
           if (change.delete) {
             await files.delete({ path: change.path, expectedHash });
           } else {
