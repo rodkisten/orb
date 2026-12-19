@@ -12,7 +12,7 @@ export function affects(component, path) {
   )
     return true;
   if (component === 'api')
-    return /^(apps\/api\/|packages\/workflow-core\/|scripts\/(api-deploy|github-app-preflight))/.test(
+    return /^(apps\/api\/|packages\/workflow-core\/|packages\/host-agent\/src\/exec-policy(?:[./]|$)|scripts\/(api-deploy|github-app-preflight))/.test(
       path,
     );
   if (component === 'web') return /^(apps\/web\/|packages\/workflow-core\/)/.test(path);
