@@ -202,7 +202,8 @@ export function createWorktreeEngine({
         operationId,
       });
 
-      return locked(candidate.id, async () => {
+      const materialized = await locked(candidate.id, async () => {
+        if (session(candidate.id).state !== 'ready') throw new Error('WORKTREE_NOT_READY');
         const directory = await directoryFor(candidate);
         const guard = createPathGuard(directory, runGit);
         const files = createFileEngine(directory);
@@ -235,6 +236,22 @@ export function createWorktreeEngine({
           validated: false,
         };
       });
+
+      const gates = [];
+      for (const recipe of ['oxfmt', 'oxlint', 'typecheck']) {
+        const result = await this.run(candidate.id, {
+          recipe,
+          fingerprint: materialized.fingerprint,
+        });
+        gates.push({ recipe, status: result.status, changed: result.changed });
+        if (result.status !== 'succeeded' || result.changed) {
+          return { ...materialized, status: 'validation_failed', gates };
+        }
+        if (recipe === 'typecheck' && !result.validated) {
+          return { ...materialized, status: 'validation_failed', gates };
+        }
+      }
+      return { ...materialized, status: 'validated', validated: true, gates };
     },
 
     async snapshot(id) {
