@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { assertSha, git } from './git.mjs';
 import { assertSnapshotPath } from './snapshot-policy.mjs';
 
@@ -45,7 +46,7 @@ async function readVersion(directory, revision, path, runGit) {
   assertSha(revision);
   assertSnapshotPath(path);
 
-  const entry = await runGit(directory, ['ls-tree', '-z', revision, '--', path]);
+  const entry = await runGit(directory, ['--literal-pathspecs', 'ls-tree', '-z', revision, '--', path]);
   if (!entry) return null;
 
   const match = /^100644 blob ([a-f0-9]{40})\t([^\0]+)\0$/.exec(entry);
@@ -61,6 +62,8 @@ async function readVersion(directory, revision, path, runGit) {
     throw new Error('RECONCILE_INVALID_CONTENT');
   }
 
+  const actualSha = createHash('sha1').update('blob ' + size + '\0').update(content, 'utf8').digest('hex');
+  if (actualSha !== match[1]) throw new Error('RECONCILE_INVALID_CONTENT');
   return content;
 }
 
