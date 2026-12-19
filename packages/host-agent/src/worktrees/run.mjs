@@ -1,5 +1,6 @@
 import { inspectProject, createPlan } from '../planner.mjs';
 import { spawnCommand } from '../executor.mjs';
+import { resolveToolchainPath } from '../toolchain-path.mjs';
 
 const recipes = new Set([
   'typecheck',
@@ -81,6 +82,7 @@ export async function runWorktreeRecipe(
       .filter((key) => process.env[key] !== undefined)
       .map((key) => [key, process.env[key]]),
   );
+  env.PATH = await resolveToolchainPath(env.PATH ?? '/usr/bin:/bin', env.HOME);
   env.CI = '1';
   env.GIT_TERMINAL_PROMPT = '0';
   const completed = [];
@@ -113,7 +115,7 @@ export async function runWorktreeRecipe(
             step: step.name,
             ...diagnostic,
           }) +
-          '\\n',
+          '\n',
       });
 
       return {
