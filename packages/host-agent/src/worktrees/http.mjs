@@ -24,6 +24,7 @@ const operations = Object.freeze({
   diff: [],
   snapshot: [],
   changeset: ['fingerprint'],
+  reconcile: ['fingerprint', 'remoteSha', 'operationId'],
   run: ['recipe', 'fingerprint'],
   discard: [],
 });
@@ -32,6 +33,11 @@ const noInput = new Set(['status', 'diff', 'snapshot', 'discard']);
 
 const publicErrors = new Set([
   'INVALID_WORKTREE_ID',
+  'RECONCILE_UNSUPPORTED_ENTRY',
+  'RECONCILE_BLOB_LIMIT',
+  'RECONCILE_INVALID_CONTENT',
+  'RECONCILE_SNAPSHOT_MISMATCH',
+  'RECONCILE_DUPLICATE_PATH',
   'WORKTREE_RECIPE_NOT_ALLOWED',
   'WORKTREE_VALIDATION_REQUIRED',
   'INVALID_SNAPSHOT_FINGERPRINT',
@@ -197,12 +203,19 @@ export function createWorktreeHandler({ engine, projects, inspectExternal, gcPol
         });
 
       if (
-        ['changeset', 'run'].includes(operation) &&
+        ['changeset', 'run', 'reconcile'].includes(operation) &&
         (typeof args.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(args.fingerprint))
       )
         return reply(400, {
           error: 'INVALID_SNAPSHOT_FINGERPRINT',
         });
+
+      if (operation === 'reconcile') {
+        if (typeof args.remoteSha !== 'string' || !/^[a-f0-9]{40}$/.test(args.remoteSha))
+          return reply(400, { error: 'INVALID_BASE_SHA' });
+        if (typeof args.operationId !== 'string' || !/^[A-Za-z0-9_.-]{8,100}$/.test(args.operationId))
+          return reply(400, { error: 'INVALID_OPERATION_ID' });
+      }
 
       let result;
 
