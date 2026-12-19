@@ -74,12 +74,15 @@
       navigate/wait/scroll/activate/snapshot sob um único lock, `wait`
       abortável, fail-fast, refs semânticas invalidadas; clique/fill seguem
       single-step. MCP `prisma_session_batch`. `4555a79`.
-- [ ] Testes de scroll owner na API.
+- [x] Testes de contrato na API (scroll ±4096, wait 0..10000ms, navigate,
+      batch). `413bfac`.
 - [ ] Validação live na VPS (depende de acesso SSH).
 
 ### Lote F — Network Inspector
 
-- [ ] Captura por sessionId, response body, registry.
+- [x] Captura por `sessionId` (binding CDP target id), response body bounded
+      (`maxBodyBytes`), registry de contratos GraphQL sanitizado. `dd89f27`.
+- [ ] Validação live na VPS (depende de acesso SSH).
 
 ### Lote G — Validação real no X
 
