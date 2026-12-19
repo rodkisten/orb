@@ -411,6 +411,8 @@ export function createCommitBatchHandler(
         return reply(
           {
             error: 'WORKTREE_REMOTE_HEAD_CHANGED',
+            publicationAttempted: false,
+            reconciliationEligible: true,
             expectedHeadSha,
             actualHeadSha: effectiveHeadSha,
           },
