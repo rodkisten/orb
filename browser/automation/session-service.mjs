@@ -1,4 +1,5 @@
-import { validateRequest } from './session-protocol.mjs';
+import { ProtocolError, validateRequest } from './session-protocol.mjs';
+import { createAsyncRegistry } from './async-registry.mjs';
 import { createNetworkInspector } from './network-inspector-registry.mjs';
 import { createSessionDaemon } from './session-daemon.mjs';
 import { createSessionDispatcher } from './session-dispatch.mjs';
@@ -16,6 +17,8 @@ export async function startSessionService({
   daemonOptions = {},
   serverOptions = {},
   memoryPath = null,
+  registryPath = null,
+  inspectorOptions = {},
   execute,
 }) {
   const daemon = createSessionDaemon({
@@ -23,12 +26,23 @@ export async function startSessionService({
     context,
   });
 
-  const inspector = createNetworkInspector();
+  let registry;
+  const inspector = createNetworkInspector({
+    ...inspectorOptions,
+    onContract: (contract) => registry?.observe(contract),
+  });
+  function requireRegistry() {
+    if (!registry) throw new ProtocolError('SERVICE_UNAVAILABLE', 'Contract registry unavailable');
+    return registry;
+  }
   let server;
   let memory;
   let dispatcher;
 
   try {
+    if (registryPath !== null) {
+      registry = createAsyncRegistry(registryPath, { domPath: ':memory:' });
+    }
     if (memoryPath !== null) {
       memory = openSessionMemory(memoryPath);
 
@@ -42,7 +56,18 @@ export async function startSessionService({
         const { operation, params } = validateRequest(request);
         switch (operation) {
           case 'health':
-            return { ...daemon.health(), networkInspector: true, networkCaptures: inspector.activeCount() };
+            return {
+              ...daemon.health(),
+              networkInspector: true,
+              networkCaptures: inspector.activeCount(),
+              ...(registry
+                ? { contractRegistry: await registry.summary(), registryHealth: registry.health() }
+                : {}),
+            };
+          case 'network.contracts.summary':
+            return requireRegistry().summary();
+          case 'network.contracts.page':
+            return requireRegistry().page(params.index ?? 0);
           case 'network.start':
             return inspector.start(params);
           case 'network.stop':
@@ -61,6 +86,8 @@ export async function startSessionService({
       },
     });
   } catch (error) {
+    await inspector.close();
+    await registry?.close();
     await daemon.stop();
     await dispatcher?.close();
     memory?.close();
@@ -77,6 +104,7 @@ export async function startSessionService({
       shutdown ??= server
         .close()
         .finally(() => inspector.close())
+        .finally(() => registry?.close())
         .finally(() => daemon.stop())
         .finally(() => dispatcher?.close())
         .finally(() => memory?.close());

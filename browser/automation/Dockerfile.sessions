@@ -14,6 +14,8 @@ RUN npm install \
 
 COPY --chmod=0644 session-*.mjs ./
 COPY --chmod=0644 network-inspector-registry.mjs graphql-inspector.mjs schema-inference.mjs x3-cdp.mjs ./
+COPY --chmod=0644 async-registry.mjs contract-registry.mjs contract-store.mjs contract-schema.mjs persistent-registry.mjs persistence-policy.mjs registry-worker.mjs worker-supervisor.mjs ./
+COPY --chmod=0644 dom-contract.mjs dom-memory.mjs dom-memory-runtime.mjs dom-fingerprint.mjs confidence-engine.mjs selector-registry.mjs ./
 
 USER node
 

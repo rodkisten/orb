@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { normalizeResponseSchema } from './contract-schema.mjs';
 
 const VERSION = 1;
 const identifier = /^[\w.-]{1,100}$/;
@@ -49,6 +50,8 @@ export function normalizeContract(input) {
   const allowed = [suffix, `/i/api${suffix}`, `/api${suffix}`];
   if (!allowed.includes(pathname)) return null;
   const expected = pathname;
+  const fieldToggles = canonicalKeys(input.fieldToggles);
+  const responseSchema = normalizeResponseSchema(input.responseSchema);
 
   return {
     operation: input.operation,
@@ -57,6 +60,8 @@ export function normalizeContract(input) {
     method: input.method,
     variables: canonicalKeys(input.variables),
     features: canonicalKeys(input.features),
+    ...(fieldToggles.length ? { fieldToggles } : {}),
+    ...(responseSchema ? { responseSchema } : {}),
   };
 }
 

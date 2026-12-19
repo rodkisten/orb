@@ -10,6 +10,7 @@ export function createAsyncRegistry(
     maxPending = 512,
     timeoutMs = 8000,
     storeOptions = {},
+    domPath,
     supervisorOptions = {},
     domBatchSize = 32,
     domFlushMs = 25,
@@ -101,6 +102,7 @@ export function createAsyncRegistry(
     workerData: {
       path,
       options: storeOptions,
+      domPath,
     },
 
     onFailure() {
@@ -217,17 +219,17 @@ export function createAsyncRegistry(
 
       if (!contract) {
         rejected++;
-        return;
+        return Promise.resolve(null);
       }
 
       if (closing || queued() >= maxPending) {
         dropped++;
-        return;
+        return Promise.resolve(null);
       }
 
       flushDom();
 
-      void request('observe', contract);
+      return request('observe', contract);
     },
 
     observeDom(input) {

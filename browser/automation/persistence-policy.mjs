@@ -33,7 +33,18 @@ const featureKeys = new Set([
   'creator_subscriptions_tweet_preview_api_enabled',
 ]);
 
+const fieldToggleKeys = new Set([
+  'withArticleRichContentState',
+  'withArticlePlainText',
+  'withAuxiliaryUserLabels',
+  'withDisallowedReplyControls',
+]);
+
 const operations = new Set([
+  'earlyActiveUserRequestQuery',
+  'fetchNotificationBadgeCountsQuery',
+  'grokTabEducationQuery',
+  'videoPreferencesQuery',
   'HomeTimeline',
   'HomeLatestTimeline',
   'UserTweets',
@@ -65,5 +76,8 @@ export function sanitizePersistentContract(input) {
     ...contract,
     variables: contract.variables.filter((key) => variableKeys.has(key)),
     features: contract.features.filter((key) => featureKeys.has(key)),
+    ...(contract.fieldToggles
+      ? { fieldToggles: contract.fieldToggles.filter((key) => fieldToggleKeys.has(key)) }
+      : {}),
   };
 }

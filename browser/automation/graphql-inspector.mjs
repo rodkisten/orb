@@ -57,7 +57,13 @@ export function parseGraphQL(request) {
 
 export function observeGraphQL(
   client,
-  { operations = [], maxEntries = 100, maxBodyBytes = 524288, ttlMs = 900000 } = {},
+  {
+    operations = [],
+    maxEntries = 100,
+    maxBodyBytes = 524288,
+    ttlMs = 900000,
+    onContract = null,
+  } = {},
 ) {
   if (
     ![maxEntries, maxBodyBytes, ttlMs].every(Number.isSafeInteger) ||
@@ -70,12 +76,47 @@ export function observeGraphQL(
   )
     throw new RangeError('Invalid capture limits');
   const entries = new Map();
+  const finalized = new WeakSet();
+  const reading = new WeakSet();
   let closed = false;
+  let finished = false;
+  const keys = (value) =>
+    value && typeof value === 'object' && !Array.isArray(value) ? Object.keys(value) : [];
+
+  function publish(entry) {
+    if (finalized.has(entry)) return;
+    finalized.add(entry);
+    if (!onContract) return;
+    // Only structural metadata crosses the durable boundary.
+    try {
+      const result = onContract({
+        operation: entry.operation,
+        queryId: entry.queryId,
+        method: entry.method,
+        endpoint: entry.endpoint,
+        variables: keys(entry.variables),
+        features: keys(entry.features),
+        fieldToggles: keys(entry.fieldToggles),
+        ...(entry.bodyState === 'captured' && entry.status >= 200 && entry.status < 300
+          ? { responseSchema: entry.schema }
+          : {}),
+      });
+      Promise.resolve(result).catch(() => {});
+    } catch {}
+  }
+
+  function discard(id, entry) {
+    publish(entry);
+    entries.delete(id);
+  }
+
   const sweep = () => {
-    for (const [id, entry] of entries) if (Date.now() - entry.at >= ttlMs) entries.delete(id);
+    for (const [id, entry] of entries) {
+      if (Date.now() - entry.at >= ttlMs) discard(id, entry);
+    }
   };
   const unsubscribe = client.subscribe(async (method, params) => {
-    if (closed) return;
+    if (closed || finished) return;
     sweep();
     const id = params.requestId;
     if (method === 'Network.requestWillBeSent') {
@@ -83,11 +124,14 @@ export function observeGraphQL(
       const parsed = parseGraphQL(params.request);
       if (!parsed || (operations.length && !operations.includes(parsed.operation))) return;
       entries.set(id, { ...parsed, at: Date.now(), bodyState: 'pending' });
-      if (entries.size > maxEntries) entries.delete(entries.keys().next().value);
+      if (entries.size > maxEntries) {
+        const [oldId, oldEntry] = entries.entries().next().value;
+        discard(oldId, oldEntry);
+      }
       return;
     }
     const entry = entries.get(id);
-    if (!entry) return;
+    if (!entry || finalized.has(entry)) return;
     if (method === 'Network.responseReceived') {
       entry.status = params.response.status;
       entry.rateLimits = Object.fromEntries(
@@ -100,11 +144,16 @@ export function observeGraphQL(
           ),
       );
     }
-    if (method === 'Network.loadingFailed') entry.bodyState = 'failed';
-    if (method !== 'Network.loadingFinished') return;
+    if (method === 'Network.loadingFailed') {
+      entry.bodyState = 'failed';
+      publish(entry);
+      return;
+    }
+    if (method !== 'Network.loadingFinished' || reading.has(entry)) return;
+    reading.add(entry);
     try {
       const result = await client.send('Network.getResponseBody', { requestId: id });
-      if (closed || entries.get(id) !== entry) return;
+      if (closed || finished || finalized.has(entry) || entries.get(id) !== entry) return;
       const bytes = Buffer.from(result.body, result.base64Encoded ? 'base64' : 'utf8');
       if (bytes.length > maxBodyBytes) {
         entry.bodyState = 'too_large';
@@ -115,17 +164,31 @@ export function observeGraphQL(
       entry.body = sanitize(body);
       entry.bodyState = 'captured';
     } catch {
-      entry.bodyState = 'unavailable';
+      if (!finished && !finalized.has(entry)) entry.bodyState = 'unavailable';
+    } finally {
+      publish(entry);
     }
   });
+
+  function finish() {
+    if (finished) return;
+    finished = true;
+    unsubscribe();
+    for (const entry of entries.values()) {
+      if (entry.bodyState === 'pending') entry.bodyState = 'unavailable';
+      publish(entry);
+    }
+  }
+
   return {
+    finish,
     snapshot() {
       sweep();
       return structuredClone([...entries.values()]);
     },
     close() {
+      finish();
       closed = true;
-      unsubscribe();
       entries.clear();
     },
   };

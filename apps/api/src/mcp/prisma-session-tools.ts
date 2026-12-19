@@ -14,6 +14,25 @@ export function registerPrismaSessions(server: McpServer, env: McpEnv) {
 
   registerSessionLifecycle(server, call);
   server.registerTool(
+    'prisma_contract_registry_summary',
+    {
+      description: 'Read the persistent sanitized GraphQL contract registry summary.',
+      inputSchema: {},
+      annotations,
+    },
+    async () => call('network.contracts.summary'),
+  );
+  server.registerTool(
+    'prisma_contract_registry_page',
+    {
+      description:
+        'Read a bounded page of retained GraphQL contract versions and observation counts.',
+      inputSchema: { index: z.number().int().min(0).max(9999).default(0) },
+      annotations,
+    },
+    async (input) => call('network.contracts.page', input),
+  );
+  server.registerTool(
     'prisma_network_get',
     {
       description:

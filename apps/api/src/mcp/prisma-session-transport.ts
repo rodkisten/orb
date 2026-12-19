@@ -19,7 +19,9 @@ type SessionOperation =
   | 'network.status'
   | 'network.list'
   | 'network.get'
-  | 'network.clear';
+  | 'network.clear'
+  | 'network.contracts.summary'
+  | 'network.contracts.page';
 
 type HostConfig = McpEnv & {
   ORB_HOST_AGENT_URL?: string;

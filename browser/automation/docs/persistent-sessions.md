@@ -63,6 +63,35 @@ omit a large body due to its transport limit. Fetch that entry by index
 using bounded chunks (`offset`, `limit`, `nextOffset`), concatenate
 the chunks and parse the resulting JSON. Captures are temporary in memory.
 
+### Durable contract catalog
+
+The session sidecar uses the existing asynchronous Contract Registry and
+SQLite store with its own file under the persistent mount:
+`/run/prisma/network-registry/contracts.sqlite`. The previous standalone
+ORBrowser registry remains separate; no database is copied or overwritten.
+
+The inspector publishes one structural observation per completed, failed or
+stopped request. The worker serializes writes with bounded backpressure.
+The durable policy accepts only allowlisted X operations and canonical
+request-field keys. It never persists captured payloads, cookies,
+authorization, scalar values or arbitrary dynamic response field names.
+Successful JSON responses additionally contribute a coarse response schema:
+known structural keys, type tags, bounded depth and array variants.
+A missing or failed body records request metadata only.
+
+The existing SHA-256 fingerprint distinguishes request/response structure and
+query-ID changes. Identical contracts increment observations; distinct
+fingerprints create retained versions. Retention is 256 operation/method
+pairs and eight versions per pair. Existing metadata-only fingerprints
+remain compatible. Capture clear and sidecar restart leave durable records
+intact. A small control lane permits bounded catalog reads even under load.
+
+Use `prisma_contract_registry_summary` for counts and
+`prisma_contract_registry_page` for ten entries per page. Health exposes
+the summary and worker counters; transient write failures or dropped
+observations are visible rather than retried silently. Catalog storage
+health is checked during sidecar deployment.
+
 The sidecar health payload reports `networkInspector` and
 `networkCaptures`. An active capture or session prevents sidecar replacement.
 The release helper builds both the sessions and tab-discovery images,

@@ -16,6 +16,7 @@ try {
     health.state !== 'running' ||
     memory?.state !== 'ready' ||
     health.networkInspector !== true ||
+    health.contractRegistry?.state !== 'ready' ||
     inspector !== null
   ) {
     throw new Error('Session service unavailable');
@@ -31,6 +32,7 @@ try {
       busy: health.busy,
       networkInspector: health.networkInspector,
       networkCaptures: health.networkCaptures,
+      contractRegistry: health.contractRegistry,
       memory,
     }),
   );

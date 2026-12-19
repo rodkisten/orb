@@ -3,6 +3,7 @@ import { startSessionService } from './session-service.mjs';
 
 const SOCKET_PATH = '/run/prisma/sessions.sock';
 const MEMORY_PATH = '/run/prisma/dom-memory.sqlite';
+const REGISTRY_PATH = '/run/prisma/network-registry/contracts.sqlite';
 const CDP_ENDPOINT = 'http://127.0.0.1:9222';
 
 async function connectBrowser() {
@@ -24,6 +25,7 @@ async function main() {
     context,
     path: SOCKET_PATH,
     memoryPath: MEMORY_PATH,
+    registryPath: REGISTRY_PATH,
     daemonOptions: {
       ttlMs: 300000,
       maxSessions: 8,

@@ -12,6 +12,7 @@ export function createNetworkInspector({
   },
   connect = connectPage,
   maxCaptures = 4,
+  onContract = null,
 } = {}) {
   const captures = new Map();
   const reserved = new Set();
@@ -23,6 +24,7 @@ export function createNetworkInspector({
     try {
       await entry.client.send('Network.disable');
     } catch {}
+    entry.observer.finish();
     entry.client.close();
     return true;
   }
@@ -78,7 +80,13 @@ export function createNetworkInspector({
         if (!target || target.webSocketDebuggerUrl !== 'ws://127.0.0.1:9222/devtools/page/' + tabId)
           throw new Error('Tab unavailable');
         client = await connect(target, { timeoutMs: ttlMs + 5000 });
-        observer = observeGraphQL(client, { operations, maxEntries, maxBodyBytes, ttlMs: 900000 });
+        observer = observeGraphQL(client, {
+          operations,
+          maxEntries,
+          maxBodyBytes,
+          ttlMs: 900000,
+          onContract,
+        });
         await client.send('Network.enable', {
           maxTotalBufferSize: 8388608,
           maxResourceBufferSize: maxBodyBytes,

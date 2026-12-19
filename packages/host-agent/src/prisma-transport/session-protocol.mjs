@@ -21,6 +21,8 @@ const operations = new Set([
   'network.list',
   'network.get',
   'network.clear',
+  'network.contracts.summary',
+  'network.contracts.page',
   'session.memory.health',
 ]);
 
@@ -126,7 +128,7 @@ function validUuid(value) {
 }
 
 function validateMemoryParams(operation, params) {
-  if (operation === 'session.history') {
+  if (operation === 'session.history' || operation === 'network.contracts.page') {
     const index = params.index ?? 0;
 
     if (!Number.isSafeInteger(index) || index < 0 || index > 9999) {
