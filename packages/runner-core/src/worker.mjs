@@ -2,6 +2,7 @@ import { reportRunnerError } from './report-error.mjs';
 import { classifyRunnerError } from './diagnostics.mjs';
 import { executePreparedImage } from './executor.mjs';
 import { resolvePreparedImage } from './prepared-image.mjs';
+import { createPhaseScope, normalizePhaseTimeouts } from './phase-timeout.mjs';
 
 export function createWorker({
   queue,
@@ -16,7 +17,9 @@ export function createWorker({
   heartbeatMs = 5000,
   setIntervalFn = setInterval,
   clearIntervalFn = clearInterval,
+  phaseTimeouts: phaseTimeoutsInput = {},
 }) {
+  const phaseTimeouts = normalizePhaseTimeouts(phaseTimeoutsInput);
   let active = null;
   let stopping = false;
   return {
@@ -69,19 +72,29 @@ export function createWorker({
             {
               allowedRepositories,
               jobId: job.id,
-              resolvePreparedImage: (repo, sha) =>
-                resolvePreparedImage(
-                  {
-                    images,
-                    prepare,
-                    ensureImage,
-                    assertCapacity,
-                    stage,
-                    signal: controller.signal,
-                  },
-                  repo,
-                  sha,
-                ),
+              resolvePreparedImage: (repo, sha) => {
+                const scope = createPhaseScope(
+                  controller.signal,
+                  'preparation',
+                  phaseTimeouts.preparation,
+                );
+                return scope
+                  .run((sig) =>
+                    resolvePreparedImage(
+                      {
+                        images,
+                        prepare,
+                        ensureImage,
+                        assertCapacity,
+                        stage,
+                        signal: sig,
+                      },
+                      repo,
+                      sha,
+                    ),
+                  )
+                  .finally(() => scope.dispose());
+              },
               signal: controller.signal,
               onOutput: (stream, chunk, event) => logs?.append(job.id, stream, chunk, event),
               onCommand: (event) => logs?.command?.(job.id, event),
