@@ -5,19 +5,19 @@ WORKDIR /opt/automation
 ENV NODE_ENV=production
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
-COPY package.json ./
+COPY --chmod=0644 package.json ./
 
 RUN npm install \
   --omit=dev \
   --no-audit \
   --no-fund
 
-COPY session-*.mjs ./
-COPY network-inspector-registry.mjs graphql-inspector.mjs schema-inference.mjs x3-cdp.mjs ./
-
-RUN node --input-type=module -e "await import('./session-service.mjs')"
+COPY --chmod=0644 session-*.mjs ./
+COPY --chmod=0644 network-inspector-registry.mjs graphql-inspector.mjs schema-inference.mjs x3-cdp.mjs ./
 
 USER node
+
+RUN node --input-type=module -e "await import('./session-service.mjs')"
 
 HEALTHCHECK \
   --interval=15s \

@@ -4,15 +4,17 @@ WORKDIR /opt/automation
 
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 
-COPY package.json ./
+COPY --chmod=0644 package.json ./
 
 RUN npm install --omit=dev --no-audit --no-fund
 
-COPY browser-engine.mjs ./
-COPY session-lease.mjs ./
-COPY selkies-batch.mjs ./
-COPY selkies-cli.mjs ./
+COPY --chmod=0644 browser-engine.mjs ./
+COPY --chmod=0644 session-lease.mjs ./
+COPY --chmod=0644 selkies-batch.mjs ./
+COPY --chmod=0644 selkies-cli.mjs ./
 
 USER node
+
+RUN node --input-type=module -e "await import('./selkies-batch.mjs')"
 
 ENTRYPOINT ["node", "/opt/automation/selkies-cli.mjs"]
