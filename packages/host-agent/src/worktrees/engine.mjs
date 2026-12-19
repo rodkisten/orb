@@ -139,7 +139,7 @@ export function createWorktreeEngine({
         if (before.fingerprint !== fingerprint) throw new Error('SNAPSHOT_FINGERPRINT_MISMATCH');
         store.clearValidation(id);
         const result = await runWorktreeRecipe(directory, recipe);
-        const after = await createSnapshot(directory, value.base_sha);
+        const after = await pinSnapshot(directory, id, await createSnapshot(directory, value.base_sha), runGit);
         const validated = result.status === 'succeeded' && recipe === 'typecheck' && before.fingerprint === after.fingerprint;
         if (validated) store.recordValidation(id, after.fingerprint);
         return { ...result, recipe, fingerprint: after.fingerprint,
