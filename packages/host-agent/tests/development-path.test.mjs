@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, delimiter } from 'node:path';
 
 import { developmentBinDirectories, prepareDevelopmentCommand } from '../src/development-path.mjs';
@@ -9,7 +8,7 @@ import { developmentBinDirectories, prepareDevelopmentCommand } from '../src/dev
 import { spawnCommand } from '../src/executor.mjs';
 
 function fixture(t) {
-  const root = mkdtempSync(join(tmpdir(), 'orb-dev-path-'));
+  const root = mkdtempSync(join(process.cwd(), '.orb-dev-path-'));
 
   t.after(() =>
     rmSync(root, {

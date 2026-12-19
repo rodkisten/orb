@@ -15,6 +15,12 @@ const operations = new Set([
   'session.snapshot',
   'session.history',
   'session.diff',
+  'network.start',
+  'network.stop',
+  'network.status',
+  'network.list',
+  'network.get',
+  'network.clear',
   'session.memory.health',
 ]);
 

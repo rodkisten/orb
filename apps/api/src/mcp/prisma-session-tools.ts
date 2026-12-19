@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import { annotations, writeAnnotations, type McpEnv } from './shared';
@@ -12,6 +13,74 @@ export function registerPrismaSessions(server: McpServer, env: McpEnv) {
   const call = createPrismaSessionTransport(env);
 
   registerSessionLifecycle(server, call);
+  server.registerTool(
+    'prisma_network_get',
+    {
+      description:
+        'Read a sanitized captured entry as paginated JSON text. Concatenate chunks before parsing.',
+      inputSchema: {
+        captureId: sessionId,
+        index: z.number().int().min(0).default(0),
+        offset: z.number().int().min(0).default(0),
+        limit: z.number().int().min(1).max(32000).default(32000),
+      },
+      annotations,
+    },
+    async (input) => call('network.get', input),
+  );
+  server.registerTool(
+    'prisma_network_start',
+    {
+      description: 'Passively capture sanitized GraphQL contracts on a selected tab.',
+      inputSchema: {
+        tabId: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/),
+        operations: z.array(z.string().max(80)).max(100).default([]),
+        ttlMs: z.number().int().min(1000).max(900000).default(60000),
+      },
+      annotations: writeAnnotations,
+    },
+    async (input) => call('network.start', input),
+  );
+  server.registerTool(
+    'prisma_network_list',
+    {
+      description: 'Read sanitized captured GraphQL responses.',
+      inputSchema: {
+        captureId: sessionId,
+        offset: z.number().int().min(0).default(0),
+        limit: z.number().int().min(1).max(20).default(1),
+      },
+      annotations,
+    },
+    async (input) => call('network.list', input),
+  );
+  server.registerTool(
+    'prisma_network_stop',
+    {
+      description: 'stop a GraphQL capture.',
+      inputSchema: { captureId: sessionId },
+      annotations: writeAnnotations,
+    },
+    async (input) => call('network.stop', input),
+  );
+  server.registerTool(
+    'prisma_network_status',
+    {
+      description: 'status a GraphQL capture.',
+      inputSchema: { captureId: sessionId },
+      annotations: annotations,
+    },
+    async (input) => call('network.status', input),
+  );
+  server.registerTool(
+    'prisma_network_clear',
+    {
+      description: 'clear a GraphQL capture.',
+      inputSchema: { captureId: sessionId },
+      annotations: writeAnnotations,
+    },
+    async (input) => call('network.clear', input),
+  );
 
   server.registerTool(
     'prisma_session_run',

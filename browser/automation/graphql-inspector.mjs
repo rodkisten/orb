@@ -1,0 +1,126 @@
+import { inferSchema } from './schema-inference.mjs';
+
+const sensitive =
+  /token|secret|password|cookie|authorization|email|phone|address|credential|session|csrf|private|message|text|name|location|birth/i;
+const safeKey = /^[A-Za-z_][A-Za-z0-9_]{0,79}$/;
+
+export function sanitize(value, depth = 0, budget = { left: 4096 }) {
+  if (--budget.left < 0 || depth > 12) return '[truncated]';
+  if (value === null || typeof value === 'boolean') return value;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  // Keep string types, never arbitrary private scalar values.
+  if (typeof value === 'string') return '[redacted]';
+  if (Array.isArray(value)) return value.slice(0, 100).map((v) => sanitize(v, depth + 1, budget));
+  if (!value || typeof value !== 'object') return null;
+  return Object.fromEntries(
+    Object.entries(value)
+      .slice(0, 100)
+      .filter(
+        ([key]) => safeKey.test(key) && !['__proto__', 'constructor', 'prototype'].includes(key),
+      )
+      .map(([key, val]) => [
+        key,
+        sensitive.test(key) ? '[redacted]' : sanitize(val, depth + 1, budget),
+      ]),
+  );
+}
+
+export function parseGraphQL(request) {
+  try {
+    const url = new URL(request.url);
+    if (!['http:', 'https:'].includes(url.protocol)) return null;
+    const match = url.pathname.match(/\/graphql\/([\w-]+)\/([\w]+)\/?$/);
+    if (!match && !/\/graphql\/?$/.test(url.pathname)) return null;
+    const body =
+      request.postData && request.postData.length <= 262144 ? JSON.parse(request.postData) : {};
+    const field = (key) => body[key] ?? JSON.parse(url.searchParams.get(key) || '{}');
+    const operation = match?.[2] ?? body.operationName ?? url.searchParams.get('operationName');
+    if (typeof operation !== 'string' || !safeKey.test(operation)) return null;
+    return {
+      operation,
+      queryId: match?.[1] ?? null,
+      method: request.method,
+      variables: sanitize(field('variables')),
+      features: sanitize(field('features')),
+      fieldToggles: sanitize(field('fieldToggles')),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function observeGraphQL(
+  client,
+  { operations = [], maxEntries = 100, maxBodyBytes = 524288, ttlMs = 900000 } = {},
+) {
+  if (
+    ![maxEntries, maxBodyBytes, ttlMs].every(Number.isSafeInteger) ||
+    maxEntries < 1 ||
+    maxEntries > 500 ||
+    maxBodyBytes < 1 ||
+    maxBodyBytes > 524288 ||
+    ttlMs < 1000 ||
+    ttlMs > 900000
+  )
+    throw new RangeError('Invalid capture limits');
+  const entries = new Map();
+  let closed = false;
+  const sweep = () => {
+    for (const [id, entry] of entries) if (Date.now() - entry.at >= ttlMs) entries.delete(id);
+  };
+  const unsubscribe = client.subscribe(async (method, params) => {
+    if (closed) return;
+    sweep();
+    const id = params.requestId;
+    if (method === 'Network.requestWillBeSent') {
+      entries.delete(id);
+      const parsed = parseGraphQL(params.request);
+      if (!parsed || (operations.length && !operations.includes(parsed.operation))) return;
+      entries.set(id, { ...parsed, at: Date.now(), bodyState: 'pending' });
+      if (entries.size > maxEntries) entries.delete(entries.keys().next().value);
+      return;
+    }
+    const entry = entries.get(id);
+    if (!entry) return;
+    if (method === 'Network.responseReceived') {
+      entry.status = params.response.status;
+      entry.rateLimits = Object.fromEntries(
+        Object.entries(params.response.headers ?? {})
+          .map(([key, value]) => [key.toLowerCase(), String(value)])
+          .filter(
+            ([key, value]) =>
+              /^(x-rate-limit-(limit|remaining|reset)|retry-after)$/.test(key) &&
+              /^\d{1,16}$/.test(value),
+          ),
+      );
+    }
+    if (method === 'Network.loadingFailed') entry.bodyState = 'failed';
+    if (method !== 'Network.loadingFinished') return;
+    try {
+      const result = await client.send('Network.getResponseBody', { requestId: id });
+      if (closed || entries.get(id) !== entry) return;
+      const bytes = Buffer.from(result.body, result.base64Encoded ? 'base64' : 'utf8');
+      if (bytes.length > maxBodyBytes) {
+        entry.bodyState = 'too_large';
+        return;
+      }
+      const body = JSON.parse(bytes.toString('utf8'));
+      entry.schema = inferSchema(body);
+      entry.body = sanitize(body);
+      entry.bodyState = 'captured';
+    } catch {
+      entry.bodyState = 'unavailable';
+    }
+  });
+  return {
+    snapshot() {
+      sweep();
+      return structuredClone([...entries.values()]);
+    },
+    close() {
+      closed = true;
+      unsubscribe();
+      entries.clear();
+    },
+  };
+}

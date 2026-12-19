@@ -1,3 +1,5 @@
+import { validateRequest } from './session-protocol.mjs';
+import { createNetworkInspector } from './network-inspector-registry.mjs';
 import { createSessionDaemon } from './session-daemon.mjs';
 import { createSessionDispatcher } from './session-dispatch.mjs';
 import { createMemoryDispatcher } from './session-memory-dispatch.mjs';
@@ -21,6 +23,7 @@ export async function startSessionService({
     context,
   });
 
+  const inspector = createNetworkInspector();
   let server;
   let memory;
   let dispatcher;
@@ -35,7 +38,25 @@ export async function startSessionService({
     server = await startSessionServer({
       ...serverOptions,
       path,
-      dispatch: dispatcher?.dispatch ?? createSessionDispatcher(daemon, execute),
+      dispatch: async (request) => {
+        const { operation, params } = validateRequest(request);
+        switch (operation) {
+          case 'network.start':
+            return inspector.start(params);
+          case 'network.stop':
+            return inspector.stop(params.captureId);
+          case 'network.status':
+            return inspector.status(params.captureId);
+          case 'network.get':
+            return inspector.get(params.captureId, params);
+          case 'network.list':
+            return inspector.list(params.captureId, params);
+          case 'network.clear':
+            return inspector.clear(params.captureId);
+          default:
+            return (dispatcher?.dispatch ?? createSessionDispatcher(daemon, execute))(request);
+        }
+      },
     });
   } catch (error) {
     await daemon.stop();
@@ -53,6 +74,7 @@ export async function startSessionService({
     close() {
       shutdown ??= server
         .close()
+        .finally(() => inspector.close())
         .finally(() => daemon.stop())
         .finally(() => dispatcher?.close())
         .finally(() => memory?.close());

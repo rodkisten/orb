@@ -13,7 +13,13 @@ type SessionOperation =
   | 'session.close'
   | 'session.takeover'
   | 'session.pause'
-  | 'session.resume';
+  | 'session.resume'
+  | 'network.start'
+  | 'network.stop'
+  | 'network.status'
+  | 'network.list'
+  | 'network.get'
+  | 'network.clear';
 
 type HostConfig = McpEnv & {
   ORB_HOST_AGENT_URL?: string;
