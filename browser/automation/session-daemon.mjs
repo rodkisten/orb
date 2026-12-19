@@ -86,6 +86,13 @@ export function createSessionDaemon({
       return registry.run(id, operation);
     },
 
+    // CDP tab id for a session, resolved lazily and cached. Throws
+    // SESSION_UNAVAILABLE when the session is gone/expired.
+    async tabId(id) {
+      assertRunning();
+      return registry.tabId(id);
+    },
+
     async close(id) {
       assertRunning();
       await registry.close(id);

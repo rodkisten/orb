@@ -29,6 +29,9 @@ export async function startSessionService({
   let registry;
   const inspector = createNetworkInspector({
     ...inspectorOptions,
+    // Bind captures to a session's CDP tab id. The daemon resolves and caches
+    // it, so callers address captures by sessionId instead of a raw tab id.
+    resolveTabId: (sessionId) => daemon.tabId(sessionId),
     onContract: (contract) => registry?.observe(contract),
   });
   function requireRegistry() {

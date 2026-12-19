@@ -54,10 +54,36 @@ function createSession(page, expiresAt, now = Date.now) {
     pending: null,
     controller: null,
     lastActivityAt: now(),
-    // CDP target id of the page, when resolvable. Used to bind the network
-    // inspector to this exact tab instead of relying on legacy tab listing.
-    tabId: page?._guid ?? undefined,
+    // CDP target id of the page. Resolved lazily via Target.getTargetInfo (the
+    // stable Chrome identity that survives processes), then cached. Never leak
+    // the CDP URL. Undefined until resolved.
+    tabId: undefined,
+    tabIdResolved: false,
   };
+}
+
+// Resolve the real CDP target id for a session's page. This is the identity the
+// network inspector binds to. We use a temporary CDP session and
+// Target.getTargetInfo, matching selkies-batch, rather than Playwright internals
+// (page._guid) which is not guaranteed to equal the CDP target id used by the
+// 9222 devtools endpoint.
+async function resolveTabId(session, context) {
+  if (session.tabIdResolved) return session.tabId;
+  session.tabIdResolved = true;
+  if (!context || typeof context.newCDPSession !== 'function') return undefined;
+  let cdp;
+  try {
+    cdp = await context.newCDPSession(session.page);
+    const { targetInfo } = await cdp.send('Target.getTargetInfo');
+    const id = targetInfo?.targetId;
+    if (typeof id === 'string' && /^[\w-]{1,128}$/.test(id)) session.tabId = id;
+  } catch {
+    // Leave tabId undefined; the inspector will report a clean unavailable.
+    session.tabIdResolved = false;
+  } finally {
+    await cdp?.detach().catch(() => {});
+  }
+  return session.tabId;
 }
 
 async function runOperation(session, operation, renew) {
@@ -178,6 +204,12 @@ export function createSessionRegistry({
 
     list() {
       return [...sessions.values()].map((session) => describe(session, now));
+    },
+
+    // Resolve the CDP tab id bound to a session. Used by the network inspector
+    // so callers address captures by session instead of a raw tab id.
+    async tabId(id) {
+      return resolveTabId(get(id), context);
     },
 
     async run(id, operation) {

@@ -197,3 +197,24 @@ test('validates bounded persistent scroll', () => {
     assert.throws(() => validateRequest({ ...input, params: { ...input.params, deltaY } }));
   }
 });
+
+test('network.start requires exactly one of sessionId or tabId', () => {
+  assert.doesNotThrow(() => validateRequest(request('network.start', { sessionId })));
+  assert.doesNotThrow(() => validateRequest(request('network.start', { tabId: 'abc-123' })));
+  assert.throws(() => validateRequest(request('network.start', {})), /exactly one/);
+  assert.throws(
+    () => validateRequest(request('network.start', { sessionId, tabId: 'abc' })),
+    /exactly one/,
+  );
+  assert.throws(
+    () => validateRequest(request('network.start', { sessionId: 'not-a-uuid' })),
+    /session identity/,
+  );
+});
+
+test('network.start rejects unsafe tab ids', () => {
+  assert.throws(
+    () => validateRequest(request('network.start', { tabId: '../etc/passwd' })),
+    /tab identity/,
+  );
+});
