@@ -16,7 +16,7 @@
 | --- | --- |
 | Repositório | `rodkisten/orb` |
 | main (base) | `70090736f4b29c2ebb313155e233f2a4c4514f3a` |
-| Branch de trabalho | (a criar por lote) |
+| Branch de trabalho | `feat/orb-flow` |
 | PRs abertos | #62 `feat/media-asr-service`, #61 `docs/telemetry-foundation` |
 
 ## Etapas
@@ -124,5 +124,30 @@
 
 ## Próxima ação concreta
 
-Concluir auditoria dos módulos de deploy e commit journal, então iniciar o Lote
-B (observabilidade da fila no Runner).
+Concluir o Lote D: integrar o commit journal durável ao bridge da API e
+validar a idempotência em testes isolados. Não executar operações reais de
+infraestrutura neste fluxo.
+
+## Handoff de desenvolvimento — 2026-12-19
+
+- **Escopo:** Orb Flow, Execution Reliability e Prisma novo, exclusivamente
+  código, arquitetura, testes, docs e scripts em `feat/orb-flow`.
+- **Responsável externo:** infraestrutura, provisionamento VPS/Cloudflare,
+  integração na main, deploy e validação real. Não aguardar SSH, acesso
+  administrativo ou aprovação de infraestrutura durante o desenvolvimento.
+- Cada entrega registra SHA, testes, dependências e instruções para ativação.
+  Ler este checkpoint remoto e verificar o HEAD antes de editar; usar commits
+  frequentes e nunca sobrescrever o trabalho concorrente.
+- HEAD observado: `7ebde184b0029b3f954c6ad5bf0365cdcbd3b3fb` (template de
+  senha URL-safe). O workflow Hatchet, servidor HTTP e cliente bridge já
+  existem em `apps/flow`; os handlers da API para gate/publish/deploy e a
+  integração ponta a ponta ainda requerem implementação/testes.
+- Lotes E/F: código de scroll, batch e captura por sessionId já existe na
+  branch; validação real é responsabilidade externa. Não duplicar recursos.
+- Na main havia Contract Registry e Contract Drift publicados em
+  `e8487ed` / `a23db86`. Confirmar a integração desses SHAs com a branch
+  durante a revisão externa, sem merge automático. A produção ainda usava
+  o sidecar anterior na última inspeção; a atualização não foi executada.
+- Próximo lote independente: bridge do commit journal (D), depois testes e
+  observabilidade (H). Lote G live e API REST permanecem requisitos do
+  projeto, com a REST ao final da fila.
