@@ -26,7 +26,7 @@ const operations = new Set([
   'session.memory.health',
 ]);
 
-const actions = new Set(['navigate', 'snapshot', 'click', 'fill', 'activate']);
+const actions = new Set(['navigate', 'snapshot', 'click', 'fill', 'activate', 'scroll']);
 
 export class ProtocolError extends Error {
   constructor(code, message) {
@@ -107,6 +107,12 @@ function validateAction(params) {
   switch (params.action) {
     case 'navigate':
       validateNavigation(params);
+      break;
+
+    case 'scroll':
+      if (!Number.isInteger(params.deltaY) || Math.abs(params.deltaY) > 4096) {
+        invalid('Invalid scroll delta');
+      }
       break;
 
     case 'click':

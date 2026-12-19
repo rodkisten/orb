@@ -31,6 +31,13 @@ export const sessionAction = z.discriminatedUnion('action', [
 
   z
     .object({
+      action: z.literal('scroll'),
+      deltaY: z.number().int().min(-4096).max(4096),
+    })
+    .strict(),
+
+  z
+    .object({
       action: z.literal('activate'),
     })
     .strict(),

@@ -183,3 +183,17 @@ test('accepts valid semantic references', () => {
 
   assert.deepEqual(validateRequest(input), input);
 });
+
+test('validates bounded persistent scroll', () => {
+  const input = request('session.run', {
+    sessionId,
+    action: 'scroll',
+    deltaY: 3500,
+  });
+
+  assert.deepEqual(validateRequest(input), input);
+
+  for (const deltaY of [4097, -4097, 1.5, '100', undefined]) {
+    assert.throws(() => validateRequest({ ...input, params: { ...input.params, deltaY } }));
+  }
+});

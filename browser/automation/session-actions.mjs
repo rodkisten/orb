@@ -38,6 +38,12 @@ export async function executeSessionAction(page, signal, params) {
       result = { filled: true };
       break;
 
+    case 'scroll':
+      await page.bringToFront();
+      await page.mouse.wheel(0, params.deltaY);
+      result = { scrolled: true, deltaY: params.deltaY };
+      break;
+
     case 'activate':
       await page.bringToFront();
       result = { activated: true };
