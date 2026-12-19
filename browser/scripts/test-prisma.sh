@@ -11,6 +11,7 @@ docker run --rm \
   --cap-add SYS_CHROOT \
   --security-opt no-new-privileges:true \
   --security-opt "seccomp=$ROOT/seccomp_profile.json" \
+  --env ORB_BROWSER_EXECUTABLE=/usr/bin/google-chrome-stable \
   --entrypoint node \
   -w /opt/prisma \
   "$IMAGE" --test
