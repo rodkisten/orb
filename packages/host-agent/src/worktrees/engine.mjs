@@ -189,6 +189,54 @@ export function createWorktreeEngine({
       });
     },
 
+    async reconcile(id, { fingerprint, remoteSha, operationId }) {
+      const plan = await this.reconcilePlan(id, { fingerprint, remoteSha });
+      if (plan.status !== 'ready') return plan;
+      if (!plan.changes.length) return { ...plan, status: 'already_applied' };
+
+      const source = session(id);
+      const candidate = await this.create({
+        project: source.project,
+        branch: source.branch,
+        baseSha: remoteSha,
+        operationId,
+      });
+
+      return locked(candidate.id, async () => {
+        const directory = await directoryFor(candidate);
+        const guard = createPathGuard(directory, runGit);
+        const files = createFileEngine(directory);
+        const initial = await createSnapshot(directory, remoteSha);
+        const baseTree = (await runGit(directory, ['rev-parse', remoteSha + '^{tree}'])).trim();
+        if (initial.treeSha !== baseTree) throw new Error('WORKTREE_HAS_UNPUBLISHED_CHANGES');
+
+        for (const change of plan.changes) await guard.assertAllowed(change.path);
+        store.clearValidation(candidate.id);
+
+        for (const change of plan.changes) {
+          const existing = await runGit(directory, ['ls-tree', '-z', remoteSha, '--', change.path]);
+          const expectedHash = existing ? (await files.read({ path: change.path })).hash : null;
+          if (change.delete) {
+            await files.delete({ path: change.path, expectedHash });
+          } else {
+            await files.write({ path: change.path, content: change.content, expectedHash });
+          }
+        }
+
+        const snapshot = await pinSnapshot(
+          directory, candidate.id, await createSnapshot(directory, remoteSha), runGit,
+        );
+        return {
+          status: 'candidate_ready',
+          sourceId: id,
+          candidateId: candidate.id,
+          remoteSha,
+          fingerprint: snapshot.fingerprint,
+          validated: false,
+        };
+      });
+    },
+
     async snapshot(id) {
       return locked(id, async () => {
         const value = session(id);
