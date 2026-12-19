@@ -2,17 +2,48 @@ import { randomUUID } from 'node:crypto';
 import { pauseSession, resumeSession } from './session-ownership.mjs';
 import { ProtocolError } from './session-protocol.mjs';
 
-function describe(session) {
+function describe(session, now = Date.now) {
+  const page = session.page;
+  let url;
+  try {
+    url = typeof page?.url === 'function' ? page.url() : undefined;
+  } catch {
+    url = undefined;
+  }
+  // Never leak credentials or query secrets in the exposed URL.
+  const sanitizedUrl = (() => {
+    if (typeof url !== 'string' || !url) return undefined;
+    try {
+      const parsed = new URL(url);
+      parsed.username = '';
+      parsed.password = '';
+      return parsed.origin + parsed.pathname;
+    } catch {
+      return undefined;
+    }
+  })();
   return {
     id: session.id,
+    state: session.closing
+      ? 'closing'
+      : session.busy
+        ? 'busy'
+        : session.mode === 'automation' && session.expiresAt <= now()
+          ? 'expired'
+          : 'idle',
+    url: sanitizedUrl,
+    ttlMs: Math.max(0, session.expiresAt - now()),
     expiresAt: session.expiresAt,
     busy: session.busy,
     mode: session.mode,
+    ownership: session.mode,
+    lastActivityAt: session.lastActivityAt ?? null,
     closing: session.closing,
+    ...(session.tabId ? { tabId: session.tabId } : {}),
   };
 }
 
-function createSession(page, expiresAt) {
+function createSession(page, expiresAt, now = Date.now) {
   return {
     id: randomUUID(),
     page,
@@ -22,6 +53,10 @@ function createSession(page, expiresAt) {
     closing: false,
     pending: null,
     controller: null,
+    lastActivityAt: now(),
+    // CDP target id of the page, when resolvable. Used to bind the network
+    // inspector to this exact tab instead of relying on legacy tab listing.
+    tabId: page?._guid ?? undefined,
   };
 }
 
@@ -30,12 +65,13 @@ async function runOperation(session, operation, renew) {
     throw new ProtocolError('SESSION_MANUAL', 'Resume the session before running automation');
   }
   if (session.busy) {
-    throw new Error('Session busy');
+    throw new ProtocolError('SESSION_BUSY', 'Session busy');
   }
 
   session.busy = true;
   session.controller = new AbortController();
   session.expiresAt = renew();
+  session.lastActivityAt = Date.now();
 
   const pending = Promise.resolve().then(() => operation(session.page, session.controller.signal));
 
@@ -48,12 +84,13 @@ async function runOperation(session, operation, renew) {
     session.controller = null;
     session.pending = null;
     session.expiresAt = renew();
+    session.lastActivityAt = Date.now();
   }
 }
 
 async function releaseSession(session, preserve, remove) {
   if (session.closing) {
-    throw new Error('Session closing');
+    throw new ProtocolError('SESSION_UNAVAILABLE', 'Session closing');
   }
 
   session.closing = true;
@@ -93,7 +130,7 @@ export function createSessionRegistry({
       session.closing ||
       (session.mode === 'automation' && session.expiresAt <= now())
     ) {
-      throw new Error('Session unavailable');
+      throw new ProtocolError('SESSION_UNAVAILABLE', 'Session unavailable');
     }
 
     return session;
@@ -106,13 +143,13 @@ export function createSessionRegistry({
     async pause(id) {
       const session = await pauseSession(get(id), (key) => sessions.delete(key));
 
-      return describe(session);
+      return describe(session, now);
     },
 
     resume(id) {
       const session = resumeSession(get(id), renew, (key) => sessions.delete(key));
 
-      return describe(session);
+      return describe(session, now);
     },
     async open() {
       if (stopping || sessions.size + opening >= maxSessions) {
@@ -129,18 +166,18 @@ export function createSessionRegistry({
           throw new Error('Registry stopping');
         }
 
-        const session = createSession(page, renew());
+        const session = createSession(page, renew(), now);
 
         sessions.set(session.id, session);
 
-        return describe(session);
+        return describe(session, now);
       } finally {
         opening--;
       }
     },
 
     list() {
-      return [...sessions.values()].map(describe);
+      return [...sessions.values()].map((session) => describe(session, now));
     },
 
     async run(id, operation) {
