@@ -2,7 +2,7 @@ import { ReconciliationJournal, type ReconciliationAttempt } from './reconciliat
 
 type Gate = 'oxfmt' | 'oxlint' | 'typecheck';
 type GateResult = {
-  success: boolean;
+  status: string;
   fingerprint: string;
   validated?: boolean;
 };
@@ -28,7 +28,7 @@ export async function advanceReconciliationGate(
 
   if (result.fingerprint !== row.candidate_fingerprint)
     throw new Error('RECONCILIATION_SNAPSHOT_CHANGED');
-  if (!result.success || (recipe === 'typecheck' && result.validated !== true))
+  if (result.status !== 'succeeded' || (recipe === 'typecheck' && result.validated !== true))
     throw new Error('RECONCILIATION_GATE_FAILED');
 
   return journal.advance(row, next);
