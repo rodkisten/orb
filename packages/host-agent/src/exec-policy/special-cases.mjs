@@ -42,7 +42,15 @@ function validateNpmWorkspace(args) {
   );
 }
 
+function validateGitCommit(args) {
+  if (args[0] !== 'commit' || args[1] !== '-m' || !args[2]?.trim()) return false;
+  if (args.length < 5 || args[3] !== '--') return false;
+
+  return args.slice(4).every((path) => !path.startsWith('-') && safePath(path));
+}
+
 function validateGitSpecial(args) {
+  if (args[0] === 'commit') return validateGitCommit(args);
   return args.length === 2 && ['stash', 'worktree'].includes(args[0]) && args[1] === 'list';
 }
 
