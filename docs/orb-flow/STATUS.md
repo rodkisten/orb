@@ -42,8 +42,17 @@
 
 ### Lote C — Orb Flow (Hatchet)
 
-- [ ] Provisionamento Hatchet OSS + PostgreSQL.
-- [ ] SDK e workflow mínimo real.
+- [x] Provisionamento Hatchet OSS + PostgreSQL (`deploy/flow/`).
+- [x] Worker durável `@orb/flow` (SDK 1.52.0) + commit-journal workflow.
+- [x] 13 testes + typecheck verdes. Commits `9791cbe`, `29ba1f5`.
+- [ ] Live provisioning na VPS (depende de acesso SSH / aprovação externa).
+- [ ] Endpoints `/flow/*` no bridge da API (Lote D, junto ao commit journal).
+
+### Estado do remoto
+
+- Branch de trabalho: `feat/orb-flow`.
+- Últimos SHAs: `1e876e4` → `9791cbe` → `29ba1f5`.
+- `deploy/flow/docker-compose.yml` valida com env de teste.
 
 ### Lote D — Commit journal autônomo
 
