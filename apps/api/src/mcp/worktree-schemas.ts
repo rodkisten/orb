@@ -121,6 +121,14 @@ export const worktreeSchemas = {
     fingerprint: hash,
     recipe: z.enum(['typecheck', 'oxlint', 'oxfmt', 'oxfmt-write', 'rust-check', 'rust-format-check', 'go-check', 'python-check']),
   }).strict(),
+  reconcile: z
+    .object({
+      ...identity,
+      fingerprint: hash,
+      remoteSha: z.string().regex(/^[a-f0-9]{40}$/),
+      operationId: z.string().regex(/^[A-Za-z0-9_.-]{8,100}$/),
+    })
+    .strict(),
   diff: z.object(identity).strict(),
   snapshot: z.object(identity).strict(),
   discard: z.object(identity).strict(),
