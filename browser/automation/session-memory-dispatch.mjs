@@ -53,6 +53,13 @@ export function createMemoryDispatcher(daemon, memory, execute) {
           return action(page, signal, params);
         });
 
+      case 'session.batch':
+        // Batches may move the page (navigate/scroll/activate), which invalidates
+        // existing semantic references. Drop them, then run the bounded batch.
+        await semantic.invalidate(sessionId);
+
+        return base(request);
+
       case 'session.pause': {
         try {
           return await base(request);

@@ -10,6 +10,7 @@ const OPERATIONS = new Set([
   'session.list',
   'session.status',
   'session.run',
+  'session.batch',
   'session.snapshot',
   'session.history',
   'session.diff',

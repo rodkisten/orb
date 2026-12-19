@@ -3,7 +3,13 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import { annotations, writeAnnotations, type McpEnv } from './shared';
 
-import { historyIndex, sessionAction, sessionId, snapshotVersion } from './prisma-session-schema';
+import {
+  historyIndex,
+  sessionAction,
+  sessionBatch,
+  sessionId,
+  snapshotVersion,
+} from './prisma-session-schema';
 
 import { createPrismaSessionTransport } from './prisma-session-transport';
 
@@ -154,6 +160,17 @@ export function registerPrismaSessions(server: McpServer, env: McpEnv) {
         sessionId,
         ...step,
       }),
+  );
+
+  server.registerTool(
+    'prisma_session_batch',
+    {
+      description:
+        'Run a bounded (max 32) ordered batch of navigation/wait/scroll/activate/snapshot steps in one session lock. Click/fill are not allowed here; snapshot then run them individually.',
+      inputSchema: sessionBatch,
+      annotations: writeAnnotations,
+    },
+    async ({ sessionId, steps }) => call('session.batch', { sessionId, steps }),
   );
 
   server.registerTool(

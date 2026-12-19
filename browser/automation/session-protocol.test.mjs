@@ -218,3 +218,59 @@ test('network.start rejects unsafe tab ids', () => {
     /tab identity/,
   );
 });
+
+test('session.batch validates session id and bounded steps', () => {
+  assert.doesNotThrow(() =>
+    validateRequest(
+      request('session.batch', {
+        sessionId,
+        steps: [
+          { action: 'navigate', url: 'https://example.com' },
+          { action: 'wait', ms: 500 },
+          { action: 'scroll', deltaY: 100 },
+          { action: 'activate' },
+          { action: 'snapshot' },
+        ],
+      }),
+    ),
+  );
+  // Missing session identity.
+  assert.throws(() => validateRequest(request('session.batch', { steps: [] })));
+  // Empty and oversized batches.
+  assert.throws(() => validateRequest(request('session.batch', { sessionId, steps: [] })));
+  assert.throws(() =>
+    validateRequest(
+      request('session.batch', {
+        sessionId,
+        steps: Array.from({ length: 33 }, () => ({ action: 'activate' })),
+      }),
+    ),
+  );
+});
+
+test('session.batch rejects element-targeted and unsafe steps', () => {
+  assert.throws(() =>
+    validateRequest(
+      request('session.batch', {
+        sessionId,
+        steps: [{ action: 'click', ref: 'e1', token: sessionId }],
+      }),
+    ),
+  );
+  assert.throws(() =>
+    validateRequest(
+      request('session.batch', {
+        sessionId,
+        steps: [{ action: 'navigate', url: 'javascript:alert(1)' }],
+      }),
+    ),
+  );
+  assert.throws(() =>
+    validateRequest(
+      request('session.batch', {
+        sessionId,
+        steps: [{ action: 'scroll', deltaY: 999999 }],
+      }),
+    ),
+  );
+});

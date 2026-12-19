@@ -59,3 +59,49 @@ export const sessionAction = z.discriminatedUnion('action', [
 ]);
 
 export type SessionAction = z.infer<typeof sessionAction>;
+
+// Actions allowed inside a bounded batch. Element-targeted click/fill are
+// excluded: they require a fresh snapshot and token, so they stay single-step.
+const batchStep = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('navigate'),
+      url: navigationUrl,
+    })
+    .strict(),
+
+  z
+    .object({
+      action: z.literal('wait'),
+      ms: z.number().int().min(0).max(10000),
+    })
+    .strict(),
+
+  z
+    .object({
+      action: z.literal('scroll'),
+      deltaY: z.number().int().min(-4096).max(4096),
+    })
+    .strict(),
+
+  z
+    .object({
+      action: z.literal('activate'),
+    })
+    .strict(),
+
+  z
+    .object({
+      action: z.literal('snapshot'),
+    })
+    .strict(),
+]);
+
+export const sessionBatch = z
+  .object({
+    sessionId,
+    steps: z.array(batchStep).min(1).max(32),
+  })
+  .strict();
+
+export type SessionBatch = z.infer<typeof sessionBatch>;
