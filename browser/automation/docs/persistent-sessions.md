@@ -35,6 +35,40 @@ The Unix socket must never be exposed publicly.
 - prisma_session_close
 - prisma_session_takeover
 
+## GraphQL network inspector
+
+The network inspector is passive: it subscribes to page-level CDP network
+events and never issues GraphQL requests of its own.
+
+1. Discover live Chrome target IDs with `prisma_tabs`.
+2. Start `prisma_network_start` with that `tabId`, an optional list of
+   operation names, and a bounded capture TTL (1–900 seconds).
+3. Use `prisma_network_status` and `prisma_network_list` to inspect results.
+4. Stop with `prisma_network_stop` before reading large entries with
+   `prisma_network_get` to avoid changes in the live entry indexes.
+5. Clear the stopped capture with `prisma_network_clear`.
+
+Only GET and POST GraphQL executions are recorded. CORS OPTIONS requests
+are ignored. The result contains operation name, persisted query ID,
+HTTP method and a query-free endpoint for known GraphQL routes, plus
+sanitized variables, features and field toggles. Response entries contain
+HTTP status, allowlisted numeric rate-limit headers, a bounded schema and
+a sanitized body when the JSON response is available. The inspector does
+not return authorization headers, cookies, raw string values or URL
+query parameters. Unknown endpoint prefixes are not exposed.
+
+Response bodies are fetched after `Network.loadingFinished`; unavailable
+or oversized bodies retain an explanatory `bodyState`. A list result may
+omit a large body due to its transport limit. Fetch that entry by index
+using bounded chunks (`offset`, `limit`, `nextOffset`), concatenate
+the chunks and parse the resulting JSON. Captures are temporary in memory.
+
+The sidecar health payload reports `networkInspector` and
+`networkCaptures`. An active capture or session prevents sidecar replacement.
+The release helper builds both the sessions and tab-discovery images,
+checks the new service and restores the previous sidecar if activation
+fails. It does not restart the shared Chrome instance.
+
 ## Snapshot consistency
 
 Semantic references are bound to an in-memory snapshot

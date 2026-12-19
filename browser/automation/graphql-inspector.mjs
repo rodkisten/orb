@@ -27,19 +27,25 @@ export function sanitize(value, depth = 0, budget = { left: 4096 }) {
 
 export function parseGraphQL(request) {
   try {
+    // CORS probes are not GraphQL executions and have no response contract.
+    if (!['GET', 'POST'].includes(request.method)) return null;
     const url = new URL(request.url);
-    if (!['http:', 'https:'].includes(url.protocol)) return null;
-    const match = url.pathname.match(/\/graphql\/([\w-]+)\/([\w]+)\/?$/);
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+    const match = url.pathname.match(/\/graphql\/([\w-]{1,128})\/([\w]{1,80})\/?$/);
     if (!match && !/\/graphql\/?$/.test(url.pathname)) return null;
     const body =
       request.postData && request.postData.length <= 262144 ? JSON.parse(request.postData) : {};
     const field = (key) => body[key] ?? JSON.parse(url.searchParams.get(key) || '{}');
     const operation = match?.[2] ?? body.operationName ?? url.searchParams.get('operationName');
     if (typeof operation !== 'string' || !safeKey.test(operation)) return null;
+    // Preserve known GraphQL routes only; never retain query strings, fragments,
+    // or arbitrary path prefixes that may embed private identifiers.
+    const safePath = /^\/(?:i\/api\/|api\/)?graphql(?:\/[\w-]{1,128}\/[\w]{1,80})?\/?$/;
     return {
       operation,
       queryId: match?.[1] ?? null,
       method: request.method,
+      endpoint: safePath.test(url.pathname) ? url.origin + url.pathname : null,
       variables: sanitize(field('variables')),
       features: sanitize(field('features')),
       fieldToggles: sanitize(field('fieldToggles')),
