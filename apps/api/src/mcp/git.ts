@@ -326,7 +326,7 @@ export function createCommitBatchHandler(
                 prepared.parents.length !== 1 ||
                 !preparedParent ||
                 ((!phase || !reachable) && preparedParent !== head.object.sha) ||
-                (snapshot && preparedParent !== expectedHeadSha)
+                (snapshot && prepared.parents[0]?.sha !== expectedHeadSha)
               )
                 return reply({ error: 'Prepared commit parent mismatch', operationId }, true);
 
