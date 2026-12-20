@@ -2,6 +2,21 @@ import { ProtocolError } from './session-protocol.mjs';
 
 const TIMEOUT = 5000;
 
+function sleep(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(signal.reason);
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 export async function executeSessionAction(page, signal, params) {
   signal.throwIfAborted();
 
@@ -24,6 +39,11 @@ export async function executeSessionAction(page, signal, params) {
           })
         ).slice(0, 32768),
       };
+      break;
+
+    case 'wait':
+      await sleep(params.ms, signal);
+      result = { waited: true, ms: params.ms };
       break;
 
     case 'click':
@@ -56,4 +76,33 @@ export async function executeSessionAction(page, signal, params) {
   signal.throwIfAborted();
 
   return result;
+}
+
+// Ordered, bounded batch of safe actions executed under a single session lock.
+// Element-targeted actions (click/fill) are excluded: they must be interleaved
+// with fresh snapshots to keep semantic references valid, so they stay single-
+// step. Each step runs the same executeSessionAction, so cancellation and error
+// taxonomy are identical to individual actions.
+const BATCHABLE_ACTIONS = new Set(['navigate', 'wait', 'scroll', 'activate', 'snapshot']);
+
+export async function executeSessionBatch(page, signal, params, action = executeSessionAction) {
+  const steps = params.steps;
+
+  if (!Array.isArray(steps) || steps.length < 1 || steps.length > 32) {
+    throw new ProtocolError('INVALID_REQUEST', 'Invalid batch');
+  }
+
+  const results = [];
+
+  for (const step of steps) {
+    if (!BATCHABLE_ACTIONS.has(step?.action)) {
+      throw new ProtocolError('UNSUPPORTED_ACTION', 'Action not allowed in batch');
+    }
+
+    results.push(await action(page, signal, step));
+  }
+
+  signal.throwIfAborted();
+
+  return { results };
 }

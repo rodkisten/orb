@@ -8,6 +8,7 @@ const operations = new Set([
   'session.list',
   'session.status',
   'session.run',
+  'session.batch',
   'session.close',
   'session.takeover',
   'session.pause',
@@ -125,6 +126,42 @@ function validateAction(params) {
       validateTarget(params);
       validateFill(params);
       break;
+
+    case 'wait':
+      if (!Number.isInteger(params.ms) || params.ms < 0 || params.ms > 10000) {
+        invalid('Invalid wait duration');
+      }
+      break;
+  }
+}
+
+const batchActions = new Set(['navigate', 'wait', 'scroll', 'activate', 'snapshot']);
+
+function validateBatch(params) {
+  if (!Array.isArray(params.steps) || params.steps.length < 1 || params.steps.length > 32) {
+    invalid('Invalid batch');
+  }
+
+  for (const step of params.steps) {
+    if (!record(step) || !batchActions.has(step.action)) {
+      invalid('Unsupported batch action');
+    }
+
+    switch (step.action) {
+      case 'navigate':
+        validateNavigation(step);
+        break;
+      case 'wait':
+        if (!Number.isInteger(step.ms) || step.ms < 0 || step.ms > 10000) {
+          invalid('Invalid wait duration');
+        }
+        break;
+      case 'scroll':
+        if (!Number.isInteger(step.deltaY) || Math.abs(step.deltaY) > 4096) {
+          invalid('Invalid scroll delta');
+        }
+        break;
+    }
   }
 }
 
@@ -136,7 +173,10 @@ function validUuid(value) {
 }
 
 function validateMemoryParams(operation, params) {
-  if (operation === 'session.history' || ['network.contracts.page', 'network.contracts.history'].includes(operation)) {
+  if (
+    operation === 'session.history' ||
+    ['network.contracts.page', 'network.contracts.history'].includes(operation)
+  ) {
     const index = params.index ?? 0;
 
     if (!Number.isSafeInteger(index) || index < 0 || index > 9999) {
@@ -145,10 +185,19 @@ function validateMemoryParams(operation, params) {
   }
 
   if (['network.contracts.history', 'network.contracts.diff'].includes(operation)) {
-    if (typeof params.operation !== 'string' || !/^[A-Za-z_]\w{0,99}$/.test(params.operation) ||
-      !['GET', 'POST'].includes(params.method ?? 'GET')) invalid('Invalid contract identity');
-    if (operation === 'network.contracts.diff' && [params.from, params.to].some((value) =>
-      typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value))) invalid('Invalid contract fingerprint');
+    if (
+      typeof params.operation !== 'string' ||
+      !/^[A-Za-z_]\w{0,99}$/.test(params.operation) ||
+      !['GET', 'POST'].includes(params.method ?? 'GET')
+    )
+      invalid('Invalid contract identity');
+    if (
+      operation === 'network.contracts.diff' &&
+      [params.from, params.to].some(
+        (value) => typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value),
+      )
+    )
+      invalid('Invalid contract fingerprint');
   }
 
   if (operation === 'session.diff') {
@@ -180,6 +229,7 @@ export function validateRequest(request) {
     [
       'session.status',
       'session.run',
+      'session.batch',
       'session.close',
       'session.takeover',
       'session.pause',
@@ -195,6 +245,21 @@ export function validateRequest(request) {
 
   if (request.operation === 'session.run') {
     validateAction(params);
+  }
+
+  if (request.operation === 'session.batch') {
+    validateBatch(params);
+  }
+
+  // Captures are addressed by session (preferred) or by a raw tab id. A session
+  // id must be a well-formed UUID; tab ids are opaque Chrome identifiers.
+  if (request.operation === 'network.start') {
+    const hasSession = params.sessionId !== undefined;
+    const hasTab = params.tabId !== undefined;
+    if (hasSession === hasTab) invalid('Provide exactly one of sessionId or tabId');
+    if (hasSession && !validUuid(params.sessionId)) invalid('Invalid session identity');
+    if (hasTab && (typeof params.tabId !== 'string' || !/^[\w-]{1,128}$/.test(params.tabId)))
+      invalid('Invalid tab identity');
   }
 
   validateMemoryParams(request.operation, params);

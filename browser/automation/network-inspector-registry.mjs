@@ -13,11 +13,20 @@ export function createNetworkInspector({
   connect = connectPage,
   maxCaptures = 4,
   onContract = null,
+  // Resolves a sessionId to its bound CDP tab id. Injected by the service so
+  // captures can be started by session (the primary contract) without callers
+  // knowing tab ids. Returns undefined/throws on an unknown session.
+  resolveTabId = null,
+  // Maps a sessionId to its capture, so network.status/list/get/clear/stop can
+  // address a capture by either captureId or sessionId.
+  onBind = null,
 } = {}) {
   const captures = new Map();
   const reserved = new Set();
+  // Maps sessionId -> captureId for captures started by session.
+  const sessionCaptures = new Map();
   async function stop(id) {
-    const entry = captures.get(id);
+    const entry = captureOf(id);
     if (!entry || entry.stopped) return false;
     entry.stopped = true;
     clearTimeout(entry.timer);
@@ -28,22 +37,37 @@ export function createNetworkInspector({
     entry.client.close();
     return true;
   }
+  function captureOf(id) {
+    return captures.get(id) ?? captures.get(sessionCaptures.get(id));
+  }
   function clear(id) {
-    const entry = captures.get(id);
+    const entry = captureOf(id);
     if (!entry || !entry.stopped) return false;
     entry.observer.close();
     clearTimeout(entry.expiry);
-    captures.delete(id);
+    captures.delete(entry.id);
+    if (entry.sessionId) sessionCaptures.delete(entry.sessionId);
     return true;
   }
   return {
     async start({
+      sessionId,
       tabId,
       operations = [],
       ttlMs = 60000,
       maxEntries = 100,
       maxBodyBytes = 524288,
     }) {
+      // Primary contract: address the capture by session. Resolve the bound CDP
+      // tab id lazily. An unknown/expired session maps to SESSION_UNAVAILABLE
+      // upstream (resolveTabId throws); a missing binding is a clean config
+      // error. Raw tabId remains accepted for backwards compatibility.
+      if (typeof sessionId === 'string') {
+        if (!resolveTabId) throw new Error('Session binding unavailable');
+        if (sessionCaptures.has(sessionId)) throw new Error('Capture capacity reached');
+        tabId = await resolveTabId(sessionId);
+        if (typeof tabId !== 'string') throw new Error('Tab unavailable');
+      }
       if (
         typeof tabId !== 'string' ||
         !/^[\w-]{1,128}$/.test(tabId) ||
@@ -92,8 +116,17 @@ export function createNetworkInspector({
           maxResourceBufferSize: maxBodyBytes,
         });
         const id = randomUUID();
-        const entry = { id, tabId, client, observer, stopped: false, startedAt: Date.now() };
+        const entry = {
+          id,
+          tabId,
+          ...(typeof sessionId === 'string' ? { sessionId } : {}),
+          client,
+          observer,
+          stopped: false,
+          startedAt: Date.now(),
+        };
         captures.set(id, entry);
+        if (typeof sessionId === 'string') sessionCaptures.set(sessionId, id);
         entry.timer = setTimeout(() => {
           void stop(id);
         }, ttlMs);
@@ -103,7 +136,8 @@ export function createNetworkInspector({
         }, ttlMs + 900000);
         entry.timer.unref();
         entry.expiry.unref();
-        return { id, tabId, ttlMs };
+        if (typeof sessionId === 'string' && onBind) onBind(sessionId, id);
+        return { id, tabId, ttlMs, ...(typeof sessionId === 'string' ? { sessionId } : {}) };
       } catch (error) {
         observer?.close();
         client?.close();
@@ -121,7 +155,7 @@ export function createNetworkInspector({
         limit > 32000
       )
         throw new Error('Invalid chunk');
-      const item = captures.get(id)?.observer.snapshot()[index];
+      const item = captureOf(id)?.observer.snapshot()[index];
       if (!item) return null;
       const json = JSON.stringify(item);
       return {
@@ -133,11 +167,12 @@ export function createNetworkInspector({
       };
     },
     status(id) {
-      const entry = captures.get(id);
+      const entry = captureOf(id);
       if (!entry) return null;
       return {
-        id,
+        id: entry.id,
         tabId: entry.tabId,
+        ...(entry.sessionId ? { sessionId: entry.sessionId } : {}),
         stopped: entry.stopped,
         startedAt: entry.startedAt,
         entries: entry.observer.snapshot().length,
@@ -152,7 +187,7 @@ export function createNetworkInspector({
         limit > 20
       )
         throw new Error('Invalid pagination');
-      const entry = captures.get(id);
+      const entry = captureOf(id);
       if (!entry) return null;
       const items = entry.observer.snapshot();
       const page = [];

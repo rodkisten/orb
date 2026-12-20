@@ -2,6 +2,7 @@ import { reportRunnerError } from './report-error.mjs';
 import { classifyRunnerError } from './diagnostics.mjs';
 import { executePreparedImage } from './executor.mjs';
 import { resolvePreparedImage } from './prepared-image.mjs';
+import { createPhaseScope, normalizePhaseTimeouts } from './phase-timeout.mjs';
 
 export function createWorker({
   queue,
@@ -12,19 +13,41 @@ export function createWorker({
   ensureImage,
   assertCapacity = () => {},
   execute = executePreparedImage,
+  executorId = null,
+  heartbeatMs = 5000,
+  setIntervalFn = setInterval,
+  clearIntervalFn = clearInterval,
+  phaseTimeouts: phaseTimeoutsInput = {},
 }) {
+  const phaseTimeouts = normalizePhaseTimeouts(phaseTimeoutsInput);
   let active = null;
   let stopping = false;
   return {
     async tick() {
       if (active || stopping) return false;
-      const job = queue.claim();
+      const job = queue.claim(executorId);
       if (!job) return false;
       const controller = new AbortController();
       active = { id: job.id, controller };
+      // Persist a liveness heartbeat so stalls and orphaned executors are
+      // distinguishable from freshly claimed work.
+      const heartbeat = () => {
+        try {
+          queue.heartbeat?.(job.id, { executorId });
+        } catch {}
+      };
+      const heartbeatTimer =
+        Number.isFinite(heartbeatMs) && heartbeatMs > 0
+          ? setIntervalFn(heartbeat, heartbeatMs)
+          : null;
+      heartbeatTimer?.unref?.();
       try {
         let result;
         const stage = (name, detail = {}) => {
+          // Renew the lease whenever a new phase starts and record the phase.
+          try {
+            queue.heartbeat?.(job.id, { stage: name, executorId });
+          } catch {}
           try {
             logs?.append(
               job.id,
@@ -49,19 +72,29 @@ export function createWorker({
             {
               allowedRepositories,
               jobId: job.id,
-              resolvePreparedImage: (repo, sha) =>
-                resolvePreparedImage(
-                  {
-                    images,
-                    prepare,
-                    ensureImage,
-                    assertCapacity,
-                    stage,
-                    signal: controller.signal,
-                  },
-                  repo,
-                  sha,
-                ),
+              resolvePreparedImage: (repo, sha) => {
+                const scope = createPhaseScope(
+                  controller.signal,
+                  'preparation',
+                  phaseTimeouts.preparation,
+                );
+                return scope
+                  .run((sig) =>
+                    resolvePreparedImage(
+                      {
+                        images,
+                        prepare,
+                        ensureImage,
+                        assertCapacity,
+                        stage,
+                        signal: sig,
+                      },
+                      repo,
+                      sha,
+                    ),
+                  )
+                  .finally(() => scope.dispose());
+              },
               signal: controller.signal,
               onOutput: (stream, chunk, event) => logs?.append(job.id, stream, chunk, event),
               onCommand: (event) => logs?.command?.(job.id, event),
@@ -94,6 +127,7 @@ export function createWorker({
         if (result.status === 'failed') reportRunnerError(job, result.reason ?? 'task_failed');
         return true;
       } finally {
+        if (heartbeatTimer) clearIntervalFn(heartbeatTimer);
         active = null;
       }
     },

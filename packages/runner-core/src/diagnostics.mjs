@@ -12,6 +12,13 @@ export function classifyRunnerError(error) {
   const message = error instanceof Error ? error.message : '';
   if (message === 'Runner disk pressure')
     return { code: 'disk_full', type: 'StoragePressure', retryable: true, storage: error.storage };
+  if (error && error.code === 'PHASE_TIMEOUT')
+    return {
+      code: 'phase_timeout',
+      type: 'PhaseTimeout',
+      retryable: true,
+      phase: error.phase,
+    };
 
   return {
     code: known.get(message) ?? 'execution_unconfirmed',

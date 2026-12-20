@@ -7,6 +7,7 @@ type SessionOperation =
   | 'session.list'
   | 'session.status'
   | 'session.run'
+  | 'session.batch'
   | 'session.snapshot'
   | 'session.history'
   | 'session.diff'

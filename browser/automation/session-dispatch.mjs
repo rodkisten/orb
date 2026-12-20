@@ -1,6 +1,6 @@
 import { ProtocolError, validateRequest } from './session-protocol.mjs';
 
-import { executeSessionAction } from './session-actions.mjs';
+import { executeSessionAction, executeSessionBatch } from './session-actions.mjs';
 
 export function createSessionDispatcher(daemon, execute = executeSessionAction) {
   return async function dispatch(input) {
@@ -35,6 +35,9 @@ export function createSessionDispatcher(daemon, execute = executeSessionAction) 
 
       case 'session.run':
         return daemon.run(sessionId, (page, signal) => execute(page, signal, params));
+
+      case 'session.batch':
+        return daemon.run(sessionId, (page, signal) => executeSessionBatch(page, signal, params));
 
       default:
         throw new ProtocolError('UNSUPPORTED_OPERATION', 'Unsupported operation');

@@ -10,6 +10,7 @@ const OPERATIONS = new Set([
   'session.list',
   'session.status',
   'session.run',
+  'session.batch',
   'session.snapshot',
   'session.history',
   'session.diff',
@@ -40,6 +41,10 @@ const ERROR_MESSAGES = new Map([
   ['OPERATION_FAILED', 'Session operation failed'],
   ['TIMEOUT', 'Session request timed out'],
   ['DISCONNECTED', 'Session transport disconnected'],
+  ['UNSUPPORTED_ACTION', 'Unsupported session action'],
+  ['UNSUPPORTED_OPERATION', 'Unsupported session operation'],
+  ['INVALID_RESPONSE', 'Invalid session response'],
+  ['REMOTE_ERROR', 'Session service reported an error'],
 ]);
 
 function reject(message) {

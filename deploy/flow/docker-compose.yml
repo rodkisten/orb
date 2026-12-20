@@ -1,0 +1,149 @@
+# Orb Flow — Hatchet OSS (self-hosted) + PostgreSQL
+#
+# Durability layer for the Orb orchestration engine. All images are pinned to
+# the same immutable release tag (v0.123.4, MIT licensed). PostgreSQL is used
+# both as the store and the message queue (SERVER_MSGQUEUE_KIND=postgres), so
+# no RabbitMQ/NATS broker is required.
+#
+# Security posture:
+#   - Postgres, engine gRPC and the dashboard are bound to 127.0.0.1 only and
+#     are never published beyond the VPS loopback. External exposure happens
+#     exclusively through Cloudflare Tunnel + Access (flow.migos.club).
+#   - No credentials are committed; values come from the environment/.env,
+#     which is populated from Infisical by the install script.
+#   - Do not add `latest`: pin every tag.
+version: "3.8"
+
+x-restart: &restart
+  restart: unless-stopped
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
+
+services:
+  flow-postgres:
+    image: postgres:15.6
+    <<: [*restart, *logging]
+    command: postgres -c 'max_connections=200' -c 'shared_buffers=256MB'
+    hostname: postgres
+    environment:
+      POSTGRES_USER: ${FLOW_DB_USER:-hatchet}
+      POSTGRES_PASSWORD: ${FLOW_DB_PASSWORD:-hatchet}
+      POSTGRES_DB: ${FLOW_DB_NAME:-hatchet}
+    shm_size: 512m
+    volumes:
+      - flow_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -d ${FLOW_DB_NAME:-hatchet} -U ${FLOW_DB_USER:-hatchet}"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2g
+    mem_limit: 2g
+
+  flow-migrate:
+    image: ghcr.io/hatchet-dev/hatchet/hatchet-migrate:${HATCHET_VERSION:-v0.123.4}
+    <<: *logging
+    command: /hatchet/hatchet-migrate
+    environment:
+      DATABASE_URL: "postgres://${FLOW_DB_USER:-hatchet}:${FLOW_DB_PASSWORD:-hatchet}@flow-postgres:5432/${FLOW_DB_NAME:-hatchet}?sslmode=disable"
+    depends_on:
+      flow-postgres:
+        condition: service_healthy
+
+  flow-setup-config:
+    image: ghcr.io/hatchet-dev/hatchet/hatchet-admin:${HATCHET_VERSION:-v0.123.4}
+    <<: *logging
+    # Generates the server config once into the shared config volume. Idempotent
+    # (--overwrite=false) so re-running compose does not rotate credentials.
+    command: /hatchet/hatchet-admin quickstart --skip certs --generated-config-dir /hatchet/config --overwrite=false
+    environment:
+      DATABASE_URL: "postgres://${FLOW_DB_USER:-hatchet}:${FLOW_DB_PASSWORD:-hatchet}@flow-postgres:5432/${FLOW_DB_NAME:-hatchet}?sslmode=disable"
+      SERVER_MSGQUEUE_KIND: postgres
+      SERVER_URL: ${FLOW_PUBLIC_URL:-https://flow.migos.club}
+      SERVER_AUTH_COOKIE_DOMAIN: ${FLOW_COOKIE_DOMAIN:-flow.migos.club}
+      SERVER_AUTH_COOKIE_INSECURE: "false"
+      SERVER_GRPC_BIND_ADDRESS: "0.0.0.0"
+      SERVER_GRPC_INSECURE: "true"
+      # Host-run workers reach the engine on the published loopback port.
+      SERVER_GRPC_BROADCAST_ADDRESS: 127.0.0.1:7077
+      # In-network components (dashboard/api) reach the engine container.
+      SERVER_INTERNAL_CLIENT_INTERNAL_GRPC_BROADCAST_ADDRESS: flow-engine:7070
+    volumes:
+      - flow_certs:/hatchet/certs
+      - flow_config:/hatchet/config
+    depends_on:
+      flow-migrate:
+        condition: service_completed_successfully
+
+  flow-engine:
+    image: ghcr.io/hatchet-dev/hatchet/hatchet-engine:${HATCHET_VERSION:-v0.123.4}
+    <<: [*restart, *logging]
+    command: /hatchet/hatchet-engine --config /hatchet/config
+    environment:
+      DATABASE_URL: "postgres://${FLOW_DB_USER:-hatchet}:${FLOW_DB_PASSWORD:-hatchet}@flow-postgres:5432/${FLOW_DB_NAME:-hatchet}?sslmode=disable"
+      SERVER_MSGQUEUE_KIND: postgres
+      SERVER_URL: ${FLOW_PUBLIC_URL:-https://flow.migos.club}
+      SERVER_AUTH_COOKIE_DOMAIN: ${FLOW_COOKIE_DOMAIN:-flow.migos.club}
+      SERVER_GRPC_BIND_ADDRESS: "0.0.0.0"
+      SERVER_GRPC_INSECURE: "true"
+      SERVER_GRPC_BROADCAST_ADDRESS: 127.0.0.1:7077
+      SERVER_INTERNAL_CLIENT_INTERNAL_GRPC_BROADCAST_ADDRESS: flow-engine:7070
+      SERVER_LOGGER_LEVEL: ${FLOW_LOG_LEVEL:-warn}
+      SERVER_OBSERVABILITY_ENABLED: "true"
+    volumes:
+      - flow_certs:/hatchet/certs
+      - flow_config:/hatchet/config
+    ports:
+      # Loopback only: VPS-local workers connect here; nothing public.
+      # Engine listens on 7070 inside the container; published as 7077 on host.
+      - "127.0.0.1:7077:7070"
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2g
+    mem_limit: 2g
+    depends_on:
+      flow-setup-config:
+        condition: service_completed_successfully
+
+  flow-dashboard:
+    image: ghcr.io/hatchet-dev/hatchet/hatchet-dashboard:${HATCHET_VERSION:-v0.123.4}
+    <<: [*restart, *logging]
+    command: sh ./entrypoint.sh --config /hatchet/config
+    environment:
+      DATABASE_URL: "postgres://${FLOW_DB_USER:-hatchet}:${FLOW_DB_PASSWORD:-hatchet}@flow-postgres:5432/${FLOW_DB_NAME:-hatchet}?sslmode=disable"
+      SERVER_URL: ${FLOW_PUBLIC_URL:-https://flow.migos.club}
+      SERVER_AUTH_COOKIE_DOMAIN: ${FLOW_COOKIE_DOMAIN:-flow.migos.club}
+      SERVER_GRPC_BROADCAST_ADDRESS: 127.0.0.1:7077
+      SERVER_INTERNAL_CLIENT_INTERNAL_GRPC_BROADCAST_ADDRESS: flow-engine:7070
+    volumes:
+      - flow_certs:/hatchet/certs
+      - flow_config:/hatchet/config
+    ports:
+      # Loopback only: fronted by Cloudflare Tunnel at flow.migos.club.
+      - "127.0.0.1:8080:80"
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 768m
+    mem_limit: 768m
+    depends_on:
+      flow-setup-config:
+        condition: service_completed_successfully
+
+volumes:
+  flow_postgres_data:
+  flow_config:
+  flow_certs:
