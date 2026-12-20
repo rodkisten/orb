@@ -199,3 +199,38 @@ infraestrutura neste fluxo.
 - Ativação externa: repetir testes completos/typecheck no SHA publicado,
   empacotar Host Agent a partir do código validado, fazer atualização e smoke
   de Prisma apenas pelo agente de infraestrutura. Não foi executado deploy.
+
+### Lote D — Bridge de commit em fases (implementação)
+
+[ORB FLOW] [D] [PUBLICADO; VALIDAÇÃO ISOLADA EM ANDAMENTO] [`7c3b15bcc75f2dfd45d7e69b22f98b19935a2f3d`]
+[Validar formatação, testes e typecheck; completar política de deploy]
+
+- `0653fa8`, `f80772a`, `85dcbe5`, `8ab4f00`: divisão interna do
+  commit journal em gate (prepara objeto, formata e verifica sem mover ref)
+  e publish (somente candidato journalado, prova do SHA, CAS e alcance
+  confirmado). Digest separado do MCP convencional e vinculado ao dry-run.
+  Gate exige proof PASS; políticas ausentes ou integralmente skipped não
+  autorizam publicação automatizada.
+- `f812958`, `78d5332`: POST /flow/commit/gate e /flow/commit/publish no
+  Worker, protegidos por token exclusivo de 32+ caracteres e assertion
+  assinada do Access com audiência exclusiva. Sem cookie, sem opt-in para
+  default branch, limite de JSON 128 KiB e erros estáveis sanitizados.
+- `746aa12`: bridge Flow repete exclusivamente estados pendentes/aplicação
+  do formatter dentro do orçamento da etapa, com cancelamento cooperativo.
+- `9a43128`, `7c3b15b`: testes do bridge REST e polling/cancelamento.
+- Dependências: nenhuma nova; reutiliza Zod, D1 commit_operations,
+  commit_quality_gate e Runner existente.
+- Runner isolado no SHA `9a43128`: API `c1151d34-c579-42dd-9da5-4e69ed9dc7d1`,
+  Flow `2ee9a43e-4b9a-49f9-89ec-779ccf617922`, formatação
+  `1d5dd472-4ed4-462d-aa15-9f3f9bf6efbe`, typecheck
+  `3467ed3e-f723-4704-9250-5db36bde8a00`. Resultados ainda pendentes.
+- Ativação externa: configurar `ORB_FLOW_API_TOKEN` (mesmo valor secreto na
+  API e no worker Flow), `CF_ACCESS_FLOW_AUD` e
+  `CF_ACCESS_TEAM_DOMAIN` na API; definir credenciais Access do worker
+  conforme deploy/flow. Garantir que o Access gera a assertion JWT da
+  audiência exclusiva. Aplicar migrações existentes de journal e quality
+  gate e validar em branch descartável antes de habilitar o workflow.
+- Deploy: /flow/commit/deploy e intenção deploy=true não-dry-run rejeitam
+  com FLOW_DEPLOY_POLICY_REQUIRED antes de modificar refs: falta política
+  autorizada de entrega, identidade do artefato, verificação e rollback.
+  Não houve merge, provisionamento nem deploy.
