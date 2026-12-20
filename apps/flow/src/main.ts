@@ -69,6 +69,7 @@ export async function startFlowWorker(env: NodeJS.ProcessEnv = process.env): Pro
     },
     workflows: { commit: built.declaration as unknown as FlowCommitWorkflow },
     token: config.token,
+    log: (event) => console.info(JSON.stringify(event)),
   });
 
   let started = false;
