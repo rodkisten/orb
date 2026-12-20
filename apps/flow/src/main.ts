@@ -80,21 +80,35 @@ export async function startFlowWorker(env: NodeJS.ProcessEnv = process.env): Pro
         server.once('error', reject);
         server.listen(config.port, '127.0.0.1', resolve);
       });
-      await worker.start();
+      try {
+        await worker.start();
+      } catch (error) {
+        server.close();
+        started = false;
+        throw error;
+      }
     },
     async stop() {
-      await worker.stop();
-      server.close();
+      if (!started) return;
+      started = false;
+      try {
+        await worker.stop();
+      } finally {
+        server.close();
+      }
     },
   };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const handle = await startFlowWorker();
-  await handle.start();
+  let shuttingDown = false;
   const shutdown = () => {
-    void handle.stop().finally(() => process.exit(0));
+    if (shuttingDown) return;
+    shuttingDown = true;
+    void handle.stop().then(() => process.exit(0), () => process.exit(1));
   };
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);
+  await handle.start();
 }
