@@ -13,12 +13,12 @@
 
 ## Branches e PRs
 
-| Item | Valor |
-| --- | --- |
-| Repositório | `rodkisten/orb` |
-| main (base) | `70090736f4b29c2ebb313155e233f2a4c4514f3a` |
-| Branch de trabalho | `feat/orb-flow` |
-| PRs abertos | #62 `feat/media-asr-service`, #61 `docs/telemetry-foundation` |
+| Item               | Valor                                                         |
+| ------------------ | ------------------------------------------------------------- |
+| Repositório        | `rodkisten/orb`                                               |
+| main (base)        | `70090736f4b29c2ebb313155e233f2a4c4514f3a`                    |
+| Branch de trabalho | `feat/orb-flow`                                               |
+| PRs abertos        | #62 `feat/media-asr-service`, #61 `docs/telemetry-foundation` |
 
 ## Etapas
 

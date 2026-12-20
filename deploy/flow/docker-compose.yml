@@ -38,7 +38,11 @@ services:
     volumes:
       - flow_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -d ${FLOW_DB_NAME:-hatchet} -U ${FLOW_DB_USER:-hatchet}"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -d ${FLOW_DB_NAME:-hatchet} -U ${FLOW_DB_USER:-hatchet}",
+        ]
       interval: 10s
       timeout: 10s
       retries: 6

@@ -1,17 +1,17 @@
-import { createHash } from 'node:crypto';
+import { createHash } from "node:crypto";
 import {
   commitJournalInputSchema,
   commitJournalResultSchema,
   type CommitJournalInput,
   type CommitJournalResult,
-} from './contracts.ts';
-import type { FlowApiBridge } from './api-bridge.ts';
+} from "./contracts.ts";
+import type { FlowApiBridge } from "./api-bridge.ts";
 import {
   GateOutputSchema,
   PublishOutputSchema,
   DeployOutputSchema,
   assertPublishedMatchesGate,
-} from './step-validators.ts';
+} from "./step-validators.ts";
 
 // Minimal structural view of the Hatchet SDK surface used here. Kept narrow on
 // purpose so the workflow can be unit-tested without a live engine and so an
@@ -62,6 +62,7 @@ export function resolveCommitJournalInput(
   raw: unknown,
 ): CommitJournalInput & { operationId: string } {
   const input = commitJournalInputSchema.parse(raw);
+
   if (input.operationId) return { ...input, operationId: input.operationId };
 
   const intent = {
@@ -74,8 +75,11 @@ export function resolveCommitJournalInput(
     deploy: input.deploy,
     files: input.files,
   };
-  const digest = createHash('sha256').update(JSON.stringify(intent)).digest('hex');
-  return { ...input, operationId: 'flow-' + digest };
+  const digest = createHash("sha256")
+    .update(JSON.stringify(intent))
+    .digest("hex");
+
+  return { ...input, operationId: "flow-" + digest };
 }
 
 function fail(code: string): never {
@@ -83,15 +87,16 @@ function fail(code: string): never {
 }
 
 function requireReachable(published: { reachable: boolean }): void {
-  if (!published.reachable) fail('PUBLISH_NOT_REACHABLE');
+  if (!published.reachable) fail("PUBLISH_NOT_REACHABLE");
 }
 
 function requireConfirmedDeployment(
   published: { sha: string },
   deployed: { confirmed: boolean; deployedSha?: string },
 ): void {
-  if (!deployed.confirmed) fail('DEPLOY_UNCONFIRMED');
-  if (deployed.deployedSha !== published.sha) fail('DEPLOY_SHA_MISMATCH');
+  if (!deployed.confirmed) fail("DEPLOY_UNCONFIRMED");
+
+  if (deployed.deployedSha !== published.sha) fail("DEPLOY_SHA_MISMATCH");
 }
 
 // The durable commit-journal workflow.
@@ -106,67 +111,81 @@ export function buildCommitJournalWorkflow(
   bridge: FlowApiBridge,
 ): BuiltCommitJournalWorkflow {
   const workflow = client.workflow({
-    name: 'orb-commit-journal',
+    name: "orb-commit-journal",
     description:
-      'Durable autonomous commit: gate candidate, CAS-publish, confirm reachability, deploy.',
+      "Durable autonomous commit: gate candidate, CAS-publish, confirm reachability, deploy.",
     inputValidator: commitJournalInputSchema,
   });
-
   const signalOf = (ctx: FlowTaskContext) => ctx.abortController.signal;
-
   const gate = workflow.task({
-    name: 'gate',
+    name: "gate",
     retries: 3,
     backoff: { factor: 2, maxSeconds: 30 },
-    executionTimeout: '20m',
-    scheduleTimeout: '15m',
+    executionTimeout: "20m",
+    scheduleTimeout: "15m",
     fn: async (raw: unknown, ctx: FlowTaskContext) => {
       const input = resolveCommitJournalInput(raw);
       const out = await bridge.gate(input, signalOf(ctx));
       // Never publish a candidate the gate did not validate.
       const parsed = GateOutputSchema.parse(out);
+
       if (!parsed.passed)
-        throw Object.assign(new Error(parsed.failureCode ?? 'QUALITY_GATE_FAILED'), {
-          code: parsed.failureCode ?? 'QUALITY_GATE_FAILED',
-        });
+        throw Object.assign(
+          new Error(parsed.failureCode ?? "QUALITY_GATE_FAILED"),
+          {
+            code: parsed.failureCode ?? "QUALITY_GATE_FAILED",
+          },
+        );
+
       return parsed;
     },
   });
-
   const publish = workflow.task({
-    name: 'publish',
+    name: "publish",
     parents: [gate],
     retries: 2,
     backoff: { factor: 2, maxSeconds: 20 },
-    executionTimeout: '10m',
+    executionTimeout: "10m",
     fn: async (raw: unknown, ctx: FlowTaskContext) => {
       const input = resolveCommitJournalInput(raw);
       const gated = GateOutputSchema.parse(await ctx.parentOutput(gate));
-      if (!gated.passed) fail(gated.failureCode ?? 'QUALITY_GATE_FAILED');
+
+      if (!gated.passed) fail(gated.failureCode ?? "QUALITY_GATE_FAILED");
+
       if (input.dryRun) return { sha: gated.commitSha, reachable: false };
 
       const out = await bridge.publish(input, gated, signalOf(ctx));
       const parsed = PublishOutputSchema.parse(out);
+
       assertPublishedMatchesGate(gated.commitSha, parsed.sha);
       requireReachable(parsed);
+
       return parsed;
     },
   });
-
   const deploy = workflow.task({
-    name: 'deploy',
+    name: "deploy",
     parents: [publish],
     retries: 2,
     backoff: { factor: 2, maxSeconds: 30 },
-    executionTimeout: '15m',
+    executionTimeout: "15m",
     fn: async (raw: unknown, ctx: FlowTaskContext) => {
       const input = resolveCommitJournalInput(raw);
-      const published = PublishOutputSchema.parse(await ctx.parentOutput(publish));
-      if (!input.deploy || input.dryRun) return { confirmed: false, rollback: false };
+      const published = PublishOutputSchema.parse(
+        await ctx.parentOutput(publish),
+      );
+
+      if (!input.deploy || input.dryRun)
+        return { confirmed: false, rollback: false };
 
       requireReachable(published);
-      const parsed = DeployOutputSchema.parse(await bridge.deploy(input, published, signalOf(ctx)));
+
+      const parsed = DeployOutputSchema.parse(
+        await bridge.deploy(input, published, signalOf(ctx)),
+      );
+
       requireConfirmedDeployment(published, parsed);
+
       return parsed;
     },
   });
@@ -183,9 +202,14 @@ export function assembleResult(
   deployed?: { confirmed: boolean; deployedSha?: string },
 ): CommitJournalResult {
   const resolved = resolveCommitJournalInput(input);
+
   assertPublishedMatchesGate(gate.commitSha, published.sha);
+
   if (!resolved.dryRun) requireReachable(published);
-  const confirmed = !resolved.dryRun && resolved.deploy && Boolean(deployed?.confirmed);
+
+  const confirmed =
+    !resolved.dryRun && resolved.deploy && Boolean(deployed?.confirmed);
+
   if (confirmed && deployed) requireConfirmedDeployment(published, deployed);
 
   return commitJournalResultSchema.parse({
@@ -196,7 +220,9 @@ export function assembleResult(
     published: !resolved.dryRun && published.reachable,
     reachable: !resolved.dryRun && published.reachable,
     deployed: confirmed,
-    ...(confirmed && deployed?.deployedSha ? { deployedSha: deployed.deployedSha } : {}),
+    ...(confirmed && deployed?.deployedSha
+      ? { deployedSha: deployed.deployedSha }
+      : {}),
     ...(!resolved.dryRun && published.url ? { url: published.url } : {}),
   });
 }

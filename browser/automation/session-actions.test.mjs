@@ -1,6 +1,9 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { executeSessionAction, executeSessionBatch } from './session-actions.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  executeSessionAction,
+  executeSessionBatch,
+} from "./session-actions.mjs";
 
 function fakePage() {
   return {
@@ -21,7 +24,7 @@ function fakePage() {
     locator() {
       return {
         async ariaSnapshot() {
-          return 'snapshot-body';
+          return "snapshot-body";
         },
       };
     },
@@ -30,19 +33,22 @@ function fakePage() {
 
 const freshSignal = () => new AbortController().signal;
 
-test('batch runs allowed steps in order and returns per-step results', async () => {
+test("batch runs allowed steps in order and returns per-step results", async () => {
   const page = fakePage();
+
   page.mouse.wheel = async (x, y) => page.wheeled.push([x, y]);
+
   const result = await executeSessionBatch(page, freshSignal(), {
     steps: [
-      { action: 'navigate', url: 'https://example.com' },
-      { action: 'wait', ms: 1 },
-      { action: 'scroll', deltaY: 120 },
-      { action: 'activate' },
-      { action: 'snapshot' },
+      { action: "navigate", url: "https://example.com" },
+      { action: "wait", ms: 1 },
+      { action: "scroll", deltaY: 120 },
+      { action: "activate" },
+      { action: "snapshot" },
     ],
   });
-  assert.equal(page.gotos[0], 'https://example.com');
+
+  assert.equal(page.gotos[0], "https://example.com");
   assert.deepEqual(page.wheeled, [[0, 120]]);
   // scroll and activate each bring the page to front.
   assert.equal(page.front, 2);
@@ -51,48 +57,60 @@ test('batch runs allowed steps in order and returns per-step results', async () 
     { waited: true, ms: 1 },
     { scrolled: true, deltaY: 120 },
     { activated: true },
-    { snapshot: 'snapshot-body' },
+    { snapshot: "snapshot-body" },
   ]);
 });
 
-test('batch rejects element-targeted actions (click/fill)', async () => {
+test("batch rejects element-targeted actions (click/fill)", async () => {
   const page = fakePage();
+
   await assert.rejects(
     executeSessionBatch(page, freshSignal(), {
-      steps: [{ action: 'click', ref: 'e1', token: 'x' }],
+      steps: [{ action: "click", ref: "e1", token: "x" }],
     }),
-    (error) => error.code === 'UNSUPPORTED_ACTION',
+    (error) => error.code === "UNSUPPORTED_ACTION",
   );
 });
 
-test('batch rejects empty and oversized step lists', async () => {
+test("batch rejects empty and oversized step lists", async () => {
   const page = fakePage();
+
   await assert.rejects(
     executeSessionBatch(page, freshSignal(), { steps: [] }),
-    (error) => error.code === 'INVALID_REQUEST',
+    (error) => error.code === "INVALID_REQUEST",
   );
   await assert.rejects(
     executeSessionBatch(page, freshSignal(), {
-      steps: Array.from({ length: 33 }, () => ({ action: 'activate' })),
+      steps: Array.from({ length: 33 }, () => ({ action: "activate" })),
     }),
-    (error) => error.code === 'INVALID_REQUEST',
+    (error) => error.code === "INVALID_REQUEST",
   );
 });
 
-test('batch stops on a failing step (fail-fast)', async () => {
+test("batch stops on a failing step (fail-fast)", async () => {
   const page = fakePage();
+
   let calls = 0;
+
   const action = async () => {
     calls++;
-    if (calls === 2) throw Object.assign(new Error('boom'), { code: 'OPERATION_FAILED' });
+
+    if (calls === 2)
+      throw Object.assign(new Error("boom"), { code: "OPERATION_FAILED" });
+
     return { ok: true };
   };
+
   await assert.rejects(
     executeSessionBatch(
       page,
       freshSignal(),
       {
-        steps: [{ action: 'activate' }, { action: 'activate' }, { action: 'activate' }],
+        steps: [
+          { action: "activate" },
+          { action: "activate" },
+          { action: "activate" },
+        ],
       },
       action,
     ),
@@ -101,18 +119,23 @@ test('batch stops on a failing step (fail-fast)', async () => {
   assert.equal(calls, 2);
 });
 
-test('wait action honours a pre-aborted signal', async () => {
+test("wait action honours a pre-aborted signal", async () => {
   const controller = new AbortController();
+
   controller.abort();
   await assert.rejects(
-    executeSessionAction(fakePage(), controller.signal, { action: 'wait', ms: 1000 }),
+    executeSessionAction(fakePage(), controller.signal, {
+      action: "wait",
+      ms: 1000,
+    }),
   );
 });
 
-test('wait action resolves for a short duration', async () => {
+test("wait action resolves for a short duration", async () => {
   const out = await executeSessionAction(fakePage(), freshSignal(), {
-    action: 'wait',
+    action: "wait",
     ms: 1,
   });
+
   assert.deepEqual(out, { waited: true, ms: 1 });
 });

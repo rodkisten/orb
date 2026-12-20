@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 // Wire contracts for the durable commit-journal workflow.
 //
@@ -13,7 +13,7 @@ export const commitJournalInputSchema = z
     repository: z
       .string()
       .regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/)
-      .describe('owner/repo'),
+      .describe("owner/repo"),
     branch: z
       .string()
       .min(1)
@@ -54,7 +54,13 @@ export const commitJournalInputSchema = z
       )
       .min(1)
       .max(50),
-    deadlineSeconds: z.number().int().min(30).max(3600).optional().default(1800),
+    deadlineSeconds: z
+      .number()
+      .int()
+      .min(30)
+      .max(3600)
+      .optional()
+      .default(1800),
     correlationId: z.string().min(1).max(200).optional(),
   })
   .strict();

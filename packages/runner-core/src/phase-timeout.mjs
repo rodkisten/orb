@@ -14,10 +14,12 @@ export const DEFAULT_PHASE_TIMEOUTS = Object.freeze({
 
 export function normalizePhaseTimeouts(overrides = {}) {
   const timeouts = { ...DEFAULT_PHASE_TIMEOUTS, ...overrides };
+
   for (const [phase, ms] of Object.entries(timeouts)) {
     if (!Number.isSafeInteger(ms) || ms <= 0 || ms > 3600000)
       throw new Error(`Invalid timeout for phase: ${phase}`);
   }
+
   return timeouts;
 }
 
@@ -25,9 +27,11 @@ export function normalizePhaseTimeouts(overrides = {}) {
 // aborted the phase aborts with the parent reason; when the deadline elapses
 // the phase aborts with a `phase_timeout` error that names the phase.
 export function createPhaseScope(parentSignal, phase, timeoutMs) {
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) throw new Error('Invalid phase timeout');
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0)
+    throw new Error("Invalid phase timeout");
 
   const controller = new AbortController();
+
   let timedOut = false;
 
   const onParentAbort = () => controller.abort(parentSignal.reason);
@@ -35,19 +39,20 @@ export function createPhaseScope(parentSignal, phase, timeoutMs) {
   if (parentSignal?.aborted) {
     controller.abort(parentSignal.reason);
   } else {
-    parentSignal?.addEventListener('abort', onParentAbort, { once: true });
+    parentSignal?.addEventListener("abort", onParentAbort, { once: true });
   }
 
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort(
       Object.assign(new Error(`Phase timed out: ${phase}`), {
-        code: 'PHASE_TIMEOUT',
+        code: "PHASE_TIMEOUT",
         phase,
         timeoutMs,
       }),
     );
   }, timeoutMs);
+
   timer.unref?.();
 
   return {
@@ -60,15 +65,17 @@ export function createPhaseScope(parentSignal, phase, timeoutMs) {
     async run(task) {
       try {
         controller.signal.throwIfAborted();
+
         return await task(controller.signal);
       } finally {
         // Re-throw phase timeouts as a typed reason callers can classify.
-        if (timedOut && controller.signal.aborted) throw controller.signal.reason;
+        if (timedOut && controller.signal.aborted)
+          throw controller.signal.reason;
       }
     },
     dispose() {
       clearTimeout(timer);
-      parentSignal?.removeEventListener('abort', onParentAbort);
+      parentSignal?.removeEventListener("abort", onParentAbort);
     },
   };
 }

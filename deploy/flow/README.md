@@ -18,11 +18,11 @@ apenas como camada de API/MCP/autenticação.
 
 ## Versões fixadas
 
-| Componente | Versão | Licença |
-| --- | --- | --- |
-| Hatchet engine/admin/dashboard/migrate | `v0.123.4` | MIT |
-| PostgreSQL | `15.6` | PostgreSQL License |
-| `@hatchet-dev/typescript-sdk` | `1.52.0` | MIT |
+| Componente                             | Versão     | Licença            |
+| -------------------------------------- | ---------- | ------------------ |
+| Hatchet engine/admin/dashboard/migrate | `v0.123.4` | MIT                |
+| PostgreSQL                             | `15.6`     | PostgreSQL License |
+| `@hatchet-dev/typescript-sdk`          | `1.52.0`   | MIT                |
 
 Nunca use `latest`. Bump deliberado e testado.
 
@@ -74,14 +74,14 @@ depende do cliente.
 
 O worker Flow e a API usam credenciais separadas:
 
-| Variável | Local | Finalidade |
-| --- | --- | --- |
-| `HATCHET_CLIENT_TOKEN` | worker Flow | autenticar o SDK no engine |
-| `ORB_FLOW_TOKEN` | worker Flow | proteger o control plane local (32+ caracteres) |
-| `ORB_FLOW_API_URL` | worker Flow | origin HTTPS da API Orb |
-| `ORB_FLOW_API_TOKEN` | worker Flow e API | segredo de bridge exclusivo (32+ caracteres) |
-| `ORB_FLOW_ACCESS_ID`, `ORB_FLOW_ACCESS_SECRET` | worker Flow | service token do Access |
-| `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_FLOW_AUD` | API | validar assertion JWT para a audiência exclusiva do bridge |
+| Variável                                       | Local             | Finalidade                                                 |
+| ---------------------------------------------- | ----------------- | ---------------------------------------------------------- |
+| `HATCHET_CLIENT_TOKEN`                         | worker Flow       | autenticar o SDK no engine                                 |
+| `ORB_FLOW_TOKEN`                               | worker Flow       | proteger o control plane local (32+ caracteres)            |
+| `ORB_FLOW_API_URL`                             | worker Flow       | origin HTTPS da API Orb                                    |
+| `ORB_FLOW_API_TOKEN`                           | worker Flow e API | segredo de bridge exclusivo (32+ caracteres)               |
+| `ORB_FLOW_ACCESS_ID`, `ORB_FLOW_ACCESS_SECRET` | worker Flow       | service token do Access                                    |
+| `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_FLOW_AUD`  | API               | validar assertion JWT para a audiência exclusiva do bridge |
 
 Não reutilizar o token de MCP/ingest nem a audiência de Studio. A política
 Access deve possibilitar que o service token obtenha uma assertion assinada
@@ -144,14 +144,14 @@ A API existente publica cada ferramenta como POST
 catálogo autenticado fica em `GET /mcp/openapi.json`; não criar rota
 paralela que contorne autorização ou sanitização. Para smoke externo:
 
-| Endpoint | Exemplo de argumentos |
-| --- | --- |
-| `/mcp/tools/prisma_network_start` | sessionId, operations, ttlMs |
-| `/mcp/tools/prisma_network_status` | captureId |
-| `/mcp/tools/prisma_network_get` | captureId, index, offset, limit |
-| `/mcp/tools/prisma_contract_registry_summary` | objeto vazio |
-| `/mcp/tools/prisma_contract_registry_history` | operation, method, index |
-| `/mcp/tools/prisma_contract_registry_diff` | operation, method, from, to |
+| Endpoint                                      | Exemplo de argumentos           |
+| --------------------------------------------- | ------------------------------- |
+| `/mcp/tools/prisma_network_start`             | sessionId, operations, ttlMs    |
+| `/mcp/tools/prisma_network_status`            | captureId                       |
+| `/mcp/tools/prisma_network_get`               | captureId, index, offset, limit |
+| `/mcp/tools/prisma_contract_registry_summary` | objeto vazio                    |
+| `/mcp/tools/prisma_contract_registry_history` | operation, method, index        |
+| `/mcp/tools/prisma_contract_registry_diff`    | operation, method, from, to     |
 
 A integração automatizada usa MCP real + adapter REST com host transport
 simulado. Captura GraphQL real, instalação e comparação de release ficam
