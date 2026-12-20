@@ -81,5 +81,5 @@ test('uncertain submission is retained and never sent a second time', async (t) 
   assert.equal((await call('flow_submit', input)).code, 'FLOW_SUBMISSION_UNCONFIRMED');
   assert.equal(count, 1);
   assert.equal((await call('flow_submit', { ...input, repository: 'other/private' })).code, 'FLOW_UNAVAILABLE');
-  assert.equal((await call('flow_submit', { ...input, deploy: true })).code, 'FLOW_INVALID_INPUT');
+  assert.equal((await call('flow_submit', { ...input, deploy: true, dryRun: false })).code, 'FLOW_DEPLOY_POLICY_REQUIRED');
 });
