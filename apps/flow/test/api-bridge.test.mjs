@@ -68,7 +68,11 @@ test('deploy observes pending proof without changing the published SHA', async (
     if (++calls === 1) return Response.json({ code: 'FLOW_DEPLOY_PENDING' }, { status: 503 });
     return Response.json({ confirmed: true, deployedSha: published.sha, rollback: false });
   });
-  const result = await createHttpFlowApiBridge(config).deploy(input, published, new AbortController().signal);
+  const result = await createHttpFlowApiBridge(config).deploy(
+    input,
+    published,
+    new AbortController().signal,
+  );
   assert.equal(result.deployedSha, published.sha);
   assert.equal(calls, 2);
 });
