@@ -47,7 +47,8 @@
 - [x] Worker durável `@orb/flow` (SDK 1.52.0) + commit-journal workflow.
 - [x] 13 testes + typecheck verdes. Commits `9791cbe`, `29ba1f5`.
 - [ ] Live provisioning na VPS (depende de acesso SSH / aprovação externa).
-- [ ] Endpoints `/flow/*` no bridge da API (Lote D, junto ao commit journal).
+- [x] Endpoints internos `/flow/commit/gate` e `/flow/commit/publish`.
+- [ ] Proxy MCP/control plane e política de deploy (Lote D).
 
 ### Estado do remoto
 
@@ -58,7 +59,10 @@
 
 ### Lote D — Commit journal autônomo
 
-- [ ] Workflow durável do commit journal.
+- [x] Workflow durável do commit journal, com gate/publish em fases.
+- [x] Bridge autenticado e provas do candidato exato (testes isolados).
+- [ ] Política de deploy e reconciliação de operações sem SHA.
+- [ ] Proxy MCP de submit/status/cancel/list e diagnóstico da engine.
 
 ### Lote E — Prisma persistente
 
@@ -125,9 +129,9 @@
 
 ## Próxima ação concreta
 
-Concluir o Lote D: integrar o commit journal durável ao bridge da API e
-validar a idempotência em testes isolados. Não executar operações reais de
-infraestrutura neste fluxo.
+Concluir o Lote D: verificar a rodada pós-formatação, implementar política de
+deploy baseada em artefato/SHA e proxy MCP do control plane. Não executar
+operações reais de infraestrutura neste fluxo.
 
 ## Handoff de desenvolvimento — 2026-12-19
 
