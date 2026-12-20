@@ -1,37 +1,45 @@
-import { normalizeContract } from './contract-registry.mjs';
+import { normalizeContract } from "./contract-registry.mjs";
 
-const loginFlag = '__relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider';
+const loginFlag =
+  "__relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider";
 const specifications = {
   membership: {
-    operation: 'listAddMemberSlotQuery',
-    method: 'GET',
-    variables: ['cursor', 'userId', 'viewerId', loginFlag],
+    operation: "listAddMemberSlotQuery",
+    method: "GET",
+    variables: ["cursor", "userId", "viewerId", loginFlag],
   },
   add: {
-    operation: 'ListMemberAdd',
-    method: 'POST',
-    variables: ['listId', 'userId'],
+    operation: "ListMemberAdd",
+    method: "POST",
+    variables: ["listId", "userId"],
   },
 };
 
 function equalKeys(left, right) {
-  return [...left].sort().join(',') === [...right].sort().join(',');
+  return [...left].sort().join(",") === [...right].sort().join(",");
 }
 
-export async function resolveMosaicoContract(registry, action, now = Date.now()) {
+export async function resolveMosaicoContract(
+  registry,
+  action,
+  now = Date.now(),
+) {
   const spec = specifications[action];
 
-  if (!spec) throw new Error('UNSUPPORTED_LIST_ACTION');
+  if (!spec) throw new Error("UNSUPPORTED_LIST_ACTION");
 
   const entries = [];
 
   for (let index = 0; index < 100; index++) {
     const page = await registry.page(index);
 
-    if (!page || !Array.isArray(page.entries)) throw new Error('CONTRACT_UNAVAILABLE');
+    if (!page || !Array.isArray(page.entries))
+      throw new Error("CONTRACT_UNAVAILABLE");
 
     entries.push(
-      ...page.entries.filter((entry) => entry.key === spec.method + ':' + spec.operation),
+      ...page.entries.filter(
+        (entry) => entry.key === spec.method + ":" + spec.operation,
+      ),
     );
 
     if ((index + 1) * page.pageSize >= page.total) break;
@@ -39,8 +47,12 @@ export async function resolveMosaicoContract(registry, action, now = Date.now())
 
   const latest = entries.sort((a, b) => b.lastSeen - a.lastSeen)[0];
 
-  if (!latest || !Number.isFinite(latest.lastSeen) || latest.lastSeen < now - 86400000) {
-    throw new Error('CONTRACT_UNAVAILABLE');
+  if (
+    !latest ||
+    !Number.isFinite(latest.lastSeen) ||
+    latest.lastSeen < now - 86400000
+  ) {
+    throw new Error("CONTRACT_UNAVAILABLE");
   }
 
   const contract = normalizeContract(latest.contract);
@@ -54,7 +66,7 @@ export async function resolveMosaicoContract(registry, action, now = Date.now())
     contract.fieldToggles?.length ||
     !contract.responseSchema
   ) {
-    throw new Error('CONTRACT_DRIFT');
+    throw new Error("CONTRACT_DRIFT");
   }
 
   return contract;
