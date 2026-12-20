@@ -7,8 +7,9 @@ transfer, execution time, and human intervention in AI-assisted development sess
 
 This change ships the modules plus the integrations listed under [Integrations](#integrations)
 (GET dedup, workspace-resume cache, immutable Git-object caching, repository-metadata caching
-on read-only tools and structural reply compaction). The remaining modules are available but
-intentionally not yet wired — see [Available, not yet wired](#integrations).
+on read-only tools, structural reply compaction, cache observability and `.orb.yml` policy
+memoization). The remaining modules are available but intentionally not yet wired — see
+[Available, not yet wired](#integrations).
 
 ## Modules (`core/efficiency/`)
 
@@ -63,6 +64,19 @@ Node (`--experimental-strip-types`), matching the `apps/api` convention.
 - **`apps/api/src/mcp/repository-foundation.ts`** — `github_files_read_batch` uses
   `replyCompact`, so a batch of large files can no longer dominate the model's context.
 - **`apps/api/src/mcp/shared.ts`** — `replyCompact` re-exported.
+- **`apps/api/src/mcp/efficiency-runtime.ts`** — observability for the caches above. The
+  `GitCache` reports every immutable read through `setGitCacheObserver`, an `Observer`
+  aggregates the counters, and a `Telemetry` sink receives them only when
+  `ORB_EFFICIENCY_METRICS` names one (`log` emits a structured `orb.efficiency` line per
+  flush). Nothing is sent by default, no background timer is created (a serverless isolate
+  must not hold one) — `flushEfficiencyMetrics()` runs in the `finally` of the request
+  boundary in `server.ts`, so it reports even when a tool call throws. Counters are always
+  collected, so `efficiencySnapshot()` is accurate with reporting off.
+- **`apps/api/src/mcp/quality-gate-runtime.ts`** — `readCandidatePolicy(api, repository, sha)`
+  memoizes the resolved `.orb.yml` for 5s per `(repository, sha)`. A commit's tree is
+  immutable, so the memo can never serve a stale policy; the key includes the repository
+  because the same SHA in another repository has different content. A rejected configuration
+  is never cached because validation throws. `clearCandidatePolicyCache()` drops every entry.
 
 **Available, not yet wired**
 
@@ -74,27 +88,26 @@ Node (`--experimental-strip-types`), matching the `apps/api` convention.
 - `JobBatcher` — jobs are asynchronous remote submissions (`POST /jobs` + `job_wait` polling),
   not in-process work. Batching would break per-job idempotency keys and the "never repeat an
   unconfirmed Host submission" contract, so it is deliberately left unwired.
-- `observe.ts` / `telemetry.ts` / `reply.ts` / `index-workspaces.ts` / `workspace-cache.ts` —
-  building blocks with no call site yet.
-
-## Remaining follow-ups
-
-1. Wire `observe.ts`/`telemetry.ts` if token/call metrics are wanted (needs a sink decision).
-2. `quality-gate-runtime.ts` still re-derives the `.orb.yml` policy per `readCandidateConfig`
-   call (commit → tree → blob). The Git objects are already served from the shared `GitCache`
-   in `git.ts`, so only the composition is repeated; memoizing by `(repository, sha)` is only
-   worthwhile if the gates are ever called outside the commit flow.
+- `observe.ts` / `telemetry.ts` are wired through `efficiency-runtime.ts`, but only the
+  `GitCache` reports today. Feeding the dedup and workspace caches would need the same
+  observer seam on `DedupCache` and `EfficiencyCache`, which already expose `hits()`.
+- `reply.ts` / `index-workspaces.ts` / `workspace-cache.ts` — building blocks with no call
+  site yet.
 
 ## Validation
 
 - `pnpm -r --if-present typecheck` — passes (15 packages).
-- `pnpm --filter @orb/core test` — 23 passing, including `efficiency/efficiency.test.mjs`
-  (every module) and `transport/service-http.test.mjs` (POST contract + GET dedup).
-- `pnpm --filter @orb/api test` — 337 passing, including
+- `pnpm --filter @orb/core test` — 25 passing, including `efficiency/efficiency.test.mjs`
+  (every module, cache hit/miss counters, telemetry sink + drop accounting) and
+  `transport/service-http.test.mjs` (POST contract + GET dedup).
+- `pnpm --filter @orb/api test` — 346 passing, including
   `tests/workspace-memory-cache.test.mjs` (cache hit, empty-result cache, write invalidation,
   key isolation), `tests/cached-git-api.test.mjs` (immutable reads cached for both call
-  shapes; mutable lookups, writes and POSTs pass through) and `tests/file-path-index.test.mjs`
-  (tree fetched once across calls; mutable ref re-read) and
-  `tests/repository-meta-cache.test.mjs` (read-only metadata cached, write paths re-read,
-  archived-mid-flight still blocks) and `tests/reply-compact.test.mjs` (large batch compacted
-  to budget with valid JSON; small responses unchanged).
+  shapes; mutable lookups, writes and POSTs pass through), `tests/cached-git-observer.test.mjs`
+  (hit/miss events, mutable paths unreported, a throwing observer cannot break a read) and
+  `tests/efficiency-runtime.test.mjs` (counters feed the snapshot; no sink by default; an
+  unknown target sends nothing) and `tests/file-path-index.test.mjs` (tree fetched once across
+  calls; mutable ref re-read) and `tests/repository-meta-cache.test.mjs` (read-only metadata
+  cached, write paths re-read, archived-mid-flight still blocks) and
+  `tests/reply-compact.test.mjs` (large batch compacted to budget with valid JSON; small
+  responses unchanged).

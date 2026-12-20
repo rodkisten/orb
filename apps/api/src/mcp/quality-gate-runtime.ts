@@ -1,6 +1,7 @@
 import { planQualityGate, type QualityGateTask } from './quality-gate';
 import { isFormatPath, validateFormatPayload, type FormatChange } from './quality-gate-format';
 import { verifyFormatChanges } from './quality-gate-scope';
+import { EfficiencyCache } from '../../../../core/efficiency/cache.ts';
 
 type GitApi = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 type RunnerConfig = {
@@ -74,6 +75,59 @@ export async function readCandidateConfig(api: GitApi, sha: string): Promise<str
   } catch {
     return fail('CONFIG_INVALID_ENCODING');
   }
+}
+
+/**
+ * Cross-call memo for the `.orb.yml` policy resolved from a commit.
+ *
+ * The value is a pure function of `(repository, sha)`: commits are immutable and
+ * a tree entry's blob cannot change for a given SHA. Caching it removes the
+ * repeated commit → tree → search → decode walk the format and quality gates
+ * perform for the same candidate and for its parent. Validation still runs on
+ * every read — only the successful resolution is reused — and a rejected
+ * configuration is never cached because it throws.
+ */
+const policyCache = new EfficiencyCache<string | null>();
+
+/**
+ * A memo lives only as long as one operation's gate sequence: commits are
+ * immutable, but tests and long-lived isolates must not inherit an entry from a
+ * previous scenario, so entries expire and can be cleared explicitly.
+ */
+const POLICY_TTL_MS = 5_000;
+
+/** Injectable clock-free key: the repository isolates two repos sharing a SHA. */
+function policyKey(repository: string, sha: string): string {
+  return repository.toLowerCase() + ':' + sha;
+}
+
+/**
+ * Resolve and cache the `.orb.yml` policy for `sha` in `repository`.
+ *
+ * `repository` must identify the Git origin of `api`: the same commit SHA in a
+ * different repository has different content, so the key includes it.
+ */
+export async function readCandidatePolicy(
+  api: GitApi,
+  repository: string,
+  sha: string,
+): Promise<string | null> {
+  const key = policyKey(repository, sha);
+  const cached = policyCache.get(key);
+  if (cached !== undefined) return cached;
+  const policy = await readCandidateConfig(api, sha);
+  policyCache.set(key, policy, POLICY_TTL_MS);
+  return policy;
+}
+
+/** Drop a memoized policy (used after a candidate is replaced). */
+export function invalidateCandidatePolicy(repository: string, sha: string): void {
+  policyCache.delete(policyKey(repository, sha));
+}
+
+/** Drop every memoized policy. Used by tests and by journal recovery. */
+export function clearCandidatePolicyCache(): void {
+  policyCache.clear();
 }
 
 async function callRunner(
@@ -185,9 +239,9 @@ export async function candidateFormatGate(input: {
   renameTargets?: readonly string[];
   pollBudgetMs?: number;
 }): Promise<FormatGateResult> {
-  const policy = await readCandidateConfig(input.api, input.sha);
+  const policy = await readCandidatePolicy(input.api, input.repository, input.sha);
   if (input.parentSha !== input.sha) {
-    const previous = await readCandidateConfig(input.api, input.parentSha);
+    const previous = await readCandidatePolicy(input.api, input.repository, input.parentSha);
     if (previous !== null && previous !== policy) fail('POLICY_CHANGE_REQUIRES_ADMIN');
   }
   if (policy === null) return { state: 'skipped', changes: [] };
@@ -347,9 +401,9 @@ export async function candidateQualityGate(input: {
   parentSha?: string;
   pollBudgetMs?: number;
 }): Promise<GateResult> {
-  const source = await readCandidateConfig(input.api, input.sha);
+  const source = await readCandidatePolicy(input.api, input.repository, input.sha);
   if (input.parentSha && input.parentSha !== input.sha) {
-    const previous = await readCandidateConfig(input.api, input.parentSha);
+    const previous = await readCandidatePolicy(input.api, input.repository, input.parentSha);
     if (previous !== null && previous !== source) fail('POLICY_CHANGE_REQUIRES_ADMIN');
   }
   const plan = planQualityGate(source, input.changedPaths);

@@ -5,6 +5,33 @@ type GitApi = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 /** `(path, body?, method?)` — used by repository-foundation.ts. */
 type GitRequest = <T>(path: string, body?: unknown, method?: string) => Promise<T>;
 
+/** One immutable-container read, reported after a miss is filled. */
+export type GitCacheEvent = { operation: GitOperationType; hit: boolean };
+
+/**
+ * Optional observer for cache decisions. Reporting is best-effort: a throwing
+ * observer must never break a Git read, so callers wrap in try/catch.
+ */
+let onEvent: ((event: GitCacheEvent) => void) | undefined;
+
+/**
+ * Register a listener for immutable-read cache hits and misses, or `undefined`
+ * to disable reporting. Reporting is global (one process, one observer) so
+ * every `GitCache` in the worker feeds the same counters.
+ */
+export function setGitCacheObserver(observer: ((event: GitCacheEvent) => void) | undefined): void {
+  onEvent = observer;
+}
+
+function report(operation: GitOperationType, hit: boolean): void {
+  if (!onEvent) return;
+  try {
+    onEvent({ operation, hit });
+  } catch {
+    // Observability must never change the outcome of a Git read.
+  }
+}
+
 /**
  * Immutable, content-addressed Git reads. These objects never change for a given
  * SHA, so caching them across calls is safe; every other request passes through.
@@ -29,9 +56,13 @@ async function cachedRead<T>(
   const operation = isGet ? classify(path) : undefined;
   if (!operation) return load();
   const cached = cache.get(operation, path);
-  if (cached !== undefined) return cached as T;
+  if (cached !== undefined) {
+    report(operation, true);
+    return cached as T;
+  }
   const value = await load();
   cache.set(operation, path, value);
+  report(operation, false);
   return value;
 }
 

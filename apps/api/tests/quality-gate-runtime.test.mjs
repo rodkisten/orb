@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { candidateQualityGate, verifyGateProof } from '../src/mcp/quality-gate-runtime.ts';
+import {
+  candidateQualityGate,
+  clearCandidatePolicyCache,
+  verifyGateProof,
+} from '../src/mcp/quality-gate-runtime.ts';
 
 const sha = 'a'.repeat(40),
   repo = 'rodkisten/orb';
@@ -66,7 +70,16 @@ const api = (config) => async (path) => {
   return { encoding: 'base64', size: config.length, content: btoa(config) };
 };
 
+/**
+ * `.orb.yml` content is resolved from a commit and memoized per
+ * `(repository, sha)`. A commit's tree never changes, so two different bodies
+ * for one SHA cannot happen in production; this helper keeps scenarios that
+ * reuse `sha` from inheriting each other's entry.
+ */
+const freshPolicy = () => clearCandidatePolicyCache();
+
 test('repo without .orb.yml keeps its original commit path', async () => {
+  freshPolicy();
   const gate = await candidateQualityGate({
     api: api(null),
     runner: {},
@@ -78,6 +91,7 @@ test('repo without .orb.yml keeps its original commit path', async () => {
 });
 
 test('configured candidate requires operation ID before queueing jobs', async () => {
+  freshPolicy();
   await assert.rejects(
     candidateQualityGate({
       api: api('version: 1\nextends: orb:typescript/pnpm\n'),
@@ -91,6 +105,7 @@ test('configured candidate requires operation ID before queueing jobs', async ()
 });
 
 test('existing policy cannot be removed or weakened through a batch commit', async () => {
+  freshPolicy();
   const parentSha = 'b'.repeat(40);
   const config = 'version: 1\nextends: orb:typescript/pnpm\n';
   const read = async (path) => {
@@ -118,6 +133,7 @@ test('existing policy cannot be removed or weakened through a batch commit', asy
 });
 
 test('invalid candidate config blocks publication', async () => {
+  freshPolicy();
   await assert.rejects(
     candidateQualityGate({
       api: api('version: 1\nunknown: true\n'),
@@ -199,6 +215,7 @@ test('enqueues once, persists proof, and resumes only the same SHA', async () =>
     '      test:',
     '        task: test',
   ].join('\n');
+  freshPolicy();
   const input = {
     api: api(config),
     runner: {

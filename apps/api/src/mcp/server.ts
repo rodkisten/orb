@@ -21,6 +21,7 @@ import { registerJobEngine } from './job-engine';
 import { registerWorktrees } from './worktrees';
 import { registerDelivery } from './delivery';
 import { registerFlow } from './flow';
+import { flushEfficiencyMetrics, initEfficiencyMetrics } from './efficiency-runtime';
 
 export async function serveDispatchMcp(
   request: Request,
@@ -31,6 +32,7 @@ export async function serveDispatchMcp(
 }
 
 async function serveMcp(request: Request, env: McpEnv): Promise<Response> {
+  initEfficiencyMetrics(env);
   const server = new McpServer({ name: 'orb', version: '0.1.0' });
   const registerTool = server.registerTool.bind(server);
   server.registerTool = ((...args: unknown[]) => {
@@ -85,6 +87,9 @@ async function serveMcp(request: Request, env: McpEnv): Promise<Response> {
     status = response.status;
     return response;
   } finally {
+    // Report at the request boundary: always correct, runs even on failure,
+    // and avoids a timer in a serverless isolate.
+    flushEfficiencyMetrics();
     pulse('mcp.transport', started, status, env);
   }
 }
