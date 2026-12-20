@@ -24,8 +24,7 @@ import {
   type McpEnv,
 } from './shared';
 type CommitBatchPhase = (
-  | { kind: 'gate'; dryRun: boolean }
-  | { kind: 'publish' | 'verify'; candidateSha: string }
+  { kind: 'gate'; dryRun: boolean } | { kind: 'publish' | 'verify'; candidateSha: string }
 ) & { deliveryPolicy?: string };
 
 export function createCommitBatchHandler(
