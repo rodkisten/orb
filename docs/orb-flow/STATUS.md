@@ -48,7 +48,8 @@
 - [x] 13 testes + typecheck verdes. Commits `9791cbe`, `29ba1f5`.
 - [ ] Live provisioning na VPS (depende de acesso SSH / aprovação externa).
 - [x] Endpoints internos `/flow/commit/gate` e `/flow/commit/publish`.
-- [ ] Proxy MCP/control plane e política de deploy (Lote D).
+- [x] Proxy MCP/control plane: submit, status, wait, cancel, list, diagnose e health.
+- [x] Política opt-in de observação de delivery com prova do SHA.
 
 ### Estado do remoto
 
@@ -61,8 +62,10 @@
 
 - [x] Workflow durável do commit journal, com gate/publish em fases.
 - [x] Bridge autenticado e provas do candidato exato (testes isolados).
-- [ ] Política de deploy e reconciliação de operações sem SHA.
-- [ ] Proxy MCP de submit/status/cancel/list e diagnóstico da engine.
+- [x] Política de entrega observacional com CI, provenance, jobs e health.
+- [x] Proxy MCP com claim durável, diagnóstico e escopo por repositório.
+- [x] CAS de recuperação de gate pending sem SHA; validação final em andamento.
+- [ ] Reconciliação de aceite incerto do engine mediante prova independente.
 
 ### Lote E — Prisma persistente
 
@@ -91,11 +94,14 @@
 
 ### Lote G — Validação real no X
 
-- [ ] Captura de curtidas e contrato para X3/Mosaico.
+- [ ] Captura real de curtidas e validação de contrato para X3/Mosaico (externo).
+- [x] REST por /mcp/tools/ para Network Inspector e Contract Registry, com
+      teste de integração MCP + adapter e catálogo OpenAPI.
 
 ### Lote H — Observabilidade
 
-- [ ] Rodlog, OpenTelemetry, notificações.
+- [x] Pulse nos MCP tools e eventos JSON sanitizados do control plane Flow.
+- [ ] Coleta Rodlog/OpenTelemetry e roteamento de alertas reais (ativação externa).
 
 ## Achados da auditoria (Runner)
 
@@ -129,9 +135,8 @@
 
 ## Próxima ação concreta
 
-Concluir o Lote D: implementar política de deploy baseada em artefato/SHA e
-proxy MCP do control plane. Não executar
-operações reais de infraestrutura neste fluxo.
+Validar o SHA final da recuperação de gate e entregar o handoff externo.
+Não executar operações reais de infraestrutura neste fluxo.
 
 ## Handoff de desenvolvimento — 2026-12-19
 
@@ -365,3 +370,10 @@ SHA de código validado: `4bdba001b6cfc57e88f99ff3bd3cce93382e16f5`.
 - O gap de aceitação do engine (claim do proxy sem runId) permanece
   conservador: não é o mesmo gap de preparação do Git. A reconciliação
   depende de prova externa da identidade do run e não dispara retry.
+
+#### Validação geral
+
+- SHA `375d15d`: API 339/339 + Flow 23/23 (362 PASS), typecheck PASS.
+- SHA `1218589`: root test PASS (619 runner/host/file-intelligence/supervisor,
+  5 error-catcher, 16 media gateway, 26 media API: 666 aprovados, 2 skipped,
+  zero falhas); typecheck PASS. A suíte root não inclui testes API/Flow.
