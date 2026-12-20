@@ -16,6 +16,7 @@ import { openapi } from '@elysia/openapi';
 import { authorized, eventSchema } from './events';
 import { handleGitHubWebhook } from './github-webhook';
 import { accessIdentity } from './access-auth';
+import { handleFlowCommit } from './flow-commit';
 import { workflowSource, validateWorkflow } from './workflow-builder';
 import {
   inspectWorkflow,
@@ -48,6 +49,8 @@ type Bindings = RuntimeBindings &
     CF_ACCESS_TEAM_DOMAIN?: string;
     CF_ACCESS_AUD?: string;
     CF_ACCESS_MCP_AUD?: string;
+    CF_ACCESS_FLOW_AUD?: string;
+    ORB_FLOW_API_TOKEN?: string;
     ORB_PREVIEW_TOKEN?: string;
     ORB_DB: D1Database;
     ORB_EVENTS: Queue<{ eventId: string }>;
@@ -1235,6 +1238,7 @@ export default {
   async fetch(request: Request, env: Bindings) {
     try {
       const path = new URL(request.url).pathname;
+      if (path.startsWith('/flow/commit/')) return handleFlowCommit(request, env);
       const toolRoute = /^\/mcp\/tools\/([a-zA-Z0-9_-]+)$/.exec(path);
       if (toolRoute || ['/mcp', '/mcp/docs', '/mcp/openapi.json'].includes(path)) {
         const secret = env.ORB_DISPATCH_TOKEN;
