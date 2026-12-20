@@ -8,7 +8,15 @@ import { LRUCache } from './cache.ts';
 /**
  * Git operation types
  */
-export type GitOperationType = 'status' | 'diff' | 'log' | 'branch' | 'remote' | 'commit';
+export type GitOperationType =
+  | 'status'
+  | 'diff'
+  | 'log'
+  | 'branch'
+  | 'remote'
+  | 'commit'
+  | 'tree'
+  | 'blob';
 
 /**
  * Git cache entry

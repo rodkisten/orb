@@ -40,31 +40,35 @@ Node (`--experimental-strip-types`), matching the `apps/api` convention.
 - **`apps/api/src/mcp/workspace-memory.ts`** — `workspace_resume` is a read-through cache
   over the latest D1 checkpoint. `workspace_checkpoint` invalidates the entry on a
   confirmed write, so a superseded revision is never served.
+- **`apps/api/src/mcp/cached-git-api.ts`** (`cachedGitApi`) — wraps a `GitApi` and serves
+  repeated GETs of content-addressed objects (`/git/commits/:sha`, `/git/trees/:sha`,
+  `/git/blobs/:sha`) from `GitCache`. Shared across calls in `git.ts` for the quality/format
+  gates and revert planning. Immutable by SHA, so it can never go stale; only reads are
+  cached — refs, compare, pulls and every write always hit the origin.
 - **`core/contracts.ts`** — `replyCompact` added alongside `reply`.
 - **`apps/api/src/mcp/shared.ts`** — `replyCompact` re-exported.
 
 **Available, not yet wired**
 
-These require a live origin (populate-on-read against GitHub/git) or a real batch dispatch
-(`JobBatcher.processBatch` is still a skeleton that resolves without executing work). Wiring
-them prematurely would add dead code or fake job results.
-
-- `RepositoryCache` — `repository-foundation.ts`
-- `GitCache` — `git.ts`
-- `JobBatcher` — `job-engine.ts`
-- `WorkspaceMemoryCache` / `WorkspaceIndexer` — richer workspace indexing
+- `RepositoryCache` — `repository-foundation.ts` (needs populate-on-read for mutable metadata)
+- `JobBatcher` — `job-engine.ts` (`processBatch` is still a skeleton that resolves without
+  executing work)
+- `WorkspaceMemoryCache` / `WorkspaceIndexer` — richer workspace indexing beyond the
+  checkpoint read-through cache
 
 ## Validation
 
 - `pnpm -r --if-present typecheck` — passes (15 packages).
 - `pnpm --filter @orb/core test` — 22 passing, including `efficiency/efficiency.test.mjs`
   (every module) and `transport/service-http.test.mjs` (POST contract + GET dedup).
-- `pnpm --filter @orb/api test` — 324 passing, including
+- `pnpm --filter @orb/api test` — 329 passing, including
   `tests/workspace-memory-cache.test.mjs` (cache hit, empty-result cache, write invalidation,
-  key isolation).
+  key isolation) and `tests/cached-git-api.test.mjs` (immutable reads cached; mutable lookups,
+  writes and POSTs pass through).
 
 ## Next steps
 
-1. Populate-on-read wiring for `GitCache` (immutable-by-SHA trees/commits) and
-   `RepositoryCache`.
+1. Populate-on-read wiring for `RepositoryCache` (mutable metadata needs invalidation).
 2. Replace the `JobBatcher` skeleton with real batch dispatch before wiring `job-engine.ts`.
+3. Apply `cachedGitApi` to `repository-foundation.ts` / `file-path-index.ts`, which repeat
+   the same tree/blob reads.
