@@ -432,6 +432,14 @@ export function createCommitBatchHandler(
                   true,
                 );
               }
+              if (phase?.kind === 'publish') {
+                const latest = await requireBranch(api, refPath);
+                const verified = await api<{ status: string }>(
+                  '/compare/' + existing.commit_sha + '...' + latest.object.sha,
+                );
+                if (!['identical', 'ahead'].includes(verified.status))
+                  return reply({ code: 'FLOW_PUBLICATION_UNCONFIRMED' }, true);
+              }
               await journal.record(key, digest, existing.commit_sha, 'published');
               return reply({
                 sha: existing.commit_sha,
