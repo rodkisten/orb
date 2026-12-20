@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { requestService, type ServiceCredentials } from '../../../../core/transport/service-http';
 import { operationDigest } from './commit-journal';
+import { flowDeliveryPolicy } from '../flow-delivery';
 import { commitBatchSchema } from './commit-batch-schema';
 import { annotations, writeAnnotations, repositoryAllowed, reply, type McpEnv } from './shared';
 
@@ -15,7 +16,7 @@ const submit = commitBatchSchema
     operationId,
     files: commitBatchSchema.shape.files.element.strict().array().min(1).max(50),
     dryRun: z.boolean().default(true),
-    deploy: z.literal(false).default(false),
+    deploy: z.boolean().default(false),
     allowSafeRebase: z.boolean().default(false),
     deadlineSeconds: z.number().int().min(30).max(3600).default(1800),
   })
@@ -37,6 +38,7 @@ type Row = {
 
 type FlowEnv = McpEnv & {
   ORB_DB?: D1Database;
+  ORB_FLOW_DELIVERY_POLICY?: string;
   ORB_FLOW_CONTROL_URL?: string;
   ORB_FLOW_CONTROL_TOKEN?: string;
   ORB_FLOW_CONTROL_ACCESS_ID?: string;
@@ -97,7 +99,7 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
   server.registerTool(
     'flow_submit',
     {
-      description: 'Submit a durable commit workflow. Requires a stable operationId; dry-run by default. Deployment is disabled pending verified delivery policy.',
+      description: 'Submit a durable commit workflow. Requires a stable operationId; dry-run by default. Deployment requires an explicitly configured observation-only delivery policy.',
       inputSchema: submit.shape,
       annotations: writeAnnotations,
     },
@@ -106,6 +108,8 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
       if (!parsed.success) return denied('FLOW_INVALID_INPUT');
       const input = { ...parsed.data, repository: parsed.data.repository.toLowerCase() };
       if (!db || !repositoryAllowed(env, input.repository)) return denied('FLOW_UNAVAILABLE');
+      if (input.deploy && !input.dryRun && !(await flowDeliveryPolicy(env.ORB_FLOW_DELIVERY_POLICY, input.repository, input.branch)))
+        return denied('FLOW_DEPLOY_POLICY_REQUIRED');
       if (!credentials.url || !credentials.token || credentials.token.length < 32)
         return denied('FLOW_UNCONFIGURED');
       if (new TextEncoder().encode(JSON.stringify(input)).length > 65536)
