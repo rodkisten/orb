@@ -42,7 +42,7 @@ function assertHttps(url: string): void {
 }
 
 export function createHttpFlowApiBridge(config: FlowBridgeConfig): FlowApiBridge {
-  if (!config.token || config.token.length < 16) throw new Error('Flow bridge token required');
+  if (!config.token || config.token.length < 32) throw new Error('Flow bridge token required');
 
   async function call<T>(path: string, body: unknown, signal: AbortSignal): Promise<T> {
     assertHttps(config.url);
@@ -84,8 +84,40 @@ export function createHttpFlowApiBridge(config: FlowBridgeConfig): FlowApiBridge
     return (await response.json()) as T;
   }
 
+  async function gate(input: CommitJournalInput, signal: AbortSignal): Promise<GateOutput> {
+    // Each API call polls the immutable Runner jobs for only a short budget.
+    // Preserve the workflow task and its operation ID while those jobs run.
+    const deadline = Date.now() + Math.min(input.deadlineSeconds * 1000, 18 * 60 * 1000);
+    while (true) {
+      signal.throwIfAborted();
+      try {
+        return await call<GateOutput>('/flow/commit/gate', input, signal);
+      } catch (error) {
+        if (!(error instanceof BridgeError) || ![
+          'ORB_QUALITY_GATE_FORMAT_PENDING',
+          'ORB_QUALITY_GATE_FORMAT_APPLIED',
+          'ORB_QUALITY_GATE_PENDING',
+        ].includes(error.code) || error.status !== 503) throw error;
+        if (Date.now() + 1000 >= deadline)
+          throw new BridgeError('FLOW_GATE_DEADLINE', 408, false);
+        await new Promise<void>((resolve, reject) => {
+          const abort = () => {
+            clearTimeout(timer);
+            reject(signal.reason);
+          };
+          const timer = setTimeout(() => {
+            signal.removeEventListener('abort', abort);
+            resolve();
+          }, 1000);
+          signal.addEventListener('abort', abort, { once: true });
+          if (signal.aborted) abort();
+        });
+      }
+    }
+  }
+
   return {
-    gate: (input, signal) => call<GateOutput>('/flow/commit/gate', input, signal),
+    gate,
     publish: (input, gate, signal) =>
       call<PublishOutput>('/flow/commit/publish', { input, gate }, signal),
     deploy: (input, published, signal) =>
