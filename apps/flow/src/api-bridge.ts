@@ -136,6 +136,7 @@ export function createHttpFlowApiBridge(config: FlowBridgeConfig): FlowApiBridge
         input,
         signal,
         [
+          'FLOW_PREPARATION_PENDING',
           'ORB_QUALITY_GATE_FORMAT_PENDING',
           'ORB_QUALITY_GATE_FORMAT_APPLIED',
           'ORB_QUALITY_GATE_PENDING',
