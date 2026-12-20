@@ -69,14 +69,16 @@ function createSession(page, expiresAt, now = Date.now) {
 // 9222 devtools endpoint.
 async function resolveTabId(session, context) {
   if (session.tabIdResolved) return session.tabId;
-  session.tabIdResolved = true;
   if (!context || typeof context.newCDPSession !== 'function') return undefined;
   let cdp;
   try {
     cdp = await context.newCDPSession(session.page);
     const { targetInfo } = await cdp.send('Target.getTargetInfo');
     const id = targetInfo?.targetId;
-    if (typeof id === 'string' && /^[\w-]{1,128}$/.test(id)) session.tabId = id;
+    if (typeof id === 'string' && /^[\w-]{1,128}$/.test(id)) {
+      session.tabId = id;
+      session.tabIdResolved = true;
+    }
   } catch {
     // Leave tabId undefined; the inspector will report a clean unavailable.
     session.tabIdResolved = false;

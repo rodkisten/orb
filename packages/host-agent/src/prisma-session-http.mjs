@@ -146,6 +146,10 @@ export async function handlePrismaSessionRequest(
 
   try {
     const input = await readBody(req);
+    // Domain operations are only available on the permission-restricted local socket.
+    if (typeof input?.operation === 'string' && input.operation.startsWith('mosaico.')) {
+      return failure(reply, 403, 'UNSUPPORTED_OPERATION', 'Private domain operation');
+    }
     const result = await dispatch(input);
 
     return reply(statusFor(result), result);

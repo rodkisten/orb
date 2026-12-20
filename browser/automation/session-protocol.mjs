@@ -27,6 +27,9 @@ const operations = new Set([
   'network.contracts.history',
   'network.contracts.diff',
   'session.memory.health',
+  'mosaico.list.identity',
+  'mosaico.list.inspect',
+  'mosaico.list.add',
 ]);
 
 const actions = new Set(['navigate', 'snapshot', 'click', 'fill', 'activate', 'scroll']);
