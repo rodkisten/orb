@@ -91,6 +91,7 @@ async function readBoundedJson(request: Request): Promise<unknown> {
 }
 
 const pendingCodes = new Set([
+  'FLOW_PREPARATION_PENDING',
   'ORB_QUALITY_GATE_FORMAT_PENDING',
   'ORB_QUALITY_GATE_FORMAT_APPLIED',
   'ORB_QUALITY_GATE_PENDING',
