@@ -107,7 +107,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const shutdown = () => {
     if (shuttingDown) return;
     shuttingDown = true;
-    void handle.stop().then(() => process.exit(0), () => process.exit(1));
+    void handle.stop().then(
+      () => process.exit(0),
+      () => process.exit(1),
+    );
   };
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);
