@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCommitJournalWorkflow, assembleResult } from '../src/commit-journal-workflow.ts';
+import { buildCommitJournalWorkflow, assembleResult, resolveCommitJournalInput } from '../src/commit-journal-workflow.ts';
 import { commitJournalInputSchema } from '../src/contracts.ts';
 import { assertPublishedMatchesGate } from '../src/step-validators.ts';
 
@@ -139,7 +139,7 @@ test('assertPublishedMatchesGate enforces equality', () => {
 });
 
 test('assembleResult composes a structured result', () => {
-  const input = commitJournalInputSchema.parse({ ...baseInput, operationId: 'operation-123' });
+  const input = commitJournalInputSchema.parse({ ...baseInput, operationId: 'operation-123', deploy: true });
   const result = assembleResult(
     input,
     { commitSha: 'b'.repeat(40) },
@@ -150,4 +150,94 @@ test('assembleResult composes a structured result', () => {
   assert.equal(result.published, true);
   assert.equal(result.deployed, true);
   assert.equal(result.deployedSha, 'b'.repeat(40));
+});
+
+test('operation identity is stable across retries and changes with commit intent', () => {
+  const a = resolveCommitJournalInput({ ...baseInput, correlationId: 'first' });
+  const b = resolveCommitJournalInput({ ...baseInput, correlationId: 'second', deadlineSeconds: 60 });
+  assert.match(a.operationId, /^flow-[a-f0-9]{64}$/);
+  assert.equal(a.operationId, b.operationId);
+  assert.notEqual(a.operationId, resolveCommitJournalInput({ ...baseInput, message: 'different' }).operationId);
+  assert.equal(resolveCommitJournalInput({ ...baseInput, operationId: 'explicit-123' }).operationId, 'explicit-123');
+});
+
+test('gate, publish and deploy reuse one operation identity', async () => {
+  const client = fakeClient();
+  const seen = [];
+  const sha = 'b'.repeat(40);
+  const bridge = {
+    gate: async (input) => {
+      seen.push(input.operationId);
+      return { commitSha: sha, passed: true, effectiveHeadSha: 'a'.repeat(40) };
+    },
+    publish: async (input) => {
+      seen.push(input.operationId);
+      return { sha, reachable: true };
+    },
+    deploy: async (input) => {
+      seen.push(input.operationId);
+      return { confirmed: true, deployedSha: sha };
+    },
+  };
+  buildCommitJournalWorkflow(client, bridge);
+  const input = { ...baseInput, deploy: true };
+  const gate = await client.tasks.get('gate').fn(input, ctx());
+  const published = await client.tasks.get('publish').fn(input, ctx({ parent: gate }));
+  const deployed = await client.tasks.get('deploy').fn(input, ctx({ parent: published }));
+  assert.equal(deployed.confirmed, true);
+  assert.equal(new Set(seen).size, 1);
+  assert.match(seen[0], /^flow-/);
+});
+
+test('dry run never invokes publish or deploy even with deploy requested', async () => {
+  const client = fakeClient();
+  const sha = 'b'.repeat(40);
+  buildCommitJournalWorkflow(client, {
+    gate: async () => ({ commitSha: sha, passed: true, effectiveHeadSha: 'a'.repeat(40) }),
+    publish: async () => assert.fail('dry run must not publish'),
+    deploy: async () => assert.fail('dry run must not deploy'),
+  });
+  const input = { ...baseInput, dryRun: true, deploy: true };
+  const gate = await client.tasks.get('gate').fn(input, ctx());
+  const published = await client.tasks.get('publish').fn(input, ctx({ parent: gate }));
+  const deployed = await client.tasks.get('deploy').fn(input, ctx({ parent: published }));
+  const result = assembleResult(commitJournalInputSchema.parse(input), gate, published, deployed);
+  assert.equal(published.reachable, false);
+  assert.equal(result.published, false);
+  assert.equal(result.deployed, false);
+  assert.equal(result.reachable, false);
+});
+
+test('unpassed gates and unreachable commits fail closed before deployment', async () => {
+  const client = fakeClient();
+  const sha = 'b'.repeat(40);
+  let publications = 0;
+  buildCommitJournalWorkflow(client, {
+    gate: async () => assert.fail(),
+    publish: async () => {
+      publications++;
+      return { sha, reachable: false };
+    },
+    deploy: async () => assert.fail('unreachable candidate must not deploy'),
+  });
+  const gate = { commitSha: sha, passed: true, effectiveHeadSha: 'a'.repeat(40) };
+  await assert.rejects(client.tasks.get('publish').fn(baseInput, ctx({ parent: { ...gate, passed: false } })), /QUALITY_GATE_FAILED/);
+  assert.equal(publications, 0);
+  await assert.rejects(client.tasks.get('publish').fn(baseInput, ctx({ parent: gate })), /PUBLISH_NOT_REACHABLE/);
+  await assert.rejects(client.tasks.get('deploy').fn({ ...baseInput, deploy: true }, ctx({ parent: { sha, reachable: false } })), /PUBLISH_NOT_REACHABLE/);
+});
+
+test('deploy requires confirmation of the exact published SHA', async () => {
+  const client = fakeClient();
+  const sha = 'b'.repeat(40);
+  let reply = { confirmed: true, deployedSha: 'c'.repeat(40) };
+  buildCommitJournalWorkflow(client, {
+    gate: async () => assert.fail(),
+    publish: async () => assert.fail(),
+    deploy: async () => reply,
+  });
+  const run = () => client.tasks.get('deploy').fn({ ...baseInput, deploy: true }, ctx({ parent: { sha, reachable: true } }));
+  await assert.rejects(run(), /DEPLOY_SHA_MISMATCH/);
+  reply = { confirmed: false };
+  await assert.rejects(run(), /DEPLOY_UNCONFIRMED/);
 });
