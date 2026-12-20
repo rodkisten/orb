@@ -93,6 +93,7 @@ const pendingCodes = new Set([
 type Dependencies = {
   identity: typeof accessIdentity;
   createHandler: typeof createCommitBatchHandler;
+  verifyDelivery?: typeof verifyFlowDelivery;
 };
 
 export async function handleFlowCommit(
@@ -190,7 +191,7 @@ export async function handleFlowCommit(
     }
     if (deploying && published && delivery) {
       if (value.sha !== published.sha) return failure('FLOW_PUBLICATION_UNCONFIRMED', 503);
-      const evidence = await verifyFlowDelivery(env, delivery.policy, published.sha);
+      const evidence = await (dependencies.verifyDelivery ?? verifyFlowDelivery)(env, delivery.policy, published.sha);
       if (evidence.state === 'failed') return failure('FLOW_DEPLOY_FAILED', 409);
       if (evidence.state !== 'confirmed' || evidence.sha !== published.sha)
         return failure('FLOW_DEPLOY_PENDING', 503);
