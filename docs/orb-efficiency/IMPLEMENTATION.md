@@ -40,11 +40,16 @@ Node (`--experimental-strip-types`), matching the `apps/api` convention.
 - **`apps/api/src/mcp/workspace-memory.ts`** — `workspace_resume` is a read-through cache
   over the latest D1 checkpoint. `workspace_checkpoint` invalidates the entry on a
   confirmed write, so a superseded revision is never served.
-- **`apps/api/src/mcp/cached-git-api.ts`** (`cachedGitApi`) — wraps a `GitApi` and serves
-  repeated GETs of content-addressed objects (`/git/commits/:sha`, `/git/trees/:sha`,
-  `/git/blobs/:sha`) from `GitCache`. Shared across calls in `git.ts` for the quality/format
-  gates and revert planning. Immutable by SHA, so it can never go stale; only reads are
+- **`apps/api/src/mcp/cached-git-api.ts`** (`cachedGitApi`, `cachedGitRequest`) — wrap a Git
+  API/request function and serve repeated GETs of content-addressed objects
+  (`/git/commits/:sha`, `/git/trees/:sha`, `/git/blobs/:sha`) from `GitCache`. Two adapters
+  cover both call shapes: `(path, method?, body?)` in `git.ts` and `(path, body?, method?)`
+  in `repository-foundation.ts`. Immutable by SHA, so it can never go stale; only reads are
   cached — refs, compare, pulls and every write always hit the origin.
+  - `git.ts`: quality/format gates and revert planning share one `GitCache`.
+  - `repository-foundation.ts`: the file-list and content-search tools share one `GitCache`.
+  - `file-path-index.ts`: caches the recursive tree; the mutable `/commits/:ref` lookup is
+    never cached.
 - **`core/contracts.ts`** — `replyCompact` added alongside `reply`.
 - **`apps/api/src/mcp/shared.ts`** — `replyCompact` re-exported.
 
@@ -61,14 +66,16 @@ Node (`--experimental-strip-types`), matching the `apps/api` convention.
 - `pnpm -r --if-present typecheck` — passes (15 packages).
 - `pnpm --filter @orb/core test` — 22 passing, including `efficiency/efficiency.test.mjs`
   (every module) and `transport/service-http.test.mjs` (POST contract + GET dedup).
-- `pnpm --filter @orb/api test` — 329 passing, including
+- `pnpm --filter @orb/api test` — 332 passing, including
   `tests/workspace-memory-cache.test.mjs` (cache hit, empty-result cache, write invalidation,
-  key isolation) and `tests/cached-git-api.test.mjs` (immutable reads cached; mutable lookups,
-  writes and POSTs pass through).
+  key isolation), `tests/cached-git-api.test.mjs` (immutable reads cached for both call
+  shapes; mutable lookups, writes and POSTs pass through) and `tests/file-path-index.test.mjs`
+  (tree fetched once across calls; mutable ref re-read).
 
 ## Next steps
 
 1. Populate-on-read wiring for `RepositoryCache` (mutable metadata needs invalidation).
 2. Replace the `JobBatcher` skeleton with real batch dispatch before wiring `job-engine.ts`.
-3. Apply `cachedGitApi` to `repository-foundation.ts` / `file-path-index.ts`, which repeat
-   the same tree/blob reads.
+3. The quality-gate modules (`quality-gate-scope.ts`, `quality-gate-runtime.ts`) still keep
+   per-call tree/blob maps; they now share the request-level `cachedGitApi` from `git.ts`, so
+   revisiting them is only worthwhile if called outside the commit flow.

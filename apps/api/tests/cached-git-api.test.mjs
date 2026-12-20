@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { cachedGitApi } from '../src/mcp/cached-git-api.ts';
+import { cachedGitApi, cachedGitRequest } from '../src/mcp/cached-git-api.ts';
 import { GitCache } from '../../../core/efficiency/git-cache.ts';
 
 const SHA = 'a'.repeat(40);
@@ -75,4 +75,26 @@ test('serves the cached value verbatim', async () => {
   const second = await cached('/git/commits/' + SHA);
   assert.deepEqual(first, second);
   assert.equal(second.path, '/git/commits/' + SHA);
+});
+
+test('cachedGitRequest caches immutable reads for the (path, body?, method?) shape', async () => {
+  const calls = [];
+  const request = async (path, body, method) => {
+    calls.push({ path, body, method });
+    return { path };
+  };
+  const cached = cachedGitRequest(request, new GitCache());
+
+  await cached('/git/commits/' + SHA);
+  await cached('/git/commits/' + SHA);
+  await cached('/git/blobs/' + SHA);
+  await cached('/git/blobs/' + SHA);
+  assert.equal(calls.length, 2);
+
+  // Mutable ref lookups and writes always hit the origin.
+  await cached('/commits/main');
+  await cached('/commits/main');
+  await cached('/git/refs', { sha: SHA }, 'POST');
+  await cached('/git/refs', { sha: SHA }, 'POST');
+  assert.equal(calls.length, 6);
 });

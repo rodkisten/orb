@@ -13,6 +13,14 @@ import {
 } from './shared';
 import { redactDiagnostic } from './redaction';
 import { squashMergePayload } from './merge-policy';
+import { GitCache } from '../../../../core/efficiency/git-cache.ts';
+import { cachedGitRequest } from './cached-git-api.ts';
+
+/**
+ * Cross-call cache for immutable Git objects (commits/trees/blobs by SHA) read by
+ * the repository-inspection tools. Content-addressed, so it can never go stale.
+ */
+const gitCache = new GitCache();
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const branch = z
@@ -740,8 +748,9 @@ export function registerRepositoryFoundation(server: McpServer, env: McpEnv) {
       if (!repositoryAllowed(env, repo)) return reply({ error: 'Repository unavailable' }, true);
       try {
         const { request } = await client(env, repo);
-        const commit = await request<{ tree: { sha: string } }>('/git/commits/' + sha);
-        const tree = await request<{
+        const read = cachedGitRequest(request, gitCache);
+        const commit = await read<{ tree: { sha: string } }>('/git/commits/' + sha);
+        const tree = await read<{
           truncated: boolean;
           tree: Array<{
             path: string;
@@ -900,8 +909,9 @@ export function registerRepositoryFoundation(server: McpServer, env: McpEnv) {
       if (!repositoryAllowed(env, repo)) return reply({ error: 'Repository unavailable' }, true);
       try {
         const { request, token } = await client(env, repo);
-        const commit = await request<{ tree: { sha: string } }>('/git/commits/' + sha);
-        const tree = await request<{
+        const read = cachedGitRequest(request, gitCache);
+        const commit = await read<{ tree: { sha: string } }>('/git/commits/' + sha);
+        const tree = await read<{
           truncated: boolean;
           tree: Array<{
             path: string;
@@ -926,7 +936,7 @@ export function registerRepositoryFoundation(server: McpServer, env: McpEnv) {
         const results = await Promise.all(
           batch.map(async (item) => {
             try {
-              const blob = await request<{ encoding: string; content: string }>(
+              const blob = await read<{ encoding: string; content: string }>(
                 '/git/blobs/' + item.sha,
               );
               if (blob.encoding !== 'base64')
