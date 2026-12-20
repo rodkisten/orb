@@ -140,3 +140,20 @@ test('list clamps the limit and rejects oversized bodies', async () => {
     server.close();
   }
 });
+
+test('telemetry excludes run IDs and credentials and malformed limits default safely', async () => {
+  const events = [];
+  const { server, base, calls } = await start({ log: (event) => events.push(event) });
+  try {
+    await fetch(base + '/flow/status/' + runId, { headers: auth });
+    await fetch(base + '/flow/list?limit=NaN', { headers: auth });
+    await fetch(base + '/flow/list?limit=2.8', { headers: auth });
+    assert.deepEqual(calls.list, [20, 2]);
+    assert.deepEqual(events.map((event) => event.route), ['status', 'list', 'list']);
+    assert.ok(events.every((event) => event.status === 200 && event.durationMs >= 0));
+    assert.ok(!JSON.stringify(events).includes(runId));
+    assert.ok(!JSON.stringify(events).includes(token));
+  } finally {
+    server.close();
+  }
+});
