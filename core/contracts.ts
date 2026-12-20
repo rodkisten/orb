@@ -14,3 +14,10 @@ export function reply(value: unknown, isError = false) {
     content: [{ type: 'text' as const, text: JSON.stringify(value) }],
   };
 }
+
+export function replyCompact(value: unknown, isError = false) {
+  return {
+    isError,
+    content: [{ type: 'text' as const, text: JSON.stringify(value) }],
+  };
+}
