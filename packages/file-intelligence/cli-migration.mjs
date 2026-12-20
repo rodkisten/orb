@@ -6,12 +6,21 @@ export function planNativeMigration(ir) {
   for (const entry of ir.entries) {
     if (entry.kind !== "option") continue;
     const name = entry.name.replace(/^--/, "");
-    if (!/^[a-zA-Z][a-zA-Z0-9-]*$/.test(name) || ["constructor", "prototype", "__proto__"].includes(name)) {
+    if (
+      !/^[a-zA-Z][a-zA-Z0-9-]*$/.test(name) ||
+      ["constructor", "prototype", "__proto__"].includes(name)
+    ) {
       blockers.push({ name: entry.name, reason: "unsupported option name" });
       continue;
     }
-    if (entry.confidence === "ambiguous" || !["string", "boolean"].includes(entry.valueType)) {
-      blockers.push({ name: entry.name, reason: "option semantics unresolved" });
+    if (
+      entry.confidence === "ambiguous" ||
+      !["string", "boolean"].includes(entry.valueType)
+    ) {
+      blockers.push({
+        name: entry.name,
+        reason: "option semantics unresolved",
+      });
       continue;
     }
     if (Object.hasOwn(options, name)) {
@@ -20,7 +29,8 @@ export function planNativeMigration(ir) {
     }
     options[name] = { type: entry.valueType };
   }
-  if (!ir.complete || !ir.safeToRewrite) blockers.push({ reason: "parser equivalence not established" });
+  if (!ir.complete || !ir.safeToRewrite)
+    blockers.push({ reason: "parser equivalence not established" });
   return {
     version: 1,
     target: "native",
@@ -34,7 +44,9 @@ export function planNativeMigration(ir) {
       "const { values, positionals } = parseArgs({",
       "  args: process.argv.slice(2),",
       "  allowPositionals: true,",
-      "  options: " + JSON.stringify(options, null, 2).replaceAll("\n", "\n  ") + ",",
+      "  options: " +
+        JSON.stringify(options, null, 2).replaceAll("\n", "\n  ") +
+        ",",
       "});",
     ].join("\n"),
   };

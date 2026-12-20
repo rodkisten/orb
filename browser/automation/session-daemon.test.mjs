@@ -1,6 +1,6 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { createSessionDaemon } from './session-daemon.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createSessionDaemon } from "./session-daemon.mjs";
 
 function fixture(t) {
   let time = 0;
@@ -42,7 +42,7 @@ function fixture(t) {
   };
 }
 
-test('retains page identity between requests', async (t) => {
+test("retains page identity between requests", async (t) => {
   const { daemon, pages } = fixture(t);
   const { id } = await daemon.create();
 
@@ -53,7 +53,7 @@ test('retains page identity between requests', async (t) => {
   assert.equal(daemon.status(id).id, id);
 });
 
-test('reports capacity and active sessions', async (t) => {
+test("reports capacity and active sessions", async (t) => {
   const { daemon } = fixture(t);
 
   await daemon.create();
@@ -65,7 +65,7 @@ test('reports capacity and active sessions', async (t) => {
   await assert.rejects(daemon.create(), /capacity/);
 });
 
-test('sweeps expired sessions before allocation', async (t) => {
+test("sweeps expired sessions before allocation", async (t) => {
   const { daemon, pages, advance } = fixture(t);
 
   await daemon.create();
@@ -80,7 +80,7 @@ test('sweeps expired sessions before allocation', async (t) => {
   assert.equal(daemon.list().length, 1);
 });
 
-test('takeover preserves the browser page', async (t) => {
+test("takeover preserves the browser page", async (t) => {
   const { daemon, pages } = fixture(t);
   const { id } = await daemon.create();
 
@@ -90,7 +90,7 @@ test('takeover preserves the browser page', async (t) => {
   assert.equal(daemon.list().length, 0);
 });
 
-test('shutdown is idempotent', async (t) => {
+test("shutdown is idempotent", async (t) => {
   const { daemon, pages } = fixture(t);
 
   await daemon.create();
@@ -107,13 +107,13 @@ test('shutdown is idempotent', async (t) => {
   await assert.rejects(daemon.create(), /stopping/);
 });
 
-test('rejects unknown sessions', async (t) => {
+test("rejects unknown sessions", async (t) => {
   const { daemon } = fixture(t);
 
-  assert.throws(() => daemon.status('unknown'), /unavailable/);
+  assert.throws(() => daemon.status("unknown"), /unavailable/);
 });
 
-test('close removes the session', async (t) => {
+test("close removes the session", async (t) => {
   const { daemon, pages } = fixture(t);
   const { id } = await daemon.create();
 

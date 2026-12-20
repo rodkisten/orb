@@ -2,29 +2,29 @@ import {
   isDevelopmentTool,
   isReservedManagerCommand,
   validateDevelopmentTool,
-} from './exec-policy/development-tools.mjs';
+} from "./exec-policy/development-tools.mjs";
 import {
   RUNTIME_EXECUTABLES,
   SUBCOMMAND_EXECUTABLES,
   INSPECTION_EXECUTABLES,
-} from './exec-policy/inventory.mjs';
+} from "./exec-policy/inventory.mjs";
 
-import { validateRuntime } from './exec-policy/runtime.mjs';
+import { validateRuntime } from "./exec-policy/runtime.mjs";
 
-import { validateSubcommand } from './exec-policy/subcommand.mjs';
+import { validateSubcommand } from "./exec-policy/subcommand.mjs";
 
-import { validateInspection } from './exec-policy/inspection.mjs';
+import { validateInspection } from "./exec-policy/inspection.mjs";
 
-import { validateDevelopmentSpecialCase } from './exec-policy/special-cases.mjs';
+import { validateDevelopmentSpecialCase } from "./exec-policy/special-cases.mjs";
 
 export {
   RUNTIME_EXECUTABLES,
   SUBCOMMAND_EXECUTABLES,
   INSPECTION_EXECUTABLES,
   HOST_EXECUTABLES,
-} from './exec-policy/inventory.mjs';
+} from "./exec-policy/inventory.mjs";
 
-export { safePath } from './exec-policy/tokens.mjs';
+export { safePath } from "./exec-policy/tokens.mjs";
 
 const runtimeSet = new Set(RUNTIME_EXECUTABLES);
 const subcommandSet = new Set(SUBCOMMAND_EXECUTABLES);
@@ -45,7 +45,7 @@ function hasControlCharacters(value) {
 
 function validateArgument(value) {
   return (
-    typeof value === 'string' &&
+    typeof value === "string" &&
     value.length > 0 &&
     encoder.encode(value).length <= 2048 &&
     !hasControlCharacters(value)
@@ -54,12 +54,19 @@ function validateArgument(value) {
 
 function validateEnvelope(argv) {
   return (
-    Array.isArray(argv) && argv.length > 0 && argv.length <= 64 && argv.every(validateArgument)
+    Array.isArray(argv) &&
+    argv.length > 0 &&
+    argv.length <= 64 &&
+    argv.every(validateArgument)
   );
 }
 
 function isVersionQuery(executable, args) {
-  return ['node', 'cargo'].includes(executable) && args.length === 1 && args[0] === '--version';
+  return (
+    ["node", "cargo"].includes(executable) &&
+    args.length === 1 &&
+    args[0] === "--version"
+  );
 }
 
 export function validateHostExecArgv(argv) {
@@ -81,7 +88,7 @@ export function validateHostExecArgv(argv) {
     return false;
   }
 
-  if (executable.includes('/') || executable.includes('\\')) {
+  if (executable.includes("/") || executable.includes("\\")) {
     return false;
   }
 

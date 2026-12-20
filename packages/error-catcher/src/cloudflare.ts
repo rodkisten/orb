@@ -1,13 +1,16 @@
-import { workerCodePath } from './debug-id.ts';
+import { workerCodePath } from "./debug-id.ts";
 
 /** Validate the destination and project without allowing arbitrary telemetry endpoints. */
-export function workerDsn(value: string | undefined, project: number): string | undefined {
+export function workerDsn(
+  value: string | undefined,
+  project: number,
+): string | undefined {
   if (!Number.isSafeInteger(project) || project <= 0) return undefined;
   try {
-    const dsn = new URL(value ?? '');
+    const dsn = new URL(value ?? "");
     if (
-      dsn.origin === 'https://errors.migos.club' &&
-      dsn.pathname === '/' + project &&
+      dsn.origin === "https://errors.migos.club" &&
+      dsn.pathname === "/" + project &&
       /^[a-z0-9_-]+$/i.test(dsn.username) &&
       !dsn.password &&
       !dsn.search &&

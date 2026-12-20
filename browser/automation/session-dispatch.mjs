@@ -1,46 +1,59 @@
-import { ProtocolError, validateRequest } from './session-protocol.mjs';
+import { ProtocolError, validateRequest } from "./session-protocol.mjs";
 
-import { executeSessionAction, executeSessionBatch } from './session-actions.mjs';
+import {
+  executeSessionAction,
+  executeSessionBatch,
+} from "./session-actions.mjs";
 
-export function createSessionDispatcher(daemon, execute = executeSessionAction) {
+export function createSessionDispatcher(
+  daemon,
+  execute = executeSessionAction,
+) {
   return async function dispatch(input) {
     const request = validateRequest(input);
     const { operation, params } = request;
     const { sessionId } = params;
 
     switch (operation) {
-      case 'health':
+      case "health":
         return daemon.health();
 
-      case 'session.create':
+      case "session.create":
         return daemon.create();
 
-      case 'session.list':
+      case "session.list":
         return daemon.list();
 
-      case 'session.status':
+      case "session.status":
         return daemon.status(sessionId);
 
-      case 'session.close':
+      case "session.close":
         return daemon.close(sessionId);
 
-      case 'session.pause':
+      case "session.pause":
         return daemon.pause(sessionId);
 
-      case 'session.resume':
+      case "session.resume":
         return daemon.resume(sessionId);
 
-      case 'session.takeover':
+      case "session.takeover":
         return daemon.takeover(sessionId);
 
-      case 'session.run':
-        return daemon.run(sessionId, (page, signal) => execute(page, signal, params));
+      case "session.run":
+        return daemon.run(sessionId, (page, signal) =>
+          execute(page, signal, params),
+        );
 
-      case 'session.batch':
-        return daemon.run(sessionId, (page, signal) => executeSessionBatch(page, signal, params));
+      case "session.batch":
+        return daemon.run(sessionId, (page, signal) =>
+          executeSessionBatch(page, signal, params),
+        );
 
       default:
-        throw new ProtocolError('UNSUPPORTED_OPERATION', 'Unsupported operation');
+        throw new ProtocolError(
+          "UNSUPPORTED_OPERATION",
+          "Unsupported operation",
+        );
     }
   };
 }

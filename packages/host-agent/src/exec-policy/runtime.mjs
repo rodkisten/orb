@@ -1,16 +1,16 @@
-import { runtimePolicies } from './runtime-rules.mjs';
+import { runtimePolicies } from "./runtime-rules.mjs";
 
-import { developmentRuntimeFlags } from './development-rules.mjs';
+import { developmentRuntimeFlags } from "./development-rules.mjs";
 
-import { safePath, isSafeScalarToken } from './tokens.mjs';
+import { safePath, isSafeScalarToken } from "./tokens.mjs";
 
-import { validateFlag } from './flags.mjs';
+import { validateFlag } from "./flags.mjs";
 
 function isVersionQuery(args, policy, extra) {
   return (
     args.length === 1 &&
-    args[0] === '--version' &&
-    (policy.flags.has('--version') || extra.includes('--version'))
+    args[0] === "--version" &&
+    (policy.flags.has("--version") || extra.includes("--version"))
   );
 }
 
@@ -27,7 +27,7 @@ function validateRuntimePosition(arg, policy, foundScript) {
 }
 
 function isScriptFlag(executable, arg, foundScript) {
-  return foundScript && executable === 'zsh' && arg === '--env';
+  return foundScript && executable === "zsh" && arg === "--env";
 }
 
 export function validateRuntime(executable, args) {
@@ -50,7 +50,7 @@ export function validateRuntime(executable, args) {
       continue;
     }
 
-    if (arg.startsWith('-')) {
+    if (arg.startsWith("-")) {
       if (!validateFlag(arg, policy.flags, extra)) {
         return false;
       }

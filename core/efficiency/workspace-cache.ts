@@ -3,8 +3,8 @@
  * Caches workspace state to reduce redundant file operations
  */
 
-import { EfficiencyCache } from './cache.ts';
-import { WorkspaceIndexer, type WorkspaceIndex } from './index-workspaces.ts';
+import { EfficiencyCache } from "./cache.ts";
+import { WorkspaceIndexer, type WorkspaceIndex } from "./index-workspaces.ts";
 
 /**
  * Workspace cache entry type
@@ -90,7 +90,11 @@ export class WorkspaceMemoryCache {
   /**
    * Get cache stats
    */
-  stats(): { size: number; maxSize: number; entries: Map<string, WorkspaceCacheEntry> } {
+  stats(): {
+    size: number;
+    maxSize: number;
+    entries: Map<string, WorkspaceCacheEntry>;
+  } {
     return {
       size: this.cache.size(),
       maxSize: this.maxSize,
@@ -115,7 +119,12 @@ export class WorkspaceMemoryCache {
   /**
    * Index a file in the workspace
    */
-  addFileToIndex(workspaceId: string, path: string, size: number, hash: string): void {
+  addFileToIndex(
+    workspaceId: string,
+    path: string,
+    size: number,
+    hash: string,
+  ): void {
     this.indexer.addFile(workspaceId, path, size, hash);
   }
 }
@@ -123,6 +132,8 @@ export class WorkspaceMemoryCache {
 /**
  * Create workspace memory cache factory
  */
-export function createWorkspaceMemoryCache(maxSize?: number): WorkspaceMemoryCache {
+export function createWorkspaceMemoryCache(
+  maxSize?: number,
+): WorkspaceMemoryCache {
   return new WorkspaceMemoryCache(maxSize);
 }

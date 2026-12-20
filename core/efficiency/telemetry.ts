@@ -3,12 +3,12 @@
  * Collects and reports efficiency metrics
  */
 
-import { LRUCache } from './cache.ts';
+import { LRUCache } from "./cache.ts";
 
 /**
  * Metric types
  */
-export type MetricType = 'count' | 'timer' | 'gauge' | 'histogram';
+export type MetricType = "count" | "timer" | "gauge" | "histogram";
 
 /**
  * Metric point
@@ -52,11 +52,15 @@ export class Telemetry {
   /**
    * Record a counter metric
    */
-  counter(name: string, value: number = 1, tags?: Record<string, string>): void {
+  counter(
+    name: string,
+    value: number = 1,
+    tags?: Record<string, string>,
+  ): void {
     if (!this.config.enabled) return;
     this.points.push({
       name,
-      type: 'count',
+      type: "count",
       value,
       timestamp: Date.now(),
       tags,
@@ -83,7 +87,7 @@ export class Telemetry {
     const duration = Date.now() - start;
     this.points.push({
       name,
-      type: 'timer',
+      type: "timer",
       value: duration,
       timestamp: Date.now(),
       tags,
@@ -99,7 +103,7 @@ export class Telemetry {
     if (!this.config.enabled) return;
     this.points.push({
       name,
-      type: 'gauge',
+      type: "gauge",
       value,
       timestamp: Date.now(),
       tags,
@@ -114,7 +118,7 @@ export class Telemetry {
     if (!this.config.enabled) return;
     this.points.push({
       name,
-      type: 'histogram',
+      type: "histogram",
       value,
       timestamp: Date.now(),
       tags,
@@ -152,7 +156,9 @@ export class Telemetry {
     // In production, this would send to a telemetry backend
     // For now, we just log the batch size
     if (this.config.endpoint) {
-      console.log(`[Telemetry] Sending ${batch.length} points to ${this.config.endpoint}`);
+      console.log(
+        `[Telemetry] Sending ${batch.length} points to ${this.config.endpoint}`,
+      );
     }
   }
 
@@ -161,7 +167,10 @@ export class Telemetry {
    */
   start(): void {
     if (this.flushTimer) return;
-    this.flushTimer = setInterval(() => this.flush(), this.config.flushIntervalMs);
+    this.flushTimer = setInterval(
+      () => this.flush(),
+      this.config.flushIntervalMs,
+    );
   }
 
   /**

@@ -8,7 +8,7 @@
  */
 export interface TrimOptions {
   maxTokens?: number;
-  strategy?: 'tail' | 'head' | 'smart';
+  strategy?: "tail" | "head" | "smart";
   preserveStructure?: boolean;
 }
 
@@ -28,7 +28,8 @@ export function trimTail(text: string, maxTokens: number): string {
 
   const charsToRemove = Math.floor((tokens - maxTokens) * 4);
   return (
-    text.slice(0, text.length - charsToRemove) + `\n\n... (trimmed ${tokens - maxTokens} tokens)`
+    text.slice(0, text.length - charsToRemove) +
+    `\n\n... (trimmed ${tokens - maxTokens} tokens)`
   );
 }
 
@@ -40,14 +41,16 @@ export function trimHead(text: string, maxTokens: number): string {
   if (tokens <= maxTokens) return text;
 
   const charsToRemove = Math.floor((tokens - maxTokens) * 4);
-  return `... (trimmed ${tokens - maxTokens} tokens)\n\n` + text.slice(charsToRemove);
+  return (
+    `... (trimmed ${tokens - maxTokens} tokens)\n\n` + text.slice(charsToRemove)
+  );
 }
 
 /**
  * Smart trim - preserves structure and key information
  */
 export function trimSmart(text: string, maxTokens: number): string {
-  const lines = text.split('\n');
+  const lines = text.split("\n");
   const tokensPerLine = lines.map((line) => estimateTokens(line));
 
   let totalTokens = tokensPerLine.reduce((a, b) => a + b, 0);
@@ -58,7 +61,10 @@ export function trimSmart(text: string, maxTokens: number): string {
 
   // Keep first few lines
   let headLines = 0;
-  while (headLines < lines.length && currentTokens + tokensPerLine[headLines] <= maxTokens / 2) {
+  while (
+    headLines < lines.length &&
+    currentTokens + tokensPerLine[headLines] <= maxTokens / 2
+  ) {
     currentTokens += tokensPerLine[headLines];
     result.push(lines[headLines]);
     headLines++;
@@ -80,10 +86,12 @@ export function trimSmart(text: string, maxTokens: number): string {
   }
 
   if (tailLines > 0) {
-    result.push(`... (trimmed approximately ${totalTokens - currentTokens} tokens)`);
+    result.push(
+      `... (trimmed approximately ${totalTokens - currentTokens} tokens)`,
+    );
   }
 
-  return result.join('\n');
+  return result.join("\n");
 }
 
 /**
@@ -93,11 +101,11 @@ export function trimContent(text: string, options: TrimOptions = {}): string {
   const maxTokens = options.maxTokens ?? 1000;
 
   switch (options.strategy) {
-    case 'tail':
+    case "tail":
       return trimTail(text, maxTokens);
-    case 'head':
+    case "head":
       return trimHead(text, maxTokens);
-    case 'smart':
+    case "smart":
     default:
       return trimSmart(text, maxTokens);
   }
@@ -151,16 +159,19 @@ export function compactValue<T>(value: T, maxTokens: number = 4000): T {
   const STRING_LIMIT = Math.max(64, Math.floor(limit / 16));
 
   function compactStrings(node: unknown, depth: number): unknown {
-    if (depth > 12) return '[max-depth]';
-    if (typeof node === 'string') {
+    if (depth > 12) return "[max-depth]";
+    if (typeof node === "string") {
       return node.length <= STRING_LIMIT
         ? node
-        : node.slice(0, STRING_LIMIT) + `…(+${node.length - STRING_LIMIT} chars)`;
+        : node.slice(0, STRING_LIMIT) +
+            `…(+${node.length - STRING_LIMIT} chars)`;
     }
-    if (Array.isArray(node)) return node.map((item) => compactStrings(item, depth + 1));
-    if (node && typeof node === 'object') {
+    if (Array.isArray(node))
+      return node.map((item) => compactStrings(item, depth + 1));
+    if (node && typeof node === "object") {
       const out: Record<string, unknown> = {};
-      for (const [key, inner] of Object.entries(node)) out[key] = compactStrings(inner, depth + 1);
+      for (const [key, inner] of Object.entries(node))
+        out[key] = compactStrings(inner, depth + 1);
       return out;
     }
     return node;
@@ -187,16 +198,27 @@ export function compactValue<T>(value: T, maxTokens: number = 4000): T {
 function largestArray(
   value: unknown,
 ): { arr: unknown[]; replace: (next: unknown[]) => void } | null {
-  let best: { arr: unknown[]; replace: (next: unknown[]) => void } | null = null;
-  function walk(node: unknown, replace: (next: unknown[]) => void, depth: number): void {
-    if (depth > 12 || !node || typeof node !== 'object') return;
+  let best: { arr: unknown[]; replace: (next: unknown[]) => void } | null =
+    null;
+  function walk(
+    node: unknown,
+    replace: (next: unknown[]) => void,
+    depth: number,
+  ): void {
+    if (depth > 12 || !node || typeof node !== "object") return;
     if (Array.isArray(node)) {
       if (!best || node.length > best.arr.length) best = { arr: node, replace };
-      node.forEach((item, i) => walk(item, (next) => (node[i] = next), depth + 1));
+      node.forEach((item, i) =>
+        walk(item, (next) => (node[i] = next), depth + 1),
+      );
       return;
     }
     for (const [key, inner] of Object.entries(node)) {
-      walk(inner, (next) => ((node as Record<string, unknown>)[key] = next), depth + 1);
+      walk(
+        inner,
+        (next) => ((node as Record<string, unknown>)[key] = next),
+        depth + 1,
+      );
     }
   }
   walk(value, () => {}, 0);

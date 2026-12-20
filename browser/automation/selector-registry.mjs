@@ -2,7 +2,7 @@ export const SELECTOR_VERSION = 1;
 
 // Fixed vocabulary. No dynamic selectors or page text.
 export const selectors = Object.freeze({
-  reactRoot: '#react-root',
+  reactRoot: "#react-root",
   main: 'main, [role="main"]',
   article: 'article, [role="article"]',
   navigation: 'nav, [role="navigation"]',
@@ -14,7 +14,7 @@ export const selectors = Object.freeze({
 
   statusLinks: 'article a[href*="/status/"]',
   articleGroups: 'article [role="group"]',
-  timeElements: 'article time',
+  timeElements: "article time",
 
   home: 'nav a[href="/home"]',
   notifications: 'nav a[href="/notifications"]',
@@ -34,7 +34,8 @@ export const selectors = Object.freeze({
   repost: '[data-testid="retweet"]',
   like: '[data-testid="like"]',
 
-  login: '[data-testid="loginButton"], a[href="/login"], a[href^="/i/flow/login"]',
+  login:
+    '[data-testid="loginButton"], a[href="/login"], a[href^="/i/flow/login"]',
 
   password: 'input[type="password"]',
   username: 'input[autocomplete="username"]',
@@ -42,5 +43,5 @@ export const selectors = Object.freeze({
   retry: '[data-testid="retry"], [data-testid="errorDetail"]',
 
   loading: '[role="progressbar"]',
-  x3Root: '#x3-root',
+  x3Root: "#x3-root",
 });

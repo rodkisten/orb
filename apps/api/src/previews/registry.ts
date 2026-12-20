@@ -1,4 +1,4 @@
-export type PreviewStatus = 'building' | 'ready' | 'failed' | 'removed';
+export type PreviewStatus = "building" | "ready" | "failed" | "removed";
 
 export interface PreviewDeployment {
   project: string;
@@ -19,14 +19,18 @@ export function previewHostname(project: string, pr: number): string {
     pr < 1 ||
     pr > 999999999
   ) {
-    throw new Error('Invalid preview identity');
+    throw new Error("Invalid preview identity");
   }
-  return project + '-pr' + pr + '.migos.club';
+  return project + "-pr" + pr + ".migos.club";
 }
 
-export async function listPreviews(db: D1Database): Promise<PreviewDeployment[]> {
+export async function listPreviews(
+  db: D1Database,
+): Promise<PreviewDeployment[]> {
   const result = await db
-    .prepare('SELECT * FROM preview_deployments ORDER BY updated_at DESC LIMIT 200')
+    .prepare(
+      "SELECT * FROM preview_deployments ORDER BY updated_at DESC LIMIT 200",
+    )
     .all<PreviewDeployment>();
   return result.results;
 }
@@ -36,7 +40,7 @@ export async function findPreview(
   hostname: string,
 ): Promise<PreviewDeployment | null> {
   return db
-    .prepare('SELECT * FROM preview_deployments WHERE hostname = ?')
+    .prepare("SELECT * FROM preview_deployments WHERE hostname = ?")
     .bind(hostname.toLowerCase())
     .first<PreviewDeployment>();
 }
@@ -50,17 +54,22 @@ export type PreviewUpdate = {
 };
 
 // Pilot targets are derived, never accepted as arbitrary proxy URLs.
-export async function updatePreview(db: D1Database, input: PreviewUpdate): Promise<boolean> {
+export async function updatePreview(
+  db: D1Database,
+  input: PreviewUpdate,
+): Promise<boolean> {
   const hostname = previewHostname(input.project, input.pr);
   if (
-    input.project !== 'sandbox' ||
+    input.project !== "sandbox" ||
     !/^[a-f0-9]{40}$/.test(input.sha) ||
     !/^[1-9][0-9]{0,17}$/.test(input.runId)
   ) {
-    throw new Error('Invalid preview update');
+    throw new Error("Invalid preview update");
   }
   const upstream =
-    input.status === 'ready' ? 'https://pr' + input.pr + '.sandbox.migos.club' : null;
+    input.status === "ready"
+      ? "https://pr" + input.pr + ".sandbox.migos.club"
+      : null;
   const result = await db
     .prepare(
       `
@@ -79,7 +88,7 @@ export async function updatePreview(db: D1Database, input: PreviewUpdate): Promi
     .bind(
       input.project,
       input.pr,
-      'rodkisten/rodsandbox',
+      "rodkisten/rodsandbox",
       hostname,
       input.sha,
       input.status,

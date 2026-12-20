@@ -10,13 +10,13 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
-  "peerDependencies": {
-    "commander": ">=12 <15"
-  },
   "devDependencies": {
+    "@types/node": "^24.0.0",
     "commander": "^14.0.0",
     "typescript": "^5.9.0",
-    "vitest": "^4.0.0",
-    "@types/node": "^24.0.0"
+    "vitest": "^4.0.0"
+  },
+  "peerDependencies": {
+    "commander": ">=12 <15"
   }
 }

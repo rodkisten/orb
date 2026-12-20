@@ -1,57 +1,61 @@
-import { randomUUID } from 'node:crypto';
-import { ProtocolError } from './session-protocol.mjs';
+import { randomUUID } from "node:crypto";
+import { ProtocolError } from "./session-protocol.mjs";
 
 const SELECTOR = [
-  'button',
-  'a[href]',
-  'input:not([type=hidden])',
-  'textarea',
-  'select',
-  '[role=button]',
-  '[role=link]',
-  '[role=textbox]',
-  '[role=checkbox]',
-  '[role=radio]',
-  '[role=combobox]',
-  '[role=switch]',
-  '[contenteditable=true]',
-].join(',');
+  "button",
+  "a[href]",
+  "input:not([type=hidden])",
+  "textarea",
+  "select",
+  "[role=button]",
+  "[role=link]",
+  "[role=textbox]",
+  "[role=checkbox]",
+  "[role=radio]",
+  "[role=combobox]",
+  "[role=switch]",
+  "[contenteditable=true]",
+].join(",");
 
 async function inspect(handle) {
   return handle.evaluate((element) => {
     const tag = element.tagName.toLowerCase();
-    const type = element.getAttribute('type');
+    const type = element.getAttribute("type");
 
     const implicit = {
-      button: 'button',
-      a: 'link',
-      textarea: 'textbox',
-      select: 'combobox',
+      button: "button",
+      a: "link",
+      textarea: "textbox",
+      select: "combobox",
     };
 
-    let role = element.getAttribute('role');
+    let role = element.getAttribute("role");
 
     if (!role) {
-      role = implicit[tag] ?? 'other';
+      role = implicit[tag] ?? "other";
 
-      if (tag === 'input') {
-        role = ['checkbox', 'radio'].includes(type)
+      if (tag === "input") {
+        role = ["checkbox", "radio"].includes(type)
           ? type
-          : ['submit', 'button', 'reset'].includes(type)
-            ? 'button'
-            : 'textbox';
+          : ["submit", "button", "reset"].includes(type)
+            ? "button"
+            : "textbox";
       }
 
       if (element.isContentEditable) {
-        role = 'textbox';
+        role = "textbox";
       }
     }
 
     return {
       role,
-      disabled: element.matches(':disabled') || element.getAttribute('aria-disabled') === 'true',
+      disabled:
+        element.matches(":disabled") ||
+        element.getAttribute("aria-disabled") === "true",
       connected: element.isConnected,
-      name: (element.getAttribute('aria-label') || element.textContent || '').trim().slice(0, 160),
+      name: (element.getAttribute("aria-label") || element.textContent || "")
+        .trim()
+        .slice(0, 160),
     };
   });
 }
@@ -61,7 +65,10 @@ async function disposeEntries(entries) {
 }
 
 function stale() {
-  return new ProtocolError('STALE_REFERENCE', 'Capture a fresh semantic snapshot');
+  return new ProtocolError(
+    "STALE_REFERENCE",
+    "Capture a fresh semantic snapshot",
+  );
 }
 
 async function collect(page) {
@@ -188,7 +195,7 @@ export function createSemanticMemory(memory) {
           throw stale();
         }
 
-        if (params.action === 'click') {
+        if (params.action === "click") {
           await entry.handle.click({
             timeout: 5000,
           });
@@ -214,7 +221,9 @@ export function createSemanticMemory(memory) {
     async retain(sessionIds) {
       const active = new Set(sessionIds);
 
-      await Promise.all([...snapshots.keys()].filter((id) => !active.has(id)).map(invalidate));
+      await Promise.all(
+        [...snapshots.keys()].filter((id) => !active.has(id)).map(invalidate),
+      );
     },
 
     async close() {

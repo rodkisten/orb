@@ -1,38 +1,46 @@
-import { sessionDB, useRouteState, updateRoute } from './state';
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { sessionDB, useRouteState, updateRoute } from "./state";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  type ReactNode,
+} from "react";
 const apps = [
-  'rodverse/rodverse',
-  'rodkisten/orb',
-  'rodkisten/photointel',
-  'rodkisten/userscripts-cf',
-  'rodkisten/shell',
-  'rodkisten/jardim',
-  'rodkisten/ast-explorer',
-  'rodkisten/ejc',
-  'rodkisten/github',
-  'rodkisten/rodtui',
-  'rodkisten/rodlog',
-  'rodkisten/zsh',
+  "rodverse/rodverse",
+  "rodkisten/orb",
+  "rodkisten/photointel",
+  "rodkisten/userscripts-cf",
+  "rodkisten/shell",
+  "rodkisten/jardim",
+  "rodkisten/ast-explorer",
+  "rodkisten/ejc",
+  "rodkisten/github",
+  "rodkisten/rodtui",
+  "rodkisten/rodlog",
+  "rodkisten/zsh",
 ];
 const groups: Record<string, string[]> = {
   all: apps,
   platform: apps.filter((r) => /rodverse|orb|github/.test(r)),
-  tools: apps.filter((r) => /shell|userscripts|ast-explorer|rodtui|rodlog|zsh/.test(r)),
+  tools: apps.filter((r) =>
+    /shell|userscripts|ast-explorer|rodtui|rodlog|zsh/.test(r),
+  ),
   personal: apps.filter((r) => /jardim|photointel|ejc/.test(r)),
 };
 type Group = { id: string; name: string; repos: string[] };
 type Stored = { selection: string; custom: Group[] };
-const storageKey = 'orb.workspace.v1';
+const storageKey = "orb.workspace.v1";
 function restore(): Stored {
   try {
-    const raw = JSON.parse(localStorage.getItem(storageKey) ?? '{}');
+    const raw = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
     const custom: Group[] = Array.isArray(raw.custom)
       ? raw.custom
           .filter(
             (g: Group) =>
-              typeof g.id === 'string' &&
-              g.id.startsWith('custom:') &&
-              typeof g.name === 'string' &&
+              typeof g.id === "string" &&
+              g.id.startsWith("custom:") &&
+              typeof g.name === "string" &&
               Array.isArray(g.repos),
           )
           .map((g: Group) => ({
@@ -41,16 +49,21 @@ function restore(): Stored {
           }))
           .filter((g: Group) => g.repos.length)
       : [];
-    const selection = new URLSearchParams(location.search).get('context') ?? raw.selection ?? 'all';
+    const selection =
+      new URLSearchParams(location.search).get("context") ??
+      raw.selection ??
+      "all";
     return {
       custom,
       selection:
-        groups[selection] || apps.includes(selection) || custom.some((g) => g.id === selection)
+        groups[selection] ||
+        apps.includes(selection) ||
+        custom.some((g) => g.id === selection)
           ? selection
-          : 'all',
+          : "all",
     };
   } catch {
-    return { selection: 'all', custom: [] };
+    return { selection: "all", custom: [] };
   }
 }
 type State = {
@@ -68,7 +81,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     void sessionDB.sessions
-      .get('workspace')
+      .get("workspace")
       .then((row) => {
         if (alive && row) {
           const saved = row.value as Stored;
@@ -100,7 +113,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   function update(next: Stored) {
     setState(next);
     updateRoute({ context: next.selection, repo: null, path: null, ref: null });
-    void sessionDB.sessions.put({ id: 'workspace', value: next }).catch(console.error);
+    void sessionDB.sessions
+      .put({ id: "workspace", value: next })
+      .catch(console.error);
   }
   function choose(v: string) {
     update({ ...state, selection: v });
@@ -108,7 +123,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   function save(name: string, repos: string[], id?: string) {
     const valid = [...new Set(repos.filter((r) => apps.includes(r)))];
     if (!name.trim() || !valid.length) return;
-    const key = id ?? 'custom:' + crypto.randomUUID();
+    const key = id ?? "custom:" + crypto.randomUUID();
     update({
       selection: key,
       custom: [
@@ -119,7 +134,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }
   function remove(id: string) {
     update({
-      selection: state.selection === id ? 'all' : state.selection,
+      selection: state.selection === id ? "all" : state.selection,
       custom: state.custom.filter((g) => g.id !== id),
     });
   }
@@ -128,7 +143,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       value={{
         ...state,
         repos: groups[state.selection] ??
-          state.custom.find((g) => g.id === state.selection)?.repos ?? [state.selection],
+          state.custom.find((g) => g.id === state.selection)?.repos ?? [
+            state.selection,
+          ],
         choose,
         save,
         remove,
@@ -140,19 +157,19 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 }
 export function useWorkspace() {
   const value = useContext(Context);
-  if (!value) throw Error('WorkspaceProvider required');
+  if (!value) throw Error("WorkspaceProvider required");
   return value;
 }
 export function ContextSelector() {
   const { selection, choose, custom, save, remove } = useWorkspace();
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
+  const [name, setName] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [editing, setEditing] = useState<string | undefined>();
   function edit() {
     const g = custom.find((g) => g.id === selection);
     setEditing(g?.id);
-    setName(g?.name ?? '');
+    setName(g?.name ?? "");
     setSelected(g?.repos ?? []);
     setOpen(true);
   }
@@ -187,7 +204,11 @@ export function ContextSelector() {
         Edit groups
       </button>
       {open && (
-        <div className="workspace-dialog" role="dialog" aria-label="Manage workspace">
+        <div
+          className="workspace-dialog"
+          role="dialog"
+          aria-label="Manage workspace"
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -195,7 +216,7 @@ export function ContextSelector() {
               setOpen(false);
             }}
           >
-            <h3>{editing ? 'Edit workspace' : 'New workspace'}</h3>
+            <h3>{editing ? "Edit workspace" : "New workspace"}</h3>
             <input
               aria-label="Workspace name"
               value={name}
@@ -211,7 +232,9 @@ export function ContextSelector() {
                     type="checkbox"
                     checked={selected.includes(a)}
                     onChange={(e) =>
-                      setSelected((v) => (e.target.checked ? [...v, a] : v.filter((x) => x !== a)))
+                      setSelected((v) =>
+                        e.target.checked ? [...v, a] : v.filter((x) => x !== a),
+                      )
                     }
                   />
                   {a}

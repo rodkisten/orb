@@ -1,20 +1,20 @@
-import { inspectionPolicies } from './inspection-rules.mjs';
+import { inspectionPolicies } from "./inspection-rules.mjs";
 
-import { safePath, isSafePattern } from './tokens.mjs';
+import { safePath, isSafePattern } from "./tokens.mjs";
 
-import { validateFlag } from './flags.mjs';
+import { validateFlag } from "./flags.mjs";
 
 function validatePattern(arg) {
   return (
-    !arg.startsWith('/') &&
-    !arg.startsWith('~') &&
-    !arg.split('/').includes('..') &&
+    !arg.startsWith("/") &&
+    !arg.startsWith("~") &&
+    !arg.split("/").includes("..") &&
     isSafePattern(arg)
   );
 }
 
 function validateInspectionPosition(policy, arg) {
-  if (arg.includes('`') || arg.includes('$(')) {
+  if (arg.includes("`") || arg.includes("$(")) {
     return false;
   }
 
@@ -32,12 +32,12 @@ export function validateInspection(executable, args) {
     return false;
   }
 
-  if (['jq', 'yq'].includes(executable) && args.length < 2) {
+  if (["jq", "yq"].includes(executable) && args.length < 2) {
     return false;
   }
 
   return args.every((arg) => {
-    if (arg.startsWith('-')) {
+    if (arg.startsWith("-")) {
       return validateFlag(arg, policy.flags);
     }
 

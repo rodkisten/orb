@@ -15,16 +15,16 @@ type ColorStop struct {
 
 // GradientSpec describes a bounded multi-stop gradient.
 type GradientSpec struct {
-	Mode  string      `json:"mode"`
-	Angle float64     `json:"angle,omitempty"`
-	Stops []ColorStop `json:"stops"`
+	Mode  string       `json:"mode"`
+	Angle float64      `json:"angle,omitempty"`
+	Stops []ColorStop  `json:"stops"`
 	Focal *RadialFocal `json:"focal,omitempty"`
 }
 
 // RadialFocal uses normalized layer coordinates and a radius relative to the diagonal.
 type RadialFocal struct {
-	X float64 `json:"x"`
-	Y float64 `json:"y"`
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
 	Radius float64 `json:"radius"`
 }
 

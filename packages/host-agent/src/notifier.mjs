@@ -1,31 +1,37 @@
-import { appendFile, mkdir, stat, rename } from 'node:fs/promises';
-import { spawn } from 'node:child_process';
-import { join } from 'node:path';
+import { appendFile, mkdir, stat, rename } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { join } from "node:path";
 
 function tmuxNotify(message, env) {
   return new Promise((resolve) => {
-    const child = spawn('tmux', ['display-message', '-a', message], {
+    const child = spawn("tmux", ["display-message", "-a", message], {
       env,
-      stdio: 'ignore',
+      stdio: "ignore",
     });
-    child.once('error', () => resolve(false));
-    child.once('close', (code) => resolve(code === 0));
+    child.once("error", () => resolve(false));
+    child.once("close", (code) => resolve(code === 0));
   });
 }
 
 async function notifyPush(event, message, env) {
-  if (!env.ORB_NOTIFY_URL || !['succeeded', 'failed', 'canceled'].includes(event.status))
+  if (
+    !env.ORB_NOTIFY_URL ||
+    !["succeeded", "failed", "canceled"].includes(event.status)
+  )
     return false;
   try {
     const url = new URL(env.ORB_NOTIFY_URL);
-    if (url.origin !== 'https://push.getnotifyapp.com' || !url.pathname.startsWith('/notify-json/'))
+    if (
+      url.origin !== "https://push.getnotifyapp.com" ||
+      !url.pathname.startsWith("/notify-json/")
+    )
       return false;
     const response = await fetch(url, {
-      method: 'POST',
-      redirect: 'error',
-      headers: { 'Content-Type': 'application/json' },
+      method: "POST",
+      redirect: "error",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        title: '🪐 Orb · ' + event.project,
+        title: "🪐 Orb · " + event.project,
         text: message,
       }),
       signal: AbortSignal.timeout(5000),
@@ -40,7 +46,11 @@ async function notifyPush(event, message, env) {
 const pushGroups = new Map();
 
 function queuePush(event, message, env) {
-  if (!env.ORB_NOTIFY_URL || !['succeeded', 'failed', 'canceled'].includes(event.status)) return;
+  if (
+    !env.ORB_NOTIFY_URL ||
+    !["succeeded", "failed", "canceled"].includes(event.status)
+  )
+    return;
   const key = event.project;
   const existing = pushGroups.get(key);
   if (existing) {
@@ -53,7 +63,8 @@ function queuePush(event, message, env) {
   setTimeout(() => {
     pushGroups.delete(key);
     const summary =
-      group.messages.join('\n') + (group.omitted ? '\n+' + group.omitted + ' events' : '');
+      group.messages.join("\n") +
+      (group.omitted ? "\n+" + group.omitted + " events" : "");
     void notifyPush(event, summary, env).catch(() => {});
   }, 5000);
 }
@@ -65,12 +76,12 @@ function appendNotification(file, line) {
     const size = await stat(file).then(
       (s) => s.size,
       (error) => {
-        if (error.code === 'ENOENT') return 0;
+        if (error.code === "ENOENT") return 0;
         throw error;
       },
     );
     if (size + Buffer.byteLength(line) > 10 * 1024 * 1024) {
-      await rename(file, file + '.previous');
+      await rename(file, file + ".previous");
     }
     await appendFile(file, line, { mode: 0o600 });
   });
@@ -82,24 +93,29 @@ const recentEvents = new Map();
 
 export async function notifyTerminal(stateDirectory, event, env = process.env) {
   const now = Date.now();
-  for (const [key, time] of recentEvents) if (now - time > 60000) recentEvents.delete(key);
-  const key = event.jobId ? JSON.stringify([stateDirectory, event.jobId, event.status]) : null;
-  if (key && recentEvents.has(key)) return { channel: 'deduplicated' };
+  for (const [key, time] of recentEvents)
+    if (now - time > 60000) recentEvents.delete(key);
+  const key = event.jobId
+    ? JSON.stringify([stateDirectory, event.jobId, event.status])
+    : null;
+  if (key && recentEvents.has(key)) return { channel: "deduplicated" };
   if (key) recentEvents.set(key, now);
   const message =
-    '🪐 Orb · ' +
+    "🪐 Orb · " +
     event.project +
-    ' · ' +
+    " · " +
     event.recipe +
-    ' · ' +
+    " · " +
     event.status +
-    (event.durationMs ? ' · ' + (event.durationMs / 1000).toFixed(1) + 's' : '');
+    (event.durationMs
+      ? " · " + (event.durationMs / 1000).toFixed(1) + "s"
+      : "");
   await mkdir(stateDirectory, { recursive: true, mode: 0o700 });
-  const file = join(stateDirectory, 'notifications.ndjson');
+  const file = join(stateDirectory, "notifications.ndjson");
   try {
     await appendNotification(
       file,
-      JSON.stringify({ ...event, message, createdAt: Date.now() }) + '\n',
+      JSON.stringify({ ...event, message, createdAt: Date.now() }) + "\n",
     );
   } catch (error) {
     if (key) recentEvents.delete(key);
@@ -108,5 +124,5 @@ export async function notifyTerminal(stateDirectory, event, env = process.env) {
   // The journal is the primary delivery channel. Optional transports must not delay jobs.
   void tmuxNotify(message, env).catch(() => {});
   queuePush(event, message, env);
-  return { channel: 'shell' };
+  return { channel: "shell" };
 }

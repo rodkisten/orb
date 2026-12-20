@@ -23,15 +23,15 @@ flowchart TD
 
 ## Coverage
 
-| Source | Transport | Status |
-|---|---|---|
-| Imagor, OCR, ORBrowser, Prisma Browser, Rustrak, BuildKit | Docker local/json-file | Containers confirmed; Dozzle display unverified |
-| Vinyl palette, ambient and noise generation | Orb Media instrumentation | Runtime location to verify |
-| Video, waveform, media cache | Orb Media instrumentation | Runtime location to verify |
-| Host Agent | User journald | Bridge pending |
-| Runner, MCP, Machine Gateway, Host Tunnel, Runner Tunnel | System journald | Bridge pending |
-| Orb API, Media API, Media Gateway, Jardim API | Cloudflare Tail Worker | Pending; verify deployed worker names |
-| Queues, Durable Objects, job engine | Structured events | Pending |
+| Source                                                    | Transport                 | Status                                          |
+| --------------------------------------------------------- | ------------------------- | ----------------------------------------------- |
+| Imagor, OCR, ORBrowser, Prisma Browser, Rustrak, BuildKit | Docker local/json-file    | Containers confirmed; Dozzle display unverified |
+| Vinyl palette, ambient and noise generation               | Orb Media instrumentation | Runtime location to verify                      |
+| Video, waveform, media cache                              | Orb Media instrumentation | Runtime location to verify                      |
+| Host Agent                                                | User journald             | Bridge pending                                  |
+| Runner, MCP, Machine Gateway, Host Tunnel, Runner Tunnel  | System journald           | Bridge pending                                  |
+| Orb API, Media API, Media Gateway, Jardim API             | Cloudflare Tail Worker    | Pending; verify deployed worker names           |
+| Queues, Durable Objects, job engine                       | Structured events         | Pending                                         |
 
 ## Event contract
 

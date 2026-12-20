@@ -1,12 +1,12 @@
-import { checkTerminalEnv } from './terminal-cli-env.mjs';
-import { open, mkdir, rmdir } from 'node:fs/promises';
-import { constants } from 'node:fs';
-import { provisionTerminal } from './terminal-secret-plan.mjs';
-import { terminalCloudflare } from './terminal-secret-cloudflare.mjs';
-import { terminalVault } from './terminal-secret-vault.mjs';
+import { checkTerminalEnv } from "./terminal-cli-env.mjs";
+import { open, mkdir, rmdir } from "node:fs/promises";
+import { constants } from "node:fs";
+import { provisionTerminal } from "./terminal-secret-plan.mjs";
+import { terminalCloudflare } from "./terminal-secret-cloudflare.mjs";
+import { terminalVault } from "./terminal-secret-vault.mjs";
 
-const gatewayEnv = '/etc/rod-terminal-node/gateway.env';
-const lock = '/run/lock/rod-terminal-secret-provision';
+const gatewayEnv = "/etc/rod-terminal-node/gateway.env";
+const lock = "/run/lock/rod-terminal-secret-provision";
 
 export function parseHmac(contents) {
   const matches = contents
@@ -17,7 +17,7 @@ export function parseHmac(contents) {
     matches[0].match(
       /^\s*MANAGE_TERMINAL_GATEWAY_SECRET\s*=\s*(?:([a-f0-9]{64})|"([a-f0-9]{64})"|'([a-f0-9]{64})')\s*$/i,
     );
-  if (!match) throw new Error('Invalid gateway secret configuration');
+  if (!match) throw new Error("Invalid gateway secret configuration");
   return match[1] ?? match[2] ?? match[3];
 }
 
@@ -28,40 +28,51 @@ export async function readHmac() {
   );
   try {
     const stat = await f.stat();
-    if (!stat.isFile() || stat.uid !== 0 || stat.mode & 0o027 || stat.size > 65536)
-      throw new Error('Unsafe gateway secret configuration');
-    return parseHmac(await f.readFile('utf8'));
+    if (
+      !stat.isFile() ||
+      stat.uid !== 0 ||
+      stat.mode & 0o027 ||
+      stat.size > 65536
+    )
+      throw new Error("Unsafe gateway secret configuration");
+    return parseHmac(await f.readFile("utf8"));
   } finally {
     await f.close();
   }
 }
 
 export async function runTerminalCli(args, env, dependencies = {}) {
-  if (args.length > 1 || (args.length === 1 && !['--dry-run', '--apply'].includes(args[0])))
-    return { ok: false, stage: 'arguments' };
-  if (Number(process.versions.node.split('.')[0]) !== 24)
-    return { ok: false, stage: 'node-version' };
-  const dryRun = args[0] !== '--apply';
-  const environmentFailure = checkTerminalEnv(env, 'TERMINAL_CLOUDFLARE_API_TOKEN');
+  if (
+    args.length > 1 ||
+    (args.length === 1 && !["--dry-run", "--apply"].includes(args[0]))
+  )
+    return { ok: false, stage: "arguments" };
+  if (Number(process.versions.node.split(".")[0]) !== 24)
+    return { ok: false, stage: "node-version" };
+  const dryRun = args[0] !== "--apply";
+  const environmentFailure = checkTerminalEnv(
+    env,
+    "TERMINAL_CLOUDFLARE_API_TOKEN",
+  );
   if (environmentFailure) return environmentFailure;
   let locked = false;
-  let stage = 'vault-configuration';
+  let stage = "vault-configuration";
   try {
     const vault = (dependencies.terminalVault ?? terminalVault)({
       projectId: env.TERMINAL_INFISICAL_PROJECT_ID,
       clientId: env.TERMINAL_INFISICAL_CLIENT_ID,
       clientSecret: env.TERMINAL_INFISICAL_CLIENT_SECRET,
     });
-    stage = 'cloudflare-configuration';
+    stage = "cloudflare-configuration";
     const cloudflare = (dependencies.terminalCloudflare ?? terminalCloudflare)({
       apiToken: env.TERMINAL_CLOUDFLARE_API_TOKEN,
     });
-    stage = 'operator-lock';
+    stage = "operator-lock";
     if (!dryRun) {
       await (dependencies.acquire ?? (() => mkdir(lock, { mode: 0o700 })))();
       locked = true;
     }
-    stage = 'provision';
+    stage = "provision";
     const result = await provisionTerminal({
       vault,
       cloudflare,
@@ -70,7 +81,7 @@ export async function runTerminalCli(args, env, dependencies = {}) {
     });
     if (locked && (result.reconciliationRequired || result.cleanupRequired))
       return { ...result, lockRetained: true };
-    stage = 'operator-unlock';
+    stage = "operator-unlock";
     if (locked) {
       await (dependencies.release ?? (() => rmdir(lock)))();
       locked = false;

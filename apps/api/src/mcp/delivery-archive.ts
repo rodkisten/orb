@@ -1,10 +1,13 @@
-import { MAX_PROVENANCE_ARCHIVE_BYTES, MAX_PROVENANCE_JSON_BYTES } from './delivery-provenance';
+import {
+  MAX_PROVENANCE_ARCHIVE_BYTES,
+  MAX_PROVENANCE_JSON_BYTES,
+} from "./delivery-provenance";
 
 export async function readBoundedStream(
   stream: ReadableStream<Uint8Array> | null,
   limit: number,
 ): Promise<Uint8Array> {
-  if (!stream) throw new Error('ARCHIVE_BODY_MISSING');
+  if (!stream) throw new Error("ARCHIVE_BODY_MISSING");
 
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
@@ -18,7 +21,7 @@ export async function readBoundedStream(
       size += value.byteLength;
 
       if (size > limit) {
-        throw new Error('ARCHIVE_LIMIT_EXCEEDED');
+        throw new Error("ARCHIVE_LIMIT_EXCEEDED");
       }
 
       chunks.push(value);
@@ -53,9 +56,11 @@ function crc32(bytes: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-export async function extractProvenanceZip(bytes: Uint8Array): Promise<Uint8Array> {
+export async function extractProvenanceZip(
+  bytes: Uint8Array,
+): Promise<Uint8Array> {
   if (bytes.length < 22 || bytes.length > MAX_PROVENANCE_ARCHIVE_BYTES) {
-    throw new Error('ZIP_SIZE_REJECTED');
+    throw new Error("ZIP_SIZE_REJECTED");
   }
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -65,7 +70,7 @@ export async function extractProvenanceZip(bytes: Uint8Array): Promise<Uint8Arra
   const u32 = (offset: number) => view.getUint32(offset, true);
 
   const require = (condition: boolean) => {
-    if (!condition) throw new Error('ZIP_INVALID');
+    if (!condition) throw new Error("ZIP_INVALID");
   };
 
   let end = -1;
@@ -79,13 +84,20 @@ export async function extractProvenanceZip(bytes: Uint8Array): Promise<Uint8Arra
 
   require(end >= 0);
 
-  require(u16(end + 4) === 0 && u16(end + 6) === 0 && u16(end + 8) === 1 && u16(end + 10) === 1);
+  require(
+    u16(end + 4) === 0 &&
+      u16(end + 6) === 0 &&
+      u16(end + 8) === 1 &&
+      u16(end + 10) === 1,
+  );
 
   const directorySize = u32(end + 12);
   const directory = u32(end + 16);
 
   require(
-    directorySize >= 46 && directory + directorySize === end && u32(directory) === 0x02014b50,
+    directorySize >= 46 &&
+      directory + directorySize === end &&
+      u32(directory) === 0x02014b50,
   );
 
   const flags = u16(directory + 8);
@@ -110,7 +122,7 @@ export async function extractProvenanceZip(bytes: Uint8Array): Promise<Uint8Arra
       46 + nameSize + extraSize + commentSize === directorySize,
   );
 
-  const expectedName = new TextEncoder().encode('deployment-provenance.json');
+  const expectedName = new TextEncoder().encode("deployment-provenance.json");
 
   function matchesName(offset: number, length: number) {
     return (
@@ -172,7 +184,7 @@ export async function extractProvenanceZip(bytes: Uint8Array): Promise<Uint8Arra
       : await readBoundedStream(
           new Blob([new Uint8Array(compressed).buffer])
             .stream()
-            .pipeThrough(new DecompressionStream('deflate-raw')),
+            .pipeThrough(new DecompressionStream("deflate-raw")),
           MAX_PROVENANCE_JSON_BYTES,
         );
 

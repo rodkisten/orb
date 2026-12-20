@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { createConnection } from 'node:net';
+import { randomUUID } from "node:crypto";
+import { createConnection } from "node:net";
 
 import {
   createFrameReader,
@@ -9,7 +9,7 @@ import {
   PROTOCOL_VERSION,
   ProtocolError,
   validateRequest,
-} from './session-protocol.mjs';
+} from "./session-protocol.mjs";
 
 function exchange(path, request, timeoutMs) {
   const frame = encodeFrame(request, MAX_REQUEST_BYTES);
@@ -33,20 +33,20 @@ function exchange(path, request, timeoutMs) {
     }
 
     const timer = setTimeout(() => {
-      finish(new ProtocolError('TIMEOUT', 'Session request timed out'));
+      finish(new ProtocolError("TIMEOUT", "Session request timed out"));
     }, timeoutMs);
 
-    client.once('connect', () => {
+    client.once("connect", () => {
       client.write(frame);
     });
 
-    client.once('error', finish);
+    client.once("error", finish);
 
-    client.once('close', () => {
-      finish(new ProtocolError('DISCONNECTED', 'Session service disconnected'));
+    client.once("close", () => {
+      finish(new ProtocolError("DISCONNECTED", "Session service disconnected"));
     });
 
-    client.on('data', (chunk) => {
+    client.on("data", (chunk) => {
       try {
         const response = reader.push(chunk);
 
@@ -55,15 +55,18 @@ function exchange(path, request, timeoutMs) {
         if (
           response.version !== PROTOCOL_VERSION ||
           response.id !== request.id ||
-          typeof response.ok !== 'boolean'
+          typeof response.ok !== "boolean"
         ) {
-          throw new ProtocolError('INVALID_RESPONSE', 'Invalid response envelope');
+          throw new ProtocolError(
+            "INVALID_RESPONSE",
+            "Invalid response envelope",
+          );
         }
 
         if (!response.ok) {
           throw new ProtocolError(
-            response.error?.code ?? 'REMOTE_ERROR',
-            response.error?.message ?? 'Remote operation failed',
+            response.error?.code ?? "REMOTE_ERROR",
+            response.error?.message ?? "Remote operation failed",
           );
         }
 
@@ -76,8 +79,12 @@ function exchange(path, request, timeoutMs) {
 }
 
 export function createSessionClient({ path, timeoutMs = 30000 }) {
-  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 120000) {
-    throw new Error('Invalid client timeout');
+  if (
+    !Number.isSafeInteger(timeoutMs) ||
+    timeoutMs < 100 ||
+    timeoutMs > 120000
+  ) {
+    throw new Error("Invalid client timeout");
   }
 
   function request(operation, params = {}) {
@@ -94,32 +101,34 @@ export function createSessionClient({ path, timeoutMs = 30000 }) {
   return {
     request,
 
-    snapshot: (sessionId) => request('session.snapshot', { sessionId }),
+    snapshot: (sessionId) => request("session.snapshot", { sessionId }),
 
-    history: (sessionId, index = 0) => request('session.history', { sessionId, index }),
+    history: (sessionId, index = 0) =>
+      request("session.history", { sessionId, index }),
 
-    diff: (sessionId, from, to) => request('session.diff', { sessionId, from, to }),
+    diff: (sessionId, from, to) =>
+      request("session.diff", { sessionId, from, to }),
 
-    memoryHealth: () => request('session.memory.health'),
+    memoryHealth: () => request("session.memory.health"),
 
-    health: () => request('health'),
+    health: () => request("health"),
 
-    create: () => request('session.create'),
+    create: () => request("session.create"),
 
-    list: () => request('session.list'),
+    list: () => request("session.list"),
 
-    status: (sessionId) => request('session.status', { sessionId }),
+    status: (sessionId) => request("session.status", { sessionId }),
 
     run: (sessionId, action) =>
-      request('session.run', {
+      request("session.run", {
         ...action,
         sessionId,
       }),
 
-    close: (sessionId) => request('session.close', { sessionId }),
+    close: (sessionId) => request("session.close", { sessionId }),
 
-    pause: (sessionId) => request('session.pause', { sessionId }),
-    resume: (sessionId) => request('session.resume', { sessionId }),
-    takeover: (sessionId) => request('session.takeover', { sessionId }),
+    pause: (sessionId) => request("session.pause", { sessionId }),
+    resume: (sessionId) => request("session.resume", { sessionId }),
+    takeover: (sessionId) => request("session.takeover", { sessionId }),
   };
 }

@@ -1,106 +1,110 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import test from "node:test";
+import assert from "node:assert/strict";
 
-import { validatePrismaRequest, publicPrismaJob, handlePrismaRequest } from './prisma-http.mjs';
+import {
+  validatePrismaRequest,
+  publicPrismaJob,
+  handlePrismaRequest,
+} from "./prisma-http.mjs";
 
-test('valid batch accepted', () => {
+test("valid batch accepted", () => {
   const input = {
     steps: [
-      { action: 'open' },
-      { action: 'navigate', url: 'https://example.com/' },
-      { action: 'snapshot' },
-      { action: 'close' },
+      { action: "open" },
+      { action: "navigate", url: "https://example.com/" },
+      { action: "snapshot" },
+      { action: "close" },
     ],
   };
 
   assert.deepEqual(validatePrismaRequest(input), input);
 });
 
-test('arbitrary evaluation rejected', () => {
+test("arbitrary evaluation rejected", () => {
   assert.throws(() =>
     validatePrismaRequest({
-      steps: [{ action: 'evaluate', code: '1' }],
+      steps: [{ action: "evaluate", code: "1" }],
     }),
   );
 });
 
-test('unsupported URL rejected', () => {
+test("unsupported URL rejected", () => {
   assert.throws(() =>
     validatePrismaRequest({
-      steps: [{ action: 'navigate', url: 'file:///tmp/a' }],
+      steps: [{ action: "navigate", url: "file:///tmp/a" }],
     }),
   );
 });
 
-test('credentials in URL rejected', () => {
+test("credentials in URL rejected", () => {
   assert.throws(() =>
     validatePrismaRequest({
       steps: [
         {
-          action: 'navigate',
-          url: 'https://user:password@example.com/',
+          action: "navigate",
+          url: "https://user:password@example.com/",
         },
       ],
     }),
   );
 });
 
-test('unknown fields removed', () => {
+test("unknown fields removed", () => {
   assert.deepEqual(
     validatePrismaRequest({
-      steps: [{ action: 'tabs', arbitrary: true }],
+      steps: [{ action: "tabs", arbitrary: true }],
     }),
-    { steps: [{ action: 'tabs' }] },
+    { steps: [{ action: "tabs" }] },
   );
 });
 
-test('oversized text rejected', () => {
+test("oversized text rejected", () => {
   assert.throws(() =>
     validatePrismaRequest({
       steps: [
         {
-          action: 'fill',
+          action: "fill",
           ref: 1,
-          text: 'x'.repeat(4097),
+          text: "x".repeat(4097),
         },
       ],
     }),
   );
 });
 
-test('invalid reference rejected', () => {
+test("invalid reference rejected", () => {
   assert.throws(() =>
     validatePrismaRequest({
-      steps: [{ action: 'click', ref: 0 }],
+      steps: [{ action: "click", ref: 0 }],
     }),
   );
 });
 
-test('invalid wait rejected', () => {
+test("invalid wait rejected", () => {
   assert.throws(() =>
     validatePrismaRequest({
-      steps: [{ action: 'wait', ms: 3001 }],
+      steps: [{ action: "wait", ms: 3001 }],
     }),
   );
 });
 
-test('invalid key rejected', () => {
+test("invalid key rejected", () => {
   assert.throws(() =>
     validatePrismaRequest({
       steps: [
         {
-          action: 'press',
+          action: "press",
           ref: 1,
-          key: 'Control+L',
+          key: "Control+L",
         },
       ],
     }),
   );
 });
 
-test('private payload never appears in status', () => {
+test("private payload never appears in status", () => {
   const job = publicPrismaJob({
-    id: 'example',
+    id: "example",
     exec_payload: '{"secret":"private"}',
     result: '{"ok":true}',
   });
@@ -109,20 +113,20 @@ test('private payload never appears in status', () => {
   assert.deepEqual(job.result, { ok: true });
 });
 
-test('generic jobs cannot be read via Prisma', async () => {
-  const id = '00000000-0000-0000-0000-000000000001';
+test("generic jobs cannot be read via Prisma", async () => {
+  const id = "00000000-0000-0000-0000-000000000001";
 
   let status;
 
   await handlePrismaRequest(
-    { method: 'GET', resume() {} },
+    { method: "GET", resume() {} },
     (code) => {
       status = code;
     },
-    new URL('http://localhost/prisma/jobs/' + id),
+    new URL("http://localhost/prisma/jobs/" + id),
     {
       store: {
-        get: () => ({ recipe: 'exec' }),
+        get: () => ({ recipe: "exec" }),
       },
       worker: {},
       projects: new Map(),

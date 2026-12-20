@@ -1,13 +1,13 @@
-import { randomUUID } from 'node:crypto';
-import { connectPage } from './x3-cdp.mjs';
-import { observeGraphQL } from './graphql-inspector.mjs';
+import { randomUUID } from "node:crypto";
+import { connectPage } from "./x3-cdp.mjs";
+import { observeGraphQL } from "./graphql-inspector.mjs";
 
 export function createNetworkInspector({
   fetchTargets = async () => {
-    const response = await fetch('http://127.0.0.1:9222/json/list', {
+    const response = await fetch("http://127.0.0.1:9222/json/list", {
       signal: AbortSignal.timeout(5000),
     });
-    if (!response.ok) throw new Error('Target discovery failed');
+    if (!response.ok) throw new Error("Target discovery failed");
     return response.json();
   },
   connect = connectPage,
@@ -31,7 +31,7 @@ export function createNetworkInspector({
     entry.stopped = true;
     clearTimeout(entry.timer);
     try {
-      await entry.client.send('Network.disable');
+      await entry.client.send("Network.disable");
     } catch {}
     entry.observer.finish();
     entry.client.close();
@@ -62,23 +62,26 @@ export function createNetworkInspector({
       // tab id lazily. An unknown/expired session maps to SESSION_UNAVAILABLE
       // upstream (resolveTabId throws); a missing binding is a clean config
       // error. Raw tabId remains accepted for backwards compatibility.
-      if (typeof sessionId === 'string') {
-        if (!resolveTabId) throw new Error('Session binding unavailable');
-        if (sessionCaptures.has(sessionId)) throw new Error('Capture capacity reached');
+      if (typeof sessionId === "string") {
+        if (!resolveTabId) throw new Error("Session binding unavailable");
+        if (sessionCaptures.has(sessionId))
+          throw new Error("Capture capacity reached");
         tabId = await resolveTabId(sessionId);
-        if (typeof tabId !== 'string') throw new Error('Tab unavailable');
+        if (typeof tabId !== "string") throw new Error("Tab unavailable");
       }
       if (
-        typeof tabId !== 'string' ||
+        typeof tabId !== "string" ||
         !/^[\w-]{1,128}$/.test(tabId) ||
         !Array.isArray(operations) ||
         operations.length > 100 ||
-        operations.some((op) => typeof op !== 'string' || !/^[\w]{1,80}$/.test(op)) ||
+        operations.some(
+          (op) => typeof op !== "string" || !/^[\w]{1,80}$/.test(op),
+        ) ||
         !Number.isSafeInteger(ttlMs) ||
         ttlMs < 1000 ||
         ttlMs > 900000
       )
-        throw new Error('Invalid capture configuration');
+        throw new Error("Invalid capture configuration");
       if (
         !Number.isSafeInteger(maxEntries) ||
         maxEntries < 1 ||
@@ -87,22 +90,26 @@ export function createNetworkInspector({
         maxBodyBytes < 1024 ||
         maxBodyBytes > 524288
       )
-        throw new Error('Invalid capture limits');
+        throw new Error("Invalid capture limits");
       if (
         captures.size + reserved.size >= maxCaptures ||
         reserved.has(tabId) ||
         [...captures.values()].some((e) => e.tabId === tabId && !e.stopped)
       )
-        throw new Error('Capture capacity reached');
+        throw new Error("Capture capacity reached");
       reserved.add(tabId);
       let client;
       let observer;
       try {
         const target = (await fetchTargets()).find(
-          (item) => item.id === tabId && item.type === 'page',
+          (item) => item.id === tabId && item.type === "page",
         );
-        if (!target || target.webSocketDebuggerUrl !== 'ws://127.0.0.1:9222/devtools/page/' + tabId)
-          throw new Error('Tab unavailable');
+        if (
+          !target ||
+          target.webSocketDebuggerUrl !==
+            "ws://127.0.0.1:9222/devtools/page/" + tabId
+        )
+          throw new Error("Tab unavailable");
         client = await connect(target, { timeoutMs: ttlMs + 5000 });
         observer = observeGraphQL(client, {
           operations,
@@ -111,7 +118,7 @@ export function createNetworkInspector({
           ttlMs: 900000,
           onContract,
         });
-        await client.send('Network.enable', {
+        await client.send("Network.enable", {
           maxTotalBufferSize: 8388608,
           maxResourceBufferSize: maxBodyBytes,
         });
@@ -119,14 +126,14 @@ export function createNetworkInspector({
         const entry = {
           id,
           tabId,
-          ...(typeof sessionId === 'string' ? { sessionId } : {}),
+          ...(typeof sessionId === "string" ? { sessionId } : {}),
           client,
           observer,
           stopped: false,
           startedAt: Date.now(),
         };
         captures.set(id, entry);
-        if (typeof sessionId === 'string') sessionCaptures.set(sessionId, id);
+        if (typeof sessionId === "string") sessionCaptures.set(sessionId, id);
         entry.timer = setTimeout(() => {
           void stop(id);
         }, ttlMs);
@@ -136,8 +143,13 @@ export function createNetworkInspector({
         }, ttlMs + 900000);
         entry.timer.unref();
         entry.expiry.unref();
-        if (typeof sessionId === 'string' && onBind) onBind(sessionId, id);
-        return { id, tabId, ttlMs, ...(typeof sessionId === 'string' ? { sessionId } : {}) };
+        if (typeof sessionId === "string" && onBind) onBind(sessionId, id);
+        return {
+          id,
+          tabId,
+          ttlMs,
+          ...(typeof sessionId === "string" ? { sessionId } : {}),
+        };
       } catch (error) {
         observer?.close();
         client?.close();
@@ -154,7 +166,7 @@ export function createNetworkInspector({
         limit < 1 ||
         limit > 32000
       )
-        throw new Error('Invalid chunk');
+        throw new Error("Invalid chunk");
       const item = captureOf(id)?.observer.snapshot()[index];
       if (!item) return null;
       const json = JSON.stringify(item);
@@ -186,7 +198,7 @@ export function createNetworkInspector({
         limit < 1 ||
         limit > 20
       )
-        throw new Error('Invalid pagination');
+        throw new Error("Invalid pagination");
       const entry = captureOf(id);
       if (!entry) return null;
       const items = entry.observer.snapshot();
@@ -194,15 +206,24 @@ export function createNetworkInspector({
       for (const item of items.slice(offset, offset + limit)) {
         const candidate =
           Buffer.byteLength(JSON.stringify(item)) > 100000
-            ? { ...item, body: null, schema: null, bodyState: 'transport_limit' }
+            ? {
+                ...item,
+                body: null,
+                schema: null,
+                bodyState: "transport_limit",
+              }
             : item;
-        if (Buffer.byteLength(JSON.stringify([...page, candidate])) > 200000) break;
+        if (Buffer.byteLength(JSON.stringify([...page, candidate])) > 200000)
+          break;
         page.push(candidate);
       }
       return { total: items.length, items: page };
     },
     activeCount() {
-      return reserved.size + [...captures.values()].filter((entry) => !entry.stopped).length;
+      return (
+        reserved.size +
+        [...captures.values()].filter((entry) => !entry.stopped).length
+      );
     },
     stop,
     clear,

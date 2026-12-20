@@ -1,8 +1,8 @@
-import { reportRunnerError } from './report-error.mjs';
-import { classifyRunnerError } from './diagnostics.mjs';
-import { executePreparedImage } from './executor.mjs';
-import { resolvePreparedImage } from './prepared-image.mjs';
-import { createPhaseScope, normalizePhaseTimeouts } from './phase-timeout.mjs';
+import { reportRunnerError } from "./report-error.mjs";
+import { classifyRunnerError } from "./diagnostics.mjs";
+import { executePreparedImage } from "./executor.mjs";
+import { resolvePreparedImage } from "./prepared-image.mjs";
+import { createPhaseScope, normalizePhaseTimeouts } from "./phase-timeout.mjs";
 
 export function createWorker({
   queue,
@@ -51,14 +51,18 @@ export function createWorker({
           try {
             logs?.append(
               job.id,
-              'stderr',
-              Buffer.from('[orb-runner] ' + JSON.stringify({ stage: name, ...detail }) + '\n'),
+              "stderr",
+              Buffer.from(
+                "[orb-runner] " +
+                  JSON.stringify({ stage: name, ...detail }) +
+                  "\n",
+              ),
             );
           } catch {}
         };
         try {
           assertCapacity();
-          stage('resolving_image', {
+          stage("resolving_image", {
             task: job.task,
             queueDurationMs: Math.max(0, job.started_at - job.created_at),
           });
@@ -67,7 +71,9 @@ export function createWorker({
               repository: job.repository,
               sha: job.sha,
               task: job.task,
-              ...(job.cli_args != null ? { args: JSON.parse(job.cli_args) } : {}),
+              ...(job.cli_args != null
+                ? { args: JSON.parse(job.cli_args) }
+                : {}),
             },
             {
               allowedRepositories,
@@ -75,7 +81,7 @@ export function createWorker({
               resolvePreparedImage: (repo, sha) => {
                 const scope = createPhaseScope(
                   controller.signal,
-                  'preparation',
+                  "preparation",
                   phaseTimeouts.preparation,
                 );
                 return scope
@@ -96,35 +102,41 @@ export function createWorker({
                   .finally(() => scope.dispose());
               },
               signal: controller.signal,
-              onOutput: (stream, chunk, event) => logs?.append(job.id, stream, chunk, event),
+              onOutput: (stream, chunk, event) =>
+                logs?.append(job.id, stream, chunk, event),
               onCommand: (event) => logs?.command?.(job.id, event),
             },
           );
-          stage('execution_finished', { status: result.status });
+          stage("execution_finished", { status: result.status });
         } catch (error) {
           if (controller.signal.aborted) {
-            result = { status: 'canceled' };
+            result = { status: "canceled" };
           } else {
             const diagnostic = classifyRunnerError(error);
             try {
               logs?.append(
                 job.id,
-                'stderr',
-                Buffer.from('[orb-runner] ' + JSON.stringify(diagnostic) + '\n'),
+                "stderr",
+                Buffer.from(
+                  "[orb-runner] " + JSON.stringify(diagnostic) + "\n",
+                ),
               );
             } catch {}
             result = {
-              status: 'failed',
+              status: "failed",
               reason: diagnostic.code,
-              ...(diagnostic.retryable ? { retryable: true, storage: diagnostic.storage } : {}),
+              ...(diagnostic.retryable
+                ? { retryable: true, storage: diagnostic.storage }
+                : {}),
             };
           }
         }
         if (!queue.finish(job.id, result)) {
-          reportRunnerError(job, 'completion_conflict');
-          throw new Error('Job completion conflict');
+          reportRunnerError(job, "completion_conflict");
+          throw new Error("Job completion conflict");
         }
-        if (result.status === 'failed') reportRunnerError(job, result.reason ?? 'task_failed');
+        if (result.status === "failed")
+          reportRunnerError(job, result.reason ?? "task_failed");
         return true;
       } finally {
         if (heartbeatTimer) clearIntervalFn(heartbeatTimer);

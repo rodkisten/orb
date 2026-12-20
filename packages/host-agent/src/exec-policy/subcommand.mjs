@@ -1,34 +1,37 @@
-import { subcommandPolicies } from './subcommand-rules.mjs';
+import { subcommandPolicies } from "./subcommand-rules.mjs";
 
-import { developmentSubcommandFlags } from './development-rules.mjs';
+import { developmentSubcommandFlags } from "./development-rules.mjs";
 
-import { normalizePackageScript, validatePnpmWorkspaceScript } from './package-scripts.mjs';
+import {
+  normalizePackageScript,
+  validatePnpmWorkspaceScript,
+} from "./package-scripts.mjs";
 
-import { safePath, isSafeScalarToken } from './tokens.mjs';
+import { safePath, isSafeScalarToken } from "./tokens.mjs";
 
-import { validateFlag } from './flags.mjs';
+import { validateFlag } from "./flags.mjs";
 
-const packageManagers = new Set(['npm', 'pnpm', 'yarn']);
+const packageManagers = new Set(["npm", "pnpm", "yarn"]);
 
 const gitListingFlags = new Set([
-  '-l',
-  '--list',
-  '-a',
-  '--all',
-  '-r',
-  '--remotes',
-  '-v',
-  '--verbose',
-  '--contains',
+  "-l",
+  "--list",
+  "-a",
+  "--all",
+  "-r",
+  "--remotes",
+  "-v",
+  "--verbose",
+  "--contains",
 ]);
 
 function isGitListing(executable, subcommand) {
-  return executable === 'git' && ['branch', 'tag'].includes(subcommand);
+  return executable === "git" && ["branch", "tag"].includes(subcommand);
 }
 
 function validateGitListing(subcommand, args) {
   return args.every((arg) => {
-    if (subcommand === 'tag' && ['-a', '--all'].includes(arg)) {
+    if (subcommand === "tag" && ["-a", "--all"].includes(arg)) {
       return false;
     }
 
@@ -37,8 +40,8 @@ function validateGitListing(subcommand, args) {
 }
 
 function normalizeArguments(executable, subcommand, args) {
-  if (packageManagers.has(executable) && subcommand === 'run') {
-    return args.filter((arg) => arg !== '--');
+  if (packageManagers.has(executable) && subcommand === "run") {
+    return args.filter((arg) => arg !== "--");
   }
 
   return args;
@@ -52,7 +55,7 @@ function validateArguments(executable, policy, args) {
       return true;
     }
 
-    if (arg.startsWith('-')) {
+    if (arg.startsWith("-")) {
       return validateFlag(arg, policy.flags, extra);
     }
 
@@ -62,8 +65,8 @@ function validateArguments(executable, policy, args) {
 
 function isWorkspaceScript(executable, args) {
   return (
-    executable === 'pnpm' &&
-    args[0]?.startsWith('-') &&
+    executable === "pnpm" &&
+    args[0]?.startsWith("-") &&
     validatePnpmWorkspaceScript(args, validateSubcommand)
   );
 }
@@ -76,11 +79,15 @@ export function validateSubcommand(executable, args) {
   const normalized = normalizePackageScript(executable, args);
   const policy = subcommandPolicies[executable];
 
-  if (!policy || normalized.length === 0 || normalized.length > policy.maxArgs) {
+  if (
+    !policy ||
+    normalized.length === 0 ||
+    normalized.length > policy.maxArgs
+  ) {
     return false;
   }
 
-  if (normalized.length === 1 && normalized[0] === '--version') {
+  if (normalized.length === 1 && normalized[0] === "--version") {
     return true;
   }
 

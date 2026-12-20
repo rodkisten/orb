@@ -1,8 +1,8 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { registerTools, toolGroups } from './tool-registry.ts';
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { registerTools, toolGroups } from "./tool-registry.ts";
 
-test('registers every tool group once in canonical order', () => {
+test("registers every tool group once in canonical order", () => {
   const calls = [];
   const server = {};
   const env = {};

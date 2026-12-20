@@ -3,7 +3,7 @@
  * Optimizes reply generation and caching
  */
 
-import { EfficiencyCache } from './cache.ts';
+import { EfficiencyCache } from "./cache.ts";
 
 /**
  * Reply request type
@@ -12,7 +12,7 @@ export interface ReplyRequest {
   id: string;
   context: unknown;
   prompt: string;
-  type: 'compact' | 'full' | 'stream';
+  type: "compact" | "full" | "stream";
   maxTokens?: number;
   timestamp: number;
 }
@@ -134,14 +134,14 @@ export class ReplyOptimizer {
    */
   createCompactReply(original: ReplyResult, maxTokens?: number): ReplyResult {
     const targetTokens = maxTokens ?? Math.ceil(original.tokenCount * 0.5);
-    const words = original.content.split(' ');
+    const words = original.content.split(" ");
 
     if (words.length <= targetTokens) {
       return original;
     }
 
     // Keep first N tokens
-    const compactContent = words.slice(0, targetTokens).join(' ');
+    const compactContent = words.slice(0, targetTokens).join(" ");
     const compactResult: ReplyResult = {
       ...original,
       content: compactContent,

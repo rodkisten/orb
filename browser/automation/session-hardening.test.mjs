@@ -1,19 +1,19 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { createConnection } from 'node:net';
-import { once } from 'node:events';
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createConnection } from "node:net";
+import { once } from "node:events";
 
-import { startSessionServer } from './session-server.mjs';
+import { startSessionServer } from "./session-server.mjs";
 
-import { createSessionClient } from './session-client.mjs';
+import { createSessionClient } from "./session-client.mjs";
 
 async function fixture(t, dispatch, options = {}) {
-  const directory = await mkdtemp(join(tmpdir(), 'prisma-hardening-'));
+  const directory = await mkdtemp(join(tmpdir(), "prisma-hardening-"));
 
-  const path = join(directory, 'sessions.sock');
+  const path = join(directory, "sessions.sock");
 
   const server = await startSessionServer({
     path,
@@ -37,7 +37,7 @@ async function fixture(t, dispatch, options = {}) {
   };
 }
 
-test('disconnected operations retain capacity', async (t) => {
+test("disconnected operations retain capacity", async (t) => {
   const entered = Promise.withResolvers();
   const release = Promise.withResolvers();
 
@@ -54,29 +54,29 @@ test('disconnected operations retain capacity', async (t) => {
   const socket = createConnection(path);
 
   try {
-    await once(socket, 'connect');
+    await once(socket, "connect");
 
     socket.write(
       JSON.stringify({
         version: 1,
-        id: 'first',
-        operation: 'health',
+        id: "first",
+        operation: "health",
         params: {},
-      }) + '\n',
+      }) + "\n",
     );
 
     await entered.promise;
 
     socket.destroy();
 
-    await assert.rejects(client.health(), { code: 'SERVICE_BUSY' });
+    await assert.rejects(client.health(), { code: "SERVICE_BUSY" });
   } finally {
     socket.destroy();
     release.resolve();
   }
 });
 
-test('shutdown drains accepted operations', async (t) => {
+test("shutdown drains accepted operations", async (t) => {
   const entered = Promise.withResolvers();
   const release = Promise.withResolvers();
 

@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto';
-import { structuralSignature } from './dom-contract.mjs';
+import { createHash } from "node:crypto";
+import { structuralSignature } from "./dom-contract.mjs";
 
 export function domFingerprint(contract) {
-  return createHash('sha256')
+  return createHash("sha256")
     .update(JSON.stringify(structuralSignature(contract)))
-    .digest('hex');
+    .digest("hex");
 }
 
 export function compareDomContracts(before, after) {
@@ -23,10 +23,10 @@ export function compareDomContracts(before, after) {
       marker: key,
       kind:
         from === null || to === null
-          ? 'availability-changed'
+          ? "availability-changed"
           : to
-            ? 'marker-observed'
-            : 'marker-not-observed',
+            ? "marker-observed"
+            : "marker-not-observed",
     });
   }
 

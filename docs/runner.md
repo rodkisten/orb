@@ -95,19 +95,18 @@ Run returns HTTP 202 and job ID; poll rather than keeping a request open. Patch 
 
 Source: packages/runner-core/src/{index,executor,workspace-bootstrap,preparation,prepared-image,queue,worker-pool,execution-admission,storage-gc,session-registry,session-checkpoints,session-restore,session-runtime,session-transport,session-manager,session-service,http}.mjs. MCP: apps/api/src/mcp/runner.ts and job-schemas.ts. CLI: deploy/runner/control.sh.
 
-
 ## Developer Toolkit (V2.3)
 
 The MCP toolkit operates on an isolated checkpoint-backed developer session, not the host checkout. Preparation v14 stages the toolkit in /opt/orb-tools. Create a session pinned to a repository and commit SHA before invoking these tools.
 
-| MCP tool | Inputs besides sessionId | Result |
-| --- | --- | --- |
-| runner_session_read | path, start (1), count (100, max 500) | Lines and file SHA-256 |
-| runner_session_tree | path (.) | Immediate directory entries, max 500 |
-| runner_session_search | query, limit (100, max 500) | Literal matches with line and column |
-| runner_session_edit | path, expectedSha256, search, replacement | Unique exact replacement |
-| runner_session_write | path, text, optional expectedSha256 | Exclusive creation or hash-checked replacement |
-| runner_session_diff | offset, limit (8192, max 16384) | Verified cumulative patch, Base64 page |
+| MCP tool              | Inputs besides sessionId                  | Result                                         |
+| --------------------- | ----------------------------------------- | ---------------------------------------------- |
+| runner_session_read   | path, start (1), count (100, max 500)     | Lines and file SHA-256                         |
+| runner_session_tree   | path (.)                                  | Immediate directory entries, max 500           |
+| runner_session_search | query, limit (100, max 500)               | Literal matches with line and column           |
+| runner_session_edit   | path, expectedSha256, search, replacement | Unique exact replacement                       |
+| runner_session_write  | path, text, optional expectedSha256       | Exclusive creation or hash-checked replacement |
+| runner_session_diff   | offset, limit (8192, max 16384)           | Verified cumulative patch, Base64 page         |
 
 The first five operations return a job ID. Poll runner_status until terminal, then retrieve JSON command output via runner_logs (Base64-encoded log events). Diff reads the current checkpoint directly. Submit operations sequentially within a session. Read, tree and search currently publish redundant checkpoint generations; diff does not.
 

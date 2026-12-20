@@ -1,22 +1,22 @@
-import { randomUUID } from 'node:crypto';
-import { pauseSession, resumeSession } from './session-ownership.mjs';
-import { ProtocolError } from './session-protocol.mjs';
+import { randomUUID } from "node:crypto";
+import { pauseSession, resumeSession } from "./session-ownership.mjs";
+import { ProtocolError } from "./session-protocol.mjs";
 
 function describe(session, now = Date.now) {
   const page = session.page;
   let url;
   try {
-    url = typeof page?.url === 'function' ? page.url() : undefined;
+    url = typeof page?.url === "function" ? page.url() : undefined;
   } catch {
     url = undefined;
   }
   // Never leak credentials or query secrets in the exposed URL.
   const sanitizedUrl = (() => {
-    if (typeof url !== 'string' || !url) return undefined;
+    if (typeof url !== "string" || !url) return undefined;
     try {
       const parsed = new URL(url);
-      parsed.username = '';
-      parsed.password = '';
+      parsed.username = "";
+      parsed.password = "";
       return parsed.origin + parsed.pathname;
     } catch {
       return undefined;
@@ -25,12 +25,12 @@ function describe(session, now = Date.now) {
   return {
     id: session.id,
     state: session.closing
-      ? 'closing'
+      ? "closing"
       : session.busy
-        ? 'busy'
-        : session.mode === 'automation' && session.expiresAt <= now()
-          ? 'expired'
-          : 'idle',
+        ? "busy"
+        : session.mode === "automation" && session.expiresAt <= now()
+          ? "expired"
+          : "idle",
     url: sanitizedUrl,
     ttlMs: Math.max(0, session.expiresAt - now()),
     expiresAt: session.expiresAt,
@@ -49,7 +49,7 @@ function createSession(page, expiresAt, now = Date.now) {
     page,
     expiresAt,
     busy: false,
-    mode: 'automation',
+    mode: "automation",
     closing: false,
     pending: null,
     controller: null,
@@ -69,13 +69,13 @@ function createSession(page, expiresAt, now = Date.now) {
 // 9222 devtools endpoint.
 async function resolveTabId(session, context) {
   if (session.tabIdResolved) return session.tabId;
-  if (!context || typeof context.newCDPSession !== 'function') return undefined;
+  if (!context || typeof context.newCDPSession !== "function") return undefined;
   let cdp;
   try {
     cdp = await context.newCDPSession(session.page);
-    const { targetInfo } = await cdp.send('Target.getTargetInfo');
+    const { targetInfo } = await cdp.send("Target.getTargetInfo");
     const id = targetInfo?.targetId;
-    if (typeof id === 'string' && /^[\w-]{1,128}$/.test(id)) {
+    if (typeof id === "string" && /^[\w-]{1,128}$/.test(id)) {
       session.tabId = id;
       session.tabIdResolved = true;
     }
@@ -89,11 +89,14 @@ async function resolveTabId(session, context) {
 }
 
 async function runOperation(session, operation, renew) {
-  if (session.mode !== 'automation') {
-    throw new ProtocolError('SESSION_MANUAL', 'Resume the session before running automation');
+  if (session.mode !== "automation") {
+    throw new ProtocolError(
+      "SESSION_MANUAL",
+      "Resume the session before running automation",
+    );
   }
   if (session.busy) {
-    throw new ProtocolError('SESSION_BUSY', 'Session busy');
+    throw new ProtocolError("SESSION_BUSY", "Session busy");
   }
 
   session.busy = true;
@@ -101,7 +104,9 @@ async function runOperation(session, operation, renew) {
   session.expiresAt = renew();
   session.lastActivityAt = Date.now();
 
-  const pending = Promise.resolve().then(() => operation(session.page, session.controller.signal));
+  const pending = Promise.resolve().then(() =>
+    operation(session.page, session.controller.signal),
+  );
 
   session.pending = pending.catch(() => {});
 
@@ -118,7 +123,7 @@ async function runOperation(session, operation, renew) {
 
 async function releaseSession(session, preserve, remove) {
   if (session.closing) {
-    throw new ProtocolError('SESSION_UNAVAILABLE', 'Session closing');
+    throw new ProtocolError("SESSION_UNAVAILABLE", "Session closing");
   }
 
   session.closing = true;
@@ -156,9 +161,9 @@ export function createSessionRegistry({
     if (
       !session ||
       session.closing ||
-      (session.mode === 'automation' && session.expiresAt <= now())
+      (session.mode === "automation" && session.expiresAt <= now())
     ) {
-      throw new ProtocolError('SESSION_UNAVAILABLE', 'Session unavailable');
+      throw new ProtocolError("SESSION_UNAVAILABLE", "Session unavailable");
     }
 
     return session;
@@ -169,19 +174,23 @@ export function createSessionRegistry({
 
   return {
     async pause(id) {
-      const session = await pauseSession(get(id), (key) => sessions.delete(key));
+      const session = await pauseSession(get(id), (key) =>
+        sessions.delete(key),
+      );
 
       return describe(session, now);
     },
 
     resume(id) {
-      const session = resumeSession(get(id), renew, (key) => sessions.delete(key));
+      const session = resumeSession(get(id), renew, (key) =>
+        sessions.delete(key),
+      );
 
       return describe(session, now);
     },
     async open() {
       if (stopping || sessions.size + opening >= maxSessions) {
-        throw new Error('Session capacity unavailable');
+        throw new Error("Session capacity unavailable");
       }
 
       opening++;
@@ -191,7 +200,7 @@ export function createSessionRegistry({
 
         if (stopping) {
           await page.close();
-          throw new Error('Registry stopping');
+          throw new Error("Registry stopping");
         }
 
         const session = createSession(page, renew(), now);
@@ -221,8 +230,11 @@ export function createSessionRegistry({
     async close(id) {
       const session = get(id);
 
-      if (session.mode !== 'automation') {
-        throw new ProtocolError('SESSION_MANUAL', 'Manual tabs cannot be closed by automation');
+      if (session.mode !== "automation") {
+        throw new ProtocolError(
+          "SESSION_MANUAL",
+          "Manual tabs cannot be closed by automation",
+        );
       }
 
       await release(session);
@@ -231,8 +243,11 @@ export function createSessionRegistry({
     async takeover(id) {
       const session = get(id);
 
-      if (session.mode === 'draining') {
-        throw new ProtocolError('SESSION_BUSY', 'Ownership transfer in progress');
+      if (session.mode === "draining") {
+        throw new ProtocolError(
+          "SESSION_BUSY",
+          "Ownership transfer in progress",
+        );
       }
 
       await release(session, true);
@@ -243,11 +258,13 @@ export function createSessionRegistry({
         (session) =>
           !session.closing &&
           (session.page.isClosed() ||
-            (session.mode === 'automation' && session.expiresAt <= now())),
+            (session.mode === "automation" && session.expiresAt <= now())),
       );
 
       return Promise.allSettled(
-        expired.map((session) => release(session, session.mode !== 'automation')),
+        expired.map((session) =>
+          release(session, session.mode !== "automation"),
+        ),
       );
     },
 
@@ -257,7 +274,7 @@ export function createSessionRegistry({
       return Promise.allSettled(
         [...sessions.values()]
           .filter((session) => !session.closing)
-          .map((session) => release(session, session.mode !== 'automation')),
+          .map((session) => release(session, session.mode !== "automation")),
       );
     },
   };

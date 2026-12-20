@@ -1,18 +1,25 @@
-import { GitCache, type GitOperationType } from '../../../../core/efficiency/git-cache.ts';
+import {
+  GitCache,
+  type GitOperationType,
+} from "../../../../core/efficiency/git-cache.ts";
 
 /** `(path, method?, body?)` — used by git.ts and the quality gates. */
 type GitApi = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 /** `(path, body?, method?)` — used by repository-foundation.ts. */
-type GitRequest = <T>(path: string, body?: unknown, method?: string) => Promise<T>;
+type GitRequest = <T>(
+  path: string,
+  body?: unknown,
+  method?: string,
+) => Promise<T>;
 
 /**
  * Immutable, content-addressed Git reads. These objects never change for a given
  * SHA, so caching them across calls is safe; every other request passes through.
  */
 function classify(path: string): GitOperationType | undefined {
-  if (/^\/git\/commits\/[a-f0-9]{40}$/.test(path)) return 'commit';
-  if (/^\/git\/trees\/[a-f0-9]{40}(\?recursive=1)?$/.test(path)) return 'tree';
-  if (/^\/git\/blobs\/[a-f0-9]{40}$/.test(path)) return 'blob';
+  if (/^\/git\/commits\/[a-f0-9]{40}$/.test(path)) return "commit";
+  if (/^\/git\/trees\/[a-f0-9]{40}(\?recursive=1)?$/.test(path)) return "tree";
+  if (/^\/git\/blobs\/[a-f0-9]{40}$/.test(path)) return "blob";
   return undefined;
 }
 
@@ -40,8 +47,8 @@ async function cachedRead<T>(
  * immutable object are served from `cache`.
  */
 export function cachedGitApi(api: GitApi, cache: GitCache): GitApi {
-  return (async <T>(path: string, method = 'GET', body?: unknown): Promise<T> =>
-    cachedRead(cache, path, method === 'GET' && body === undefined, () =>
+  return (async <T>(path: string, method = "GET", body?: unknown): Promise<T> =>
+    cachedRead(cache, path, method === "GET" && body === undefined, () =>
       api<T>(path, method, body),
     )) as GitApi;
 }
@@ -50,9 +57,19 @@ export function cachedGitApi(api: GitApi, cache: GitCache): GitApi {
  * Wrap a `(path, body?, method?)` request function (repository-foundation) with
  * the same immutable-object caching.
  */
-export function cachedGitRequest(request: GitRequest, cache: GitCache): GitRequest {
-  return (async <T>(path: string, body?: unknown, method?: string): Promise<T> =>
-    cachedRead(cache, path, body === undefined && (method ?? 'GET') === 'GET', () =>
-      request<T>(path, body, method),
+export function cachedGitRequest(
+  request: GitRequest,
+  cache: GitCache,
+): GitRequest {
+  return (async <T>(
+    path: string,
+    body?: unknown,
+    method?: string,
+  ): Promise<T> =>
+    cachedRead(
+      cache,
+      path,
+      body === undefined && (method ?? "GET") === "GET",
+      () => request<T>(path, body, method),
     )) as GitRequest;
 }

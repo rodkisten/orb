@@ -15,7 +15,7 @@ jobs:
         uses: rodkisten/github/check-quality@5cc4586e56414e3a688d1b488a76737714dfd257
         with:
           paths: .
-          fail-on-findings: 'false'
+          fail-on-findings: "false"
       - name: 📊 Upload quality report
         if: always() && steps.quality.outputs.report != ''
         uses: actions/upload-artifact@v4

@@ -18,10 +18,10 @@ curl --fail -H "Authorization: Bearer $VINYL_TOKEN" \
   http://127.0.0.1:8010/v1/render -o vinyl.png
 ```
 
-| Route | Contract |
-| --- | --- |
-| GET /healthz | 204, unauthenticated liveness |
-| POST /v1/render | Bearer token, JSON Scene v1, PNG response |
+| Route              | Contract                                                         |
+| ------------------ | ---------------------------------------------------------------- |
+| GET /healthz       | 204, unauthenticated liveness                                    |
+| POST /v1/render    | Bearer token, JSON Scene v1, PNG response                        |
 | GET /v1/render.png | Only registered by NewSignedHandler with independent signing key |
 
 POST accepts JSON, not VinylScript. Compile DSL on a trusted boundary. Responses include no-store and nosniff on successful rendering. Invalid scene: 400; invalid credentials: 401; exhausted slots: 429; rendering failure: 500.

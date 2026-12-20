@@ -1,5 +1,5 @@
-import { extractReferences } from './typescript.mjs';
-import { walkDependencies, discoverTests } from './dependencies.mjs';
+import { extractReferences } from "./typescript.mjs";
+import { walkDependencies, discoverTests } from "./dependencies.mjs";
 
 /** Resolve only against supplied repository files, never the host filesystem. */
 export function buildCompilerIndex(ts, files) {
@@ -7,15 +7,15 @@ export function buildCompilerIndex(ts, files) {
   // para que o VFS do TypeScript opere em paths canônicos.
   function normalizeAbs(name) {
     const parts = [];
-    for (const part of String(name).replace(/\\/g, '/').split('/')) {
-      if (!part || part === '.') continue;
-      if (part === '..') {
+    for (const part of String(name).replace(/\\/g, "/").split("/")) {
+      if (!part || part === ".") continue;
+      if (part === "..") {
         if (parts.length) parts.pop();
       } else {
         parts.push(part);
       }
     }
-    return '/' + parts.join('/');
+    return "/" + parts.join("/");
   }
 
   // Mapeia path absoluto normalizado -> chave original fornecida em `files`
@@ -34,23 +34,29 @@ export function buildCompilerIndex(ts, files) {
   }
 
   // Constrói o conjunto de diretórios virtuais existentes a partir dos arquivos fornecidos.
-  const directories = new Set(['/']);
+  const directories = new Set(["/"]);
   for (const absPath of sources.keys()) {
-    const parts = absPath.split('/');
+    const parts = absPath.split("/");
     while (parts.length > 2) {
       parts.pop();
-      directories.add(parts.join('/'));
+      directories.add(parts.join("/"));
     }
   }
 
   // Implementa `readDirectory` sobre `sources` usando `ts.matchFiles` para que
   // `parseJsonConfigFileContent` consiga expandir `include`/`exclude` de `tsconfig.json`
   // sem tocar o sistema de arquivos real.
-  function readVirtualDirectory(rootDir, extensions, excludes, includes, depth) {
+  function readVirtualDirectory(
+    rootDir,
+    extensions,
+    excludes,
+    includes,
+    depth,
+  ) {
     const normalizedRoot = normalizeAbs(rootDir);
     const getFileSystemEntries = (dir) => {
       const normDir = normalizeAbs(dir);
-      const prefix = normDir === '/' ? '/' : normDir + '/';
+      const prefix = normDir === "/" ? "/" : normDir + "/";
       const matchedFiles = [];
       const matchedDirs = new Set();
 
@@ -58,7 +64,7 @@ export function buildCompilerIndex(ts, files) {
         if (!filePath.startsWith(prefix)) continue;
         const rest = filePath.slice(prefix.length);
         if (!rest) continue;
-        const slashIdx = rest.indexOf('/');
+        const slashIdx = rest.indexOf("/");
         if (slashIdx === -1) {
           matchedFiles.push(filePath);
         } else {
@@ -68,14 +74,14 @@ export function buildCompilerIndex(ts, files) {
       return { files: matchedFiles, directories: [...matchedDirs] };
     };
 
-    if (typeof ts.matchFiles === 'function') {
+    if (typeof ts.matchFiles === "function") {
       return ts.matchFiles(
         normalizedRoot,
         extensions,
         excludes,
         includes,
         true,
-        '/',
+        "/",
         depth,
         getFileSystemEntries,
         (p) => p,
@@ -88,15 +94,15 @@ export function buildCompilerIndex(ts, files) {
     fileExists: (name) => sources.has(normalizeAbs(name)),
     readFile: (name) => sources.get(normalizeAbs(name)),
     directoryExists: (name) => directories.has(normalizeAbs(name)),
-    getCurrentDirectory: () => '/',
+    getCurrentDirectory: () => "/",
     getDirectories: (dir) => {
       const normDir = normalizeAbs(dir);
-      const prefix = normDir === '/' ? '/' : normDir + '/';
+      const prefix = normDir === "/" ? "/" : normDir + "/";
       const subs = new Set();
       for (const d of directories) {
         if (d !== normDir && d.startsWith(prefix)) {
           const rest = d.slice(prefix.length);
-          if (rest && !rest.includes('/')) subs.add(rest);
+          if (rest && !rest.includes("/")) subs.add(rest);
         }
       }
       return [...subs];
@@ -108,8 +114,8 @@ export function buildCompilerIndex(ts, files) {
 
   // Cache oficial do TypeScript para resolução de módulos no host virtual.
   const resolutionCache =
-    typeof ts.createModuleResolutionCache === 'function'
-      ? ts.createModuleResolutionCache('/', (f) => f)
+    typeof ts.createModuleResolutionCache === "function"
+      ? ts.createModuleResolutionCache("/", (f) => f)
       : undefined;
 
   const configs = new Map();
@@ -117,15 +123,15 @@ export function buildCompilerIndex(ts, files) {
   const warnings = [];
 
   function optionsFor(absFilePath) {
-    const parts = absFilePath.split('/');
+    const parts = absFilePath.split("/");
     parts.pop();
 
     while (parts.length >= 1) {
-      const directory = parts.join('/') || '/';
-      const baseDir = directory === '/' ? '' : directory;
+      const directory = parts.join("/") || "/";
+      const baseDir = directory === "/" ? "" : directory;
 
       // Suporta tanto `tsconfig.json` quanto `jsconfig.json` no diretório mais próximo.
-      for (const configName of ['tsconfig.json', 'jsconfig.json']) {
+      for (const configName of ["tsconfig.json", "jsconfig.json"]) {
         const config = `${baseDir}/${configName}`;
         if (!sources.has(config)) continue;
 
@@ -139,16 +145,21 @@ export function buildCompilerIndex(ts, files) {
             config,
           );
 
-          for (const diagnostic of [parsed.error, ...result.errors].filter(Boolean)) {
+          for (const diagnostic of [parsed.error, ...result.errors].filter(
+            Boolean,
+          )) {
             // 18003: "No inputs were found in config file" — esperado em snapshots parciais
             if (diagnostic.code !== 18003) {
-              warnings.push({ path: absToOriginal.get(config) ?? config, code: diagnostic.code });
+              warnings.push({
+                path: absToOriginal.get(config) ?? config,
+                code: diagnostic.code,
+              });
             }
           }
 
           // Em `jsconfig.json`, `allowJs` é implícito; garantimos fallback caso não definido.
           const options =
-            configName === 'jsconfig.json'
+            configName === "jsconfig.json"
               ? { allowJs: true, ...result.options }
               : result.options;
 
@@ -157,7 +168,7 @@ export function buildCompilerIndex(ts, files) {
           // Registra prefixos de `paths` para ajudar a distinguir imports internos não resolvidos
           // de pacotes externos de `node_modules` na avaliação de completude.
           const pathKeys = Object.keys(options.paths ?? {}).map((k) =>
-            k.endsWith('/*') ? k.slice(0, -2) : k.replace(/\/+$/, ''),
+            k.endsWith("/*") ? k.slice(0, -2) : k.replace(/\/+$/, ""),
           );
           configPrefixes.set(config, {
             hasBaseUrl: Boolean(options.baseUrl),
@@ -182,11 +193,12 @@ export function buildCompilerIndex(ts, files) {
   // Resolve diretivas `/// <reference path="..." />` diretamente no VFS,
   // pois `ts.resolveModuleName` espera módulos com exports e falha em arquivos de ambiente/globais.
   function resolveReferenceDirective(fromAbs, specifier) {
-    const fromDir = fromAbs.slice(0, fromAbs.lastIndexOf('/')) || '/';
+    const fromDir = fromAbs.slice(0, fromAbs.lastIndexOf("/")) || "/";
     const candidate = normalizeAbs(`${fromDir}/${specifier}`);
     if (absToOriginal.has(candidate)) return absToOriginal.get(candidate);
-    for (const ext of ['.d.ts', '.d.mts', '.d.cts', '.ts', '.tsx']) {
-      if (absToOriginal.has(candidate + ext)) return absToOriginal.get(candidate + ext);
+    for (const ext of [".d.ts", ".d.mts", ".d.cts", ".ts", ".tsx"]) {
+      if (absToOriginal.has(candidate + ext))
+        return absToOriginal.get(candidate + ext);
     }
     return null;
   }
@@ -209,7 +221,7 @@ export function buildCompilerIndex(ts, files) {
     for (const reference of extracted.references) {
       let target = null;
 
-      if (reference.kind === 'reference_directive') {
+      if (reference.kind === "reference_directive") {
         target = resolveReferenceDirective(absName, reference.specifier);
       } else {
         const resolved = ts.resolveModuleName(
@@ -251,14 +263,14 @@ export function buildCompilerIndex(ts, files) {
 
 export function queryCompilerIndex(index, path, depth = 3) {
   if (!index || !index.graph || !index.graph.outgoing) {
-    throw new TypeError('Invalid compiler index');
+    throw new TypeError("Invalid compiler index");
   }
 
   const { graph, evidence, unresolved, warnings } = index;
-  if (!graph.outgoing.has(path)) throw new Error('Target file unavailable');
+  if (!graph.outgoing.has(path)) throw new Error("Target file unavailable");
 
-  const dependencies = walkDependencies(graph, path, 'outgoing', depth);
-  const dependents = walkDependencies(graph, path, 'incoming', depth);
+  const dependencies = walkDependencies(graph, path, "outgoing", depth);
+  const dependents = walkDependencies(graph, path, "incoming", depth);
   const tests = discoverTests(graph, path, depth);
 
   // Verifica se algum import relativo não foi resolvido (imports de terceiros como
@@ -266,21 +278,23 @@ export function queryCompilerIndex(index, path, depth = 3) {
   const hasRelativeUnresolved = unresolved.some((ref) => {
     const spec = ref.specifier;
     return (
-      spec === '.' ||
-      spec === '..' ||
-      spec.startsWith('./') ||
-      spec.startsWith('../') ||
-      ref.kind === 'reference_directive'
+      spec === "." ||
+      spec === ".." ||
+      spec.startsWith("./") ||
+      spec.startsWith("../") ||
+      ref.kind === "reference_directive"
     );
   });
 
   // Verifica se algum caminho no grafo foi truncado pelo limite de profundidade `depth`
   const hitMaxDepth =
     dependencies.some(
-      (d) => d.distance === depth && (graph.outgoing.get(d.path)?.size ?? 0) > 0,
+      (d) =>
+        d.distance === depth && (graph.outgoing.get(d.path)?.size ?? 0) > 0,
     ) ||
     dependents.some(
-      (d) => d.distance === depth && (graph.incoming.get(d.path)?.size ?? 0) > 0,
+      (d) =>
+        d.distance === depth && (graph.incoming.get(d.path)?.size ?? 0) > 0,
     );
 
   // A resolução via VFS do compilador é completa no escopo fornecido quando não há
@@ -300,8 +314,8 @@ export function queryCompilerIndex(index, path, depth = 3) {
     complete: isComplete && unresolved.length === 0,
     scopeComplete: isComplete,
     safeToTransform: false,
-    scope: 'provided_files',
-    resolution: 'typescript_virtual_filesystem',
+    scope: "provided_files",
+    resolution: "typescript_virtual_filesystem",
   };
 }
 

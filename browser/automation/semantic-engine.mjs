@@ -1,10 +1,10 @@
-import { selectors } from './selector-registry.mjs';
-import { normalizeDomContract } from './dom-contract.mjs';
-import { domFingerprint } from './dom-fingerprint.mjs';
-import { classifyEvidence } from './confidence-engine.mjs';
+import { selectors } from "./selector-registry.mjs";
+import { normalizeDomContract } from "./dom-contract.mjs";
+import { domFingerprint } from "./dom-fingerprint.mjs";
+import { classifyEvidence } from "./confidence-engine.mjs";
 
 export async function inspectSemanticDom(cdp) {
-  const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
+  const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
 
   const counts = {};
   const entries = Object.entries(selectors);
@@ -16,12 +16,14 @@ export async function inspectSemanticDom(cdp) {
     await Promise.all(
       batch.map(async ([key, selector]) => {
         try {
-          const { nodeIds } = await cdp.send('DOM.querySelectorAll', {
+          const { nodeIds } = await cdp.send("DOM.querySelectorAll", {
             nodeId: root.nodeId,
             selector,
           });
 
-          counts[key] = Array.isArray(nodeIds) ? Math.min(nodeIds.length, 1000) : null;
+          counts[key] = Array.isArray(nodeIds)
+            ? Math.min(nodeIds.length, 1000)
+            : null;
         } catch {
           counts[key] = null;
         }

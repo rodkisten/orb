@@ -1,29 +1,36 @@
-import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync, chmodSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync, chmodSync } from "node:fs";
+import { dirname } from "node:path";
 
-import { normalizeDomContract } from './dom-contract.mjs';
+import { normalizeDomContract } from "./dom-contract.mjs";
 
-import { domFingerprint, compareDomContracts } from './dom-fingerprint.mjs';
+import { domFingerprint, compareDomContracts } from "./dom-fingerprint.mjs";
 
-import { classifyEvidence } from './confidence-engine.mjs';
+import { classifyEvidence } from "./confidence-engine.mjs";
 
 const VERSION = 1;
 const PAGE_SIZE = 10;
 
-export function openDomMemory(path, { maxSnapshots = 256, now = Date.now } = {}) {
-  if (!Number.isInteger(maxSnapshots) || maxSnapshots < 2 || maxSnapshots > 4096) {
-    throw new RangeError('Invalid retention limit');
+export function openDomMemory(
+  path,
+  { maxSnapshots = 256, now = Date.now } = {},
+) {
+  if (
+    !Number.isInteger(maxSnapshots) ||
+    maxSnapshots < 2 ||
+    maxSnapshots > 4096
+  ) {
+    throw new RangeError("Invalid retention limit");
   }
 
-  if (path !== ':memory:') {
+  if (path !== ":memory:") {
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   }
 
   const db = new DatabaseSync(path);
 
   try {
-    if (path !== ':memory:') chmodSync(path, 0o600);
+    if (path !== ":memory:") chmodSync(path, 0o600);
 
     db.exec(`
       PRAGMA busy_timeout = 3000;
@@ -61,7 +68,7 @@ export function openDomMemory(path, { maxSnapshots = 256, now = Date.now } = {})
       .get();
 
     if (schema?.value !== String(VERSION)) {
-      throw new Error('Unsupported DOM memory version');
+      throw new Error("Unsupported DOM memory version");
     }
   } catch (error) {
     db.close();
@@ -117,7 +124,7 @@ export function openDomMemory(path, { maxSnapshots = 256, now = Date.now } = {})
     const contract = normalizeDomContract(JSON.parse(row.contract_json).counts);
 
     if (domFingerprint(contract) !== row.fingerprint) {
-      throw new Error('Invalid stored fingerprint');
+      throw new Error("Invalid stored fingerprint");
     }
 
     return {
@@ -158,9 +165,17 @@ export function openDomMemory(path, { maxSnapshots = 256, now = Date.now } = {})
       };
     }
 
-    const result = insert.run(fingerprint, serialized, classification, timestamp, timestamp);
+    const result = insert.run(
+      fingerprint,
+      serialized,
+      classification,
+      timestamp,
+      timestamp,
+    );
 
-    const drift = previous ? compareDomContracts(decode(previous).contract, contract) : null;
+    const drift = previous
+      ? compareDomContracts(decode(previous).contract, contract)
+      : null;
 
     return {
       id: Number(result.lastInsertRowid),
@@ -172,21 +187,21 @@ export function openDomMemory(path, { maxSnapshots = 256, now = Date.now } = {})
 
   function observeBatch(inputs) {
     if (!Array.isArray(inputs) || inputs.length > 128) {
-      throw new RangeError('Invalid DOM batch');
+      throw new RangeError("Invalid DOM batch");
     }
 
-    db.exec('BEGIN IMMEDIATE');
+    db.exec("BEGIN IMMEDIATE");
 
     try {
       const results = inputs.map(write);
 
       prune.run(maxSnapshots);
 
-      db.exec('COMMIT');
+      db.exec("COMMIT");
 
       return results;
     } catch (error) {
-      db.exec('ROLLBACK');
+      db.exec("ROLLBACK");
       throw error;
     }
   }
@@ -213,7 +228,7 @@ export function openDomMemory(path, { maxSnapshots = 256, now = Date.now } = {})
 
       return {
         version: VERSION,
-        state: 'ready',
+        state: "ready",
         ...stats,
         pageSize: PAGE_SIZE,
         pages: Math.ceil(stats.snapshots / PAGE_SIZE),
@@ -230,7 +245,7 @@ export function openDomMemory(path, { maxSnapshots = 256, now = Date.now } = {})
 
     page(index = 0) {
       if (!Number.isInteger(index) || index < 0 || index > 9999) {
-        throw new RangeError('Invalid page');
+        throw new RangeError("Invalid page");
       }
 
       const total = db

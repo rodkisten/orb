@@ -25,17 +25,11 @@
           "name": "style",
           "long": "style",
           "type": "enum",
-          "values": [
-            "dots",
-            "pulse",
-            "orbit"
-          ],
+          "values": ["dots", "pulse", "orbit"],
           "default": "dots"
         }
       ]
     }
   ],
-  "capabilities": [
-    "completion"
-  ]
+  "capabilities": ["completion"]
 }

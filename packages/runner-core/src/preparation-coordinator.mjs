@@ -1,5 +1,7 @@
 function abortError(signal) {
-  return signal?.reason instanceof Error ? signal.reason : new Error('Preparation wait canceled');
+  return signal?.reason instanceof Error
+    ? signal.reason
+    : new Error("Preparation wait canceled");
 }
 
 function waitForShared(entry, signal) {
@@ -11,7 +13,7 @@ function waitForShared(entry, signal) {
     const finish = (callback, value) => {
       if (settled) return;
       settled = true;
-      signal?.removeEventListener('abort', abort);
+      signal?.removeEventListener("abort", abort);
       entry.waiters--;
       callback(value);
     };
@@ -32,7 +34,7 @@ function waitForShared(entry, signal) {
       }
     };
 
-    signal?.addEventListener('abort', abort, { once: true });
+    signal?.addEventListener("abort", abort, { once: true });
 
     entry.promise.then(
       (value) => {
@@ -49,33 +51,40 @@ function waitForShared(entry, signal) {
   });
 }
 
-export function createPreparationCoordinator(prepare, { timeoutMs = 600000 } = {}) {
-  if (typeof prepare !== 'function') throw new Error('Preparation function required');
+export function createPreparationCoordinator(
+  prepare,
+  { timeoutMs = 600000 } = {},
+) {
+  if (typeof prepare !== "function")
+    throw new Error("Preparation function required");
 
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1)
-    throw new Error('Invalid preparation timeout');
+    throw new Error("Invalid preparation timeout");
 
   const pending = new Map();
   let stopping = false;
 
   return {
     run(input, signal) {
-      if (stopping) return Promise.reject(new Error('Preparation coordinator stopped'));
+      if (stopping)
+        return Promise.reject(new Error("Preparation coordinator stopped"));
 
       if (signal?.aborted) return Promise.reject(abortError(signal));
 
-      const key = input.repository.toLowerCase() + '@' + input.sha;
+      const key = input.repository.toLowerCase() + "@" + input.sha;
       let entry = pending.get(key);
 
       if (entry?.controller.signal.aborted) {
-        return Promise.reject(new Error('Previous preparation is stopping'));
+        return Promise.reject(new Error("Previous preparation is stopping"));
       }
 
       if (!entry) {
         const controller = new AbortController();
 
         const timer = setTimeout(() => {
-          controller.abort(new DOMException('Preparation deadline exceeded', 'TimeoutError'));
+          controller.abort(
+            new DOMException("Preparation deadline exceeded", "TimeoutError"),
+          );
         }, timeoutMs);
 
         timer.unref?.();

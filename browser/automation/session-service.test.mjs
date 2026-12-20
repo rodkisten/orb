@@ -1,19 +1,19 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import test from "node:test";
+import assert from "node:assert/strict";
 
-import { mkdtemp, lstat, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, lstat, rm, writeFile } from "node:fs/promises";
 
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import { createSessionClient } from './session-client.mjs';
+import { createSessionClient } from "./session-client.mjs";
 
-import { startSessionService } from './session-service.mjs';
+import { startSessionService } from "./session-service.mjs";
 
 async function fixture(t, options = {}) {
-  const directory = await mkdtemp(join(tmpdir(), 'prisma-session-'));
+  const directory = await mkdtemp(join(tmpdir(), "prisma-session-"));
 
-  const path = join(directory, 'sessions.sock');
+  const path = join(directory, "sessions.sock");
   const pages = [];
 
   const context = {
@@ -73,7 +73,7 @@ async function fixture(t, options = {}) {
   };
 }
 
-test('socket permissions are private', async (t) => {
+test("socket permissions are private", async (t) => {
   const { path } = await fixture(t);
   const info = await lstat(path);
 
@@ -81,7 +81,7 @@ test('socket permissions are private', async (t) => {
   assert.equal(info.mode & 0o777, 0o600);
 });
 
-test('health traverses real Unix socket', async (t) => {
+test("health traverses real Unix socket", async (t) => {
   const { client } = await fixture(t);
   const health = await client.health();
 
@@ -89,7 +89,7 @@ test('health traverses real Unix socket', async (t) => {
   assert.equal(health.sessions, 0);
 });
 
-test('session persists across connections', async (t) => {
+test("session persists across connections", async (t) => {
   const { client, pages, path } = await fixture(t);
 
   const { id } = await client.create();
@@ -97,7 +97,7 @@ test('session persists across connections', async (t) => {
   assert.equal(
     (
       await client.run(id, {
-        action: 'snapshot',
+        action: "snapshot",
       })
     ).count,
     1,
@@ -108,7 +108,7 @@ test('session persists across connections', async (t) => {
   assert.equal(
     (
       await second.run(id, {
-        action: 'snapshot',
+        action: "snapshot",
       })
     ).count,
     2,
@@ -118,7 +118,7 @@ test('session persists across connections', async (t) => {
   assert.equal((await second.status(id)).id, id);
 });
 
-test('list and close manage owned pages', async (t) => {
+test("list and close manage owned pages", async (t) => {
   const { client, pages } = await fixture(t);
 
   const { id } = await client.create();
@@ -131,7 +131,7 @@ test('list and close manage owned pages', async (t) => {
   assert.equal(pages[0].closed, true);
 });
 
-test('takeover preserves owned page', async (t) => {
+test("takeover preserves owned page", async (t) => {
   const { client, pages } = await fixture(t);
 
   const { id } = await client.create();
@@ -142,15 +142,15 @@ test('takeover preserves owned page', async (t) => {
   assert.equal((await client.list()).length, 0);
 });
 
-test('unknown sessions return protocol errors', async (t) => {
+test("unknown sessions return protocol errors", async (t) => {
   const { client } = await fixture(t);
 
-  await assert.rejects(client.status('11111111-1111-4111-8111-111111111111'), {
-    code: 'OPERATION_FAILED',
+  await assert.rejects(client.status("11111111-1111-4111-8111-111111111111"), {
+    code: "OPERATION_FAILED",
   });
 });
 
-test('capacity applies across clients', async (t) => {
+test("capacity applies across clients", async (t) => {
   const { client } = await fixture(t, {
     daemonOptions: {
       maxSessions: 1,
@@ -159,10 +159,10 @@ test('capacity applies across clients', async (t) => {
 
   await client.create();
 
-  await assert.rejects(client.create(), { code: 'OPERATION_FAILED' });
+  await assert.rejects(client.create(), { code: "OPERATION_FAILED" });
 });
 
-test('second listener cannot replace active socket', async (t) => {
+test("second listener cannot replace active socket", async (t) => {
   const { context, path, client } = await fixture(t);
 
   await assert.rejects(
@@ -176,7 +176,7 @@ test('second listener cannot replace active socket', async (t) => {
   assert.equal((await client.health()).version, 1);
 });
 
-test('shutdown removes socket and owned pages', async (t) => {
+test("shutdown removes socket and owned pages", async (t) => {
   const { service, client, path, pages } = await fixture(t);
 
   await client.create();
@@ -189,11 +189,11 @@ test('shutdown removes socket and owned pages', async (t) => {
 
   assert.equal(pages[0].closed, true);
 
-  await assert.rejects(lstat(path), { code: 'ENOENT' });
+  await assert.rejects(lstat(path), { code: "ENOENT" });
 });
 
-test('regular files are never replaced', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'prisma-unsafe-'));
+test("regular files are never replaced", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "prisma-unsafe-"));
 
   t.after(() =>
     rm(directory, {
@@ -202,9 +202,9 @@ test('regular files are never replaced', async (t) => {
     }),
   );
 
-  const path = join(directory, 'sessions.sock');
+  const path = join(directory, "sessions.sock");
 
-  await writeFile(path, 'preserve');
+  await writeFile(path, "preserve");
 
   await assert.rejects(
     startSessionService({
@@ -217,17 +217,19 @@ test('regular files are never replaced', async (t) => {
   assert.equal((await lstat(path)).isFile(), true);
 });
 
-test('pause and resume traverse the Unix socket', async (t) => {
+test("pause and resume traverse the Unix socket", async (t) => {
   const { client, pages } = await fixture(t);
   const { id } = await client.create();
 
-  assert.equal((await client.pause(id)).mode, 'manual');
+  assert.equal((await client.pause(id)).mode, "manual");
 
-  await assert.rejects(client.run(id, { action: 'snapshot' }), { code: 'SESSION_MANUAL' });
+  await assert.rejects(client.run(id, { action: "snapshot" }), {
+    code: "SESSION_MANUAL",
+  });
 
-  assert.equal((await client.resume(id)).mode, 'automation');
+  assert.equal((await client.resume(id)).mode, "automation");
 
-  assert.equal((await client.run(id, { action: 'snapshot' })).count, 1);
+  assert.equal((await client.run(id, { action: "snapshot" })).count, 1);
 
   assert.equal(pages.length, 1);
 });

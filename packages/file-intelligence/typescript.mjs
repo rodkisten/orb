@@ -1,17 +1,27 @@
-import { buildDependencyGraph, discoverTests, walkDependencies } from './dependencies.mjs';
+import {
+  buildDependencyGraph,
+  discoverTests,
+  walkDependencies,
+} from "./dependencies.mjs";
 
 /** Inject the installed TypeScript compiler from the runner; never execute source. */
 export function extractReferences(ts, path, source) {
-  if (typeof source !== 'string') {
+  if (typeof source !== "string") {
     return {
       references: [],
-      warnings: [{ path, reason: 'invalid_source' }],
+      warnings: [{ path, reason: "invalid_source" }],
     };
   }
 
   // O 5º argumento (scriptKind = undefined) instrui o TypeScript a inferir
   // automaticamente TSX/JSX/CTS/MTS a partir da extensão de `path`.
-  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, undefined);
+  const file = ts.createSourceFile(
+    path,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    undefined,
+  );
   const references = [];
   const warnings = [];
 
@@ -37,7 +47,7 @@ export function extractReferences(ts, path, source) {
       references.push({
         from: path,
         specifier: ref.fileName,
-        kind: 'reference_directive',
+        kind: "reference_directive",
         line,
       });
     }
@@ -45,16 +55,19 @@ export function extractReferences(ts, path, source) {
 
   function visit(node) {
     if (ts.isImportDeclaration(node)) {
-      add(node.moduleSpecifier, 'import');
+      add(node.moduleSpecifier, "import");
     } else if (ts.isExportDeclaration(node)) {
-      add(node.moduleSpecifier, 'export');
+      add(node.moduleSpecifier, "export");
     } else if (
       ts.isImportEqualsDeclaration(node) &&
       ts.isExternalModuleReference(node.moduleReference)
     ) {
-      add(node.moduleReference.expression, 'import');
-    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
-      add(node.argument.literal, 'type');
+      add(node.moduleReference.expression, "import");
+    } else if (
+      ts.isImportTypeNode(node) &&
+      ts.isLiteralTypeNode(node.argument)
+    ) {
+      add(node.argument.literal, "type");
     } else if (ts.isCallExpression(node)) {
       const expr = node.expression;
       const firstArg = node.arguments[0];
@@ -62,23 +75,23 @@ export function extractReferences(ts, path, source) {
       // 1. Dynamic import: `import('./mod')`
       if (expr.kind === ts.SyntaxKind.ImportKeyword) {
         if (firstArg && ts.isStringLiteralLike(firstArg)) {
-          add(firstArg, 'dynamic_import');
+          add(firstArg, "dynamic_import");
         } else {
           warnings.push({
             path,
-            reason: 'nonliteral_dynamic_import',
+            reason: "nonliteral_dynamic_import",
             line: lineOf(node),
           });
         }
       }
       // 2. CommonJS require: `require('./mod')`
-      else if (ts.isIdentifier(expr) && expr.text === 'require') {
+      else if (ts.isIdentifier(expr) && expr.text === "require") {
         if (firstArg && ts.isStringLiteralLike(firstArg)) {
-          add(firstArg, 'require');
+          add(firstArg, "require");
         } else {
           warnings.push({
             path,
-            reason: 'nonliteral_require',
+            reason: "nonliteral_require",
             line: lineOf(node),
           });
         }
@@ -87,15 +100,15 @@ export function extractReferences(ts, path, source) {
       else if (
         ts.isPropertyAccessExpression(expr) &&
         ts.isIdentifier(expr.expression) &&
-        expr.expression.text === 'require' &&
-        expr.name.text === 'resolve'
+        expr.expression.text === "require" &&
+        expr.name.text === "resolve"
       ) {
         if (firstArg && ts.isStringLiteralLike(firstArg)) {
-          add(firstArg, 'require');
+          add(firstArg, "require");
         } else {
           warnings.push({
             path,
-            reason: 'nonliteral_require',
+            reason: "nonliteral_require",
             line: lineOf(node),
           });
         }
@@ -105,15 +118,15 @@ export function extractReferences(ts, path, source) {
         ts.isPropertyAccessExpression(expr) &&
         ts.isMetaProperty(expr.expression) &&
         expr.expression.keywordToken === ts.SyntaxKind.ImportKeyword &&
-        expr.expression.name.text === 'meta' &&
-        expr.name.text === 'resolve'
+        expr.expression.name.text === "meta" &&
+        expr.name.text === "resolve"
       ) {
         if (firstArg && ts.isStringLiteralLike(firstArg)) {
-          add(firstArg, 'dynamic_import');
+          add(firstArg, "dynamic_import");
         } else {
           warnings.push({
             path,
-            reason: 'nonliteral_dynamic_import',
+            reason: "nonliteral_dynamic_import",
             line: lineOf(node),
           });
         }
@@ -126,12 +139,12 @@ export function extractReferences(ts, path, source) {
 
   for (const diagnostic of file.parseDiagnostics ?? []) {
     const line =
-      typeof diagnostic.start === 'number'
+      typeof diagnostic.start === "number"
         ? file.getLineAndCharacterOfPosition(diagnostic.start).line + 1
         : undefined;
     warnings.push({
       path,
-      reason: 'parse_diagnostic',
+      reason: "parse_diagnostic",
       code: diagnostic.code,
       ...(line !== undefined ? { line } : {}),
     });
@@ -140,9 +153,12 @@ export function extractReferences(ts, path, source) {
   return { references, warnings };
 }
 
-export function analyzeFileContext(ts, { files, path, aliases = {}, depth = 3 }) {
-  if (!files || typeof files !== 'object' || !Object.hasOwn(files, path)) {
-    throw new Error('Target file unavailable');
+export function analyzeFileContext(
+  ts,
+  { files, path, aliases = {}, depth = 3 },
+) {
+  if (!files || typeof files !== "object" || !Object.hasOwn(files, path)) {
+    throw new Error("Target file unavailable");
   }
 
   const references = [];
@@ -159,29 +175,40 @@ export function analyzeFileContext(ts, { files, path, aliases = {}, depth = 3 })
   const fileList = Object.keys(files);
   const graph = buildDependencyGraph(fileList, references, aliases);
 
-  const dependencies = walkDependencies(graph, path, 'outgoing', depth);
-  const dependents = walkDependencies(graph, path, 'incoming', depth);
+  const dependencies = walkDependencies(graph, path, "outgoing", depth);
+  const dependents = walkDependencies(graph, path, "incoming", depth);
   const tests = discoverTests(graph, path, depth);
 
   // Verifica se algum especificador não resolvido era um import interno/relativo
   // ou aliased (pacotes externos como 'react' ou 'node:fs' são esperados fora de `files`).
   const aliasPrefixes = Object.keys(aliases).map((k) =>
-    k.endsWith('/*') ? k.slice(0, -2) : k.replace(/\/+$/, ''),
+    k.endsWith("/*") ? k.slice(0, -2) : k.replace(/\/+$/, ""),
   );
   const hasInternalUnresolved = graph.unresolved.some((ref) => {
     const spec = ref.specifier;
-    if (spec === '.' || spec === '..' || spec.startsWith('./') || spec.startsWith('../')) {
+    if (
+      spec === "." ||
+      spec === ".." ||
+      spec.startsWith("./") ||
+      spec.startsWith("../")
+    ) {
       return true;
     }
     return aliasPrefixes.some(
-      (prefix) => spec === prefix || spec.startsWith(prefix + '/'),
+      (prefix) => spec === prefix || spec.startsWith(prefix + "/"),
     );
   });
 
   // Verifica se a travessia atingiu a profundidade máxima com possíveis nós além de `depth`
   const hitMaxDepth =
-    dependencies.some((d) => d.distance === depth && (graph.outgoing.get(d.path)?.size ?? 0) > 0) ||
-    dependents.some((d) => d.distance === depth && (graph.incoming.get(d.path)?.size ?? 0) > 0);
+    dependencies.some(
+      (d) =>
+        d.distance === depth && (graph.outgoing.get(d.path)?.size ?? 0) > 0,
+    ) ||
+    dependents.some(
+      (d) =>
+        d.distance === depth && (graph.incoming.get(d.path)?.size ?? 0) > 0,
+    );
 
   // A análise do contexto é completa dentro de `provided_files` quando não há
   // avisos de imports dinâmicos/erros de parse, imports internos quebrados ou corte por profundidade.
@@ -198,7 +225,7 @@ export function analyzeFileContext(ts, { files, path, aliases = {}, depth = 3 })
     complete: false,
     scopeComplete: isComplete,
     safeToTransform: false,
-    scope: 'provided_files',
-    resolution: 'heuristic',
+    scope: "provided_files",
+    resolution: "heuristic",
   };
 }

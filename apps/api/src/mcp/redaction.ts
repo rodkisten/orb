@@ -1,1 +1,1 @@
-export * from '../../../../core/redaction';
+export * from "../../../../core/redaction";

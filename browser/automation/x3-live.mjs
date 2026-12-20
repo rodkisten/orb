@@ -1,13 +1,13 @@
-import { connectPage, selectHomeTarget } from './x3-cdp.mjs';
-import { inspectXBootstrap } from './x-bootstrap.mjs';
-import { inspectSemanticDom } from './semantic-engine.mjs';
+import { connectPage, selectHomeTarget } from "./x3-cdp.mjs";
+import { inspectXBootstrap } from "./x-bootstrap.mjs";
+import { inspectSemanticDom } from "./semantic-engine.mjs";
 
-const mode = 'native-scriptcat-read-only';
+const mode = "native-scriptcat-read-only";
 const accountSelector = [
   '[data-testid="SideNav_AccountSwitcher_Button"]',
   '[data-testid="AppTabBar_Profile_Link"]',
   'a[data-testid="AppTabBar_DirectMessage_Link"]',
-].join(', ');
+].join(", ");
 
 function attribute(node, name) {
   const attrs = node.attributes ?? [];
@@ -28,37 +28,43 @@ export function summarizeX3(root) {
   while (nodes.length && inspected < 5000) {
     const node = nodes.pop();
     inspected++;
-    if (node.localName === 'button' && attribute(node, 'aria-label') === 'X3 settings')
+    if (
+      node.localName === "button" &&
+      attribute(node, "aria-label") === "X3 settings"
+    )
       launch = node;
-    if (node.localName === 'dialog') dialogs++;
-    if (attribute(node, 'role') === 'tab') tabs++;
-    if (attribute(node, 'role') === 'switch') switches++;
+    if (node.localName === "dialog") dialogs++;
+    if (attribute(node, "role") === "tab") tabs++;
+    if (attribute(node, "role") === "switch") switches++;
     nodes.push(...(node.children ?? []), ...(node.shadowRoots ?? []));
   }
   return {
     launchBackendNodeId: launch?.backendNodeId,
-    shadow: shadows.some((node) => node.shadowRootType === 'closed')
-      ? 'closed'
+    shadow: shadows.some((node) => node.shadowRootType === "closed")
+      ? "closed"
       : shadows.length
-        ? 'open'
-        : 'missing',
+        ? "open"
+        : "missing",
     controls: { launch: Boolean(launch), dialogs, tabs, switches },
     truncated: nodes.length > 0,
   };
 }
 
 export async function inspectNativeX3(cdp) {
-  const { root } = await cdp.send('DOM.getDocument', { depth: 0 });
+  const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
   const query = async (selector) => {
-    const result = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+    const result = await cdp.send("DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector,
+    });
     return result.nodeId;
   };
   const [account, timeline, tweet, host, metrics] = await Promise.all([
     query(accountSelector),
     query('[data-testid="primaryColumn"]'),
     query('[data-testid="tweet"]'),
-    query('#x3-root'),
-    cdp.send('Page.getLayoutMetrics'),
+    query("#x3-root"),
+    cdp.send("Page.getLayoutMetrics"),
   ]);
   const viewport = metrics.cssVisualViewport ?? metrics.cssLayoutViewport;
   const evidence = {
@@ -66,20 +72,28 @@ export async function inspectNativeX3(cdp) {
     timeline: Boolean(timeline),
     tweet: Boolean(tweet),
     x3Root: Boolean(host),
-    viewport: viewport ? { width: viewport.clientWidth, height: viewport.clientHeight } : null,
-    shadow: 'missing',
+    viewport: viewport
+      ? { width: viewport.clientWidth, height: viewport.clientHeight }
+      : null,
+    shadow: "missing",
     controls: { launch: false, dialogs: 0, tabs: 0, switches: 0 },
     launchRendered: false,
     truncated: false,
   };
   if (host) {
     // Inspect only the userscript host; never serialize the surrounding timeline.
-    const { node } = await cdp.send('DOM.describeNode', { nodeId: host, depth: -1, pierce: true });
+    const { node } = await cdp.send("DOM.describeNode", {
+      nodeId: host,
+      depth: -1,
+      pierce: true,
+    });
     const { launchBackendNodeId, ...summary } = summarizeX3(node);
     Object.assign(evidence, summary);
     if (launchBackendNodeId) {
       try {
-        const { model } = await cdp.send('DOM.getBoxModel', { backendNodeId: launchBackendNodeId });
+        const { model } = await cdp.send("DOM.getBoxModel", {
+          backendNodeId: launchBackendNodeId,
+        });
         evidence.launchRendered = model.width > 0 && model.height > 0;
       } catch {
         // CDP has no box model for a hidden or detached element.
@@ -87,35 +101,42 @@ export async function inspectNativeX3(cdp) {
     }
   }
   const reason = !evidence.authenticated
-    ? 'authentication-not-confirmed'
+    ? "authentication-not-confirmed"
     : !evidence.timeline || !evidence.tweet
-      ? 'timeline-not-ready'
+      ? "timeline-not-ready"
       : !evidence.viewport?.width || !evidence.viewport?.height
-        ? 'viewport-unavailable'
+        ? "viewport-unavailable"
         : !evidence.x3Root
-          ? 'x3-root-missing'
-          : evidence.shadow === 'missing'
-            ? 'shadow-root-missing'
+          ? "x3-root-missing"
+          : evidence.shadow === "missing"
+            ? "shadow-root-missing"
             : !evidence.controls.launch || !evidence.controls.dialogs
-              ? 'x3-controls-missing'
+              ? "x3-controls-missing"
               : !evidence.launchRendered
-                ? 'x3-launch-not-rendered'
+                ? "x3-launch-not-rendered"
                 : evidence.truncated
-                  ? 'inspection-truncated'
+                  ? "inspection-truncated"
                   : null;
-  return { status: reason ? 'blocked' : 'passed', ...(reason ? { reason } : {}), mode, evidence };
+  return {
+    status: reason ? "blocked" : "passed",
+    ...(reason ? { reason } : {}),
+    mode,
+    evidence,
+  };
 }
 
 export async function runX3Live() {
   let cdp;
   try {
-    const response = await fetch('http://127.0.0.1:9222/json/list', {
+    const response = await fetch("http://127.0.0.1:9222/json/list", {
       signal: AbortSignal.timeout(2000),
-      redirect: 'error',
+      redirect: "error",
     });
-    if (!response.ok) return { status: 'blocked', reason: 'cdp-unavailable', mode };
+    if (!response.ok)
+      return { status: "blocked", reason: "cdp-unavailable", mode };
     const target = selectHomeTarget(await response.json());
-    if (!target) return { status: 'blocked', reason: 'home-tab-not-open', mode };
+    if (!target)
+      return { status: "blocked", reason: "home-tab-not-open", mode };
     cdp = await connectPage(target);
     const result = await inspectNativeX3(cdp);
     try {
@@ -123,22 +144,26 @@ export async function runX3Live() {
     } catch {
       result.semantic = {
         version: 1,
-        classification: 'inspection-unavailable',
-        authentication: 'unconfirmed',
-        timeline: 'unconfirmed',
+        classification: "inspection-unavailable",
+        authentication: "unconfirmed",
+        timeline: "unconfirmed",
       };
     }
 
-    if (['authentication-not-confirmed', 'timeline-not-ready'].includes(result.reason)) {
+    if (
+      ["authentication-not-confirmed", "timeline-not-ready"].includes(
+        result.reason,
+      )
+    ) {
       try {
         result.bootstrap = await inspectXBootstrap(cdp);
       } catch {
-        result.bootstrap = { classification: 'diagnostics-unavailable' };
+        result.bootstrap = { classification: "diagnostics-unavailable" };
       }
     }
     return result;
   } catch {
-    return { status: 'blocked', reason: 'cdp-inspection-unavailable', mode };
+    return { status: "blocked", reason: "cdp-inspection-unavailable", mode };
   } finally {
     cdp?.close();
   }

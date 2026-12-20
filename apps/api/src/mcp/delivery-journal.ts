@@ -1,4 +1,4 @@
-import { assertDeliveryTransition, type DeliveryState } from './delivery-state';
+import { assertDeliveryTransition, type DeliveryState } from "./delivery-state";
 
 export interface DeliveryRecord {
   id: string;
@@ -17,7 +17,7 @@ export class DeliveryJournal {
   async get(id: string, repository: string) {
     return this.db
       .prepare(
-        'SELECT id,repository,digest,state,revision,commit_sha,created_at,updated_at FROM delivery_operations WHERE id=? AND repository=?',
+        "SELECT id,repository,digest,state,revision,commit_sha,created_at,updated_at FROM delivery_operations WHERE id=? AND repository=?",
       )
       .bind(id, repository.toLowerCase())
       .first<DeliveryRecord>();
@@ -39,21 +39,29 @@ export class DeliveryJournal {
 
     const row = await this.get(id, repository);
 
-    if (!row) throw new Error('DELIVERY_JOURNAL_UNAVAILABLE');
+    if (!row) throw new Error("DELIVERY_JOURNAL_UNAVAILABLE");
     if (row.digest !== digest) {
-      throw new Error('DELIVERY_OPERATION_CONFLICT');
+      throw new Error("DELIVERY_OPERATION_CONFLICT");
     }
 
     return { acquired: result.meta.changes === 1, row };
   }
 
-  async acquireLease(current: DeliveryRecord, durationMs = 180000, now = Date.now()) {
-    if (current.state !== 'publishing') {
-      throw new Error('DELIVERY_NOT_PUBLISHING');
+  async acquireLease(
+    current: DeliveryRecord,
+    durationMs = 180000,
+    now = Date.now(),
+  ) {
+    if (current.state !== "publishing") {
+      throw new Error("DELIVERY_NOT_PUBLISHING");
     }
 
-    if (!Number.isSafeInteger(durationMs) || durationMs < 1000 || durationMs > 600000) {
-      throw new Error('DELIVERY_INVALID_LEASE_DURATION');
+    if (
+      !Number.isSafeInteger(durationMs) ||
+      durationMs < 1000 ||
+      durationMs > 600000
+    ) {
+      throw new Error("DELIVERY_INVALID_LEASE_DURATION");
     }
 
     const token = crypto.randomUUID();
@@ -69,7 +77,15 @@ export class DeliveryJournal {
            lease_token IS NULL OR lease_until<=?
          )`,
       )
-      .bind(token, until, current.id, current.repository, current.digest, current.revision, now)
+      .bind(
+        token,
+        until,
+        current.id,
+        current.repository,
+        current.digest,
+        current.revision,
+        now,
+      )
       .run();
 
     return result.meta.changes === 1 ? { token, until } : null;
@@ -98,17 +114,20 @@ export class DeliveryJournal {
     assertDeliveryTransition(current.state, next);
 
     if (commitSha && !/^[a-f0-9]{40}$/.test(commitSha)) {
-      throw new Error('DELIVERY_INVALID_SHA');
+      throw new Error("DELIVERY_INVALID_SHA");
     }
 
     if (current.commit_sha && commitSha && current.commit_sha !== commitSha) {
-      throw new Error('DELIVERY_SHA_CONFLICT');
+      throw new Error("DELIVERY_SHA_CONFLICT");
     }
 
     const sha = current.commit_sha ?? commitSha ?? null;
 
-    if (!['queued', 'publishing', 'failed', 'canceled'].includes(next) && !sha) {
-      throw new Error('DELIVERY_SHA_REQUIRED');
+    if (
+      !["queued", "publishing", "failed", "canceled"].includes(next) &&
+      !sha
+    ) {
+      throw new Error("DELIVERY_SHA_REQUIRED");
     }
 
     const result = await this.db
@@ -141,7 +160,7 @@ export class DeliveryJournal {
       .run();
 
     if (result.meta.changes !== 1) {
-      throw new Error('DELIVERY_CONCURRENT_UPDATE');
+      throw new Error("DELIVERY_CONCURRENT_UPDATE");
     }
 
     return this.get(current.id, current.repository);

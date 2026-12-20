@@ -1,4 +1,4 @@
-import { ProtocolError } from './session-protocol.mjs';
+import { ProtocolError } from "./session-protocol.mjs";
 
 const TIMEOUT = 5000;
 
@@ -6,14 +6,14 @@ function sleep(ms, signal) {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(signal.reason);
     const timer = setTimeout(() => {
-      signal.removeEventListener('abort', onAbort);
+      signal.removeEventListener("abort", onAbort);
       resolve();
     }, ms);
     const onAbort = () => {
       clearTimeout(timer);
       reject(signal.reason);
     };
-    signal.addEventListener('abort', onAbort, { once: true });
+    signal.addEventListener("abort", onAbort, { once: true });
   });
 }
 
@@ -23,54 +23,56 @@ export async function executeSessionAction(page, signal, params) {
   let result;
 
   switch (params.action) {
-    case 'navigate':
+    case "navigate":
       await page.goto(params.url, {
-        waitUntil: 'domcontentloaded',
+        waitUntil: "domcontentloaded",
         timeout: 15000,
       });
       result = { navigated: true };
       break;
 
-    case 'snapshot':
+    case "snapshot":
       result = {
         snapshot: (
-          await page.locator('body').ariaSnapshot({
+          await page.locator("body").ariaSnapshot({
             timeout: TIMEOUT,
           })
         ).slice(0, 32768),
       };
       break;
 
-    case 'wait':
+    case "wait":
       await sleep(params.ms, signal);
       result = { waited: true, ms: params.ms };
       break;
 
-    case 'click':
+    case "click":
       await page.locator(params.selector).click({
         timeout: TIMEOUT,
       });
       result = { clicked: true };
       break;
 
-    case 'fill':
-      await page.locator(params.selector).fill(params.value, { timeout: TIMEOUT });
+    case "fill":
+      await page
+        .locator(params.selector)
+        .fill(params.value, { timeout: TIMEOUT });
       result = { filled: true };
       break;
 
-    case 'scroll':
+    case "scroll":
       await page.bringToFront();
       await page.mouse.wheel(0, params.deltaY);
       result = { scrolled: true, deltaY: params.deltaY };
       break;
 
-    case 'activate':
+    case "activate":
       await page.bringToFront();
       result = { activated: true };
       break;
 
     default:
-      throw new ProtocolError('UNSUPPORTED_ACTION', 'Unsupported action');
+      throw new ProtocolError("UNSUPPORTED_ACTION", "Unsupported action");
   }
 
   signal.throwIfAborted();
@@ -83,20 +85,34 @@ export async function executeSessionAction(page, signal, params) {
 // with fresh snapshots to keep semantic references valid, so they stay single-
 // step. Each step runs the same executeSessionAction, so cancellation and error
 // taxonomy are identical to individual actions.
-const BATCHABLE_ACTIONS = new Set(['navigate', 'wait', 'scroll', 'activate', 'snapshot']);
+const BATCHABLE_ACTIONS = new Set([
+  "navigate",
+  "wait",
+  "scroll",
+  "activate",
+  "snapshot",
+]);
 
-export async function executeSessionBatch(page, signal, params, action = executeSessionAction) {
+export async function executeSessionBatch(
+  page,
+  signal,
+  params,
+  action = executeSessionAction,
+) {
   const steps = params.steps;
 
   if (!Array.isArray(steps) || steps.length < 1 || steps.length > 32) {
-    throw new ProtocolError('INVALID_REQUEST', 'Invalid batch');
+    throw new ProtocolError("INVALID_REQUEST", "Invalid batch");
   }
 
   const results = [];
 
   for (const step of steps) {
     if (!BATCHABLE_ACTIONS.has(step?.action)) {
-      throw new ProtocolError('UNSUPPORTED_ACTION', 'Action not allowed in batch');
+      throw new ProtocolError(
+        "UNSUPPORTED_ACTION",
+        "Action not allowed in batch",
+      );
     }
 
     results.push(await action(page, signal, step));

@@ -170,4 +170,3 @@ The persistent Network Inspector registry is already live through MCP.
 - [ ] Enforce Cloudflare Access authentication, appropriate authorization, bounded pagination, rate limits, and the existing contract sanitization policy. Never expose raw credentials or payloads.
 - [ ] Publish OpenAPI schemas and Scalar documentation; validate the API response contracts for X3 integration.
 - [ ] Run formatting, tests, typecheck, and production authorization checks on the VPS, commit, deploy, and validate real authenticated REST calls and REST/MCP parity through Orb.
-

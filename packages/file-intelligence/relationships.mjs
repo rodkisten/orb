@@ -17,17 +17,22 @@ export function rankRelationships(evidence) {
   for (const item of evidence) {
     if (!item.target || !Object.hasOwn(weights, item.kind)) continue;
     const confirmed =
-      item.verified === true && !['co_change', 'convention', 'reference'].includes(item.kind);
-    const key = JSON.stringify([item.targetType ?? 'file', item.target]);
+      item.verified === true &&
+      !["co_change", "convention", "reference"].includes(item.kind);
+    const key = JSON.stringify([item.targetType ?? "file", item.target]);
     const entry = targets.get(key) ?? {
       target: item.target,
-      targetType: item.targetType ?? 'file',
+      targetType: item.targetType ?? "file",
       score: 0,
       confirmed: false,
       evidence: [],
     };
     const normalized = { ...item, confirmed };
-    if (!entry.evidence.some((value) => JSON.stringify(value) === JSON.stringify(normalized))) {
+    if (
+      !entry.evidence.some(
+        (value) => JSON.stringify(value) === JSON.stringify(normalized),
+      )
+    ) {
       entry.evidence.push(normalized);
     }
     entry.confirmed ||= confirmed;

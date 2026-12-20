@@ -1,16 +1,16 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import test from "node:test";
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import { startSessionService } from './session-service.mjs';
+import { startSessionService } from "./session-service.mjs";
 
-import { createSessionClient } from './session-client.mjs';
+import { createSessionClient } from "./session-client.mjs";
 
 async function fixture(t) {
-  const directory = await mkdtemp(join(tmpdir(), 'prisma-semantic-'));
+  const directory = await mkdtemp(join(tmpdir(), "prisma-semantic-"));
 
   t.after(() =>
     rm(directory, {
@@ -20,7 +20,8 @@ async function fixture(t) {
   );
 
   const browser = await chromium.launch({
-    executablePath: process.env.ORB_BROWSER_EXECUTABLE || chromium.executablePath(),
+    executablePath:
+      process.env.ORB_BROWSER_EXECUTABLE || chromium.executablePath(),
     chromiumSandbox: true,
     headless: true,
   });
@@ -28,12 +29,12 @@ async function fixture(t) {
   t.after(() => browser.close());
 
   const context = await browser.newContext();
-  const path = join(directory, 'sessions.sock');
+  const path = join(directory, "sessions.sock");
 
   const service = await startSessionService({
     context,
     path,
-    memoryPath: ':memory:',
+    memoryPath: ":memory:",
   });
 
   t.after(() => service.close());
@@ -42,47 +43,49 @@ async function fixture(t) {
   const { id } = await client.create();
   const page = context.pages()[0];
 
-  await page.setContent('<button onclick="this.textContent=\'Done\'">' + 'Prisma</button>');
+  await page.setContent(
+    "<button onclick=\"this.textContent='Done'\">" + "Prisma</button>",
+  );
 
   return { client, id, page };
 }
 
-test('semantic references execute on owned elements', async (t) => {
+test("semantic references execute on owned elements", async (t) => {
   const { client, id, page } = await fixture(t);
 
   const snapshot = await client.snapshot(id);
 
-  assert.equal(snapshot.elements[0].name, 'Prisma');
+  assert.equal(snapshot.elements[0].name, "Prisma");
 
   await client.run(id, {
-    action: 'click',
+    action: "click",
     ref: snapshot.elements[0].ref,
     token: snapshot.token,
   });
 
-  assert.equal(await page.locator('button').textContent(), 'Done');
+  assert.equal(await page.locator("button").textContent(), "Done");
 
   assert.equal((await client.history(id)).length, 1);
 });
 
-test('replaced DOM elements invalidate references', async (t) => {
+test("replaced DOM elements invalidate references", async (t) => {
   const { client, id, page } = await fixture(t);
 
   const snapshot = await client.snapshot(id);
 
-  await page.setContent('<button>Replacement</button>');
+  await page.setContent("<button>Replacement</button>");
 
   await assert.rejects(
     client.run(id, {
-      action: 'click',
+      action: "click",
       ref: snapshot.elements[0].ref,
       token: snapshot.token,
     }),
-    { code: 'STALE_REFERENCE' },
+    { code: "STALE_REFERENCE" },
   );
 });
 
-test('new snapshots invalidate previous tokens', async (t) => {
+test("new snapshots invalidate previous tokens", async (t) => {
   const { client, id } = await fixture(t);
 
   const first = await client.snapshot(id);
@@ -93,20 +96,20 @@ test('new snapshots invalidate previous tokens', async (t) => {
 
   await assert.rejects(
     client.run(id, {
-      action: 'click',
+      action: "click",
       ref: first.elements[0].ref,
       token: first.token,
     }),
-    { code: 'STALE_REFERENCE' },
+    { code: "STALE_REFERENCE" },
   );
 });
 
-test('structural snapshots never persist element names', async (t) => {
+test("structural snapshots never persist element names", async (t) => {
   const { client, id } = await fixture(t);
 
   await client.snapshot(id);
 
   const history = await client.history(id);
 
-  assert.equal(JSON.stringify(history).includes('Prisma'), false);
+  assert.equal(JSON.stringify(history).includes("Prisma"), false);
 });

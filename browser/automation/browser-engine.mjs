@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomUUID } from "node:crypto";
 
 // Internal engine only. Never expose raw CDP to an untrusted client.
 export function createBrowserEngine(context) {
@@ -9,12 +9,12 @@ export function createBrowserEngine(context) {
   };
   const resolve = (id) => {
     const page = context.pages().find((candidate) => idFor(candidate) === id);
-    if (!page) throw new Error('Unknown tab');
+    if (!page) throw new Error("Unknown tab");
     return page;
   };
   const finite = (value, min, max) => {
     if (!Number.isFinite(value) || value < min || value > max)
-      throw new Error('Invalid input coordinate');
+      throw new Error("Invalid input coordinate");
     return value;
   };
   return {
@@ -23,7 +23,7 @@ export function createBrowserEngine(context) {
         context.pages().map(async (page) => ({
           id: idFor(page),
           url: page.url(),
-          title: await page.title().catch(() => ''),
+          title: await page.title().catch(() => ""),
         })),
       );
     },
@@ -35,9 +35,16 @@ export function createBrowserEngine(context) {
     },
     async navigate(id, address) {
       const url = new URL(address);
-      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password)
-        throw new Error('Unsupported navigation');
-      await resolve(id).goto(url.href, { waitUntil: 'domcontentloaded', timeout: 15000 });
+      if (
+        !["http:", "https:"].includes(url.protocol) ||
+        url.username ||
+        url.password
+      )
+        throw new Error("Unsupported navigation");
+      await resolve(id).goto(url.href, {
+        waitUntil: "domcontentloaded",
+        timeout: 15000,
+      });
     },
     async scroll(id, input) {
       const page = resolve(id);
@@ -47,8 +54,8 @@ export function createBrowserEngine(context) {
       const deltaY = finite(input.deltaY ?? 0, -4096, 4096);
       const session = await context.newCDPSession(page);
       try {
-        await session.send('Input.dispatchMouseEvent', {
-          type: 'mouseWheel',
+        await session.send("Input.dispatchMouseEvent", {
+          type: "mouseWheel",
           x,
           y,
           deltaX,
@@ -82,31 +89,31 @@ export function createBrowserEngine(context) {
           }
         } finally {
           await session
-            .send('Page.screencastFrameAck', {
+            .send("Page.screencastFrameAck", {
               sessionId: event.sessionId,
             })
             .catch(() => {});
         }
       };
-      session.on('Page.screencastFrame', frame);
+      session.on("Page.screencastFrame", frame);
       try {
-        await session.send('Page.startScreencast', {
-          format: 'jpeg',
+        await session.send("Page.startScreencast", {
+          format: "jpeg",
           quality: 70,
           maxWidth: 1280,
           maxHeight: 1920,
         });
       } catch (error) {
-        session.off('Page.screencastFrame', frame);
+        session.off("Page.screencastFrame", frame);
         await session.detach();
         throw error;
       }
       return async () => {
         if (closed) return;
         closed = true;
-        session.off('Page.screencastFrame', frame);
+        session.off("Page.screencastFrame", frame);
         try {
-          await session.send('Page.stopScreencast');
+          await session.send("Page.stopScreencast");
         } finally {
           await session.detach();
         }

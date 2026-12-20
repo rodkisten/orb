@@ -85,7 +85,9 @@ export function createPreparationPlan(
   validateProfile(profile, packageManagerVersion);
   const nestedDirectories = Object.freeze([...(input.nestedDirectories ?? [])]);
 
-  const nestedPnpmDirectories = Object.freeze([...(input.nestedPnpmDirectories ?? [])]);
+  const nestedPnpmDirectories = Object.freeze([
+    ...(input.nestedPnpmDirectories ?? []),
+  ]);
   validateNestedDirectories([...nestedDirectories, ...nestedPnpmDirectories]);
 
   const dependencyFiles = Object.freeze([...(input.dependencyFiles ?? [])]);
@@ -98,7 +100,7 @@ export function createPreparationPlan(
 
   const cacheKey = digest(
     JSON.stringify([
-      'orb-preparation-v16',
+      "orb-preparation-v16",
       input.dependencyDigest ?? null,
       dependencyFiles,
       repository,
@@ -117,7 +119,14 @@ export function createPreparationPlan(
     baseImage,
     lockDigest,
     cacheKey,
-    storeKey: digest(JSON.stringify(['orb-pnpm-store-v1', repository, baseImage, packageManagerVersion])),
+    storeKey: digest(
+      JSON.stringify([
+        "orb-pnpm-store-v1",
+        repository,
+        baseImage,
+        packageManagerVersion,
+      ]),
+    ),
     profile,
     packageManagerVersion,
     nestedDirectories,
@@ -192,11 +201,15 @@ export function preparationDockerfile(plan) {
         })
       : []),
     ...(plan.profile === "typescript"
-      ? (plan.nestedPnpmDirectories ?? []).map((path) =>
-          "RUN --mount=type=cache,id=orb-" + (plan.storeKey ?? plan.cacheKey) +
-          ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked --mount=type=cache,id=orb-meta-" + (plan.storeKey ?? plan.cacheKey) +
-          ",target=/opt/pnpm-cache,uid=10001,gid=10001,sharing=locked --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 cd /workspace/" + path +
-          " && pnpm install --ignore-workspace --frozen-lockfile --ignore-pnpmfile --ignore-scripts --prefer-offline --store-dir=/tmp/pnpm-store --cache-dir=/opt/pnpm-cache",
+      ? (plan.nestedPnpmDirectories ?? []).map(
+          (path) =>
+            "RUN --mount=type=cache,id=orb-" +
+            (plan.storeKey ?? plan.cacheKey) +
+            ",target=/tmp/pnpm-store,uid=10001,gid=10001,sharing=locked --mount=type=cache,id=orb-meta-" +
+            (plan.storeKey ?? plan.cacheKey) +
+            ",target=/opt/pnpm-cache,uid=10001,gid=10001,sharing=locked --mount=type=secret,id=orb_npmrc,target=/tmp/.npmrc,uid=10001,gid=10001,mode=0400 cd /workspace/" +
+            path +
+            " && pnpm install --ignore-workspace --frozen-lockfile --ignore-pnpmfile --ignore-scripts --prefer-offline --store-dir=/tmp/pnpm-store --cache-dir=/opt/pnpm-cache",
         )
       : []),
     ...(split ? [sourceCopy, verifySha] : []),
@@ -212,8 +225,8 @@ export function preparationDockerfile(plan) {
       "session-restore",
       "session-runtime",
       "dev-session-exec",
-      'session-toolkit',
-      'session-toolkit-cli',
+      "session-toolkit",
+      "session-toolkit-cli",
     ].map(
       (tool) =>
         `COPY --chown=10001:10001 .orb-trusted-format/${tool}.mjs /opt/orb-tools/${tool}.mjs`,

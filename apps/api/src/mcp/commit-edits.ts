@@ -1,1 +1,1 @@
-export * from '../../../../core/github/commit-edits';
+export * from "../../../../core/github/commit-edits";

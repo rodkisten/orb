@@ -21,7 +21,7 @@ services:
     cap_add:
       - SYS_CHROOT
     ports:
-      - '127.0.0.1:6080:6080'
+      - "127.0.0.1:6080:6080"
     volumes:
       - profiles:/data/profiles
       - artifacts:/data/artifacts
@@ -32,14 +32,14 @@ services:
         bind:
           create_host_path: false
     environment:
-      DISPLAY: ':99'
+      DISPLAY: ":99"
     logging:
       driver: json-file
       options:
-        max-size: '10m'
-        max-file: '3'
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
-      test: ['CMD', '/usr/local/bin/orbrowser-healthcheck']
+      test: ["CMD", "/usr/local/bin/orbrowser-healthcheck"]
       interval: 30s
       timeout: 5s
       retries: 3

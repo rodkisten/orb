@@ -1,7 +1,7 @@
-import { isSafeScalarToken } from './tokens.mjs';
+import { isSafeScalarToken } from "./tokens.mjs";
 
 export function validateFlag(arg, flags, extra = []) {
-  const separator = arg.indexOf('=');
+  const separator = arg.indexOf("=");
 
   const base = separator === -1 ? arg : arg.slice(0, separator);
 

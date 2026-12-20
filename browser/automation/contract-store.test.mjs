@@ -1,22 +1,22 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { openContractStore } from './contract-store.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openContractStore } from "./contract-store.mjs";
 
 const contract = {
-  operation: 'HomeTimeline',
-  queryId: 'abc',
-  endpoint: 'https://x.com/graphql/abc/HomeTimeline',
-  method: 'GET',
-  variables: ['count'],
+  operation: "HomeTimeline",
+  queryId: "abc",
+  endpoint: "https://x.com/graphql/abc/HomeTimeline",
+  method: "GET",
+  variables: ["count"],
   features: [],
 };
 
-test('persists observations across reopening', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'prisma-store-'));
-  const path = join(dir, 'contracts.sqlite');
+test("persists observations across reopening", () => {
+  const dir = mkdtempSync(join(tmpdir(), "prisma-store-"));
+  const path = join(dir, "contracts.sqlite");
 
   try {
     let store = openContractStore(path);
@@ -37,8 +37,8 @@ test('persists observations across reopening', () => {
   }
 });
 
-test('retention bounds structural versions', () => {
-  const store = openContractStore(':memory:', {
+test("retention bounds structural versions", () => {
+  const store = openContractStore(":memory:", {
     maxVersions: 2,
   });
 
@@ -55,22 +55,22 @@ test('retention bounds structural versions', () => {
   }
 });
 
-test('rejects foreign origins and discards values', () => {
-  const store = openContractStore(':memory:');
+test("rejects foreign origins and discards values", () => {
+  const store = openContractStore(":memory:");
 
   try {
     assert.equal(
       store.observe({
         ...contract,
-        endpoint: 'https://evil.test/graphql/abc/HomeTimeline',
+        endpoint: "https://evil.test/graphql/abc/HomeTimeline",
       }),
       null,
     );
 
     store.observe({
       ...contract,
-      endpoint: contract.endpoint + '?token=private-value',
-      payload: { token: 'private-value' },
+      endpoint: contract.endpoint + "?token=private-value",
+      payload: { token: "private-value" },
     });
 
     assert.doesNotMatch(JSON.stringify(store.snapshot()), /private-value/);

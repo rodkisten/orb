@@ -1,4 +1,4 @@
-import { createServer } from 'node:net';
+import { createServer } from "node:net";
 
 import {
   createFrameReader,
@@ -7,9 +7,9 @@ import {
   MAX_REQUEST_BYTES,
   ProtocolError,
   success,
-} from './session-protocol.mjs';
+} from "./session-protocol.mjs";
 
-import { prepareSocket, secureSocket } from './session-socket.mjs';
+import { prepareSocket, secureSocket } from "./session-socket.mjs";
 
 function attachClient(client, dispatch, options) {
   const reader = createFrameReader(MAX_REQUEST_BYTES);
@@ -20,7 +20,7 @@ function attachClient(client, dispatch, options) {
 
   deadline.unref();
 
-  client.once('close', () => {
+  client.once("close", () => {
     clearTimeout(deadline);
   });
 
@@ -28,9 +28,9 @@ function attachClient(client, dispatch, options) {
     client.destroy();
   });
 
-  client.on('error', () => client.destroy());
+  client.on("error", () => client.destroy());
 
-  client.on('data', async (chunk) => {
+  client.on("data", async (chunk) => {
     if (handled) {
       client.destroy();
       return;
@@ -56,7 +56,8 @@ function attachClient(client, dispatch, options) {
       handled = true;
 
       if (!client.destroyed) {
-        const id = typeof request?.id === 'string' ? request.id.slice(0, 128) : null;
+        const id =
+          typeof request?.id === "string" ? request.id.slice(0, 128) : null;
 
         client.end(encodeFrame(failure(id, error)));
       }
@@ -66,10 +67,10 @@ function attachClient(client, dispatch, options) {
 
 function listen(server, path) {
   return new Promise((resolve, reject) => {
-    server.once('error', reject);
+    server.once("error", reject);
 
     server.listen(path, () => {
-      server.off('error', reject);
+      server.off("error", reject);
       resolve();
     });
   });
@@ -93,7 +94,7 @@ export async function startSessionServer({
     timeoutMs < 100 ||
     timeoutMs > 120000
   ) {
-    throw new Error('Invalid server configuration');
+    throw new Error("Invalid server configuration");
   }
 
   await prepareSocket(path);
@@ -104,7 +105,10 @@ export async function startSessionServer({
 
   async function boundedDispatch(request) {
     if (stopping || inFlight.size >= maxInFlight) {
-      throw new ProtocolError('SERVICE_BUSY', 'Session service capacity unavailable');
+      throw new ProtocolError(
+        "SERVICE_BUSY",
+        "Session service capacity unavailable",
+      );
     }
 
     const operation = Promise.resolve().then(() => dispatch(request));
@@ -126,7 +130,7 @@ export async function startSessionServer({
 
     clients.add(client);
 
-    client.once('close', () => {
+    client.once("close", () => {
       clients.delete(client);
     });
 

@@ -1,16 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
-import { SessionAlert } from '../components/shared/session-alert';
+import { useQuery } from "@tanstack/react-query";
+import { SessionAlert } from "../components/shared/session-alert";
 export function SessionStatus() {
   const session = useQuery({
-    queryKey: ['access-session'],
+    queryKey: ["access-session"],
     queryFn: async ({ signal }) => {
-      const r = await fetch('/v1/session', {
+      const r = await fetch("/v1/session", {
         signal,
-        credentials: 'same-origin',
-        redirect: 'manual',
-        cache: 'no-store',
+        credentials: "same-origin",
+        redirect: "manual",
+        cache: "no-store",
       });
-      return r.type === 'opaqueredirect' ? 401 : r.status;
+      return r.type === "opaqueredirect" ? 401 : r.status;
     },
     retry: false,
     refetchInterval: 60000,
@@ -23,21 +23,26 @@ export function SessionStatus() {
       <SessionAlert
         title={
           status === 401
-            ? 'Access session not verified'
+            ? "Access session not verified"
             : status === 403
-              ? 'Access denied'
-              : 'Session check unavailable'
+              ? "Access denied"
+              : "Session check unavailable"
         }
         description={
           status === 401
-            ? 'Refresh your Access login, then check again. Your local drafts remain on this device.'
-            : 'Check service configuration or connectivity, then retry.'
+            ? "Refresh your Access login, then check again. Your local drafts remain on this device."
+            : "Check service configuration or connectivity, then retry."
         }
         busy={session.isFetching}
         onRetry={() => void session.refetch()}
         action={
           status === 401 ? (
-            <a className="underline" href="/cdn-cgi/access/logout" target="_blank" rel="noreferrer">
+            <a
+              className="underline"
+              href="/cdn-cgi/access/logout"
+              target="_blank"
+              rel="noreferrer"
+            >
               Renew login
             </a>
           ) : undefined

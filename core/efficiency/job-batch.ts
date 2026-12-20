@@ -148,6 +148,9 @@ export class JobBatcher {
 /**
  * Create job batcher instance
  */
-export function createJobBatcher(maxSize?: number, timeoutMs?: number): JobBatcher {
+export function createJobBatcher(
+  maxSize?: number,
+  timeoutMs?: number,
+): JobBatcher {
   return new JobBatcher(maxSize, timeoutMs);
 }

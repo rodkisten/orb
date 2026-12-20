@@ -1,4 +1,4 @@
-import { assertRecoverySafe } from './recovery-guard.mjs';
+import { assertRecoverySafe } from "./recovery-guard.mjs";
 
 export async function orchestrateRecovery({
   withAdministrativeLock,
@@ -20,11 +20,11 @@ export async function orchestrateRecovery({
       const recovered = await recover();
 
       if (!Number.isSafeInteger(recovered) || recovered < 0)
-        throw new Error('Invalid recovery result');
+        throw new Error("Invalid recovery result");
 
       return {
         recovered,
-        admission: 'draining',
+        admission: "draining",
         restarted: false,
       };
     }),

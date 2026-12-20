@@ -1,7 +1,11 @@
 type Entry = { path: string; mode: string; type: string; sha: string };
 export function planRevert(before: Entry[], target: Entry[], current: Entry[]) {
   const map = (entries: Entry[]) =>
-    new Map(entries.filter((entry) => entry.type !== 'tree').map((entry) => [entry.path, entry]));
+    new Map(
+      entries
+        .filter((entry) => entry.type !== "tree")
+        .map((entry) => [entry.path, entry]),
+    );
   const a = map(before),
     b = map(target),
     c = map(current);
@@ -10,7 +14,7 @@ export function planRevert(before: Entry[], target: Entry[], current: Entry[]) {
   const changes: Array<{
     path: string;
     mode: string;
-    type: 'blob';
+    type: "blob";
     sha: string | null;
   }> = [];
   const conflicts: string[] = [];
@@ -22,7 +26,9 @@ export function planRevert(before: Entry[], target: Entry[], current: Entry[]) {
     if (
       !same(changed, now) ||
       [old, changed].some(
-        (entry) => entry && (entry.type !== 'blob' || !['100644', '100755'].includes(entry.mode)),
+        (entry) =>
+          entry &&
+          (entry.type !== "blob" || !["100644", "100755"].includes(entry.mode)),
       )
     ) {
       conflicts.push(path);
@@ -31,7 +37,9 @@ export function planRevert(before: Entry[], target: Entry[], current: Entry[]) {
     if (
       old &&
       [...c.keys()].some(
-        (other) => other !== path && (other.startsWith(path + '/') || path.startsWith(other + '/')),
+        (other) =>
+          other !== path &&
+          (other.startsWith(path + "/") || path.startsWith(other + "/")),
       )
     ) {
       conflicts.push(path);
@@ -40,7 +48,7 @@ export function planRevert(before: Entry[], target: Entry[], current: Entry[]) {
     changes.push({
       path,
       mode: old?.mode ?? changed!.mode,
-      type: 'blob',
+      type: "blob",
       sha: old?.sha ?? null,
     });
   }
