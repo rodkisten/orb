@@ -37,7 +37,14 @@ const gateSchema = z
   .strict();
 
 const publishSchema = z.object({ input: inputSchema, gate: gateSchema }).strict();
-const deploySchema = z.object({ input: inputSchema, published: z.object({ sha: shaSchema, reachable: z.literal(true), url: z.string().url().optional() }).strict() }).strict();
+const deploySchema = z
+  .object({
+    input: inputSchema,
+    published: z
+      .object({ sha: shaSchema, reachable: z.literal(true), url: z.string().url().optional() })
+      .strict(),
+  })
+  .strict();
 const MAX_BODY = 131072;
 
 function failure(code: string, status: number): Response {
@@ -125,7 +132,8 @@ export async function handleFlowCommit(
   );
   if (!user) return failure('FLOW_UNAUTHORIZED', 401);
   const deploying = path.endsWith('/deploy');
-  if (deploying && !env.ORB_FLOW_DELIVERY_POLICY) return failure('FLOW_DEPLOY_POLICY_REQUIRED', 409);
+  if (deploying && !env.ORB_FLOW_DELIVERY_POLICY)
+    return failure('FLOW_DEPLOY_POLICY_REQUIRED', 409);
   if (request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json')
     return failure('FLOW_JSON_REQUIRED', 415);
 
@@ -138,14 +146,19 @@ export async function handleFlowCommit(
       : failure('FLOW_INVALID_BODY', 400);
   }
   const publishing = path.endsWith('/publish');
-  const parsed = deploying ? deploySchema.safeParse(raw) : publishing ? publishSchema.safeParse(raw) : inputSchema.safeParse(raw);
+  const parsed = deploying
+    ? deploySchema.safeParse(raw)
+    : publishing
+      ? publishSchema.safeParse(raw)
+      : inputSchema.safeParse(raw);
   if (!parsed.success) return failure('FLOW_INVALID_INPUT', 400);
   const input = 'input' in parsed.data ? parsed.data.input : parsed.data;
   const gate = 'gate' in parsed.data ? parsed.data.gate : undefined;
   const published = 'published' in parsed.data ? parsed.data.published : undefined;
-  const delivery = input.deploy && !input.dryRun
-    ? await flowDeliveryPolicy(env.ORB_FLOW_DELIVERY_POLICY, input.repository, input.branch)
-    : null;
+  const delivery =
+    input.deploy && !input.dryRun
+      ? await flowDeliveryPolicy(env.ORB_FLOW_DELIVERY_POLICY, input.repository, input.branch)
+      : null;
   if ((input.deploy && !input.dryRun && !delivery) || (deploying && (!delivery || !published)))
     return failure('FLOW_DEPLOY_POLICY_REQUIRED', 409);
   if (publishing && (input.dryRun || !gate?.passed))
@@ -154,9 +167,11 @@ export async function handleFlowCommit(
   const { repository, branch, expectedHeadSha, message, files, operationId, allowSafeRebase } =
     input;
   const phase = {
-    ...(published ? { kind: 'verify' as const, candidateSha: published.sha }
-      : gate ? { kind: 'publish' as const, candidateSha: gate.commitSha }
-      : { kind: 'gate' as const, dryRun: input.dryRun }),
+    ...(published
+      ? { kind: 'verify' as const, candidateSha: published.sha }
+      : gate
+        ? { kind: 'publish' as const, candidateSha: gate.commitSha }
+        : { kind: 'gate' as const, dryRun: input.dryRun }),
     ...(delivery ? { deliveryPolicy: delivery.digest } : {}),
   };
   try {
@@ -191,11 +206,18 @@ export async function handleFlowCommit(
     }
     if (deploying && published && delivery) {
       if (value.sha !== published.sha) return failure('FLOW_PUBLICATION_UNCONFIRMED', 503);
-      const evidence = await (dependencies.verifyDelivery ?? verifyFlowDelivery)(env, delivery.policy, published.sha);
+      const evidence = await (dependencies.verifyDelivery ?? verifyFlowDelivery)(
+        env,
+        delivery.policy,
+        published.sha,
+      );
       if (evidence.state === 'failed') return failure('FLOW_DEPLOY_FAILED', 409);
       if (evidence.state !== 'confirmed' || evidence.sha !== published.sha)
         return failure('FLOW_DEPLOY_PENDING', 503);
-      return Response.json({ confirmed: true, deployedSha: evidence.sha, rollback: false }, { headers: { 'Cache-Control': 'no-store' } });
+      return Response.json(
+        { confirmed: true, deployedSha: evidence.sha, rollback: false },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
     }
     if (publishing) {
       if (!gate || value.sha !== gate.commitSha)
