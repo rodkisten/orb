@@ -129,8 +129,8 @@
 
 ## Próxima ação concreta
 
-Concluir o Lote D: verificar a rodada pós-formatação, implementar política de
-deploy baseada em artefato/SHA e proxy MCP do control plane. Não executar
+Concluir o Lote D: implementar política de deploy baseada em artefato/SHA e
+proxy MCP do control plane. Não executar
 operações reais de infraestrutura neste fluxo.
 
 ## Handoff de desenvolvimento — 2026-12-19
@@ -207,8 +207,8 @@ operações reais de infraestrutura neste fluxo.
 
 ### Lote D — Bridge de commit em fases (implementação)
 
-[ORB FLOW] [D] [TESTES E TYPECHECK PASS; FORMATAÇÃO APLICADA] [`4bdba001b6cfc57e88f99ff3bd3cce93382e16f5`]
-[Validar formatação, testes e typecheck; completar política de deploy]
+[ORB FLOW] [D] [VALIDADO EM RUNNER ISOLADO; GATE/PUBLISH CONCLUÍDOS] [`4bdba001b6cfc57e88f99ff3bd3cce93382e16f5`]
+[Completar política de deploy e proxy MCP]
 
 - `0653fa8`, `f80772a`, `85dcbe5`, `8ab4f00`: divisão interna do
   commit journal em gate (prepara objeto, formata e verifica sem mover ref)
@@ -273,10 +273,25 @@ operações reais de infraestrutura neste fluxo.
 - Validação final no SHA `4bdba00`: testes API + Flow
   `29d42b60-110d-4333-8c81-222ba5f38634`, typecheck recursivo
   `963b9d9d-d8a8-40e5-85fe-e37b1c0cca91`, prettier check
-  `3389cbd6-d781-42a5-b426-c935846f155e`; aguardando execução.
+  `3389cbd6-d781-42a5-b426-c935846f155e`; todos PASS.
 - `9e12e52`: runbook `deploy/flow/README.md` documenta as variáveis
   reais do worker/API, endpoints, pré-requisitos e testes externos.
-- Próxima ação após validações: implementar política de entrega do Flow
+- Próxima ação: implementar política de entrega do Flow
   baseada em prova de artefato e confirmação do SHA, seguida do proxy MCP
   de controle do workflow. Desenvolvimento e testes apenas na branch;
   ativação e smoke em produção pelo agente de infraestrutura.
+
+#### Resultado final
+
+SHA de código validado: `4bdba001b6cfc57e88f99ff3bd3cce93382e16f5`.
+
+- Runner isolado: **353/353 testes PASS** (332 API + 21 Flow), zero
+  falhas/skipped; **typecheck recursivo PASS**; **Prettier check PASS**.
+- Pós-formatação local: seis arquivos passaram na verificação sintática,
+  dez contratos de quality gate/worktree passaram e diff check PASS.
+- As alterações posteriores ao SHA de código são exclusivamente documentação.
+  Sem dependências novas. Gate/publish prontos para revisão externa e smoke
+  em branch descartável, não habilitar o deploy até completar sua política.
+- Não houve merge na main, deploy, SSH, alteração real de infraestrutura ou
+  captura live neste lote; validar credenciais e integrações reais pelo
+  agente responsável.
