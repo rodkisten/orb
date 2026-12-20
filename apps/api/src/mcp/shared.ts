@@ -11,4 +11,4 @@ export {
   environmentName,
   variableName,
 } from '../../../../core/schemas';
-export { repositoryAllowed, reply } from '../../../../core/contracts';
+export { repositoryAllowed, reply, replyCompact } from '../../../../core/contracts';

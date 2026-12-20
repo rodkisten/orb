@@ -1,4 +1,6 @@
 import { commitBatchSchema, type CommitBatchInput } from './commit-batch-schema';
+import { GitCache } from '../../../../core/efficiency/git-cache.ts';
+import { cachedGitApi } from './cached-git-api.ts';
 import {
   candidateFormatGate,
   candidateQualityGate,
@@ -23,8 +25,16 @@ import {
   reply,
   type McpEnv,
 } from './shared';
+
+/**
+ * Cross-call cache for immutable Git objects (commits/trees/blobs by SHA). Safe
+ * to share across requests because these objects never change for a given SHA.
+ */
+const gitCache = new GitCache();
+
 type CommitBatchPhase = (
-  { kind: 'gate'; dryRun: boolean } | { kind: 'publish' | 'verify'; candidateSha: string }
+  | { kind: 'gate'; dryRun: boolean }
+  | { kind: 'publish' | 'verify'; candidateSha: string }
 ) & { deliveryPolicy?: string };
 
 export function createCommitBatchHandler(
@@ -142,6 +152,8 @@ export function createCommitBatchHandler(
         if (!response.ok) throw new Error('GitHub request rejected: ' + response.status);
         return response.json<T>();
       }
+      // Read-only view with immutable-object caching for quality/format gates.
+      const cachedApi = cachedGitApi(api, gitCache);
 
       async function createFormattedCandidate(
         candidateSha: string,
@@ -338,7 +350,7 @@ export function createCommitBatchHandler(
                 return reply({ error: 'Prepared commit parent mismatch', operationId }, true);
 
               const formatting = await candidateFormatGate({
-                api,
+                api: cachedApi,
                 runner: env as Parameters<typeof candidateFormatGate>[0]['runner'],
                 db,
                 operationKey: key,
@@ -384,7 +396,7 @@ export function createCommitBatchHandler(
                 });
               }
               const gate = await candidateQualityGate({
-                api,
+                api: cachedApi,
                 runner: env as Parameters<typeof candidateQualityGate>[0]['runner'],
                 db,
                 operationKey: key,
@@ -708,7 +720,7 @@ export function createCommitBatchHandler(
         // Format changes create a new immutable commit before any typecheck proof.
 
         const formatting = await candidateFormatGate({
-          api,
+          api: cachedApi,
           runner: env as Parameters<typeof candidateFormatGate>[0]['runner'],
           db,
           operationKey: operationId ? key : undefined,
@@ -752,7 +764,7 @@ export function createCommitBatchHandler(
         }
         // Verify the immutable candidate, not the branch tip or a prior SHA.
         const gate = await candidateQualityGate({
-          api,
+          api: cachedApi,
           runner: env as Parameters<typeof candidateQualityGate>[0]['runner'],
           db,
           operationKey: operationId ? key : undefined,
@@ -1039,6 +1051,8 @@ export function registerGit(server: McpServer, env: McpEnv) {
           if (!response.ok) throw new Error('GitHub request rejected: ' + response.status);
           return response.json<T>();
         }
+        // Immutable commits/trees are cached across calls; refs and compare are not.
+        const cachedApi = cachedGitApi(api, gitCache);
         const meta = await api<{ default_branch: string }>('');
         if (!dryRun && branch === meta.default_branch && !allowDefaultBranch)
           return reply({ error: 'Default branch requires explicit opt-in' }, true);
@@ -1055,13 +1069,13 @@ export function registerGit(server: McpServer, env: McpEnv) {
           tree: { sha: string };
           parents: Array<{ sha: string }>;
         };
-        const target = await api<Commit>('/git/commits/' + targetSha);
+        const target = await cachedApi<Commit>('/git/commits/' + targetSha);
         if (target.parents.length !== 1)
           return reply({ error: 'Only single-parent commits supported' }, true);
-        const parent = await api<Commit>('/git/commits/' + target.parents[0]!.sha);
-        const current = await api<Commit>('/git/commits/' + expectedHeadSha);
+        const parent = await cachedApi<Commit>('/git/commits/' + target.parents[0]!.sha);
+        const current = await cachedApi<Commit>('/git/commits/' + expectedHeadSha);
         async function tree(sha: string) {
-          const data = await api<{
+          const data = await cachedApi<{
             truncated: boolean;
             tree: Array<{
               path: string;
@@ -1096,7 +1110,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
             expectedHeadSha,
             changes: plan.changes,
           });
-        if ((await readCandidateConfig(api, expectedHeadSha)) !== null)
+        if ((await readCandidateConfig(cachedApi, expectedHeadSha)) !== null)
           return reply(
             {
               code: 'ORB_QUALITY_GATE_REVERT_REQUIRES_BATCH',
