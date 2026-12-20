@@ -23,8 +23,10 @@ import {
   reply,
   type McpEnv,
 } from './shared';
-type CommitBatchPhase =
-  { kind: 'gate'; dryRun: boolean } | { kind: 'publish'; candidateSha: string };
+type CommitBatchPhase = (
+  | { kind: 'gate'; dryRun: boolean }
+  | { kind: 'publish' | 'verify'; candidateSha: string }
+) & { deliveryPolicy?: string };
 
 export function createCommitBatchHandler(
   env: McpEnv,
@@ -257,6 +259,7 @@ export function createCommitBatchHandler(
               Boolean(allowSafeRebase),
               ...(snapshot ? [snapshot.treeSha, snapshot.fingerprint] : []),
               ...(phase ? ['flow-staged-v1', phase.kind === 'gate' && phase.dryRun] : []),
+              ...(phase?.deliveryPolicy ? [phase.deliveryPolicy] : []),
             ])
           : '';
       if (!operationId && !snapshot && digest) operationId = 'auto-' + digest;
@@ -282,6 +285,10 @@ export function createCommitBatchHandler(
         if (existing) {
           if (existing.digest !== digest)
             return reply({ error: 'Operation ID already used with different payload' }, true);
+          if (phase?.kind === 'verify' && existing.state !== 'published')
+            return reply({ code: 'FLOW_PUBLICATION_UNCONFIRMED' }, true);
+          if (phase?.kind === 'verify' && existing.commit_sha !== phase.candidateSha)
+            return reply({ code: 'FLOW_CANDIDATE_MISMATCH' }, true);
           if (phase?.kind === 'publish' && existing.commit_sha !== phase.candidateSha)
             return reply({ code: 'FLOW_CANDIDATE_MISMATCH' }, true);
           if (existing.commit_sha) {
@@ -311,6 +318,8 @@ export function createCommitBatchHandler(
                 operationId,
               });
             }
+            if (phase?.kind === 'verify')
+              return reply({ code: 'FLOW_PUBLICATION_UNCONFIRMED' }, true);
             // An identical journaled retry is safe to resume without a separate flag.
             if (!dryRun && existing.state === 'prepared') {
               const prepared = await api<{ parents: Array<{ sha: string }> }>(
@@ -454,7 +463,7 @@ export function createCommitBatchHandler(
           );
         }
       }
-      if (phase?.kind === 'publish')
+      if (phase?.kind === 'publish' || phase?.kind === 'verify')
         return reply({ code: 'FLOW_PREPARED_OPERATION_REQUIRED' }, true);
       const effectiveHeadSha = head.object.sha;
       const rebased = effectiveHeadSha !== expectedHeadSha;
