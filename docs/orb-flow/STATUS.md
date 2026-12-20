@@ -377,3 +377,17 @@ SHA de código validado: `4bdba001b6cfc57e88f99ff3bd3cce93382e16f5`.
 - SHA `1218589`: root test PASS (619 runner/host/file-intelligence/supervisor,
   5 error-catcher, 16 media gateway, 26 media API: 666 aprovados, 2 skipped,
   zero falhas); typecheck PASS. A suíte root não inclui testes API/Flow.
+
+#### SHA definitivo da recuperação
+
+- Formatação da recuperação: patch de 3837 bytes, SHA-256
+  `59cddbc3bccf8791a6b64fc3ec8aed494a8a29567238169595b7d8f08eb0d9ff`.
+  Aplicado somente em git.ts e commit-journal-retry.test.mjs; diff check
+  PASS e hashes de blobs iguais ao patch revisado. SHAs `4cab05f`,
+  `6c48439d17b0fdb58575a59db1d5e175d832d909`.
+- Validação definitiva em `6c48439`: API + Flow
+  `9efad166-4185-4841-ad94-6b049609a52f`, typecheck
+  `4b59c347-0174-42fd-9118-e0919a48e2c1`, check de formatação dos
+  arquivos alterados `71d0957d-fd8e-4809-8d6f-bfef3425658a`.
+  Aguardando resultados. A suíte root verde de `1218589` não exercita os
+  arquivos API/Flow modificados na recuperação.
