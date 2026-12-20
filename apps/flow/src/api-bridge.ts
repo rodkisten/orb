@@ -85,8 +85,13 @@ export function createHttpFlowApiBridge(config: FlowBridgeConfig): FlowApiBridge
   }
 
   async function poll<T>(
-    path: string, body: unknown, input: CommitJournalInput, signal: AbortSignal,
-    pending: readonly string[], stage: 'GATE' | 'DEPLOY', budget: number,
+    path: string,
+    body: unknown,
+    input: CommitJournalInput,
+    signal: AbortSignal,
+    pending: readonly string[],
+    stage: 'GATE' | 'DEPLOY',
+    budget: number,
   ): Promise<T> {
     const timeout = AbortSignal.timeout(Math.min(input.deadlineSeconds * 1000, budget));
     const combined = AbortSignal.any([signal, timeout]);
@@ -96,10 +101,17 @@ export function createHttpFlowApiBridge(config: FlowBridgeConfig): FlowApiBridge
         try {
           return await call<T>(path, body, combined);
         } catch (error) {
-          if (!(error instanceof BridgeError) || error.status !== 503 || !pending.includes(error.code))
+          if (
+            !(error instanceof BridgeError) ||
+            error.status !== 503 ||
+            !pending.includes(error.code)
+          )
             throw error;
           await new Promise<void>((resolve, reject) => {
-            const abort = () => { clearTimeout(timer); reject(combined.reason); };
+            const abort = () => {
+              clearTimeout(timer);
+              reject(combined.reason);
+            };
             const timer = setTimeout(() => {
               combined.removeEventListener('abort', abort);
               resolve();
@@ -117,13 +129,32 @@ export function createHttpFlowApiBridge(config: FlowBridgeConfig): FlowApiBridge
   }
 
   return {
-    gate: (input, signal) => poll<GateOutput>('/flow/commit/gate', input, input, signal, [
-      'ORB_QUALITY_GATE_FORMAT_PENDING', 'ORB_QUALITY_GATE_FORMAT_APPLIED', 'ORB_QUALITY_GATE_PENDING',
-    ], 'GATE', 18 * 60 * 1000),
+    gate: (input, signal) =>
+      poll<GateOutput>(
+        '/flow/commit/gate',
+        input,
+        input,
+        signal,
+        [
+          'ORB_QUALITY_GATE_FORMAT_PENDING',
+          'ORB_QUALITY_GATE_FORMAT_APPLIED',
+          'ORB_QUALITY_GATE_PENDING',
+        ],
+        'GATE',
+        18 * 60 * 1000,
+      ),
     publish: (input, gate, signal) =>
       call<PublishOutput>('/flow/commit/publish', { input, gate }, signal),
     deploy: (input, published, signal) =>
-      poll<DeployOutput>('/flow/commit/deploy', { input, published }, input, signal, ['FLOW_DEPLOY_PENDING'], 'DEPLOY', 13 * 60 * 1000),
+      poll<DeployOutput>(
+        '/flow/commit/deploy',
+        { input, published },
+        input,
+        signal,
+        ['FLOW_DEPLOY_PENDING'],
+        'DEPLOY',
+        13 * 60 * 1000,
+      ),
   };
 }
 
