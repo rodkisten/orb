@@ -14,6 +14,7 @@ const inputSchema = commitBatchSchema
   .omit({ allowDefaultBranch: true, resumePrepared: true, recoverCommitSha: true })
   .extend({
     operationId: commitBatchSchema.shape.operationId.unwrap(),
+    files: commitBatchSchema.shape.files.element.strict().array().min(1).max(50),
     deploy: z.boolean().default(false),
     deadlineSeconds: z.number().int().min(30).max(3600).default(1800),
     correlationId: z.string().min(1).max(200).optional(),
@@ -57,7 +58,7 @@ async function readBoundedJson(request: Request): Promise<unknown> {
     throw new Error('FLOW_PAYLOAD_TOO_LARGE');
   if (!request.body) throw new Error('FLOW_INVALID_BODY');
   const reader = request.body.getReader();
-  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false });
   let bytes = 0;
   let body = '';
   try {
