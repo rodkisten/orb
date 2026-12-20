@@ -55,35 +55,44 @@ Node (`--experimental-strip-types`), matching the `apps/api` convention.
   `readRepoMeta`. Write paths (`github_prepare_change`, `github_publish_change`) always read
   metadata fresh so the `archived` / `default_branch` guards stay authoritative; a test proves
   a repository archived mid-flight still blocks `prepare_change`.
-- **`core/contracts.ts`** — `replyCompact` added alongside `reply`.
+- **`core/contracts.ts`** — `replyCompact(value, isError?, maxTokens?)` structurally compacts
+  large payloads (via `compactValue` in `trim.ts`) while keeping valid JSON: oversized arrays
+  gain a trailing `__truncated` entry and long strings are clipped with a marker, so data loss
+  is explicit. Small responses are untouched.
+- **`apps/api/src/mcp/repository-foundation.ts`** — `github_files_read_batch` uses
+  `replyCompact`, so a batch of large files can no longer dominate the model's context.
 - **`apps/api/src/mcp/shared.ts`** — `replyCompact` re-exported.
 
 **Available, not yet wired**
 
-- `RepositoryCache` — its `LRUCache` metadata store has no TTL and does not fit the GitHub
-  shape; the bounded use above uses `EfficiencyCache` instead. Richer metadata caching would
-  need an explicit invalidation contract.
-- `JobBatcher` — `job-engine.ts` (`processBatch` is still a skeleton that resolves without
-  executing work)
-- `WorkspaceMemoryCache` / `WorkspaceIndexer` — richer workspace indexing beyond the
-  checkpoint read-through cache
+- `trim.ts` text helpers (`trimHead`/`trimTail`/`trimSmart`) — operate on raw text and would
+  corrupt JSON; the structural `compactValue` is used instead. Not safe to apply to paginated
+  output such as `job_watch`, which relies on byte-exact ranges.
+- `GitCache`-style caching for `RepositoryCache` — its `LRUCache` metadata store has no TTL;
+  the bounded metadata cache uses `EfficiencyCache` instead.
+- `JobBatcher` — jobs are asynchronous remote submissions (`POST /jobs` + `job_wait` polling),
+  not in-process work. Batching would break per-job idempotency keys and the "never repeat an
+  unconfirmed Host submission" contract, so it is deliberately left unwired.
+- `observe.ts` / `telemetry.ts` / `reply.ts` / `index-workspaces.ts` / `workspace-cache.ts` —
+  building blocks with no call site yet.
 
 ## Validation
 
 - `pnpm -r --if-present typecheck` — passes (15 packages).
-- `pnpm --filter @orb/core test` — 22 passing, including `efficiency/efficiency.test.mjs`
+- `pnpm --filter @orb/core test` — 23 passing, including `efficiency/efficiency.test.mjs`
   (every module) and `transport/service-http.test.mjs` (POST contract + GET dedup).
-- `pnpm --filter @orb/api test` — 335 passing, including
+- `pnpm --filter @orb/api test` — 337 passing, including
   `tests/workspace-memory-cache.test.mjs` (cache hit, empty-result cache, write invalidation,
   key isolation), `tests/cached-git-api.test.mjs` (immutable reads cached for both call
   shapes; mutable lookups, writes and POSTs pass through) and `tests/file-path-index.test.mjs`
   (tree fetched once across calls; mutable ref re-read) and
   `tests/repository-meta-cache.test.mjs` (read-only metadata cached, write paths re-read,
-  archived-mid-flight still blocks).
+  archived-mid-flight still blocks) and `tests/reply-compact.test.mjs` (large batch compacted
+  to budget with valid JSON; small responses unchanged).
 
 ## Next steps
 
-1. Replace the `JobBatcher` skeleton with real batch dispatch before wiring `job-engine.ts`.
+1. Wire `observe.ts`/`telemetry.ts` if token/call metrics are wanted (needs a sink decision).
 2. The quality-gate modules (`quality-gate-scope.ts`, `quality-gate-runtime.ts`) still keep
    per-call tree/blob maps; they now share the request-level `cachedGitApi` from `git.ts`, so
    revisiting them is only worthwhile if called outside the commit flow.

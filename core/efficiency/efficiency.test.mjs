@@ -231,3 +231,22 @@ test('ReplyOptimizer caches identical prompts', async () => {
   optimizer.clear();
   assert.equal(optimizer.stats().cacheSize, 0);
 });
+
+test('compactValue keeps valid JSON and truncates large arrays/strings', async () => {
+  const { compactValue } = await import('./trim.ts');
+  const small = { a: 1, b: 'ok' };
+  assert.equal(compactValue(small, 4000), small, 'small payload is untouched');
+
+  const big = {
+    files: Array.from({ length: 2000 }, (_, i) => ({ path: `f${i}.ts`, content: 'x' })),
+    note: 'n'.repeat(9000),
+  };
+  const out = compactValue(big, 200);
+  const serialized = JSON.stringify(out);
+  assert.doesNotThrow(() => JSON.parse(serialized), 'output must stay valid JSON');
+  assert.ok(out.files.length < big.files.length, 'array truncated');
+  assert.match(out.files.at(-1), /__truncated/, 'truncation is explicit');
+  assert.ok(out.note.length < big.note.length, 'string clipped');
+  assert.match(out.note, /…\(\+\d+ chars\)/);
+  assert.ok(serialized.length <= 200 * 4, 'stays within the char budget');
+});

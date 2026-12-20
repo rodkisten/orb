@@ -135,3 +135,70 @@ export function trimItems<T>(
 
   return result;
 }
+
+/**
+ * Structurally compact a JSON-serializable value so its serialized form stays
+ * below `maxTokens`, without ever producing invalid JSON.
+ *
+ * Large arrays are truncated (keeping the head and a `__truncated` count) and
+ * long strings are clipped with a marker. Truncation is explicit so a consumer
+ * can tell data was dropped; the top-level object/array shape is preserved.
+ */
+export function compactValue<T>(value: T, maxTokens: number = 4000): T {
+  const limit = Math.max(1, Math.floor(maxTokens * 4)); // chars
+  if (JSON.stringify(value).length <= limit) return value;
+
+  const STRING_LIMIT = Math.max(64, Math.floor(limit / 16));
+
+  function compactStrings(node: unknown, depth: number): unknown {
+    if (depth > 12) return '[max-depth]';
+    if (typeof node === 'string') {
+      return node.length <= STRING_LIMIT
+        ? node
+        : node.slice(0, STRING_LIMIT) + `…(+${node.length - STRING_LIMIT} chars)`;
+    }
+    if (Array.isArray(node)) return node.map((item) => compactStrings(item, depth + 1));
+    if (node && typeof node === 'object') {
+      const out: Record<string, unknown> = {};
+      for (const [key, inner] of Object.entries(node)) out[key] = compactStrings(inner, depth + 1);
+      return out;
+    }
+    return node;
+  }
+
+  // Clip long strings first (cheap, structure-preserving).
+  let result = compactStrings(value, 0);
+
+  // Then shrink the largest array(s) until the serialized form fits the budget.
+  // Measuring the real output avoids guessing an item count.
+  while (JSON.stringify(result).length > limit) {
+    const target = largestArray(result);
+    if (!target || target.arr.length <= 1) break;
+    const keep = Math.max(1, Math.floor(target.arr.length / 2));
+    const truncated = target.arr
+      .slice(0, keep)
+      .concat([`__truncated: ${target.arr.length - keep} more`]);
+    target.replace(truncated);
+  }
+  return result as T;
+}
+
+/** Find the longest array reachable in the value, plus a setter to replace it. */
+function largestArray(
+  value: unknown,
+): { arr: unknown[]; replace: (next: unknown[]) => void } | null {
+  let best: { arr: unknown[]; replace: (next: unknown[]) => void } | null = null;
+  function walk(node: unknown, replace: (next: unknown[]) => void, depth: number): void {
+    if (depth > 12 || !node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      if (!best || node.length > best.arr.length) best = { arr: node, replace };
+      node.forEach((item, i) => walk(item, (next) => (node[i] = next), depth + 1));
+      return;
+    }
+    for (const [key, inner] of Object.entries(node)) {
+      walk(inner, (next) => ((node as Record<string, unknown>)[key] = next), depth + 1);
+    }
+  }
+  walk(value, () => {}, 0);
+  return best;
+}

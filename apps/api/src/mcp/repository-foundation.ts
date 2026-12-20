@@ -9,6 +9,7 @@ import {
   repository,
   repositoryAllowed,
   reply,
+  replyCompact,
   type McpEnv,
 } from './shared';
 import { redactDiagnostic } from './redaction';
@@ -717,7 +718,7 @@ export function registerRepositoryFoundation(server: McpServer, env: McpEnv) {
             }
           }),
         );
-        return reply({ repository: repo, sha, files: results });
+        return replyCompact({ repository: repo, sha, files: results });
       } catch (error) {
         return reply({ error: reason(error) }, true);
       }
