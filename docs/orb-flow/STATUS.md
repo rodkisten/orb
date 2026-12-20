@@ -203,7 +203,7 @@ infraestrutura neste fluxo.
 
 ### Lote D — Bridge de commit em fases (implementação)
 
-[ORB FLOW] [D] [TESTES E TYPECHECK PASS; FORMATAÇÃO PENDENTE] [`c3bb83109748e0689ab44ffcc8f6813e40179d5b`]
+[ORB FLOW] [D] [TESTES E TYPECHECK PASS; FORMATAÇÃO APLICADA] [`4bdba001b6cfc57e88f99ff3bd3cce93382e16f5`]
 [Validar formatação, testes e typecheck; completar política de deploy]
 
 - `0653fa8`, `f80772a`, `85dcbe5`, `8ab4f00`: divisão interna do
@@ -257,3 +257,22 @@ infraestrutura neste fluxo.
   integração real com Access/D1/GitHub/Runner depende de validação externa.
   Uma operação interrompida entre claim e gravação do SHA continua exigindo
   reconciliação conservadora; não tentar publicar às cegas.
+
+#### Formatação e handoff
+
+- Patch do Prettier gerado com sucesso (`6ed93555-131c-4098-9aee-0136c39ff43a`),
+  SHA-256 `1e27b5ab985caa2d5cf81d98c2f0a5c12e6ed9f1ac5de4aa1d2163bf66b22e29`.
+  Aplicado localmente sobre blobs exatos de `c3bb831`, revisão do diff
+  somente de formatação e `git diff --check` PASS. Blobs publicados foram
+  conferidos byte a byte. SHAs `11395f1`, `5c5253f`, `d947488`,
+  `fa2c8fd`, `4bdba00`.
+- Validação final no SHA `4bdba00`: testes API + Flow
+  `29d42b60-110d-4333-8c81-222ba5f38634`, typecheck recursivo
+  `963b9d9d-d8a8-40e5-85fe-e37b1c0cca91`, prettier check
+  `3389cbd6-d781-42a5-b426-c935846f155e`; aguardando execução.
+- `9e12e52`: runbook `deploy/flow/README.md` documenta as variáveis
+  reais do worker/API, endpoints, pré-requisitos e testes externos.
+- Próxima ação após validações: implementar política de entrega do Flow
+  baseada em prova de artefato e confirmação do SHA, seguida do proxy MCP
+  de controle do workflow. Desenvolvimento e testes apenas na branch;
+  ativação e smoke em produção pelo agente de infraestrutura.
