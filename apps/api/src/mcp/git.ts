@@ -24,7 +24,7 @@ import {
   type McpEnv,
 } from './shared';
 type CommitBatchPhase =
-  | { kind: 'gate' }
+  | { kind: 'gate'; dryRun: boolean }
   | { kind: 'publish'; candidateSha: string };
 
 export function createCommitBatchHandler(
@@ -259,7 +259,7 @@ export function createCommitBatchHandler(
               files,
               Boolean(allowSafeRebase),
               ...(snapshot ? [snapshot.treeSha, snapshot.fingerprint] : []),
-              ...(phase ? ['flow-staged-v1'] : []),
+              ...(phase ? ['flow-staged-v1', phase.kind === 'gate' && phase.dryRun] : []),
             ])
           : '';
       if (!operationId && !snapshot && digest) operationId = 'auto-' + digest;
