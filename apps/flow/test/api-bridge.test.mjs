@@ -24,7 +24,8 @@ test('pending gate and formatted candidate are polled with identical intent', as
     assert.deepEqual(JSON.parse(options.body), input);
     assert.equal(options.redirect, 'manual');
     calls++;
-    if (calls === 1) return Response.json({ code: 'ORB_QUALITY_GATE_FORMAT_APPLIED' }, { status: 503 });
+    if (calls === 1)
+      return Response.json({ code: 'ORB_QUALITY_GATE_FORMAT_APPLIED' }, { status: 503 });
     if (calls === 2) return Response.json({ code: 'ORB_QUALITY_GATE_PENDING' }, { status: 503 });
     return Response.json(gate);
   });
@@ -39,10 +40,10 @@ test('terminal rejection is not polled', async (t) => {
     calls++;
     return Response.json({ code: 'FLOW_GATE_PROOF_REQUIRED' }, { status: 409 });
   });
-  await assert.rejects(
-    createHttpFlowApiBridge(config).gate(input, new AbortController().signal),
-    { code: 'FLOW_GATE_PROOF_REQUIRED', retryable: false },
-  );
+  await assert.rejects(createHttpFlowApiBridge(config).gate(input, new AbortController().signal), {
+    code: 'FLOW_GATE_PROOF_REQUIRED',
+    retryable: false,
+  });
   assert.equal(calls, 1);
 });
 
