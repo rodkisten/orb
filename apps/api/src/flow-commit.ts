@@ -23,14 +23,16 @@ const inputSchema = commitBatchSchema
   .strict();
 
 const shaSchema = z.string().regex(/^[a-f0-9]{40}$/);
-const gateSchema = z.object({
-  commitSha: shaSchema,
-  passed: z.boolean(),
-  effectiveHeadSha: shaSchema,
-  rebased: z.boolean().default(false),
-  formatSkipped: z.boolean().default(false),
-  failureCode: z.string().max(100).optional(),
-}).strict();
+const gateSchema = z
+  .object({
+    commitSha: shaSchema,
+    passed: z.boolean(),
+    effectiveHeadSha: shaSchema,
+    rebased: z.boolean().default(false),
+    formatSkipped: z.boolean().default(false),
+    failureCode: z.string().max(100).optional(),
+  })
+  .strict();
 
 const publishSchema = z.object({ input: inputSchema, gate: gateSchema }).strict();
 const MAX_BODY = 131072;
@@ -108,12 +110,15 @@ export async function handleFlowCommit(
     return failure('FLOW_BRIDGE_UNCONFIGURED', 503);
   if (!assertion || !(await matchesToken(request.headers.get('authorization') ?? '', token)))
     return failure('FLOW_UNAUTHORIZED', 401);
-  const user = await dependencies.identity(new Request(request.url, {
-    headers: { 'cf-access-jwt-assertion': assertion },
-  }), {
-    CF_ACCESS_TEAM_DOMAIN: env.CF_ACCESS_TEAM_DOMAIN,
-    CF_ACCESS_AUD: env.CF_ACCESS_FLOW_AUD,
-  });
+  const user = await dependencies.identity(
+    new Request(request.url, {
+      headers: { 'cf-access-jwt-assertion': assertion },
+    }),
+    {
+      CF_ACCESS_TEAM_DOMAIN: env.CF_ACCESS_TEAM_DOMAIN,
+      CF_ACCESS_AUD: env.CF_ACCESS_FLOW_AUD,
+    },
+  );
   if (!user) return failure('FLOW_UNAUTHORIZED', 401);
   if (path.endsWith('/deploy')) return failure('FLOW_DEPLOY_POLICY_REQUIRED', 409);
   if (request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json')
@@ -136,35 +141,53 @@ export async function handleFlowCommit(
   if (publishing && (input.dryRun || !gate?.passed))
     return failure('FLOW_PUBLISH_NOT_AUTHORIZED', 409);
 
-  const { repository, branch, expectedHeadSha, message, files, operationId, allowSafeRebase } = input;
+  const { repository, branch, expectedHeadSha, message, files, operationId, allowSafeRebase } =
+    input;
   const phase = gate
     ? { kind: 'publish' as const, candidateSha: gate.commitSha }
     : { kind: 'gate' as const, dryRun: input.dryRun };
   try {
-    const result = await dependencies.createHandler(env, undefined, phase)({
-      repository, branch, expectedHeadSha, message, files, operationId,
-      allowSafeRebase, allowDefaultBranch: false, dryRun: false,
+    const result = await dependencies.createHandler(
+      env,
+      undefined,
+      phase,
+    )({
+      repository,
+      branch,
+      expectedHeadSha,
+      message,
+      files,
+      operationId,
+      allowSafeRebase,
+      allowDefaultBranch: false,
+      dryRun: false,
     });
     const value = JSON.parse(result.content[0]?.text ?? '{}') as Record<string, unknown>;
-    const code = typeof value.code === 'string' && /^[A-Z0-9_]{1,100}$/.test(value.code)
-      ? value.code : 'FLOW_COMMIT_REJECTED';
+    const code =
+      typeof value.code === 'string' && /^[A-Z0-9_]{1,100}$/.test(value.code)
+        ? value.code
+        : 'FLOW_COMMIT_REJECTED';
     if (pendingCodes.has(code)) return failure(code, 503);
     if (result.isError) {
-      if (value.error === 'Resume publication unconfirmed' ||
-          value.error === 'Commit publication not confirmed; inspect branch before retrying')
+      if (
+        value.error === 'Resume publication unconfirmed' ||
+        value.error === 'Commit publication not confirmed; inspect branch before retrying'
+      )
         return failure('FLOW_PUBLICATION_UNCONFIRMED', 503);
       return failure(code, 409);
     }
     if (publishing) {
       if (!gate || value.sha !== gate.commitSha)
         return failure('FLOW_PUBLICATION_UNCONFIRMED', 503);
-      return Response.json({ sha: gate.commitSha, reachable: true }, {
-        headers: { 'Cache-Control': 'no-store' },
-      });
+      return Response.json(
+        { sha: gate.commitSha, reachable: true },
+        {
+          headers: { 'Cache-Control': 'no-store' },
+        },
+      );
     }
     const output = gateSchema.safeParse(value);
-    if (!output.success || !output.data.passed)
-      return failure('FLOW_GATE_PROOF_REQUIRED', 409);
+    if (!output.success || !output.data.passed) return failure('FLOW_GATE_PROOF_REQUIRED', 409);
     return Response.json(output.data, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return failure('FLOW_BRIDGE_UNAVAILABLE', 503);
