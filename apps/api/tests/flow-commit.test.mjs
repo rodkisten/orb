@@ -162,3 +162,24 @@ test('both journal paths return gate evidence before any ref mutation', async ()
   assert.match(source, /FLOW_PREPARED_OPERATION_REQUIRED/);
   assert.match(source, /flow-staged-v1/);
 });
+
+test('configured deploy verifies an already-published SHA without invoking publish', async () => {
+  const configured = { ...env, ORB_FLOW_DELIVERY_POLICY: JSON.stringify({
+    repository: 'rodkisten/orb', branch: input.branch, ciWorkflow: 'ci.yml',
+    deployWorkflow: 'deploy.yml', requiredJobs: ['api'],
+  }) };
+  const body = { input: { ...input, deploy: true }, published: { sha: candidate, reachable: true } };
+  const h = harness(reply({ sha: candidate }));
+  h.deps.verifyDelivery = async (_env, _policy, sha) => ({ state: 'confirmed', sha });
+  const response = await handleFlowCommit(request('deploy', body), configured, h.deps);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { confirmed: true, deployedSha: candidate, rollback: false });
+  assert.equal(h.calls[0].phase.kind, 'verify');
+  assert.equal(h.calls[0].phase.candidateSha, candidate);
+  assert.match(h.calls[0].phase.deliveryPolicy, /^[a-f0-9]{64}$/);
+  h.deps.verifyDelivery = async () => ({ state: 'pending' });
+  assert.equal((await handleFlowCommit(request('deploy', body), configured, h.deps)).status, 503);
+  const wrong = harness(reply({ sha: parent }));
+  wrong.deps.verifyDelivery = () => assert.fail('must not observe wrong SHA');
+  assert.equal((await handleFlowCommit(request('deploy', body), configured, wrong.deps)).status, 503);
+});
