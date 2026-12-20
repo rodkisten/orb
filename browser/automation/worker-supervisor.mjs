@@ -1,4 +1,4 @@
-import { Worker } from 'node:worker_threads';
+import { Worker } from "node:worker_threads";
 
 export function createWorkerSupervisor({
   url,
@@ -22,7 +22,7 @@ export function createWorkerSupervisor({
     !Number.isInteger(stableMs) ||
     stableMs < 1
   ) {
-    throw new RangeError('Invalid supervisor options');
+    throw new RangeError("Invalid supervisor options");
   }
 
   let worker = null;
@@ -33,7 +33,7 @@ export function createWorkerSupervisor({
   let restarts = 0;
   let consecutiveFailures = 0;
   let crashes = 0;
-  let state = 'starting';
+  let state = "starting";
   let lastFailure = null;
   let retirement = Promise.resolve();
 
@@ -48,13 +48,16 @@ export function createWorkerSupervisor({
     if (stopping) return;
 
     if (consecutiveFailures > maxRestarts) {
-      state = 'exhausted';
+      state = "exhausted";
       return;
     }
 
-    state = 'backoff';
+    state = "backoff";
 
-    const delay = Math.min(maxDelayMs, baseDelayMs * 2 ** Math.min(consecutiveFailures - 1, 20));
+    const delay = Math.min(
+      maxDelayMs,
+      baseDelayMs * 2 ** Math.min(consecutiveFailures - 1, 20),
+    );
 
     restartTimer = setTimeout(() => {
       restartTimer = null;
@@ -75,7 +78,7 @@ export function createWorkerSupervisor({
     crashes++;
     consecutiveFailures++;
     lastFailure = reason;
-    state = 'recovering';
+    state = "recovering";
 
     onFailure(reason);
 
@@ -91,7 +94,7 @@ export function createWorkerSupervisor({
     if (stopping) return;
 
     generation++;
-    state = 'starting';
+    state = "starting";
 
     let current;
 
@@ -100,7 +103,7 @@ export function createWorkerSupervisor({
     } catch {
       crashes++;
       consecutiveFailures++;
-      lastFailure = 'spawn-failed';
+      lastFailure = "spawn-failed";
 
       onFailure(lastFailure);
       scheduleRestart();
@@ -109,11 +112,11 @@ export function createWorkerSupervisor({
 
     worker = current;
 
-    current.on('message', (message) => {
+    current.on("message", (message) => {
       if (worker !== current || stopping) return;
 
-      if (message.type === 'ready') {
-        state = 'running';
+      if (message.type === "ready") {
+        state = "running";
 
         clearTimeout(stableTimer);
 
@@ -127,12 +130,12 @@ export function createWorkerSupervisor({
       onMessage(message);
     });
 
-    current.on('error', () => {
-      fail(current, 'worker-error');
+    current.on("error", () => {
+      fail(current, "worker-error");
     });
 
-    current.on('exit', () => {
-      fail(current, 'worker-exit');
+    current.on("exit", () => {
+      fail(current, "worker-exit");
     });
   }
 
@@ -142,7 +145,7 @@ export function createWorkerSupervisor({
     },
 
     post(message) {
-      if (!worker || stopping || !['starting', 'running'].includes(state)) {
+      if (!worker || stopping || !["starting", "running"].includes(state)) {
         return false;
       }
 
@@ -150,12 +153,12 @@ export function createWorkerSupervisor({
         worker.postMessage(message);
         return true;
       } catch {
-        fail(worker, 'post-failed');
+        fail(worker, "post-failed");
         return false;
       }
     },
 
-    restart(reason = 'request-timeout') {
+    restart(reason = "request-timeout") {
       if (worker) fail(worker, reason);
     },
 
@@ -182,7 +185,7 @@ export function createWorkerSupervisor({
         if (current) await current.terminate();
         await retirement;
       } finally {
-        state = 'closed';
+        state = "closed";
       }
     },
   };

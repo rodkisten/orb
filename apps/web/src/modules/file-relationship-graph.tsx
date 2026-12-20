@@ -1,6 +1,13 @@
-import { useMemo } from 'react';
-import { ReactFlow, Background, Controls, MarkerType, type Node, type Edge } from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
+import { useMemo } from "react";
+import {
+  ReactFlow,
+  Background,
+  Controls,
+  MarkerType,
+  type Node,
+  type Edge,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
 export type GraphFile = {
   target: string;
   score: number;
@@ -8,11 +15,11 @@ export type GraphFile = {
   evidence: unknown[];
 };
 const colors: Record<string, string> = {
-  import: '#60a5fa',
-  dependent: '#a78bfa',
-  test: '#22c55e',
-  convention: '#f59e0b',
-  co_change: '#94a3b8',
+  import: "#60a5fa",
+  dependent: "#a78bfa",
+  test: "#22c55e",
+  convention: "#f59e0b",
+  co_change: "#94a3b8",
 };
 export function FileRelationshipGraph({
   path,
@@ -26,10 +33,10 @@ export function FileRelationshipGraph({
   const model = useMemo(() => {
     const nodes: Node[] = [
       {
-        id: 'root',
+        id: "root",
         position: { x: 0, y: 0 },
         data: { label: path },
-        style: { width: 220, borderColor: '#a78bfa' },
+        style: { width: 220, borderColor: "#a78bfa" },
       },
     ];
     const edges: Edge[] = [];
@@ -38,50 +45,51 @@ export function FileRelationshipGraph({
       const kinds = [
         ...new Set(
           file.evidence.flatMap((item) =>
-            typeof item === 'object' &&
+            typeof item === "object" &&
             item !== null &&
-            'kind' in item &&
-            typeof item.kind === 'string'
+            "kind" in item &&
+            typeof item.kind === "string"
               ? [item.kind]
               : [],
           ),
         ),
       ];
-      const id = 'file:' + file.target;
-      const side = kinds.includes('import') ? 1 : -1;
+      const id = "file:" + file.target;
+      const side = kinds.includes("import") ? 1 : -1;
       const row = visible
         .slice(0, i)
         .filter(
           (other) =>
             other.evidence.some(
               (item) =>
-                typeof item === 'object' &&
+                typeof item === "object" &&
                 item !== null &&
-                'kind' in item &&
-                item.kind === 'import',
+                "kind" in item &&
+                item.kind === "import",
             ) ===
             (side === 1),
         ).length;
       nodes.push({
         id,
         position: { x: side * 310, y: row * 76 },
-        data: { label: file.target + ' · ' + file.score },
+        data: { label: file.target + " · " + file.score },
         style: {
           width: 240,
           fontSize: 11,
-          borderColor: colors[kinds[0]] ?? '#94a3b8',
+          borderColor: colors[kinds[0]] ?? "#94a3b8",
         },
       });
-      for (const kind of kinds.length ? kinds : ['unknown']) {
-        const directed = kind === 'import' || kind === 'dependent' || kind === 'test';
+      for (const kind of kinds.length ? kinds : ["unknown"]) {
+        const directed =
+          kind === "import" || kind === "dependent" || kind === "test";
         edges.push({
-          id: id + ':' + kind,
-          source: kind === 'import' ? 'root' : id,
-          target: kind === 'import' ? id : 'root',
+          id: id + ":" + kind,
+          source: kind === "import" ? "root" : id,
+          target: kind === "import" ? id : "root",
           label: kind,
           style: {
-            stroke: colors[kind] ?? '#94a3b8',
-            strokeDasharray: directed ? undefined : '5 4',
+            stroke: colors[kind] ?? "#94a3b8",
+            strokeDasharray: directed ? undefined : "5 4",
           },
           markerEnd: directed ? { type: MarkerType.ArrowClosed } : undefined,
         });
@@ -106,7 +114,7 @@ export function FileRelationshipGraph({
           nodesDraggable={false}
           nodesConnectable={false}
           onNodeClick={(_, node) => {
-            if (node.id.startsWith('file:')) onSelect(node.id.slice(5));
+            if (node.id.startsWith("file:")) onSelect(node.id.slice(5));
           }}
         >
           <Background />
@@ -114,8 +122,8 @@ export function FileRelationshipGraph({
         </ReactFlow>
       </div>
       <p className="text-xs">
-        Up to 60 ranked relationships. Edges summarize evidence; indirect relationships are not
-        direct imports. Select a file to explore it.
+        Up to 60 ranked relationships. Edges summarize evidence; indirect
+        relationships are not direct imports. Select a file to explore it.
       </p>
     </div>
   );

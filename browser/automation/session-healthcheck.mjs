@@ -1,25 +1,25 @@
-import { createSessionClient } from './session-client.mjs';
+import { createSessionClient } from "./session-client.mjs";
 
 try {
   const client = createSessionClient({
-    path: '/run/prisma/sessions.sock',
+    path: "/run/prisma/sessions.sock",
     timeoutMs: 3000,
   });
 
   const health = await client.health();
   const memory = await client.memoryHealth();
-  const inspector = await client.request('network.status', {
-    captureId: '00000000-0000-4000-8000-000000000000',
+  const inspector = await client.request("network.status", {
+    captureId: "00000000-0000-4000-8000-000000000000",
   });
 
   if (
-    health.state !== 'running' ||
-    memory?.state !== 'ready' ||
+    health.state !== "running" ||
+    memory?.state !== "ready" ||
     health.networkInspector !== true ||
-    health.contractRegistry?.state !== 'ready' ||
+    health.contractRegistry?.state !== "ready" ||
     inspector !== null
   ) {
-    throw new Error('Session service unavailable');
+    throw new Error("Session service unavailable");
   }
 
   console.log(
@@ -37,6 +37,6 @@ try {
     }),
   );
 } catch {
-  console.error('Prisma session service unavailable');
+  console.error("Prisma session service unavailable");
   process.exitCode = 1;
 }

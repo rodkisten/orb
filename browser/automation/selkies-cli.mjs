@@ -14,10 +14,9 @@ async function main() {
 
   const input = JSON.parse(raw);
 
-  const browser = await chromium.connectOverCDP(
-    "http://127.0.0.1:9222",
-    { timeout: 5000 },
-  );
+  const browser = await chromium.connectOverCDP("http://127.0.0.1:9222", {
+    timeout: 5000,
+  });
 
   const context = browser.contexts()[0];
 
@@ -27,11 +26,8 @@ async function main() {
 
   const result = await runBatch(context, input);
 
-  await new Promise(resolve => {
-    process.stdout.write(
-      JSON.stringify(result) + "\n",
-      resolve,
-    );
+  await new Promise((resolve) => {
+    process.stdout.write(JSON.stringify(result) + "\n", resolve);
   });
 
   return result.ok ? 0 : 1;

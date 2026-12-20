@@ -1,10 +1,21 @@
-import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync, chmodSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { normalizeContract, contractFingerprint } from './contract-registry.mjs';
-import { createContractHistory } from './contract-history.mjs';
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync, chmodSync } from "node:fs";
+import { dirname } from "node:path";
+import {
+  normalizeContract,
+  contractFingerprint,
+} from "./contract-registry.mjs";
+import { createContractHistory } from "./contract-history.mjs";
 
-export function openContractStore(path, { maxOperations = 256, maxVersions = 8, maxTransitions = 32, now = Date.now } = {}) {
+export function openContractStore(
+  path,
+  {
+    maxOperations = 256,
+    maxVersions = 8,
+    maxTransitions = 32,
+    now = Date.now,
+  } = {},
+) {
   if (
     !Number.isInteger(maxOperations) ||
     maxOperations < 1 ||
@@ -16,9 +27,9 @@ export function openContractStore(path, { maxOperations = 256, maxVersions = 8, 
     maxTransitions < 1 ||
     maxTransitions > 128
   )
-    throw new RangeError('Invalid store limits');
+    throw new RangeError("Invalid store limits");
 
-  if (path !== ':memory:') {
+  if (path !== ":memory:") {
     mkdirSync(dirname(path), {
       recursive: true,
       mode: 0o700,
@@ -29,7 +40,7 @@ export function openContractStore(path, { maxOperations = 256, maxVersions = 8, 
 
   let history;
   try {
-    if (path !== ':memory:') chmodSync(path, 0o600);
+    if (path !== ":memory:") chmodSync(path, 0o600);
 
     db.exec(`
       PRAGMA busy_timeout = 5000;
@@ -101,16 +112,22 @@ export function openContractStore(path, { maxOperations = 256, maxVersions = 8, 
       const key = `${contract.method}:${contract.operation}`;
       const timestamp = now();
 
-      db.exec('BEGIN IMMEDIATE');
+      db.exec("BEGIN IMMEDIATE");
       try {
         history.record(key, fingerprint, contract, timestamp);
-        upsert.run(key, fingerprint, JSON.stringify(contract), timestamp, timestamp);
+        upsert.run(
+          key,
+          fingerprint,
+          JSON.stringify(contract),
+          timestamp,
+          timestamp,
+        );
         pruneVersions.run(key, key, fingerprint, maxVersions);
         pruneOperations.run(key, maxOperations);
         history.pruneOrphans();
-        db.exec('COMMIT');
+        db.exec("COMMIT");
       } catch (error) {
-        db.exec('ROLLBACK');
+        db.exec("ROLLBACK");
         throw error;
       }
 
@@ -122,7 +139,7 @@ export function openContractStore(path, { maxOperations = 256, maxVersions = 8, 
         const contract = normalizeContract(JSON.parse(row.contract_json));
 
         if (!contract || contractFingerprint(contract) !== row.fingerprint)
-          throw new Error('Invalid stored contract');
+          throw new Error("Invalid stored contract");
 
         return {
           key: row.operation_key,

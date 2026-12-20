@@ -38,10 +38,7 @@
           "minLength": 1
         }
       },
-      "required": [
-        "protocol",
-        "orb"
-      ]
+      "required": ["protocol", "orb"]
     },
     "commands": {
       "type": "array",
@@ -110,9 +107,7 @@
           "type": "boolean"
         }
       },
-      "required": [
-        "name"
-      ]
+      "required": ["name"]
     },
     "argument": {
       "type": "object",
@@ -138,14 +133,7 @@
           "type": "string"
         },
         "type": {
-          "enum": [
-            "string",
-            "integer",
-            "number",
-            "boolean",
-            "enum",
-            "path"
-          ]
+          "enum": ["string", "integer", "number", "boolean", "enum", "path"]
         },
         "values": {
           "type": "array",
@@ -169,13 +157,7 @@
           "type": "boolean"
         },
         "action": {
-          "enum": [
-            "set",
-            "append",
-            "setTrue",
-            "setFalse",
-            "count"
-          ]
+          "enum": ["set", "append", "setTrue", "setFalse", "count"]
         },
         "arity": {
           "type": "object",
@@ -186,16 +168,11 @@
               "minimum": 0
             },
             "max": {
-              "type": [
-                "integer",
-                "null"
-              ],
+              "type": ["integer", "null"],
               "minimum": 0
             }
           },
-          "required": [
-            "min"
-          ]
+          "required": ["min"]
         },
         "conflicts": {
           "type": "array",
@@ -221,26 +198,17 @@
           "type": "boolean"
         }
       },
-      "required": [
-        "name",
-        "type"
-      ],
+      "required": ["name", "type"],
       "oneOf": [
         {
-          "required": [
-            "position"
-          ],
+          "required": ["position"],
           "not": {
             "anyOf": [
               {
-                "required": [
-                  "long"
-                ]
+                "required": ["long"]
               },
               {
-                "required": [
-                  "short"
-                ]
+                "required": ["short"]
               }
             ]
           }
@@ -248,20 +216,14 @@
         {
           "anyOf": [
             {
-              "required": [
-                "long"
-              ]
+              "required": ["long"]
             },
             {
-              "required": [
-                "short"
-              ]
+              "required": ["short"]
             }
           ],
           "not": {
-            "required": [
-              "position"
-            ]
+            "required": ["position"]
           }
         }
       ],
@@ -275,9 +237,7 @@
             }
           },
           "then": {
-            "required": [
-              "values"
-            ]
+            "required": ["values"]
           }
         }
       ]

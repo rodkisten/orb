@@ -129,7 +129,12 @@ export function createContextEngine(root) {
     }
 
     const rel = relative(base, path);
-    if (rel === "" || rel === ".." || rel.startsWith("../") || isAbsolute(rel)) {
+    if (
+      rel === "" ||
+      rel === ".." ||
+      rel.startsWith("../") ||
+      isAbsolute(rel)
+    ) {
       return null;
     }
 
@@ -210,10 +215,18 @@ export function createContextEngine(root) {
     );
     const lineStart = lineStarts[clampedLine] ?? 0;
     const nextLineStart =
-      clampedLine + 1 < lineStarts.length ? lineStarts[clampedLine + 1] : file.end;
+      clampedLine + 1 < lineStarts.length
+        ? lineStarts[clampedLine + 1]
+        : file.end;
     const maxChar = Math.max(0, nextLineStart - lineStart);
-    const clampedCol = Math.min(Math.max(0, (diagnostic.column ?? 1) - 1), maxChar);
-    const position = file.getPositionOfLineAndCharacter(clampedLine, clampedCol);
+    const clampedCol = Math.min(
+      Math.max(0, (diagnostic.column ?? 1) - 1),
+      maxChar,
+    );
+    const position = file.getPositionOfLineAndCharacter(
+      clampedLine,
+      clampedCol,
+    );
 
     let symbol;
 

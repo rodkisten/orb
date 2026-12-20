@@ -1,12 +1,12 @@
-name: '🪐 Orb Media · OCR'
+name: "🪐 Orb Media · OCR"
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - 'apps/media/api/**'
-      - 'apps/media/intelligence/**'
-      - '.github/workflows/media-ocr.yml'
+      - "apps/media/api/**"
+      - "apps/media/intelligence/**"
+      - ".github/workflows/media-ocr.yml"
 permissions:
   contents: read
   packages: read
@@ -26,9 +26,9 @@ jobs:
           version: 12.22.0
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
-          registry-url: 'https://npm.pkg.github.com'
-          scope: '@rodkisten'
+          node-version: "24"
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@rodkisten"
       - run: pnpm install --frozen-lockfile
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

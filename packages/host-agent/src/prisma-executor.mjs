@@ -1,5 +1,5 @@
-import { spawn } from 'node:child_process';
-import { join } from 'node:path';
+import { spawn } from "node:child_process";
+import { join } from "node:path";
 
 const MAX_OUTPUT = 512 * 1024;
 
@@ -8,12 +8,15 @@ export async function executePrismaBatch(input, { env, path, signal }) {
 
   if (signal?.aborted) {
     return {
-      status: 'canceled',
-      reason: 'canceled_before_start',
+      status: "canceled",
+      reason: "canceled_before_start",
     };
   }
 
-  const executable = join(env.HOME, '.local/state/prisma-selkies/automation/run-batch.sh');
+  const executable = join(
+    env.HOME,
+    ".local/state/prisma-selkies/automation/run-batch.sh",
+  );
 
   return new Promise((resolve) => {
     const child = spawn(executable, [], {
@@ -21,9 +24,9 @@ export async function executePrismaBatch(input, { env, path, signal }) {
       env: {
         HOME: env.HOME,
         PATH: path,
-        LANG: 'C.UTF-8',
+        LANG: "C.UTF-8",
       },
-      stdio: ['pipe', 'pipe', 'pipe'],
+      stdio: ["pipe", "pipe", "pipe"],
     });
 
     const chunks = [];
@@ -37,12 +40,12 @@ export async function executePrismaBatch(input, { env, path, signal }) {
       if (!child.pid) return;
 
       try {
-        process.kill(-child.pid, 'SIGTERM');
+        process.kill(-child.pid, "SIGTERM");
       } catch {}
 
       killTimer ??= setTimeout(() => {
         try {
-          process.kill(-child.pid, 'SIGKILL');
+          process.kill(-child.pid, "SIGKILL");
         } catch {}
       }, 8000);
 
@@ -60,7 +63,7 @@ export async function executePrismaBatch(input, { env, path, signal }) {
 
       clearTimeout(killTimer);
       clearTimeout(timeout);
-      signal?.removeEventListener('abort', abort);
+      signal?.removeEventListener("abort", abort);
 
       resolve({
         ...value,
@@ -72,7 +75,7 @@ export async function executePrismaBatch(input, { env, path, signal }) {
 
     timeout.unref();
 
-    child.stdout.on('data', (chunk) => {
+    child.stdout.on("data", (chunk) => {
       size += chunk.length;
 
       if (size > MAX_OUTPUT) {
@@ -87,48 +90,48 @@ export async function executePrismaBatch(input, { env, path, signal }) {
     // Do not persist arbitrary browser stderr.
     child.stderr.resume();
 
-    child.stdin.on('error', () => {});
+    child.stdin.on("error", () => {});
 
-    child.once('error', () => {
+    child.once("error", () => {
       finish({
-        status: 'failed',
-        reason: 'executor_unavailable',
+        status: "failed",
+        reason: "executor_unavailable",
       });
     });
 
-    child.once('close', (code) => {
+    child.once("close", (code) => {
       if (canceled) {
         return finish({
-          status: 'canceled',
-          reason: 'canceled',
+          status: "canceled",
+          reason: "canceled",
         });
       }
 
       if (overflow) {
         return finish({
-          status: 'failed',
-          reason: 'output_limit',
+          status: "failed",
+          reason: "output_limit",
         });
       }
 
       let result;
 
       try {
-        result = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        result = JSON.parse(Buffer.concat(chunks).toString("utf8"));
       } catch {
         return finish({
-          status: 'failed',
-          reason: 'invalid_executor_response',
+          status: "failed",
+          reason: "invalid_executor_response",
         });
       }
 
       finish({
-        status: code === 0 && result.ok === true ? 'succeeded' : 'failed',
+        status: code === 0 && result.ok === true ? "succeeded" : "failed",
         result,
       });
     });
 
-    signal?.addEventListener('abort', abort, { once: true });
+    signal?.addEventListener("abort", abort, { once: true });
 
     if (signal?.aborted) abort();
 

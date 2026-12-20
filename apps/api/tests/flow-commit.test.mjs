@@ -214,25 +214,34 @@ test("both journal paths return gate evidence before any ref mutation", async ()
     new URL("../src/mcp/git.ts", import.meta.url),
     "utf8",
   );
+  // Quote- and layout-agnostic: pin the two gate returns and their ordering
+  // against the ref mutation, not the formatter's quoting or line breaking.
   const gateReturns = [
-    ...source.matchAll(/if \(phase\?\.kind === 'gate'\)\s*return reply\(\{/g),
+    ...source.matchAll(
+      /if \(phase\?\.kind === ['"]gate['"]\)\s*return reply\(/g,
+    ),
   ];
 
   assert.equal(gateReturns.length, 2);
+  assert.equal(
+    [...source.matchAll(/phase\?\.kind === ['"]gate['"]/g)].length,
+    5,
+    "gate phase is inspected in five places",
+  );
 
   for (const returned of gateReturns) {
-    const nextPatch = source.indexOf(
-      "await api(refPath, 'PATCH'",
-      returned.index,
-    );
+    // `String.search` ignores a start offset, so slice first to keep the
+    // "the ref PATCH comes after this gate return" ordering meaningful.
+    const fromGate = source.slice(returned.index);
+    const nextPatch = fromGate.search(/await api\(refPath, ['"]PATCH['"]/);
 
-    assert.ok(nextPatch > returned.index);
-    assert.match(source.slice(returned.index, nextPatch), /passed: true/);
+    assert.ok(nextPatch > 0, "a ref PATCH follows the gate return");
+    assert.match(fromGate.slice(0, nextPatch), /passed: true/);
   }
 
   assert.match(
     source,
-    /phase\?\.kind === 'publish' && existing\.commit_sha !== phase\.candidateSha/,
+    /phase\?\.kind === ['"]publish['"]\s*&&\s*existing\.commit_sha !== phase\.candidateSha/,
   );
   assert.match(source, /FLOW_PREPARED_OPERATION_REQUIRED/);
   assert.match(source, /flow-staged-v1/);

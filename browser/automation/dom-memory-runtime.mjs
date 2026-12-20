@@ -1,8 +1,8 @@
-import { openDomMemory } from './dom-memory.mjs';
+import { openDomMemory } from "./dom-memory.mjs";
 
 export function createDomMemory(path, options) {
   let store = null;
-  let state = 'starting';
+  let state = "starting";
   let accepted = 0;
   let rejected = 0;
   let failures = 0;
@@ -11,14 +11,14 @@ export function createDomMemory(path, options) {
   try {
     store = openDomMemory(path, options);
     store.summary();
-    state = 'ready';
+    state = "ready";
   } catch {
     try {
       store?.close();
     } catch {}
 
     store = null;
-    state = 'unavailable';
+    state = "unavailable";
     failures++;
   }
 
@@ -27,11 +27,11 @@ export function createDomMemory(path, options) {
 
     try {
       const result = operation(store);
-      state = 'ready';
+      state = "ready";
       return result;
     } catch {
       failures++;
-      state = 'degraded';
+      state = "degraded";
       return null;
     }
   }
@@ -107,7 +107,7 @@ export function createDomMemory(path, options) {
         store?.close();
       } finally {
         store = null;
-        state = 'closed';
+        state = "closed";
       }
     },
   };

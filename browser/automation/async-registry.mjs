@@ -1,8 +1,8 @@
-import { normalizeDomContract } from './dom-contract.mjs';
-import { sanitizePersistentContract } from './persistence-policy.mjs';
-import { createWorkerSupervisor } from './worker-supervisor.mjs';
+import { normalizeDomContract } from "./dom-contract.mjs";
+import { sanitizePersistentContract } from "./persistence-policy.mjs";
+import { createWorkerSupervisor } from "./worker-supervisor.mjs";
 
-const writes = new Set(['observe', 'dom-observe', 'dom-batch']);
+const writes = new Set(["observe", "dom-observe", "dom-batch"]);
 
 export function createAsyncRegistry(
   path,
@@ -30,7 +30,7 @@ export function createAsyncRegistry(
     domFlushMs < 1 ||
     domFlushMs > 1000
   ) {
-    throw new RangeError('Invalid registry limits');
+    throw new RangeError("Invalid registry limits");
   }
 
   const pending = new Map();
@@ -97,7 +97,7 @@ export function createAsyncRegistry(
   const supervisor = createWorkerSupervisor({
     ...supervisorOptions,
 
-    url: new URL('./registry-worker.mjs', import.meta.url),
+    url: new URL("./registry-worker.mjs", import.meta.url),
 
     workerData: {
       path,
@@ -113,7 +113,7 @@ export function createAsyncRegistry(
     onMessage(message) {
       storage = message.health ?? storage;
 
-      if (message.type === 'ready') return;
+      if (message.type === "ready") return;
 
       const item = pending.get(message.id);
       if (!item) return;
@@ -132,13 +132,13 @@ export function createAsyncRegistry(
   });
 
   function request(operation, payload, weight = 1) {
-    if (closing && operation !== 'close') {
+    if (closing && operation !== "close") {
       return Promise.resolve(null);
     }
 
     const state = supervisor.health().state;
 
-    if (!['starting', 'running'].includes(state)) {
+    if (!["starting", "running"].includes(state)) {
       if (writes.has(operation)) dropped += weight;
       return Promise.resolve(null);
     }
@@ -148,7 +148,7 @@ export function createAsyncRegistry(
     const control = !writes.has(operation);
     const limit = maxPending + (control ? 8 : 0);
 
-    if (pendingWeight() + weight > limit && operation !== 'close') {
+    if (pendingWeight() + weight > limit && operation !== "close") {
       dropped += weight;
       return Promise.resolve(null);
     }
@@ -157,7 +157,7 @@ export function createAsyncRegistry(
       const id = ++sequence;
 
       const timer = setTimeout(() => {
-        supervisor.restart('request-timeout');
+        supervisor.restart("request-timeout");
       }, timeoutMs);
 
       timer.unref();
@@ -203,7 +203,7 @@ export function createAsyncRegistry(
 
     domBatches++;
 
-    void request('dom-batch', batch, batch.length);
+    void request("dom-batch", batch, batch.length);
   }
 
   function read(operation, payload) {
@@ -229,7 +229,7 @@ export function createAsyncRegistry(
 
       flushDom();
 
-      return request('observe', contract);
+      return request("observe", contract);
     },
 
     observeDom(input) {
@@ -242,7 +242,11 @@ export function createAsyncRegistry(
 
       const state = supervisor.health().state;
 
-      if (closing || queued() >= maxPending || !['starting', 'running'].includes(state)) {
+      if (
+        closing ||
+        queued() >= maxPending ||
+        !["starting", "running"].includes(state)
+      ) {
         dropped++;
         return;
       }
@@ -266,38 +270,38 @@ export function createAsyncRegistry(
       flushDom();
 
       return request(
-        'dom-batch',
+        "dom-batch",
         inputs.map((input) => normalizeDomContract(input?.counts)),
         inputs.length,
       );
     },
 
     domSummary() {
-      return read('dom-summary');
+      return read("dom-summary");
     },
 
     domPage(index = 0) {
-      return read('dom-page', index);
+      return read("dom-page", index);
     },
 
     domDiff() {
-      return read('dom-diff');
+      return read("dom-diff");
     },
 
     summary() {
-      return read('summary');
+      return read("summary");
     },
 
     page(index = 0) {
-      return read('page', index);
+      return read("page", index);
     },
 
     history(input) {
-      return read('history', input);
+      return read("history", input);
     },
 
     diff(input) {
-      return read('diff', input);
+      return read("diff", input);
     },
 
     health() {
@@ -335,7 +339,7 @@ export function createAsyncRegistry(
 
       closePromise = (async () => {
         try {
-          await request('close');
+          await request("close");
         } finally {
           await supervisor.close();
           failAll();

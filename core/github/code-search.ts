@@ -1,5 +1,10 @@
 /** Literal search avoids unbounded regular expression execution in Workers. */
-export function searchLines(source: string, query: string, caseSensitive: boolean, limit: number) {
+export function searchLines(
+  source: string,
+  query: string,
+  caseSensitive: boolean,
+  limit: number,
+) {
   const lines = source.split(/\r?\n/);
   const needle = caseSensitive ? query : query.toLowerCase();
   const matches: Array<{
@@ -18,7 +23,7 @@ export function searchLines(source: string, query: string, caseSensitive: boolea
       text: lines[i]!.slice(0, 500),
       context: lines
         .slice(Math.max(0, i - 1), i + 2)
-        .join('\n')
+        .join("\n")
         .slice(0, 1500),
     });
   }

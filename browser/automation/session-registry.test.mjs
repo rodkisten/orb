@@ -1,6 +1,6 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { createSessionRegistry } from './session-registry.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createSessionRegistry } from "./session-registry.mjs";
 
 function fixture() {
   let time = 0;
@@ -34,7 +34,7 @@ function fixture() {
   };
 }
 
-test('session retains the same page across operations', async () => {
+test("session retains the same page across operations", async () => {
   const { registry, pages } = fixture();
   const { id } = await registry.open();
   assert.equal(await registry.run(id, (page) => page), pages[0]);
@@ -43,7 +43,7 @@ test('session retains the same page across operations', async () => {
   assert.equal(pages[0].closed, true);
 });
 
-test('capacity includes concurrent opens', async () => {
+test("capacity includes concurrent opens", async () => {
   const { registry } = fixture();
   const first = registry.open();
   await assert.rejects(registry.open(), /capacity/);
@@ -51,7 +51,7 @@ test('capacity includes concurrent opens', async () => {
   await registry.stop();
 });
 
-test('takeover preserves the page and invalidates the session', async () => {
+test("takeover preserves the page and invalidates the session", async () => {
   const { registry, pages } = fixture();
   const { id } = await registry.open();
   await registry.takeover(id);
@@ -62,7 +62,7 @@ test('takeover preserves the page and invalidates the session', async () => {
   );
 });
 
-test('expired sessions are closed by sweep', async () => {
+test("expired sessions are closed by sweep", async () => {
   const { registry, pages, advance } = fixture();
   const { id } = await registry.open();
   advance(101);
@@ -74,7 +74,7 @@ test('expired sessions are closed by sweep', async () => {
   assert.equal(pages[0].closed, true);
 });
 
-test('concurrent operations are rejected and close drains work', async () => {
+test("concurrent operations are rejected and close drains work", async () => {
   const { registry, pages } = fixture();
   const { id } = await registry.open();
   const running = registry.run(
@@ -82,7 +82,7 @@ test('concurrent operations are rejected and close drains work', async () => {
     (_, signal) =>
       new Promise((resolve) => {
         if (signal.aborted) resolve();
-        else signal.addEventListener('abort', resolve, { once: true });
+        else signal.addEventListener("abort", resolve, { once: true });
       }),
   );
   await assert.rejects(

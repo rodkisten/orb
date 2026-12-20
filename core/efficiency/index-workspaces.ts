@@ -50,7 +50,7 @@ export class WorkspaceIndexer {
     if (!index) return;
 
     index.files.set(path, { path, size, hash });
-    const dir = path.substring(0, path.lastIndexOf('/'));
+    const dir = path.substring(0, path.lastIndexOf("/"));
     if (dir) {
       index.directories.add(dir);
     }
@@ -79,7 +79,10 @@ export class WorkspaceIndexer {
   /**
    * Query index
    */
-  query(workspaceId: string, pattern: string): Array<{ path: string; size: number; hash: string }> {
+  query(
+    workspaceId: string,
+    pattern: string,
+  ): Array<{ path: string; size: number; hash: string }> {
     const index = this.indices.get(workspaceId);
     if (!index) return [];
 

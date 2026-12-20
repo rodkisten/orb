@@ -1,4 +1,4 @@
-import { ciTargetSchema, type CiTarget, type observeCi } from './delivery-ci';
+import { ciTargetSchema, type CiTarget, type observeCi } from "./delivery-ci";
 
 type Observation = Awaited<ReturnType<typeof observeCi>>;
 
@@ -11,7 +11,7 @@ export interface CiRecord {
   workflow_id: number | null;
   run_id: number | null;
   run_attempt: number | null;
-  state: Observation['state'];
+  state: Observation["state"];
   evidence_json: string | null;
   revision: number;
   updated_at: number;
@@ -48,13 +48,20 @@ export class DeliveryCiJournal {
            )
          ON CONFLICT(repository, operation_id) DO NOTHING`,
       )
-      .bind(target.branch, target.workflow, Date.now(), repository, operationId, target.sha)
+      .bind(
+        target.branch,
+        target.workflow,
+        Date.now(),
+        repository,
+        operationId,
+        target.sha,
+      )
       .run();
 
     const row = await this.get(repository, operationId);
 
     if (!row) {
-      throw new Error('DELIVERY_CI_PUBLICATION_REQUIRED');
+      throw new Error("DELIVERY_CI_PUBLICATION_REQUIRED");
     }
 
     if (
@@ -62,21 +69,22 @@ export class DeliveryCiJournal {
       row.branch !== target.branch ||
       row.workflow !== target.workflow
     ) {
-      throw new Error('DELIVERY_CI_TARGET_CONFLICT');
+      throw new Error("DELIVERY_CI_TARGET_CONFLICT");
     }
 
     return row;
   }
 
   async record(current: CiRecord, observation: Observation) {
-    const evidence = 'evidence' in observation ? observation.evidence : undefined;
+    const evidence =
+      "evidence" in observation ? observation.evidence : undefined;
 
-    if (observation.state === 'unconfirmed') {
+    if (observation.state === "unconfirmed") {
       return current;
     }
 
-    if (['succeeded', 'failed'].includes(observation.state) && !evidence) {
-      throw new Error('DELIVERY_CI_EVIDENCE_REQUIRED');
+    if (["succeeded", "failed"].includes(observation.state) && !evidence) {
+      throw new Error("DELIVERY_CI_EVIDENCE_REQUIRED");
     }
 
     if (evidence) {
@@ -89,41 +97,45 @@ export class DeliveryCiJournal {
         !Number.isSafeInteger(evidence.attempt) ||
         evidence.attempt <= 0
       ) {
-        throw new Error('DELIVERY_CI_EVIDENCE_MISMATCH');
+        throw new Error("DELIVERY_CI_EVIDENCE_MISMATCH");
       }
 
-      if (current.workflow_id !== null && current.workflow_id !== evidence.workflowId) {
-        throw new Error('DELIVERY_CI_WORKFLOW_CONFLICT');
+      if (
+        current.workflow_id !== null &&
+        current.workflow_id !== evidence.workflowId
+      ) {
+        throw new Error("DELIVERY_CI_WORKFLOW_CONFLICT");
       }
 
       if (
         current.run_id !== null &&
         (evidence.runId < current.run_id ||
-          (evidence.runId === current.run_id && evidence.attempt < (current.run_attempt ?? 0)))
+          (evidence.runId === current.run_id &&
+            evidence.attempt < (current.run_attempt ?? 0)))
       ) {
-        throw new Error('DELIVERY_CI_STALE_EVIDENCE');
+        throw new Error("DELIVERY_CI_STALE_EVIDENCE");
       }
 
       if (
-        observation.state === 'succeeded' &&
-        (evidence.status !== 'completed' || evidence.conclusion !== 'success')
+        observation.state === "succeeded" &&
+        (evidence.status !== "completed" || evidence.conclusion !== "success")
       ) {
-        throw new Error('DELIVERY_CI_EVIDENCE_MISMATCH');
+        throw new Error("DELIVERY_CI_EVIDENCE_MISMATCH");
       }
 
       if (
-        observation.state === 'failed' &&
-        (evidence.status !== 'completed' ||
+        observation.state === "failed" &&
+        (evidence.status !== "completed" ||
           ![
-            'failure',
-            'cancelled',
-            'timed_out',
-            'action_required',
-            'startup_failure',
-            'stale',
-          ].includes(evidence.conclusion ?? ''))
+            "failure",
+            "cancelled",
+            "timed_out",
+            "action_required",
+            "startup_failure",
+            "stale",
+          ].includes(evidence.conclusion ?? ""))
       ) {
-        throw new Error('DELIVERY_CI_EVIDENCE_MISMATCH');
+        throw new Error("DELIVERY_CI_EVIDENCE_MISMATCH");
       }
     }
 
@@ -134,12 +146,12 @@ export class DeliveryCiJournal {
 
     // A completed attempt cannot regress to an active state.
     if (
-      ['succeeded', 'failed'].includes(current.state) &&
+      ["succeeded", "failed"].includes(current.state) &&
       evidence?.runId === current.run_id &&
       evidence?.attempt === current.run_attempt
     ) {
       if (observation.state !== current.state) {
-        throw new Error('DELIVERY_CI_STALE_EVIDENCE');
+        throw new Error("DELIVERY_CI_STALE_EVIDENCE");
       }
 
       return current;
@@ -169,13 +181,13 @@ export class DeliveryCiJournal {
       .run();
 
     if (result.meta.changes !== 1) {
-      throw new Error('DELIVERY_CI_CONCURRENT_UPDATE');
+      throw new Error("DELIVERY_CI_CONCURRENT_UPDATE");
     }
 
     const row = await this.get(current.repository, current.operation_id);
 
     if (!row) {
-      throw new Error('DELIVERY_JOURNAL_UNAVAILABLE');
+      throw new Error("DELIVERY_JOURNAL_UNAVAILABLE");
     }
 
     return row;

@@ -1,5 +1,5 @@
-import { z } from 'zod';
-import { repository } from './shared';
+import { z } from "zod";
+import { repository } from "./shared";
 
 const path = z.string().min(1).max(512);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
@@ -116,11 +116,22 @@ export const worktreeSchemas = {
     })
     .strict(),
 
-  run: z.object({
-    ...identity,
-    fingerprint: hash,
-    recipe: z.enum(['typecheck', 'oxlint', 'oxfmt', 'oxfmt-write', 'rust-check', 'rust-format-check', 'go-check', 'python-check']),
-  }).strict(),
+  run: z
+    .object({
+      ...identity,
+      fingerprint: hash,
+      recipe: z.enum([
+        "typecheck",
+        "oxlint",
+        "oxfmt",
+        "oxfmt-write",
+        "rust-check",
+        "rust-format-check",
+        "go-check",
+        "python-check",
+      ]),
+    })
+    .strict(),
   reconcile: z
     .object({
       ...identity,

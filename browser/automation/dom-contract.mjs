@@ -1,4 +1,4 @@
-import { selectors, SELECTOR_VERSION } from './selector-registry.mjs';
+import { selectors, SELECTOR_VERSION } from "./selector-registry.mjs";
 
 export function normalizeDomContract(input) {
   const counts = {};
@@ -6,7 +6,8 @@ export function normalizeDomContract(input) {
   for (const key of Object.keys(selectors)) {
     const value = input?.[key];
 
-    counts[key] = Number.isSafeInteger(value) && value >= 0 ? Math.min(value, 1000) : null;
+    counts[key] =
+      Number.isSafeInteger(value) && value >= 0 ? Math.min(value, 1000) : null;
   }
 
   return {

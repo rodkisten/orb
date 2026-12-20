@@ -1,7 +1,7 @@
-import { githubFetch } from './mcp/github-client';
-import { githubToken, type GitHubCredentials } from './github-auth';
-import { Octokit } from '@octokit/core';
-import { parseDocument } from 'yaml';
+import { githubFetch } from "./mcp/github-client";
+import { githubToken, type GitHubCredentials } from "./github-auth";
+import { Octokit } from "@octokit/core";
+import { parseDocument } from "yaml";
 const metrics = {
   memoryHits: 0,
   d1Hits: 0,
@@ -16,9 +16,11 @@ const pending = new Map<string, Promise<unknown>>();
 const memory = new Map<string, { value: unknown; expires: number }>();
 async function hash(value: string) {
   return Array.from(
-    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))),
-    (b) => b.toString(16).padStart(2, '0'),
-  ).join('');
+    new Uint8Array(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
+    ),
+    (b) => b.toString(16).padStart(2, "0"),
+  ).join("");
 }
 export class GitHubGateway {
   static async create(db: D1Database, env: GitHubCredentials) {
@@ -31,13 +33,20 @@ export class GitHubGateway {
   ) {
     this.client = new Octokit({ auth: token, request: { fetch: githubFetch } });
   }
-  async rest<T>(path: string, parameters: Record<string, unknown> = {}): Promise<T> {
+  async rest<T>(
+    path: string,
+    parameters: Record<string, unknown> = {},
+  ): Promise<T> {
     if (!/^GET \/[a-zA-Z0-9_/{}/.-]+$/.test(path))
-      throw Error('Only internal GET routes supported');
+      throw Error("Only internal GET routes supported");
     const result = await this.client.request(path, parameters);
     return result.data as T;
   }
-  async query<T>(document: string, variables: Record<string, unknown>, ttl = 60): Promise<T> {
+  async query<T>(
+    document: string,
+    variables: Record<string, unknown>,
+    ttl = 60,
+  ): Promise<T> {
     const key = await hash(
       JSON.stringify([
         this.token,
@@ -58,7 +67,9 @@ export class GitHubGateway {
     }
     const task = (async () => {
       const cached = await this.db
-        .prepare('SELECT payload,expires_at FROM github_cache WHERE key=? AND expires_at>?')
+        .prepare(
+          "SELECT payload,expires_at FROM github_cache WHERE key=? AND expires_at>?",
+        )
         .bind(key, now)
         .first<{ payload: string; expires_at: number }>()
         .catch(() => null);
@@ -69,10 +80,12 @@ export class GitHubGateway {
         return value as T;
       }
       metrics.upstream++;
-      const value = await this.client.graphql<T>(document, variables).catch((error) => {
-        metrics.errors++;
-        throw error;
-      });
+      const value = await this.client
+        .graphql<T>(document, variables)
+        .catch((error) => {
+          metrics.errors++;
+          throw error;
+        });
       const expires = Date.now() + ttl * 1000;
       memory.set(key, { value, expires });
       while (memory.size > 128) {
@@ -83,7 +96,9 @@ export class GitHubGateway {
       const payload = JSON.stringify(value);
       if (payload.length < 500000)
         await this.db
-          .prepare('INSERT OR REPLACE INTO github_cache(key,payload,expires_at) VALUES(?,?,?)')
+          .prepare(
+            "INSERT OR REPLACE INTO github_cache(key,payload,expires_at) VALUES(?,?,?)",
+          )
           .bind(key, payload, expires)
           .run()
           .catch(() => null);
@@ -106,7 +121,7 @@ export class GitHubGateway {
     ].slice(0, 100);
     const results = await Promise.allSettled(
       names.map(async (fullName) => {
-        const [owner, name] = fullName.split('/');
+        const [owner, name] = fullName.split("/");
         const result = await this.query<{
           repository: {
             nameWithOwner: string;
@@ -116,7 +131,7 @@ export class GitHubGateway {
             defaultBranchRef: { name: string } | null;
           } | null;
         }>(
-          'query($owner:String!,$name:String!){repository(owner:$owner,name:$name){nameWithOwner description url isPrivate defaultBranchRef{name}}}',
+          "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){nameWithOwner description url isPrivate defaultBranchRef{name}}}",
           { owner, name },
           120,
         );
@@ -125,10 +140,10 @@ export class GitHubGateway {
     );
     return {
       repositories: results.flatMap((result) =>
-        result.status === 'fulfilled' && result.value ? [result.value] : [],
+        result.status === "fulfilled" && result.value ? [result.value] : [],
       ),
       unavailable: results.flatMap((result, i) =>
-        result.status === 'rejected' || !result.value ? [names[i]] : [],
+        result.status === "rejected" || !result.value ? [names[i]] : [],
       ),
     };
   }
@@ -144,34 +159,40 @@ export class GitHubGateway {
       900,
     ).then((result) => {
       if (!result.repository || result.repository.isPrivate)
-        throw Error('Public repository not found');
+        throw Error("Public repository not found");
       return result.repository.refs.nodes;
     });
   }
   async search(q: string) {
     return this.query<{ search: { nodes: unknown[] } }>(
-      'query($q:String!){search(query:$q,type:REPOSITORY,first:20){nodes{... on Repository{nameWithOwner description stargazerCount defaultBranchRef{name}}}}}',
-      { q: q + ' topic:github-actions is:public' },
+      "query($q:String!){search(query:$q,type:REPOSITORY,first:20){nodes{... on Repository{nameWithOwner description stargazerCount defaultBranchRef{name}}}}}",
+      { q: q + " topic:github-actions is:public" },
       300,
     );
   }
   async resolve(uses: string) {
-    const match = /^([\w.-]+)\/([\w.-]+)((?:\/[\w.-]+)*)@([\w./-]+)$/.exec(uses);
-    if (!match || match.slice(1).some((x) => x.split('/').includes('..')))
-      throw Error('Invalid action reference');
+    const match = /^([\w.-]+)\/([\w.-]+)((?:\/[\w.-]+)*)@([\w./-]+)$/.exec(
+      uses,
+    );
+    if (!match || match.slice(1).some((x) => x.split("/").includes("..")))
+      throw Error("Invalid action reference");
     const [, owner, name, path, ref] = match;
     const revision = await this.query<{
       repository: { isPrivate: boolean; object: { oid: string } | null } | null;
     }>(
-      'query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){isPrivate object(expression:$ref){... on Commit{oid}}}}',
-      { owner, name, ref: ref + '^{commit}' },
+      "query($owner:String!,$name:String!,$ref:String!){repository(owner:$owner,name:$name){isPrivate object(expression:$ref){... on Commit{oid}}}}",
+      { owner, name, ref: ref + "^{commit}" },
       60,
     );
-    if (!revision.repository || revision.repository.isPrivate || !revision.repository.object?.oid)
-      throw Error('Public revision not found');
+    if (
+      !revision.repository ||
+      revision.repository.isPrivate ||
+      !revision.repository.object?.oid
+    )
+      throw Error("Public revision not found");
     const sha = revision.repository.object.oid;
     const doc =
-      'query($owner:String!,$name:String!,$a:String!,$b:String!){repository(owner:$owner,name:$name){isPrivate a:object(expression:$a){... on Blob{oid text}} b:object(expression:$b){... on Blob{oid text}}}}';
+      "query($owner:String!,$name:String!,$a:String!,$b:String!){repository(owner:$owner,name:$name){isPrivate a:object(expression:$a){... on Blob{oid text}} b:object(expression:$b){... on Blob{oid text}}}}";
     type Blob = { oid: string; text: string | null };
     const result = await this.query<{
       repository: { isPrivate: boolean; a: Blob | null; b: Blob | null } | null;
@@ -180,38 +201,44 @@ export class GitHubGateway {
       {
         owner,
         name,
-        a: sha + ':' + path.slice(1) + (path ? '/' : '') + 'action.yml',
-        b: sha + ':' + path.slice(1) + (path ? '/' : '') + 'action.yaml',
+        a: sha + ":" + path.slice(1) + (path ? "/" : "") + "action.yml",
+        b: sha + ":" + path.slice(1) + (path ? "/" : "") + "action.yaml",
       },
       86400,
     );
     const repo = result.repository;
-    if (!repo || repo.isPrivate) throw Error('Public action not found');
+    if (!repo || repo.isPrivate) throw Error("Public action not found");
     const blob = repo.a ?? repo.b;
-    if (!blob?.text) throw Error('Manifest not found');
+    if (!blob?.text) throw Error("Manifest not found");
     const parsed = parseDocument(blob.text);
-    if (parsed.errors.length) throw Error('Invalid manifest');
+    if (parsed.errors.length) throw Error("Invalid manifest");
     const data = parsed.toJS() as {
       name?: string;
       description?: string;
-      inputs?: Record<string, { description?: string; required?: boolean; default?: unknown }>;
+      inputs?: Record<
+        string,
+        { description?: string; required?: boolean; default?: unknown }
+      >;
       outputs?: Record<string, { description?: string }>;
       runs?: unknown;
     };
-    if (!data?.name || !data.runs) throw Error('Invalid action');
+    if (!data?.name || !data.runs) throw Error("Invalid action");
     const ports = (
-      v: Record<string, { description?: string; required?: boolean; default?: unknown }> = {},
+      v: Record<
+        string,
+        { description?: string; required?: boolean; default?: unknown }
+      > = {},
     ) =>
       Object.entries(v).map(([id, p]) => ({
         id,
-        description: p.description ?? '',
+        description: p.description ?? "",
         required: p.required === true,
         ...(p.default === undefined ? {} : { default: String(p.default) }),
       }));
     return {
       uses,
       name: data.name,
-      description: data.description ?? '',
+      description: data.description ?? "",
       commitSha: sha,
       manifestSha: blob.oid,
       inputs: ports(data.inputs),

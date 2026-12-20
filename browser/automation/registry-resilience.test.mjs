@@ -1,9 +1,9 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import test from "node:test";
+import assert from "node:assert/strict";
 
-import { createAsyncRegistry } from './async-registry.mjs';
+import { createAsyncRegistry } from "./async-registry.mjs";
 
-import { normalizeDomContract } from './dom-contract.mjs';
+import { normalizeDomContract } from "./dom-contract.mjs";
 
 function fixture(tweet = 0) {
   return normalizeDomContract({
@@ -15,8 +15,8 @@ function fixture(tweet = 0) {
   });
 }
 
-test('automatic DOM batching preserves observation order', async (t) => {
-  const registry = createAsyncRegistry(':memory:', {
+test("automatic DOM batching preserves observation order", async (t) => {
+  const registry = createAsyncRegistry(":memory:", {
     domBatchSize: 32,
     domFlushMs: 100,
   });
@@ -34,8 +34,8 @@ test('automatic DOM batching preserves observation order', async (t) => {
   assert.equal(registry.health().domBatches, 1);
 });
 
-test('reads flush buffered DOM observations', async (t) => {
-  const registry = createAsyncRegistry(':memory:', {
+test("reads flush buffered DOM observations", async (t) => {
+  const registry = createAsyncRegistry(":memory:", {
     domFlushMs: 1000,
   });
 
@@ -51,8 +51,8 @@ test('reads flush buffered DOM observations', async (t) => {
   assert.equal(registry.health().bufferedDom, 0);
 });
 
-test('DOM buffer respects backpressure', async (t) => {
-  const registry = createAsyncRegistry(':memory:', {
+test("DOM buffer respects backpressure", async (t) => {
+  const registry = createAsyncRegistry(":memory:", {
     maxPending: 4,
     domBatchSize: 32,
     domFlushMs: 1000,
@@ -72,8 +72,8 @@ test('DOM buffer respects backpressure', async (t) => {
   assert.equal(summary.observations, 4);
 });
 
-test('control lane allows reads during write saturation', async (t) => {
-  const registry = createAsyncRegistry(':memory:', {
+test("control lane allows reads during write saturation", async (t) => {
+  const registry = createAsyncRegistry(":memory:", {
     maxPending: 1,
     domBatchSize: 1,
   });
@@ -87,8 +87,8 @@ test('control lane allows reads during write saturation', async (t) => {
   assert.equal(summary.observations, 1);
 });
 
-test('concurrent close calls share the shutdown promise', async () => {
-  const registry = createAsyncRegistry(':memory:');
+test("concurrent close calls share the shutdown promise", async () => {
+  const registry = createAsyncRegistry(":memory:");
 
   registry.observeDom(fixture());
 
@@ -99,12 +99,12 @@ test('concurrent close calls share the shutdown promise', async () => {
 
   await first;
 
-  assert.equal(registry.health().state, 'closed');
+  assert.equal(registry.health().state, "closed");
   assert.equal(registry.health().pending, 0);
 });
 
-test('unavailable DOM inspections are rejected before buffering', async (t) => {
-  const registry = createAsyncRegistry(':memory:');
+test("unavailable DOM inspections are rejected before buffering", async (t) => {
+  const registry = createAsyncRegistry(":memory:");
 
   t.after(() => registry.close());
 

@@ -1,5 +1,5 @@
 function text(value, limit = 512) {
-  return typeof value === 'string' ? value.trim().slice(0, limit) : null;
+  return typeof value === "string" ? value.trim().slice(0, limit) : null;
 }
 
 function count(value) {
@@ -7,18 +7,18 @@ function count(value) {
 }
 
 function boolean(value) {
-  return typeof value === 'boolean' ? value : null;
+  return typeof value === "boolean" ? value : null;
 }
 
 function imageUrl(value) {
-  if (typeof value !== 'string') return null;
+  if (typeof value !== "string") return null;
 
   try {
     const url = new URL(value);
 
     if (
-      url.protocol !== 'https:' ||
-      url.hostname !== 'pbs.twimg.com' ||
+      url.protocol !== "https:" ||
+      url.hostname !== "pbs.twimg.com" ||
       url.username ||
       url.password
     ) {
@@ -32,14 +32,14 @@ function imageUrl(value) {
 }
 
 export function normalizeList(value) {
-  if (!value || typeof value !== 'object') {
+  if (!value || typeof value !== "object") {
     return null;
   }
 
   const id = value.id_str ?? value.rest_id;
   const name = text(value.name, 256);
 
-  if (typeof id !== 'string' || !/^[0-9]{1,24}$/.test(id) || !name) {
+  if (typeof id !== "string" || !/^[0-9]{1,24}$/.test(id) || !name) {
     return null;
   }
 
@@ -65,12 +65,15 @@ function mergeList(previous, next) {
   if (!previous) return next;
 
   return Object.fromEntries(
-    Object.entries(next).map(([key, value]) => [key, value ?? previous[key] ?? null]),
+    Object.entries(next).map(([key, value]) => [
+      key,
+      value ?? previous[key] ?? null,
+    ]),
   );
 }
 
 function inspectNode(node, lists, cursors) {
-  if (node.__typename === 'List') {
+  if (node.__typename === "List") {
     const list = normalizeList(node);
 
     if (list) {
@@ -78,7 +81,11 @@ function inspectNode(node, lists, cursors) {
     }
   }
 
-  if (node.cursorType === 'Bottom' && typeof node.value === 'string' && node.value.length <= 4096) {
+  if (
+    node.cursorType === "Bottom" &&
+    typeof node.value === "string" &&
+    node.value.length <= 4096
+  ) {
     cursors.add(node.value);
   }
 }
@@ -91,19 +98,19 @@ export function extractLists(payload) {
 
   while (pending.length > 0) {
     if (++inspected > 100000) {
-      throw new Error('X lists response exceeds inspection limit');
+      throw new Error("X lists response exceeds inspection limit");
     }
 
     const node = pending.pop();
 
-    if (!node || typeof node !== 'object') {
+    if (!node || typeof node !== "object") {
       continue;
     }
 
     inspectNode(node, lists, cursors);
 
     for (const value of Object.values(node)) {
-      if (value && typeof value === 'object') {
+      if (value && typeof value === "object") {
         pending.push(value);
       }
     }
@@ -124,5 +131,7 @@ export function mergeListPages(pages) {
     }
   }
 
-  return [...lists.values()].sort((left, right) => left.name.localeCompare(right.name));
+  return [...lists.values()].sort((left, right) =>
+    left.name.localeCompare(right.name),
+  );
 }

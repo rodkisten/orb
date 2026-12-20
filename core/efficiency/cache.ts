@@ -102,7 +102,11 @@ export class EfficiencyCache<T> {
   /**
    * Get cache stats
    */
-  stats(): { total: number; hits: number; entries: Map<string, CacheEntry<T>> } {
+  stats(): {
+    total: number;
+    hits: number;
+    entries: Map<string, CacheEntry<T>>;
+  } {
     let hits = 0;
     for (const entry of this.cache.values()) {
       hits += entry.hits;

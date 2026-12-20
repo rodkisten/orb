@@ -1,4 +1,4 @@
-import { operationDigest } from './commit-journal';
+import { operationDigest } from "./commit-journal";
 
 export async function reconciliationAttemptId(input: {
   repository: string;
@@ -8,7 +8,7 @@ export async function reconciliationAttemptId(input: {
   remoteSha: string;
 }): Promise<string> {
   const digest = await operationDigest([
-    'orb-worktree-reconciliation-v1',
+    "orb-worktree-reconciliation-v1",
     input.repository.toLowerCase(),
     input.branch,
     input.operationId,
@@ -16,5 +16,5 @@ export async function reconciliationAttemptId(input: {
     input.remoteSha,
   ]);
 
-  return 'reconcile-' + digest;
+  return "reconcile-" + digest;
 }

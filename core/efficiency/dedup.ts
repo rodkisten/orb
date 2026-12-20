@@ -88,11 +88,14 @@ export class DedupCache {
  * deduplicated. Typed generically so it is not tied to a specific fetch
  * implementation.
  */
-export function createDedupMiddleware<TReq extends { method: string; url: string }, TRes>(
+export function createDedupMiddleware<
+  TReq extends { method: string; url: string },
+  TRes,
+>(
   dedupCache: DedupCache = new DedupCache(),
 ): (request: TReq, next: (req: TReq) => Promise<TRes>) => Promise<TRes> {
   return async (request, next) => {
-    if (request.method !== 'GET') {
+    if (request.method !== "GET") {
       return next(request);
     }
     const key = `GET:${request.url}`;

@@ -8,7 +8,9 @@
   "observability": {
     "enabled": true,
   },
-  "services": [{ "binding": "MEDIA_SOURCE_GATEWAY", "service": "orb-media-gateway" }],
+  "services": [
+    { "binding": "MEDIA_SOURCE_GATEWAY", "service": "orb-media-gateway" },
+  ],
   "r2_buckets": [
     {
       "binding": "MEDIA_BUCKET",

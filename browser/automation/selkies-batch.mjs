@@ -48,56 +48,37 @@ export function validateBatch(input) {
     }
 
     if (["click", "fill", "press"].includes(step.action)) {
-      if (
-        !Number.isSafeInteger(step.ref) ||
-        step.ref < 1 ||
-        step.ref > 200
-      ) {
+      if (!Number.isSafeInteger(step.ref) || step.ref < 1 || step.ref > 200) {
         throw new Error("Invalid element reference");
       }
     }
 
     if (
       step.action === "fill" &&
-      (
-        typeof step.text !== "string" ||
-        step.text.length > MAX_TEXT
-      )
+      (typeof step.text !== "string" || step.text.length > MAX_TEXT)
     ) {
       throw new Error("Invalid text");
     }
 
     if (
       step.action === "press" &&
-      ![
-        "Enter",
-        "Escape",
-        "Tab",
-        "ArrowDown",
-        "ArrowUp",
-        "Backspace",
-      ].includes(step.key)
+      !["Enter", "Escape", "Tab", "ArrowDown", "ArrowUp", "Backspace"].includes(
+        step.key,
+      )
     ) {
       throw new Error("Unsupported key");
     }
 
     if (
       step.action === "wait" &&
-      (
-        !Number.isSafeInteger(step.ms) ||
-        step.ms < 0 ||
-        step.ms > 3000
-      )
+      (!Number.isSafeInteger(step.ms) || step.ms < 0 || step.ms > 3000)
     ) {
       throw new Error("Invalid wait duration");
     }
 
     if (
       step.action === "scroll" &&
-      (
-        !Number.isFinite(step.deltaY) ||
-        Math.abs(step.deltaY) > 4096
-      )
+      (!Number.isFinite(step.deltaY) || Math.abs(step.deltaY) > 4096)
     ) {
       throw new Error("Invalid scroll distance");
     }
@@ -108,10 +89,7 @@ export function validateBatch(input) {
 
 export function redact(value) {
   return String(value ?? "")
-    .replace(
-      /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi,
-      "Bearer [redacted]",
-    )
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [redacted]")
     .replace(
       /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g,
       "[redacted]",
@@ -135,23 +113,25 @@ export function safeUrl(value) {
 
 // Chrome target identities survive separate batch processes. Never expose the CDP URL.
 export async function listCaptureTabs(context) {
-  return Promise.all(context.pages().map(async page => {
-    const cdp = await context.newCDPSession(page);
-    try {
-      const { targetInfo } = await cdp.send("Target.getTargetInfo");
-      const id = targetInfo?.targetId;
-      if (typeof id !== "string" || !/^[\w-]{1,128}$/.test(id)) {
-        throw new Error("Invalid Chrome target identity");
+  return Promise.all(
+    context.pages().map(async (page) => {
+      const cdp = await context.newCDPSession(page);
+      try {
+        const { targetInfo } = await cdp.send("Target.getTargetInfo");
+        const id = targetInfo?.targetId;
+        if (typeof id !== "string" || !/^[\w-]{1,128}$/.test(id)) {
+          throw new Error("Invalid Chrome target identity");
+        }
+        return {
+          id,
+          url: safeUrl(page.url()),
+          title: redact(await page.title()),
+        };
+      } finally {
+        await cdp.detach();
       }
-      return {
-        id,
-        url: safeUrl(page.url()),
-        title: redact(await page.title()),
-      };
-    } finally {
-      await cdp.detach();
-    }
-  }));
+    }),
+  );
 }
 
 const SELECTOR = [
@@ -166,8 +146,7 @@ const SELECTOR = [
 ].join(",");
 
 async function semanticSnapshot(page) {
-  const handles = await page.locator(SELECTOR)
-    .elementHandles();
+  const handles = await page.locator(SELECTOR).elementHandles();
 
   const refs = new Map();
   const elements = [];
@@ -176,9 +155,9 @@ async function semanticSnapshot(page) {
     if (elements.length >= 200) break;
 
     try {
-      if (!await handle.isVisible()) continue;
+      if (!(await handle.isVisible())) continue;
 
-      const item = await handle.evaluate(element => {
+      const item = await handle.evaluate((element) => {
         const type = element.getAttribute("type") ?? "";
         const label =
           element.getAttribute("aria-label") ||
@@ -193,11 +172,7 @@ async function semanticSnapshot(page) {
           type,
           label: label.trim().slice(0, 300),
           disabled: Boolean(element.disabled),
-          sensitive: [
-            "password",
-            "hidden",
-            "file",
-          ].includes(type),
+          sensitive: ["password", "hidden", "file"].includes(type),
         };
       });
 
@@ -208,9 +183,7 @@ async function semanticSnapshot(page) {
       elements.push({
         ref,
         ...item,
-        label: item.sensitive
-          ? "[sensitive field]"
-          : redact(item.label),
+        label: item.sensitive ? "[sensitive field]" : redact(item.label),
       });
     } catch {
       // Elements may disappear during rendering.
@@ -267,9 +240,7 @@ export async function runBatch(context, rawInput) {
       throw new Error("Refresh semantic snapshot");
     }
 
-    const connected = await handle.evaluate(
-      element => element.isConnected,
-    );
+    const connected = await handle.evaluate((element) => element.isConnected);
 
     if (!connected) {
       throw new Error("Element reference expired");
@@ -299,8 +270,9 @@ export async function runBatch(context, rawInput) {
 
               tab = await engine.open();
 
-              const created = context.pages()
-                .filter(candidate => !before.has(candidate));
+              const created = context
+                .pages()
+                .filter((candidate) => !before.has(candidate));
 
               if (created.length !== 1) {
                 throw new Error("Ambiguous new tab");
@@ -377,9 +349,7 @@ export async function runBatch(context, rawInput) {
               break;
 
             case "wait":
-              await new Promise(resolve =>
-                setTimeout(resolve, step.ms),
-              );
+              await new Promise((resolve) => setTimeout(resolve, step.ms));
 
               result = { waitedMs: step.ms };
               break;

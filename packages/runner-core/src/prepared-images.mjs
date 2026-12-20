@@ -1,8 +1,8 @@
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync } from "node:sqlite";
 
 // Versioned registry: v4 scopes prepared images to the trusted runtime identity.
 // Preserve legacy rows and Docker layers; rebuild on first use.
-export function openPreparedImages(filename, identity = 'legacy') {
+export function openPreparedImages(filename, identity = "legacy") {
   const db = new DatabaseSync(filename);
   db.exec(`PRAGMA journal_mode=WAL;
     PRAGMA busy_timeout=5000;
@@ -39,31 +39,45 @@ export function openPreparedImages(filename, identity = 'legacy') {
         !/^(?:[a-z0-9][a-z0-9./:_-]*@)?sha256:[a-f0-9]{64}$/.test(image) ||
         !/^[a-f0-9]{64}$/.test(lockDigest)
       )
-        throw new Error('Invalid prepared image');
+        throw new Error("Invalid prepared image");
       return (
         db
           .prepare(
-            'INSERT INTO prepared_images_v4 VALUES(?,?,?,?,?,?) ON CONFLICT(repository,sha,preparation_identity) DO NOTHING',
+            "INSERT INTO prepared_images_v4 VALUES(?,?,?,?,?,?) ON CONFLICT(repository,sha,preparation_identity) DO NOTHING",
           )
-          .run(repository.toLowerCase(), sha, image, lockDigest, Date.now(), identity).changes === 1
+          .run(
+            repository.toLowerCase(),
+            sha,
+            image,
+            lockDigest,
+            Date.now(),
+            identity,
+          ).changes === 1
       );
     },
     invalidateLocal(repository, sha, image) {
       if (!/^sha256:[a-f0-9]{64}$/.test(image)) return false;
       const removed =
         db
-          .prepare('DELETE FROM prepared_images_v4 WHERE repository=? AND sha=? AND image=?')
+          .prepare(
+            "DELETE FROM prepared_images_v4 WHERE repository=? AND sha=? AND image=?",
+          )
           .run(repository.toLowerCase(), sha, image).changes > 0;
       if (removed)
         db.prepare(`DELETE FROM prepared_image_usage WHERE image=?
-        AND NOT EXISTS(SELECT 1 FROM prepared_images_v4 WHERE image=?)`).run(image, image);
+        AND NOT EXISTS(SELECT 1 FROM prepared_images_v4 WHERE image=?)`).run(
+          image,
+          image,
+        );
       return removed;
     },
     resolve(repository, sha) {
       const row = db
-        .prepare('SELECT image FROM prepared_images_v4 WHERE repository=? AND sha=? AND preparation_identity=?')
+        .prepare(
+          "SELECT image FROM prepared_images_v4 WHERE repository=? AND sha=? AND preparation_identity=?",
+        )
         .get(repository.toLowerCase(), sha, identity);
-      if (!row) throw new Error('Commit image not prepared');
+      if (!row) throw new Error("Commit image not prepared");
       return row.image;
     },
     close() {

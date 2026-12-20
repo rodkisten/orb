@@ -1,38 +1,38 @@
-import { DatabaseSync } from 'node:sqlite';
-import { createHash } from 'node:crypto';
-import { mkdirSync, chmodSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
+import { mkdirSync, chmodSync } from "node:fs";
+import { dirname } from "node:path";
 
 const ROLES = new Set([
-  'button',
-  'link',
-  'textbox',
-  'checkbox',
-  'radio',
-  'combobox',
-  'listbox',
-  'option',
-  'slider',
-  'heading',
-  'switch',
-  'other',
+  "button",
+  "link",
+  "textbox",
+  "checkbox",
+  "radio",
+  "combobox",
+  "listbox",
+  "option",
+  "slider",
+  "heading",
+  "switch",
+  "other",
 ]);
 
 export function normalizeStructure(elements) {
   if (!Array.isArray(elements)) {
-    throw new Error('Invalid snapshot structure');
+    throw new Error("Invalid snapshot structure");
   }
 
   return elements.slice(0, 256).map((element) => ({
-    role: ROLES.has(element.role) ? element.role : 'other',
+    role: ROLES.has(element.role) ? element.role : "other",
     disabled: element.disabled === true,
   }));
 }
 
 export function structureFingerprint(elements) {
-  return createHash('sha256')
+  return createHash("sha256")
     .update(JSON.stringify(normalizeStructure(elements)))
-    .digest('hex');
+    .digest("hex");
 }
 
 export function compareStructures(before, after) {
@@ -40,14 +40,18 @@ export function compareStructures(before, after) {
   const current = normalizeStructure(after);
   const changes = [];
 
-  for (let index = 0; index < Math.max(previous.length, current.length); index++) {
+  for (
+    let index = 0;
+    index < Math.max(previous.length, current.length);
+    index++
+  ) {
     const from = previous[index] ?? null;
     const to = current[index] ?? null;
 
     if (JSON.stringify(from) !== JSON.stringify(to)) {
       changes.push({
         index,
-        type: !from ? 'added' : !to ? 'removed' : 'changed',
+        type: !from ? "added" : !to ? "removed" : "changed",
         from,
         to,
       });
@@ -58,7 +62,7 @@ export function compareStructures(before, after) {
 }
 
 function initialize(path) {
-  if (path !== ':memory:') {
+  if (path !== ":memory:") {
     mkdirSync(dirname(path), {
       recursive: true,
       mode: 0o700,
@@ -68,7 +72,7 @@ function initialize(path) {
   const db = new DatabaseSync(path);
 
   try {
-    if (path !== ':memory:') {
+    if (path !== ":memory:") {
       chmodSync(path, 0o600);
     }
 
@@ -103,7 +107,7 @@ function decode(row) {
   const elements = normalizeStructure(JSON.parse(row.structure_json));
 
   if (structureFingerprint(elements) !== row.fingerprint) {
-    throw new Error('Invalid snapshot fingerprint');
+    throw new Error("Invalid snapshot fingerprint");
   }
 
   return {
@@ -159,7 +163,13 @@ function writeSnapshot(db, sessionId, input, options) {
     )
     VALUES (?, ?, ?, ?, ?)
   `)
-    .run(sessionId, fingerprint, JSON.stringify(elements), timestamp, timestamp);
+    .run(
+      sessionId,
+      fingerprint,
+      JSON.stringify(elements),
+      timestamp,
+      timestamp,
+    );
 
   db.prepare(`
     DELETE FROM session_snapshots
@@ -207,7 +217,7 @@ export function openSessionMemory(
     maxSnapshots < maxVersions ||
     maxSnapshots > 16384
   ) {
-    throw new Error('Invalid memory retention');
+    throw new Error("Invalid memory retention");
   }
 
   const db = initialize(path);
@@ -227,15 +237,19 @@ export function openSessionMemory(
 
   return {
     observe(sessionId, elements) {
-      db.exec('BEGIN IMMEDIATE');
+      db.exec("BEGIN IMMEDIATE");
 
       try {
-        const result = writeSnapshot(db, sessionId, elements, { maxVersions, maxSnapshots, now });
+        const result = writeSnapshot(db, sessionId, elements, {
+          maxVersions,
+          maxSnapshots,
+          now,
+        });
 
-        db.exec('COMMIT');
+        db.exec("COMMIT");
         return result;
       } catch (error) {
-        db.exec('ROLLBACK');
+        db.exec("ROLLBACK");
         throw error;
       }
     },
@@ -244,7 +258,7 @@ export function openSessionMemory(
 
     history(sessionId, index = 0) {
       if (!Number.isSafeInteger(index) || index < 0 || index > 9999) {
-        throw new Error('Invalid history page');
+        throw new Error("Invalid history page");
       }
 
       return db
@@ -264,7 +278,7 @@ export function openSessionMemory(
       const current = get(sessionId, to);
 
       if (!previous || !current) {
-        throw new Error('Snapshot unavailable');
+        throw new Error("Snapshot unavailable");
       }
 
       return {
@@ -277,7 +291,7 @@ export function openSessionMemory(
     health() {
       return {
         version: 1,
-        state: closed ? 'closed' : 'ready',
+        state: closed ? "closed" : "ready",
       };
     },
 

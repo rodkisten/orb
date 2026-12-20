@@ -1,9 +1,9 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import test from "node:test";
+import assert from "node:assert/strict";
 
-import { createAsyncRegistry } from './async-registry.mjs';
+import { createAsyncRegistry } from "./async-registry.mjs";
 
-import { normalizeDomContract } from './dom-contract.mjs';
+import { normalizeDomContract } from "./dom-contract.mjs";
 
 function fixture(tweet = 0) {
   return normalizeDomContract({
@@ -13,8 +13,8 @@ function fixture(tweet = 0) {
   });
 }
 
-test('in-flight batch consumes its observation weight', async (t) => {
-  const registry = createAsyncRegistry(':memory:', {
+test("in-flight batch consumes its observation weight", async (t) => {
+  const registry = createAsyncRegistry(":memory:", {
     maxPending: 4,
     domBatchSize: 4,
   });
@@ -37,22 +37,24 @@ test('in-flight batch consumes its observation weight', async (t) => {
   assert.equal(summary.observations, 4);
 });
 
-test('explicit batch cannot exceed queue capacity', async (t) => {
-  const registry = createAsyncRegistry(':memory:', {
+test("explicit batch cannot exceed queue capacity", async (t) => {
+  const registry = createAsyncRegistry(":memory:", {
     maxPending: 4,
   });
 
   t.after(() => registry.close());
 
-  const result = await registry.observeDomBatch(Array.from({ length: 5 }, () => fixture()));
+  const result = await registry.observeDomBatch(
+    Array.from({ length: 5 }, () => fixture()),
+  );
 
   assert.equal(result, null);
   assert.equal(registry.health().dropped, 5);
   assert.equal(registry.health().pending, 0);
 });
 
-test('multiple pending batches share a weighted limit', async (t) => {
-  const registry = createAsyncRegistry(':memory:', {
+test("multiple pending batches share a weighted limit", async (t) => {
+  const registry = createAsyncRegistry(":memory:", {
     maxPending: 8,
     domBatchSize: 4,
   });
@@ -72,8 +74,8 @@ test('multiple pending batches share a weighted limit', async (t) => {
   assert.equal(summary.observations, 8);
 });
 
-test('control reserve remains available at weighted saturation', async (t) => {
-  const registry = createAsyncRegistry(':memory:', {
+test("control reserve remains available at weighted saturation", async (t) => {
+  const registry = createAsyncRegistry(":memory:", {
     maxPending: 4,
     domBatchSize: 4,
   });
@@ -90,8 +92,8 @@ test('control reserve remains available at weighted saturation', async (t) => {
   assert.equal(registry.health().pending, 0);
 });
 
-test('queue capacity is released after acknowledgement', async (t) => {
-  const registry = createAsyncRegistry(':memory:', {
+test("queue capacity is released after acknowledgement", async (t) => {
+  const registry = createAsyncRegistry(":memory:", {
     maxPending: 4,
     domBatchSize: 4,
   });

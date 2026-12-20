@@ -1,55 +1,55 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { createPersistentRegistry } from './persistent-registry.mjs';
-import { normalizeContract } from './contract-registry.mjs';
-import { observeNetwork } from './network-contract.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createPersistentRegistry } from "./persistent-registry.mjs";
+import { normalizeContract } from "./contract-registry.mjs";
+import { observeNetwork } from "./network-contract.mjs";
 
 const contract = {
-  operation: 'HomeTimeline',
-  queryId: 'abc',
-  endpoint: 'https://x.com/i/api/graphql/abc/HomeTimeline',
-  method: 'GET',
-  variables: ['count'],
+  operation: "HomeTimeline",
+  queryId: "abc",
+  endpoint: "https://x.com/i/api/graphql/abc/HomeTimeline",
+  method: "GET",
+  variables: ["count"],
   features: [],
 };
 
-test('accepts real GraphQL prefixes and rejects arbitrary prefixes', () => {
+test("accepts real GraphQL prefixes and rejects arbitrary prefixes", () => {
   assert.ok(normalizeContract(contract));
   assert.equal(
     normalizeContract({
       ...contract,
-      endpoint: 'https://x.com/other/graphql/abc/HomeTimeline',
+      endpoint: "https://x.com/other/graphql/abc/HomeTimeline",
     }),
     null,
   );
   assert.equal(
     normalizeContract({
       ...contract,
-      operation: ['HomeTimeline'],
+      operation: ["HomeTimeline"],
     }),
     null,
   );
 });
 
-test('observer persists normalized metadata without payload values', () => {
-  const registry = createPersistentRegistry(':memory:');
+test("observer persists normalized metadata without payload values", () => {
+  const registry = createPersistentRegistry(":memory:");
   const session = new EventEmitter();
   const observer = observeNetwork(session, {
     onContract: registry.observe,
   });
 
   try {
-    session.emit('Network.requestWillBeSent', {
-      requestId: 'synthetic',
+    session.emit("Network.requestWillBeSent", {
+      requestId: "synthetic",
       request: {
         url: contract.endpoint,
-        method: 'GET',
+        method: "GET",
         postData: JSON.stringify({
-          variables: { count: 'private-value' },
+          variables: { count: "private-value" },
         }),
       },
     });
@@ -64,9 +64,9 @@ test('observer persists normalized metadata without payload values', () => {
   }
 });
 
-test('persistent registry survives service restart', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'prisma-registry-'));
-  const path = join(dir, 'registry.sqlite');
+test("persistent registry survives service restart", () => {
+  const dir = mkdtempSync(join(tmpdir(), "prisma-registry-"));
+  const path = join(dir, "registry.sqlite");
 
   try {
     let registry = createPersistentRegistry(path);
@@ -85,18 +85,18 @@ test('persistent registry survives service restart', () => {
   }
 });
 
-test('corrupt storage is preserved and reported unavailable', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'prisma-corrupt-'));
-  const path = join(dir, 'registry.sqlite');
+test("corrupt storage is preserved and reported unavailable", () => {
+  const dir = mkdtempSync(join(tmpdir(), "prisma-corrupt-"));
+  const path = join(dir, "registry.sqlite");
 
   try {
-    writeFileSync(path, 'synthetic-corrupt-database');
+    writeFileSync(path, "synthetic-corrupt-database");
     const registry = createPersistentRegistry(path);
 
     try {
-      assert.equal(registry.health().state, 'unavailable');
+      assert.equal(registry.health().state, "unavailable");
       assert.equal(registry.observe(contract), null);
-      assert.equal(readFileSync(path, 'utf8'), 'synthetic-corrupt-database');
+      assert.equal(readFileSync(path, "utf8"), "synthetic-corrupt-database");
     } finally {
       registry.close();
     }
@@ -105,9 +105,9 @@ test('corrupt storage is preserved and reported unavailable', () => {
   }
 });
 
-test('two database connections preserve observations', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'prisma-shared-'));
-  const path = join(dir, 'registry.sqlite');
+test("two database connections preserve observations", () => {
+  const dir = mkdtempSync(join(tmpdir(), "prisma-shared-"));
+  const path = join(dir, "registry.sqlite");
 
   try {
     const first = createPersistentRegistry(path);
@@ -128,8 +128,8 @@ test('two database connections preserve observations', () => {
   }
 });
 
-test('pagination is bounded and rejects invalid indices', () => {
-  const registry = createPersistentRegistry(':memory:');
+test("pagination is bounded and rejects invalid indices", () => {
+  const registry = createPersistentRegistry(":memory:");
 
   try {
     for (let i = 0; i < 25; i++) {

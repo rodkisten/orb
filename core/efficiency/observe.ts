@@ -168,7 +168,7 @@ export class Observer {
     const cacheHitRate =
       cacheHits + cacheMisses > 0
         ? ((cacheHits / (cacheHits + cacheMisses)) * 100).toFixed(1)
-        : '0.0';
+        : "0.0";
 
     return `Orb Efficiency Report:
   Requests: ${requests}

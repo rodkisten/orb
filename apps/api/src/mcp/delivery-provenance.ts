@@ -1,8 +1,10 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 const positiveId = z.number().int().positive().safe();
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
-const repository = z.string().regex(/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/);
+const repository = z
+  .string()
+  .regex(/^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/);
 
 const workflow = z
   .string()
@@ -30,7 +32,9 @@ export const provenanceTargetSchema = z
   })
   .strict();
 
-export const provenanceSchema = provenanceTargetSchema.extend({ version: z.literal(1) }).strict();
+export const provenanceSchema = provenanceTargetSchema
+  .extend({ version: z.literal(1) })
+  .strict();
 
 export type ProvenanceTarget = z.infer<typeof provenanceTargetSchema>;
 
@@ -60,7 +64,7 @@ export function verifyProvenance(input: ProvenanceTarget, payload: unknown) {
   if (!parsed.success) {
     return {
       confirmed: false,
-      reason: 'PROVENANCE_INVALID',
+      reason: "PROVENANCE_INVALID",
     } as const;
   }
 
@@ -79,7 +83,7 @@ export function verifyProvenance(input: ProvenanceTarget, payload: unknown) {
   ) {
     return {
       confirmed: false,
-      reason: 'PROVENANCE_IDENTITY_MISMATCH',
+      reason: "PROVENANCE_IDENTITY_MISMATCH",
     } as const;
   }
 
@@ -97,25 +101,29 @@ export function selectProvenanceArtifact(
   const target = provenanceTargetSchema.parse(input);
   const inventory = inventorySchema.safeParse(payload);
 
-  if (!inventory.success || inventory.data.total_count !== inventory.data.artifacts.length) {
+  if (
+    !inventory.success ||
+    inventory.data.total_count !== inventory.data.artifacts.length
+  ) {
     return {
       confirmed: false,
-      reason: 'PROVENANCE_INCOMPLETE_INVENTORY',
+      reason: "PROVENANCE_INCOMPLETE_INVENTORY",
     } as const;
   }
 
   const matches = inventory.data.artifacts.filter(
     (artifact) =>
-      typeof artifact === 'object' &&
+      typeof artifact === "object" &&
       artifact !== null &&
-      'name' in artifact &&
+      "name" in artifact &&
       artifact.name === expectedName,
   );
 
   if (matches.length !== 1) {
     return {
       confirmed: false,
-      reason: matches.length === 0 ? 'PROVENANCE_NOT_FOUND' : 'PROVENANCE_AMBIGUOUS',
+      reason:
+        matches.length === 0 ? "PROVENANCE_NOT_FOUND" : "PROVENANCE_AMBIGUOUS",
     } as const;
   }
 
@@ -124,7 +132,7 @@ export function selectProvenanceArtifact(
   if (!parsed.success) {
     return {
       confirmed: false,
-      reason: 'PROVENANCE_INVALID_ARTIFACT',
+      reason: "PROVENANCE_INVALID_ARTIFACT",
     } as const;
   }
 
@@ -137,7 +145,7 @@ export function selectProvenanceArtifact(
   ) {
     return {
       confirmed: false,
-      reason: 'PROVENANCE_ARTIFACT_REJECTED',
+      reason: "PROVENANCE_ARTIFACT_REJECTED",
     } as const;
   }
 
@@ -152,7 +160,10 @@ export function selectProvenanceArtifact(
   } as const;
 }
 
-export async function verifyProvenanceArchive(bytes: Uint8Array, expectedDigest: string) {
+export async function verifyProvenanceArchive(
+  bytes: Uint8Array,
+  expectedDigest: string,
+) {
   if (
     bytes.byteLength === 0 ||
     bytes.byteLength > MAX_PROVENANCE_ARCHIVE_BYTES ||
@@ -162,13 +173,13 @@ export async function verifyProvenanceArchive(bytes: Uint8Array, expectedDigest:
   }
 
   const buffer = new Uint8Array(bytes).buffer;
-  const hash = await crypto.subtle.digest('SHA-256', buffer);
+  const hash = await crypto.subtle.digest("SHA-256", buffer);
 
   const actual =
-    'sha256:' +
+    "sha256:" +
     Array.from(new Uint8Array(hash))
-      .map((byte) => byte.toString(16).padStart(2, '0'))
-      .join('');
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("");
 
   return actual === expectedDigest;
 }
@@ -177,12 +188,12 @@ export function decodeProvenance(input: ProvenanceTarget, bytes: Uint8Array) {
   if (bytes.byteLength === 0 || bytes.byteLength > MAX_PROVENANCE_JSON_BYTES) {
     return {
       confirmed: false,
-      reason: 'PROVENANCE_SIZE_REJECTED',
+      reason: "PROVENANCE_SIZE_REJECTED",
     } as const;
   }
 
   try {
-    const text = new TextDecoder('utf-8', {
+    const text = new TextDecoder("utf-8", {
       fatal: true,
       ignoreBOM: false,
     }).decode(bytes);
@@ -191,7 +202,7 @@ export function decodeProvenance(input: ProvenanceTarget, bytes: Uint8Array) {
   } catch {
     return {
       confirmed: false,
-      reason: 'PROVENANCE_DECODE_FAILED',
+      reason: "PROVENANCE_DECODE_FAILED",
     } as const;
   }
 }

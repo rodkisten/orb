@@ -1,16 +1,22 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import test from "node:test";
+import assert from "node:assert/strict";
 
-import { mkdtempSync, rmSync, statSync, writeFileSync, readFileSync } from 'node:fs';
+import {
+  mkdtempSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+  readFileSync,
+} from "node:fs";
 
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import { openDomMemory } from './dom-memory.mjs';
-import { createDomMemory } from './dom-memory-runtime.mjs';
-import { normalizeDomContract } from './dom-contract.mjs';
-import { selectors } from './selector-registry.mjs';
-import { createAsyncRegistry } from './async-registry.mjs';
+import { openDomMemory } from "./dom-memory.mjs";
+import { createDomMemory } from "./dom-memory-runtime.mjs";
+import { normalizeDomContract } from "./dom-contract.mjs";
+import { selectors } from "./selector-registry.mjs";
+import { createAsyncRegistry } from "./async-registry.mjs";
 
 function fixture(overrides = {}) {
   return normalizeDomContract({
@@ -24,7 +30,7 @@ function fixture(overrides = {}) {
 }
 
 function temporary(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'prisma-dom-'));
+  const dir = mkdtempSync(join(tmpdir(), "prisma-dom-"));
 
   t.after(() =>
     rmSync(dir, {
@@ -33,7 +39,7 @@ function temporary(t) {
     }),
   );
 
-  return join(dir, 'dom.sqlite');
+  return join(dir, "dom.sqlite");
 }
 
 function memory(t, options) {
@@ -44,7 +50,7 @@ function memory(t, options) {
   return db;
 }
 
-test('persists and reopens DOM contracts', (t) => {
+test("persists and reopens DOM contracts", (t) => {
   const path = temporary(t);
 
   let db = openDomMemory(path);
@@ -61,7 +67,7 @@ test('persists and reopens DOM contracts', (t) => {
   assert.equal(statSync(path).mode & 0o777, 0o600);
 });
 
-test('deduplicates consecutive structural observations', (t) => {
+test("deduplicates consecutive structural observations", (t) => {
   const db = memory(t);
 
   db.observe(fixture());
@@ -72,7 +78,7 @@ test('deduplicates consecutive structural observations', (t) => {
   assert.equal(db.summary().observations, 3);
 });
 
-test('detects structural drift', (t) => {
+test("detects structural drift", (t) => {
   const db = memory(t);
 
   db.observe(fixture());
@@ -89,7 +95,7 @@ test('detects structural drift', (t) => {
   assert.equal(db.diff().available, true);
 });
 
-test('preserves A-B-A structural transitions', (t) => {
+test("preserves A-B-A structural transitions", (t) => {
   const db = memory(t);
 
   db.observe(fixture());
@@ -100,7 +106,7 @@ test('preserves A-B-A structural transitions', (t) => {
   assert.equal(db.summary().fingerprints, 2);
 });
 
-test('retention preserves newest snapshots despite timestamp ties', (t) => {
+test("retention preserves newest snapshots despite timestamp ties", (t) => {
   const db = memory(t, {
     maxSnapshots: 2,
     now: () => 100,
@@ -117,23 +123,27 @@ test('retention preserves newest snapshots despite timestamp ties', (t) => {
   assert.equal(page.entries[1].id, 2);
 });
 
-test('batch commits multiple structural observations', (t) => {
+test("batch commits multiple structural observations", (t) => {
   const db = memory(t);
 
-  const results = db.observeBatch([fixture(), fixture(), fixture({ tweet: 1 })]);
+  const results = db.observeBatch([
+    fixture(),
+    fixture(),
+    fixture({ tweet: 1 }),
+  ]);
 
   assert.equal(results.length, 3);
   assert.equal(db.summary().snapshots, 2);
   assert.equal(db.summary().observations, 3);
 });
 
-test('failed transaction rolls back the complete batch', (t) => {
+test("failed transaction rolls back the complete batch", (t) => {
   let calls = 0;
 
   const db = memory(t, {
     now() {
       if (++calls === 2) {
-        throw new Error('Synthetic failure');
+        throw new Error("Synthetic failure");
       }
 
       return 100;
@@ -145,28 +155,28 @@ test('failed transaction rolls back the complete batch', (t) => {
   assert.equal(db.summary().snapshots, 0);
 });
 
-test('rejects completely unavailable inspections', (t) => {
+test("rejects completely unavailable inspections", (t) => {
   const db = memory(t);
 
   assert.equal(db.observe({ counts: {} }), null);
   assert.equal(db.summary().snapshots, 0);
 });
 
-test('drops unknown fields and private scalar values', (t) => {
+test("drops unknown fields and private scalar values", (t) => {
   const db = memory(t);
 
   db.observe({
     counts: {
       ...fixture().counts,
-      privateValue: 'PRIVATE_SENTINEL',
-      tweet: 'PRIVATE_SENTINEL',
+      privateValue: "PRIVATE_SENTINEL",
+      tweet: "PRIVATE_SENTINEL",
     },
   });
 
-  assert.equal(JSON.stringify(db.page()).includes('PRIVATE_SENTINEL'), false);
+  assert.equal(JSON.stringify(db.page()).includes("PRIVATE_SENTINEL"), false);
 });
 
-test('pagination remains bounded', (t) => {
+test("pagination remains bounded", (t) => {
   const db = memory(t);
 
   for (let i = 0; i < 25; i++) {
@@ -179,21 +189,21 @@ test('pagination remains bounded', (t) => {
   assert.throws(() => db.page(-1));
 });
 
-test('corrupt memory is preserved without overwriting', (t) => {
+test("corrupt memory is preserved without overwriting", (t) => {
   const path = temporary(t);
 
-  writeFileSync(path, 'CORRUPT_SENTINEL');
+  writeFileSync(path, "CORRUPT_SENTINEL");
 
   const runtime = createDomMemory(path);
 
   t.after(() => runtime.close());
 
-  assert.equal(runtime.health().state, 'unavailable');
+  assert.equal(runtime.health().state, "unavailable");
 
-  assert.equal(readFileSync(path, 'utf8'), 'CORRUPT_SENTINEL');
+  assert.equal(readFileSync(path, "utf8"), "CORRUPT_SENTINEL");
 });
 
-test('two database connections preserve observations', (t) => {
+test("two database connections preserve observations", (t) => {
   const path = temporary(t);
 
   const first = openDomMemory(path);
@@ -212,10 +222,12 @@ test('two database connections preserve observations', (t) => {
   assert.equal(second.summary().snapshots, 2);
 });
 
-test('worker exposes DOM memory and preserves FIFO ordering', async (t) => {
+test("worker exposes DOM memory and preserves FIFO ordering", async (t) => {
   const path = temporary(t);
 
-  const registry = createAsyncRegistry(join(dirnameForTest(path), 'network.sqlite'));
+  const registry = createAsyncRegistry(
+    join(dirnameForTest(path), "network.sqlite"),
+  );
 
   t.after(() => registry.close());
 
@@ -224,7 +236,7 @@ test('worker exposes DOM memory and preserves FIFO ordering', async (t) => {
 
   const summary = await registry.domSummary();
 
-  assert.equal(summary.state, 'ready');
+  assert.equal(summary.state, "ready");
   assert.equal(summary.snapshots, 2);
 
   const page = await registry.domPage(0);
@@ -238,17 +250,23 @@ test('worker exposes DOM memory and preserves FIFO ordering', async (t) => {
 });
 
 function dirnameForTest(path) {
-  return join(path, '..');
+  return join(path, "..");
 }
 
-test('worker accepts bounded transactional DOM batches', async (t) => {
+test("worker accepts bounded transactional DOM batches", async (t) => {
   const path = temporary(t);
 
-  const registry = createAsyncRegistry(join(dirnameForTest(path), 'network.sqlite'));
+  const registry = createAsyncRegistry(
+    join(dirnameForTest(path), "network.sqlite"),
+  );
 
   t.after(() => registry.close());
 
-  const result = await registry.observeDomBatch([fixture(), fixture(), fixture({ tweet: 1 })]);
+  const result = await registry.observeDomBatch([
+    fixture(),
+    fixture(),
+    fixture({ tweet: 1 }),
+  ]);
 
   assert.equal(result.length, 3);
 

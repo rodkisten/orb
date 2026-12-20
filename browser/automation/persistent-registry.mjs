@@ -1,11 +1,11 @@
-import { openContractStore } from './contract-store.mjs';
-import { contractKey, validFingerprint } from './contract-drift.mjs';
+import { openContractStore } from "./contract-store.mjs";
+import { contractKey, validFingerprint } from "./contract-drift.mjs";
 
 const PAGE_SIZE = 10;
 
 export function createPersistentRegistry(path, options = {}) {
   let store = null;
-  let state = 'ready';
+  let state = "ready";
   let accepted = 0;
   let rejected = 0;
   let failures = 0;
@@ -18,7 +18,7 @@ export function createPersistentRegistry(path, options = {}) {
       store?.close();
     } catch {}
     store = null;
-    state = 'unavailable';
+    state = "unavailable";
   }
 
   function health() {
@@ -36,7 +36,7 @@ export function createPersistentRegistry(path, options = {}) {
     try {
       return store.snapshot();
     } catch {
-      state = 'degraded';
+      state = "degraded";
       failures++;
       return [];
     }
@@ -47,7 +47,7 @@ export function createPersistentRegistry(path, options = {}) {
     try {
       return fn(store);
     } catch {
-      state = 'degraded';
+      state = "degraded";
       failures++;
       return null;
     }
@@ -64,14 +64,14 @@ export function createPersistentRegistry(path, options = {}) {
         const fingerprint = store.observe(contract);
         if (fingerprint) {
           accepted++;
-          state = 'ready';
+          state = "ready";
         } else {
           rejected++;
         }
         return fingerprint;
       } catch {
         failures++;
-        state = 'degraded';
+        state = "degraded";
         return null;
       }
     },
@@ -92,7 +92,7 @@ export function createPersistentRegistry(path, options = {}) {
 
     page(index = 0) {
       if (!Number.isSafeInteger(index) || index < 0 || index > 9999) {
-        throw new RangeError('Invalid registry page');
+        throw new RangeError("Invalid registry page");
       }
 
       const rows = snapshot();
@@ -109,14 +109,14 @@ export function createPersistentRegistry(path, options = {}) {
       contractKey(input);
       const index = input.index ?? 0;
       if (!Number.isSafeInteger(index) || index < 0 || index > 9999)
-        throw new RangeError('Invalid history page');
+        throw new RangeError("Invalid history page");
       return readHistory((db) => db.history(input));
     },
 
     diff(input) {
       contractKey(input);
       if (!validFingerprint(input.from) || !validFingerprint(input.to))
-        throw new RangeError('Invalid contract fingerprint');
+        throw new RangeError("Invalid contract fingerprint");
       return readHistory((db) => db.diff(input));
     },
 
@@ -125,7 +125,7 @@ export function createPersistentRegistry(path, options = {}) {
         store?.close();
       } finally {
         store = null;
-        state = 'closed';
+        state = "closed";
       }
     },
   };

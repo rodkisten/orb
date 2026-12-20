@@ -1,6 +1,9 @@
-import { ReconciliationJournal, type ReconciliationAttempt } from './reconciliation-journal';
+import {
+  ReconciliationJournal,
+  type ReconciliationAttempt,
+} from "./reconciliation-journal";
 
-type Gate = 'oxfmt' | 'oxlint' | 'typecheck';
+type Gate = "oxfmt" | "oxlint" | "typecheck";
 type GateResult = {
   status: string;
   fingerprint: string;
@@ -8,9 +11,9 @@ type GateResult = {
 };
 
 const gates = {
-  candidate_ready: ['oxfmt', 'formatted'],
-  formatted: ['oxlint', 'linted'],
-  linted: ['typecheck', 'validated'],
+  candidate_ready: ["oxfmt", "formatted"],
+  formatted: ["oxlint", "linted"],
+  linted: ["typecheck", "validated"],
 } as const;
 
 export async function advanceReconciliationGate(
@@ -18,18 +21,25 @@ export async function advanceReconciliationGate(
   row: ReconciliationAttempt,
   run: (id: string, fingerprint: string, recipe: Gate) => Promise<GateResult>,
 ) {
-  if (row.state !== 'candidate_ready' && row.state !== 'formatted' && row.state !== 'linted')
+  if (
+    row.state !== "candidate_ready" &&
+    row.state !== "formatted" &&
+    row.state !== "linted"
+  )
     return row;
   if (!row.candidate_id || !row.candidate_fingerprint)
-    throw new Error('RECONCILIATION_CANDIDATE_MISSING');
+    throw new Error("RECONCILIATION_CANDIDATE_MISSING");
 
   const [recipe, next] = gates[row.state];
   const result = await run(row.candidate_id, row.candidate_fingerprint, recipe);
 
   if (result.fingerprint !== row.candidate_fingerprint)
-    throw new Error('RECONCILIATION_SNAPSHOT_CHANGED');
-  if (result.status !== 'succeeded' || (recipe === 'typecheck' && result.validated !== true))
-    throw new Error('RECONCILIATION_GATE_FAILED');
+    throw new Error("RECONCILIATION_SNAPSHOT_CHANGED");
+  if (
+    result.status !== "succeeded" ||
+    (recipe === "typecheck" && result.validated !== true)
+  )
+    throw new Error("RECONCILIATION_GATE_FAILED");
 
   return journal.advance(row, next);
 }
@@ -48,20 +58,24 @@ export async function advanceReconciliation(
   materialize: (row: ReconciliationAttempt) => Promise<Materialization>,
   run: (id: string, fingerprint: string, recipe: Gate) => Promise<GateResult>,
 ) {
-  if (row.state !== 'pending')
+  if (row.state !== "pending")
     return advanceReconciliationGate(journal, row, run);
 
   const result = await materialize(row);
   if (result.sourceId !== row.source_id || result.remoteSha !== row.remote_sha)
-    throw new Error('RECONCILIATION_IDENTITY_CONFLICT');
+    throw new Error("RECONCILIATION_IDENTITY_CONFLICT");
 
-  if (result.status === 'conflict' || result.status === 'already_applied')
+  if (result.status === "conflict" || result.status === "already_applied")
     return journal.advance(row, result.status);
 
-  if (result.status !== 'candidate_ready' || !result.candidateId || !result.fingerprint)
-    throw new Error('RECONCILIATION_INVALID_CANDIDATE');
+  if (
+    result.status !== "candidate_ready" ||
+    !result.candidateId ||
+    !result.fingerprint
+  )
+    throw new Error("RECONCILIATION_INVALID_CANDIDATE");
 
-  return journal.advance(row, 'candidate_ready', {
+  return journal.advance(row, "candidate_ready", {
     id: result.candidateId,
     fingerprint: result.fingerprint,
   });

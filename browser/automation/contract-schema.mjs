@@ -1,74 +1,79 @@
 // Durable response schemas are intentionally coarser than live capture schemas.
 // Unknown field names may be account IDs or other dynamic private keys.
 const fields = new Set([
-  'data',
-  'errors',
-  'extensions',
-  'result',
-  'results',
-  'timeline',
-  'timeline_v2',
-  'instructions',
-  'entries',
-  'entry',
-  'content',
-  'itemContent',
-  'items',
-  'cursor',
-  'cursorType',
-  'value',
-  'type',
-  '__typename',
-  'user',
-  'tweet',
-  'list',
-  'legacy',
-  'core',
-  'media',
-  'entities',
-  'count',
-  'success',
-  'status',
-  'code',
-  'message',
-  'notification',
-  'notifications',
-  'badge_count',
-  'unread_count',
+  "data",
+  "errors",
+  "extensions",
+  "result",
+  "results",
+  "timeline",
+  "timeline_v2",
+  "instructions",
+  "entries",
+  "entry",
+  "content",
+  "itemContent",
+  "items",
+  "cursor",
+  "cursorType",
+  "value",
+  "type",
+  "__typename",
+  "user",
+  "tweet",
+  "list",
+  "legacy",
+  "core",
+  "media",
+  "entities",
+  "count",
+  "success",
+  "status",
+  "code",
+  "message",
+  "notification",
+  "notifications",
+  "badge_count",
+  "unread_count",
 ]);
-const scalarTypes = new Set(['null', 'number', 'string', 'boolean', 'unknown']);
+const scalarTypes = new Set(["null", "number", "string", "boolean", "unknown"]);
 
 export function normalizeResponseSchema(input, depth = 0) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
-  if (depth >= 3) return { type: 'unknown', truncated: true };
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  if (depth >= 3) return { type: "unknown", truncated: true };
   const { type } = input;
   if (scalarTypes.has(type)) {
     return input.truncated === true ? { type, truncated: true } : { type };
   }
-  if (type === 'object') {
+  if (type === "object") {
     const source = input.fields;
-    if (!source || typeof source !== 'object' || Array.isArray(source)) return null;
+    if (!source || typeof source !== "object" || Array.isArray(source))
+      return null;
     const keys = Object.keys(source)
       .filter((key) => fields.has(key))
       .sort();
     return {
       type,
       fields: Object.fromEntries(
-        keys
-          .slice(0, 6)
-          .map((key) => [
-            key,
-            normalizeResponseSchema(source[key], depth + 1) ?? { type: 'unknown' },
-          ]),
+        keys.slice(0, 6).map((key) => [
+          key,
+          normalizeResponseSchema(source[key], depth + 1) ?? {
+            type: "unknown",
+          },
+        ]),
       ),
       truncated:
-        input.truncated === true || keys.length > 6 || keys.length !== Object.keys(source).length,
+        input.truncated === true ||
+        keys.length > 6 ||
+        keys.length !== Object.keys(source).length,
     };
   }
-  if (type === 'array' && Array.isArray(input.items)) {
+  if (type === "array" && Array.isArray(input.items)) {
     const variants = new Map();
     for (const item of input.items.slice(0, 4)) {
-      const schema = normalizeResponseSchema(item, depth + 1) ?? { type: 'unknown' };
+      const schema = normalizeResponseSchema(item, depth + 1) ?? {
+        type: "unknown",
+      };
       variants.set(JSON.stringify(schema), schema);
     }
     return {

@@ -21,10 +21,21 @@ export function safeDebugImages(
   safePath: (path?: string) => string | undefined,
 ) {
   return (images ?? []).flatMap((image) => {
-    if (image.type !== 'sourcemap' || !image.debug_id || !uuid.test(image.debug_id)) return [];
+    if (
+      image.type !== "sourcemap" ||
+      !image.debug_id ||
+      !uuid.test(image.debug_id)
+    )
+      return [];
     const codeFile = safePath(image.code_file);
     return codeFile
-      ? [{ type: 'sourcemap' as const, code_file: codeFile, debug_id: image.debug_id }]
+      ? [
+          {
+            type: "sourcemap" as const,
+            code_file: codeFile,
+            debug_id: image.debug_id,
+          },
+        ]
       : [];
   });
 }

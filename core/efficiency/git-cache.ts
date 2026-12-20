@@ -3,20 +3,20 @@
  * Caches git operations and commit history
  */
 
-import { LRUCache } from './cache.ts';
+import { LRUCache } from "./cache.ts";
 
 /**
  * Git operation types
  */
 export type GitOperationType =
-  | 'status'
-  | 'diff'
-  | 'log'
-  | 'branch'
-  | 'remote'
-  | 'commit'
-  | 'tree'
-  | 'blob';
+  | "status"
+  | "diff"
+  | "log"
+  | "branch"
+  | "remote"
+  | "commit"
+  | "tree"
+  | "blob";
 
 /**
  * Git cache entry
@@ -54,7 +54,12 @@ export class GitCache {
   /**
    * Set cached git result
    */
-  set(operation: GitOperationType, key: string, result: unknown, ttl?: number): void {
+  set(
+    operation: GitOperationType,
+    key: string,
+    result: unknown,
+    ttl?: number,
+  ): void {
     this.cache.set(`${operation}:${key}`, {
       operation,
       key,

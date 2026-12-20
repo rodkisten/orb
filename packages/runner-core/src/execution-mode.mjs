@@ -128,8 +128,7 @@ export function selectExecutionMode(
   if (requestedMode === "clean") return "clean";
 
   // Arbitrary developer commands must never run on the persistent host.
-  if (["dev-exec", "dev-exec-patch"].includes(plan?.task))
-    return "isolated";
+  if (["dev-exec", "dev-exec-patch"].includes(plan?.task)) return "isolated";
 
   if (
     requestedMode === "fast" &&

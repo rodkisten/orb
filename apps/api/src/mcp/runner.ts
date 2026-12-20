@@ -1,6 +1,6 @@
-import { createCommitBatchHandler } from './git';
-import { sessionDeliveryFiles } from './session-delivery';
-import { commitBatchSchema } from './commit-batch-schema';
+import { createCommitBatchHandler } from "./git";
+import { sessionDeliveryFiles } from "./session-delivery";
+import { commitBatchSchema } from "./commit-batch-schema";
 import { requestService } from "../../../../core/transport/service-http";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -325,64 +325,134 @@ export function registerRunner(server: McpServer, env: McpEnv) {
     async ({ sessionId, argv }) => call(`/sessions/${sessionId}/run`, { argv }),
   );
 
-
   const toolkitPath = z.string().min(1).max(1024);
   const toolkitHash = z.string().regex(/^[a-f0-9]{64}$/);
   async function toolkit(sessionId: string, operation: string, input: unknown) {
-    const response = await requestService(patchService, `/sessions/${sessionId}`, undefined, 10000);
+    const response = await requestService(
+      patchService,
+      `/sessions/${sessionId}`,
+      undefined,
+      10000,
+    );
     if (!response?.ok) return reply({ error: "Session unavailable" }, true);
-    const session = await response.json() as { repository?: string };
+    const session = (await response.json()) as { repository?: string };
     if (!session.repository || !repositoryAllowed(env, session.repository))
       return reply({ error: "Session unavailable" }, true);
     const payload = JSON.stringify(input);
-    const argv = ["node", "/opt/orb-tools/session-toolkit-cli.mjs", operation, payload];
+    const argv = [
+      "node",
+      "/opt/orb-tools/session-toolkit-cli.mjs",
+      operation,
+      payload,
+    ];
     if (new TextEncoder().encode(JSON.stringify(argv)).length > 6000)
       return reply({ error: "Toolkit input exceeds command budget" }, true);
     return call(`/sessions/${sessionId}/run`, { argv });
   }
 
-  server.registerTool("runner_session_read", {
-    description: "Queue a bounded file read. Retrieve JSON output using runner_logs after runner_status succeeds.",
-    inputSchema: { sessionId: id, path: toolkitPath, start: z.number().int().min(1).default(1), count: z.number().int().min(1).max(500).default(100) },
-    annotations: writeAnnotations,
-  }, async ({sessionId, ...input}) => toolkit(sessionId, "read", input));
+  server.registerTool(
+    "runner_session_read",
+    {
+      description:
+        "Queue a bounded file read. Retrieve JSON output using runner_logs after runner_status succeeds.",
+      inputSchema: {
+        sessionId: id,
+        path: toolkitPath,
+        start: z.number().int().min(1).default(1),
+        count: z.number().int().min(1).max(500).default(100),
+      },
+      annotations: writeAnnotations,
+    },
+    async ({ sessionId, ...input }) => toolkit(sessionId, "read", input),
+  );
 
-  server.registerTool("runner_session_tree", {
-    description: "Queue a directory listing inside a developer session. Read results with runner_logs.",
-    inputSchema: { sessionId: id, path: toolkitPath.default(".") },
-    annotations: writeAnnotations,
-  }, async ({sessionId, ...input}) => toolkit(sessionId, "tree", input));
+  server.registerTool(
+    "runner_session_tree",
+    {
+      description:
+        "Queue a directory listing inside a developer session. Read results with runner_logs.",
+      inputSchema: { sessionId: id, path: toolkitPath.default(".") },
+      annotations: writeAnnotations,
+    },
+    async ({ sessionId, ...input }) => toolkit(sessionId, "tree", input),
+  );
 
-  server.registerTool("runner_session_search", {
-    description: "Queue bounded literal text search. Read results with runner_logs.",
-    inputSchema: { sessionId: id, query: z.string().min(1).max(1024), limit: z.number().int().min(1).max(500).default(100) },
-    annotations: writeAnnotations,
-  }, async ({sessionId, ...input}) => toolkit(sessionId, "search", input));
+  server.registerTool(
+    "runner_session_search",
+    {
+      description:
+        "Queue bounded literal text search. Read results with runner_logs.",
+      inputSchema: {
+        sessionId: id,
+        query: z.string().min(1).max(1024),
+        limit: z.number().int().min(1).max(500).default(100),
+      },
+      annotations: writeAnnotations,
+    },
+    async ({ sessionId, ...input }) => toolkit(sessionId, "search", input),
+  );
 
-  server.registerTool("runner_session_edit", {
-    description: "Replace exactly one matching text fragment with optimistic SHA-256 validation.",
-    inputSchema: { sessionId: id, path: toolkitPath, expectedSha256: toolkitHash, search: z.string().min(1).max(5000), replacement: z.string().max(5000) },
-    annotations: writeAnnotations,
-  }, async ({sessionId, ...input}) => toolkit(sessionId, "edit", input));
+  server.registerTool(
+    "runner_session_edit",
+    {
+      description:
+        "Replace exactly one matching text fragment with optimistic SHA-256 validation.",
+      inputSchema: {
+        sessionId: id,
+        path: toolkitPath,
+        expectedSha256: toolkitHash,
+        search: z.string().min(1).max(5000),
+        replacement: z.string().max(5000),
+      },
+      annotations: writeAnnotations,
+    },
+    async ({ sessionId, ...input }) => toolkit(sessionId, "edit", input),
+  );
 
-  server.registerTool("runner_session_write", {
-    description: "Create a file exclusively or replace it with an expected SHA-256. Small text payloads only.",
-    inputSchema: { sessionId: id, path: toolkitPath, text: z.string().max(5000), expectedSha256: toolkitHash.optional() },
-    annotations: writeAnnotations,
-  }, async ({sessionId, ...input}) => toolkit(sessionId, "write", input));
+  server.registerTool(
+    "runner_session_write",
+    {
+      description:
+        "Create a file exclusively or replace it with an expected SHA-256. Small text payloads only.",
+      inputSchema: {
+        sessionId: id,
+        path: toolkitPath,
+        text: z.string().max(5000),
+        expectedSha256: toolkitHash.optional(),
+      },
+      annotations: writeAnnotations,
+    },
+    async ({ sessionId, ...input }) => toolkit(sessionId, "write", input),
+  );
 
-  server.registerTool("runner_session_diff", {
-    description: "Read the current cumulative checkpoint diff as a bounded Base64 page.",
-    inputSchema: { sessionId: id, offset: z.number().int().nonnegative().default(0), limit: z.number().int().min(1).max(16384).default(8192) },
-    annotations,
-  }, async ({sessionId, offset, limit}) => {
-    const response = await requestService(patchService, `/sessions/${sessionId}`, undefined, 10000);
-    if (!response?.ok) return reply({ error: "Session unavailable" }, true);
-    const session = await response.json() as { repository?: string };
-    if (!session.repository || !repositoryAllowed(env, session.repository))
-      return reply({ error: "Session unavailable" }, true);
-    return call(`/sessions/${sessionId}/patch?offset=${offset}&limit=${limit}`);
-  });
+  server.registerTool(
+    "runner_session_diff",
+    {
+      description:
+        "Read the current cumulative checkpoint diff as a bounded Base64 page.",
+      inputSchema: {
+        sessionId: id,
+        offset: z.number().int().nonnegative().default(0),
+        limit: z.number().int().min(1).max(16384).default(8192),
+      },
+      annotations,
+    },
+    async ({ sessionId, offset, limit }) => {
+      const response = await requestService(
+        patchService,
+        `/sessions/${sessionId}`,
+        undefined,
+        10000,
+      );
+      if (!response?.ok) return reply({ error: "Session unavailable" }, true);
+      const session = (await response.json()) as { repository?: string };
+      if (!session.repository || !repositoryAllowed(env, session.repository))
+        return reply({ error: "Session unavailable" }, true);
+      return call(
+        `/sessions/${sessionId}/patch?offset=${offset}&limit=${limit}`,
+      );
+    },
+  );
 
   const deliveryInput = {
     sessionId: id,
@@ -391,63 +461,114 @@ export function registerRunner(server: McpServer, env: McpEnv) {
     branch: branchRef,
     message: z.string().min(1).max(4000),
     allowDefaultBranch: z.boolean().optional(),
-    operationId: z.string().min(8).max(100).regex(/^[A-Za-z0-9_.-]+$/).optional(),
+    operationId: z
+      .string()
+      .min(8)
+      .max(100)
+      .regex(/^[A-Za-z0-9_.-]+$/)
+      .optional(),
     resumePrepared: z.boolean().optional(),
     dryRun: z.boolean().default(true),
   };
 
-  server.registerTool("runner_session_commit", {
-    description: "Deliver an immutable text checkpoint through the existing commit journal and Quality Gate. Dry run by default. Pin generation and checksum; branch must match session base. Resume with identical inputs.",
-    inputSchema: deliveryInput,
-    annotations: writeAnnotations,
-  }, async ({sessionId, generation, sha256, ...input}) => {
-    try {
-      const response = await requestService(patchService, `/sessions/${sessionId}`, undefined, 10000);
-      if (!response?.ok) throw new Error("Session unavailable");
-      const session = z.object({id: z.string().uuid(), repository, base_sha: z.string().regex(/^[a-f0-9]{40}$/)}).parse(await response.json());
-      if (session.id !== sessionId || !repositoryAllowed(env, session.repository))
-        throw new Error("Session unavailable");
-      const bytes: number[] = [];
-      let offset = 0;
-      let total: number | undefined;
-      for (let page = 0; page < 16; page++) {
-        const response = await requestService(patchService, `/sessions/${sessionId}/patch?generation=${generation}&offset=${offset}&limit=16384`, undefined, 10000);
-        if (!response?.ok) throw new Error("Checkpoint unavailable");
-        const chunk = z.object({
-          generation: z.literal(generation),
-          sha256: z.literal(sha256),
-          bytes: z.number().int().min(1).max(262144),
-          offset: z.literal(offset),
-          nextOffset: z.number().int(),
-          hasMore: z.boolean(),
-          data: z.string().max(21848),
-        }).parse(await response.json());
-        total ??= chunk.bytes;
-        const decoded = atob(chunk.data);
-        if (chunk.bytes !== total || !decoded.length || decoded.length > 16384 ||
-            chunk.nextOffset !== offset + decoded.length || chunk.nextOffset > total ||
-            chunk.hasMore !== (chunk.nextOffset < total))
-          throw new Error("Invalid checkpoint page");
-        for (const char of decoded) bytes.push(char.charCodeAt(0));
-        offset = chunk.nextOffset;
-        if (!chunk.hasMore) break;
+  server.registerTool(
+    "runner_session_commit",
+    {
+      description:
+        "Deliver an immutable text checkpoint through the existing commit journal and Quality Gate. Dry run by default. Pin generation and checksum; branch must match session base. Resume with identical inputs.",
+      inputSchema: deliveryInput,
+      annotations: writeAnnotations,
+    },
+    async ({ sessionId, generation, sha256, ...input }) => {
+      try {
+        const response = await requestService(
+          patchService,
+          `/sessions/${sessionId}`,
+          undefined,
+          10000,
+        );
+        if (!response?.ok) throw new Error("Session unavailable");
+        const session = z
+          .object({
+            id: z.string().uuid(),
+            repository,
+            base_sha: z.string().regex(/^[a-f0-9]{40}$/),
+          })
+          .parse(await response.json());
+        if (
+          session.id !== sessionId ||
+          !repositoryAllowed(env, session.repository)
+        )
+          throw new Error("Session unavailable");
+        const bytes: number[] = [];
+        let offset = 0;
+        let total: number | undefined;
+        for (let page = 0; page < 16; page++) {
+          const response = await requestService(
+            patchService,
+            `/sessions/${sessionId}/patch?generation=${generation}&offset=${offset}&limit=16384`,
+            undefined,
+            10000,
+          );
+          if (!response?.ok) throw new Error("Checkpoint unavailable");
+          const chunk = z
+            .object({
+              generation: z.literal(generation),
+              sha256: z.literal(sha256),
+              bytes: z.number().int().min(1).max(262144),
+              offset: z.literal(offset),
+              nextOffset: z.number().int(),
+              hasMore: z.boolean(),
+              data: z.string().max(21848),
+            })
+            .parse(await response.json());
+          total ??= chunk.bytes;
+          const decoded = atob(chunk.data);
+          if (
+            chunk.bytes !== total ||
+            !decoded.length ||
+            decoded.length > 16384 ||
+            chunk.nextOffset !== offset + decoded.length ||
+            chunk.nextOffset > total ||
+            chunk.hasMore !== chunk.nextOffset < total
+          )
+            throw new Error("Invalid checkpoint page");
+          for (const char of decoded) bytes.push(char.charCodeAt(0));
+          offset = chunk.nextOffset;
+          if (!chunk.hasMore) break;
+        }
+        if (offset !== total) throw new Error("Incomplete checkpoint");
+        const payload = Uint8Array.from(bytes);
+        const digest = Array.from(
+          new Uint8Array(await crypto.subtle.digest("SHA-256", payload)),
+          (b) => b.toString(16).padStart(2, "0"),
+        ).join("");
+        if (digest !== sha256) throw new Error("Checkpoint checksum mismatch");
+        const files = sessionDeliveryFiles(
+          new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+            payload,
+          ),
+        );
+        return await createCommitBatchHandler(env)(
+          commitBatchSchema.parse({
+            ...input,
+            repository: session.repository,
+            expectedHeadSha: session.base_sha,
+            allowSafeRebase: false,
+            files,
+          }),
+        );
+      } catch {
+        return reply(
+          {
+            error:
+              "Session delivery rejected: unavailable checkpoint, unsupported patch or invalid input",
+          },
+          true,
+        );
       }
-      if (offset !== total) throw new Error("Incomplete checkpoint");
-      const payload = Uint8Array.from(bytes);
-      const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", payload)), b => b.toString(16).padStart(2, "0")).join("");
-      if (digest !== sha256) throw new Error("Checkpoint checksum mismatch");
-      const files = sessionDeliveryFiles(new TextDecoder("utf-8", {fatal:true, ignoreBOM:true}).decode(payload));
-      return await createCommitBatchHandler(env)(commitBatchSchema.parse({
-        ...input,
-        repository: session.repository,
-        expectedHeadSha: session.base_sha,
-        allowSafeRebase: false,
-        files,
-      }));
-    } catch {
-      return reply({error:"Session delivery rejected: unavailable checkpoint, unsupported patch or invalid input"}, true);
-    }
-  });
+    },
+  );
 
   server.registerTool(
     "runner_session_status",

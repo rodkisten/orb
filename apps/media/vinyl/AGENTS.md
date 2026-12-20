@@ -10,27 +10,27 @@ Use the selected library for the corresponding capability unless a concrete inco
 
 These are preferred candidates, not a claim that every dependency has already been installed or approved. Verify actual module paths, versions, licenses and APIs before integration.
 
-| Capability | Preferred library |
-| --- | --- |
+| Capability                      | Preferred library                              |
+| ------------------------------- | ---------------------------------------------- |
 | Flexbox, Grid, intrinsic sizing | github.com/SCKelemen/layout (candidate v1.4.0) |
-| Raster drawing | github.com/fogleman/gg |
-| Vector drawing, SVG, PDF | github.com/tdewolff/canvas |
-| Image primitives and fonts | golang.org/x/image |
-| Text shaping | github.com/go-text/typesetting |
-| Graphemes and line breaking | github.com/rivo/uniseg |
-| Embedded fonts | github.com/go-fonts/liberation |
-| Image resizing and filters | github.com/disintegration/imaging |
-| Blending and effects | github.com/anthonynsimon/bild |
-| Procedural noise | github.com/ojrac/opensimplex-go |
-| SVG rasterization | github.com/srwiley/oksvg |
-| WebP | github.com/gen2brain/webp |
-| AVIF | github.com/gen2brain/avif |
-| Static charts | gonum.org/v1/plot |
-| QR codes and barcodes | github.com/boombuler/barcode |
-| WAV decoding | github.com/go-audio/wav |
-| Markdown parsing | github.com/yuin/goldmark |
-| File watching | github.com/fsnotify/fsnotify |
-| Syntax highlighting | github.com/alecthomas/chroma/v2 |
+| Raster drawing                  | github.com/fogleman/gg                         |
+| Vector drawing, SVG, PDF        | github.com/tdewolff/canvas                     |
+| Image primitives and fonts      | golang.org/x/image                             |
+| Text shaping                    | github.com/go-text/typesetting                 |
+| Graphemes and line breaking     | github.com/rivo/uniseg                         |
+| Embedded fonts                  | github.com/go-fonts/liberation                 |
+| Image resizing and filters      | github.com/disintegration/imaging              |
+| Blending and effects            | github.com/anthonynsimon/bild                  |
+| Procedural noise                | github.com/ojrac/opensimplex-go                |
+| SVG rasterization               | github.com/srwiley/oksvg                       |
+| WebP                            | github.com/gen2brain/webp                      |
+| AVIF                            | github.com/gen2brain/avif                      |
+| Static charts                   | gonum.org/v1/plot                              |
+| QR codes and barcodes           | github.com/boombuler/barcode                   |
+| WAV decoding                    | github.com/go-audio/wav                        |
+| Markdown parsing                | github.com/yuin/goldmark                       |
+| File watching                   | github.com/fsnotify/fsnotify                   |
+| Syntax highlighting             | github.com/alecthomas/chroma/v2                |
 
 Use the existing VinylScript lexer, parser, AST, semantic validation and Scene IR. These are project-specific responsibilities. Reevaluate parser libraries only if justified. Keep third-party APIs behind focused adapters; do not expose their types in the public DSL or Scene contract. Replace the existing custom linear layout implementation with the selected layout library after compatibility and regression checks. Avoid parallel implementations of the same capability.
 

@@ -1,21 +1,16 @@
-import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
-import { test } from 'node:test';
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { test } from "node:test";
 
-const source = readFileSync(
-  new URL('../control.sh', import.meta.url),
-  'utf8',
-);
+const source = readFileSync(new URL("../control.sh", import.meta.url), "utf8");
 
-const submit = source.match(
-  /^  submit\)\n([\s\S]*?)^    ;;/m,
-)?.[1];
+const submit = source.match(/^  submit\)\n([\s\S]*?)^    ;;/m)?.[1];
 
-assert.ok(submit, 'Missing submit implementation');
+assert.ok(submit, "Missing submit implementation");
 
-const repository = 'rodkisten/orb';
-const sha = 'a'.repeat(40);
+const repository = "rodkisten/orb";
+const sha = "a".repeat(40);
 
 function invoke(task, args = []) {
   const script = `
@@ -37,19 +32,19 @@ function invoke(task, args = []) {
   `;
 
   const result = spawnSync(
-    '/usr/bin/bash',
+    "/usr/bin/bash",
     [
-      '-c',
+      "-c",
       script,
-      'orb-test',
+      "orb-test",
       process.execPath,
-      'submit',
+      "submit",
       repository,
       sha,
       task,
       ...args,
     ],
-    { encoding: 'utf8' },
+    { encoding: "utf8" },
   );
 
   assert.equal(result.status, 0, result.stderr);
@@ -57,53 +52,41 @@ function invoke(task, args = []) {
   return JSON.parse(result.stdout);
 }
 
-test('legacy submissions retain their payload', () => {
-  assert.deepEqual(invoke('typecheck'), {
+test("legacy submissions retain their payload", () => {
+  assert.deepEqual(invoke("typecheck"), {
     repository,
     sha,
-    task: 'typecheck',
+    task: "typecheck",
   });
 });
 
-test('developer commands preserve workspace arguments', () => {
-  const args = [
-    'pnpm',
-    '--filter',
-    '@orb/api',
-    'typecheck',
-  ];
+test("developer commands preserve workspace arguments", () => {
+  const args = ["pnpm", "--filter", "@orb/api", "typecheck"];
 
-  assert.deepEqual(invoke('dev-exec', args), {
+  assert.deepEqual(invoke("dev-exec", args), {
     repository,
     sha,
-    task: 'dev-exec',
+    task: "dev-exec",
     args,
   });
 });
 
-test('JSON serialization preserves special characters', () => {
+test("JSON serialization preserves special characters", () => {
   const args = [
-    'node',
-    '-e',
+    "node",
+    "-e",
     'console.log("hello world")',
-    'a\\b',
-    'line\nbreak',
-    '',
-    '--',
+    "a\\b",
+    "line\nbreak",
+    "",
+    "--",
   ];
 
-  assert.deepEqual(invoke('dev-exec', args).args, args);
+  assert.deepEqual(invoke("dev-exec", args).args, args);
 });
 
-test('custom script arguments remain separate tokens', () => {
-  const args = [
-    'pnpm',
-    'run',
-    'custom:script',
-    '--',
-    '--mode',
-    'production',
-  ];
+test("custom script arguments remain separate tokens", () => {
+  const args = ["pnpm", "run", "custom:script", "--", "--mode", "production"];
 
-  assert.deepEqual(invoke('dev-exec', args).args, args);
+  assert.deepEqual(invoke("dev-exec", args).args, args);
 });

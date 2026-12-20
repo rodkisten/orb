@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"image/png"
 	"image"
 	"image/color"
+	"image/png"
 
 	"github.com/cshum/imagor"
 	vips "github.com/cshum/vipsgen/v2/vips818"
@@ -65,14 +65,14 @@ func paletteFilter(ctx context.Context, img *vips.Image, _ imagor.LoadFunc, args
 	return true, nil
 }
 
- // paletteRaster stores the count in the first pixel and up to six RGB colors
- // in the next pixels. All pixels are opaque to avoid blending with the source.
+// paletteRaster stores the count in the first pixel and up to six RGB colors
+// in the next pixels. All pixels are opaque to avoid blending with the source.
 func paletteRaster(source image.Image, w, h int) *image.NRGBA {
 	out := image.NewNRGBA(image.Rect(0, 0, w, h))
 	colors := filters.Palette(source, min(6, max(0, w*h-1)))
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {
-			i := y*w+x
+			i := y*w + x
 			c := color.NRGBA{A: 255}
 			if i == 0 {
 				c.R = uint8(len(colors))
@@ -80,7 +80,7 @@ func paletteRaster(source image.Image, w, h int) *image.NRGBA {
 				c = colors[i-1]
 				c.A = 255
 			}
-			out.SetNRGBA(x,y,c)
+			out.SetNRGBA(x, y, c)
 		}
 	}
 	return out

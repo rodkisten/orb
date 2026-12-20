@@ -1,13 +1,13 @@
-import { createSessionRegistry } from './session-registry.mjs';
+import { createSessionRegistry } from "./session-registry.mjs";
 
 function describeHealth(sessions, { stopping, maxSessions, ttlMs, sweepMs }) {
   return {
     version: 1,
-    state: stopping ? 'stopping' : 'running',
+    state: stopping ? "stopping" : "running",
     sessions: sessions.length,
     busy: sessions.filter((item) => item.busy).length,
-    manual: sessions.filter((item) => item.mode === 'manual').length,
-    draining: sessions.filter((item) => item.mode === 'draining').length,
+    manual: sessions.filter((item) => item.mode === "manual").length,
+    draining: sessions.filter((item) => item.mode === "draining").length,
     capacity: maxSessions,
     ttlMs,
     sweepMs,
@@ -23,7 +23,7 @@ export function createSessionDaemon({
   onError = () => {},
 }) {
   if (!Number.isSafeInteger(sweepMs) || sweepMs < 100) {
-    throw new Error('Invalid sweep interval');
+    throw new Error("Invalid sweep interval");
   }
 
   const registry = createSessionRegistry({
@@ -39,7 +39,7 @@ export function createSessionDaemon({
 
   function assertRunning() {
     if (stopping) {
-      throw new Error('Session daemon stopping');
+      throw new Error("Session daemon stopping");
     }
   }
 
@@ -75,7 +75,7 @@ export function createSessionDaemon({
       const session = registry.list().find((item) => item.id === id);
 
       if (!session) {
-        throw new Error('Session unavailable');
+        throw new Error("Session unavailable");
       }
 
       return session;

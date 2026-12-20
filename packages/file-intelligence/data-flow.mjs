@@ -146,7 +146,11 @@ export function analyzeBlockUsage(ts, checker, block, enclosing) {
             breaksOutside = false;
             break;
           }
-          if (node.label && ts.isLabeledStatement(p) && p.label.text === node.label.text) {
+          if (
+            node.label &&
+            ts.isLabeledStatement(p) &&
+            p.label.text === node.label.text
+          ) {
             breaksOutside = false;
             break;
           }
@@ -193,7 +197,8 @@ export function analyzeBlockUsage(ts, checker, block, enclosing) {
           }
 
           const parent = target.parent;
-          const { isWrite: assignment, isPureAssign } = isAssignmentTarget(target);
+          const { isWrite: assignment, isPureAssign } =
+            isAssignmentTarget(target);
 
           const update =
             (ts.isPrefixUnaryExpression(parent) ||
@@ -291,8 +296,11 @@ export function analyzeBlockUsage(ts, checker, block, enclosing) {
       .filter((v) => !v.local && v.writes > 0)
       .map((v) => v.name),
     hazards: [...hazards],
-    complete: isComplete && hazards.size === 0 && !values.some((v) => !v.local && v.writes > 0),
-    scopeComplete: isComplete && !hazards.has('nested-function'),
+    complete:
+      isComplete &&
+      hazards.size === 0 &&
+      !values.some((v) => !v.local && v.writes > 0),
+    scopeComplete: isComplete && !hazards.has("nested-function"),
     safeToTransform: false,
     truncated,
   };

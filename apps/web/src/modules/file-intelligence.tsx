@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Group, Panel, Separator } from 'react-resizable-panels';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from "react";
+import { Group, Panel, Separator } from "react-resizable-panels";
+import { useQuery } from "@tanstack/react-query";
 import {
   FolderTree,
   Code2,
@@ -10,13 +10,13 @@ import {
   GitCommit,
   GitPullRequest,
   CircleAlert,
-} from 'lucide-react';
-import { Button } from '../components/ui/button';
-import { FileInspector } from './file-inspector';
-import { FileTimeline } from './file-timeline';
-import { FileNavigation } from './file-navigation';
-import { FilePreview } from './file-preview';
-import { FileBranches } from './file-branches';
+} from "lucide-react";
+import { Button } from "../components/ui/button";
+import { FileInspector } from "./file-inspector";
+import { FileTimeline } from "./file-timeline";
+import { FileNavigation } from "./file-navigation";
+import { FilePreview } from "./file-preview";
+import { FileBranches } from "./file-branches";
 export type FileQuery = {
   repository: string;
   path: string;
@@ -47,7 +47,7 @@ type Result = {
 export function FileIntelligenceExplorer({
   value,
   onChange,
-  endpoint = '/v1/files/related',
+  endpoint = "/v1/files/related",
   repositories = [],
 }: {
   value: FileQuery;
@@ -56,14 +56,14 @@ export function FileIntelligenceExplorer({
   repositories?: string[];
 }) {
   const query = useQuery({
-    queryKey: ['file-intelligence', endpoint, value],
+    queryKey: ["file-intelligence", endpoint, value],
     enabled: false,
     retry: false,
     queryFn: async ({ signal }): Promise<Result> => {
       const response = await fetch(endpoint, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           repository: value.repository,
           path: value.path,
@@ -81,37 +81,41 @@ export function FileIntelligenceExplorer({
         } | null;
         const detail = problem?.message ?? problem?.error;
         throw new Error(
-          'File intelligence unavailable (' +
+          "File intelligence unavailable (" +
             response.status +
-            ')' +
-            (typeof detail === 'string' ? ': ' + detail.slice(0, 300) : ''),
+            ")" +
+            (typeof detail === "string" ? ": " + detail.slice(0, 300) : ""),
         );
       }
       return response.json();
     },
   });
   const data = query.data;
-  const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 767px)').matches);
-  const [mobilePanel, setMobilePanel] = useState<'files' | 'code' | 'relations'>('files');
+  const [compact, setCompact] = useState(
+    () => window.matchMedia("(max-width: 767px)").matches,
+  );
+  const [mobilePanel, setMobilePanel] = useState<
+    "files" | "code" | "relations"
+  >("files");
   useEffect(() => {
-    const media = window.matchMedia('(max-width: 767px)');
+    const media = window.matchMedia("(max-width: 767px)");
     const update = () => setCompact(media.matches);
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
   }, []);
   const navigation = /^[\w.-]+\/[\w.-]+$/.test(value.repository) && (
     <FileNavigation
-      key={value.repository + ':' + (data?.sha ?? value.ref)}
+      key={value.repository + ":" + (data?.sha ?? value.ref)}
       repo={value.repository}
       ref={data?.sha ?? value.ref}
       selected={value.path}
       related={data?.items?.rankedFiles?.map((file) => file.target) ?? []}
-      onOpen={(path) => (onChange({ ...value, path }), setMobilePanel('code'))}
+      onOpen={(path) => (onChange({ ...value, path }), setMobilePanel("code"))}
     />
   );
   const preview = /^[\w.-]+\/[\w.-]+$/.test(value.repository) && (
     <FilePreview
-      key={value.repository + ':' + value.ref}
+      key={value.repository + ":" + value.ref}
       repo={value.repository}
       revision={value.ref}
       path={value.path}
@@ -120,7 +124,7 @@ export function FileIntelligenceExplorer({
   );
   const relations = (
     <>
-      {' '}
+      {" "}
       {query.isError && (
         <p role="alert" className="error">
           {query.error.message}
@@ -133,8 +137,15 @@ export function FileIntelligenceExplorer({
               <GitCommit size={14} />
               {data.sha.slice(0, 8)}
             </span>
-            <span>{data.timings?.totalMs ?? '—'} ms</span>
-            <span>Cache: {data.cacheHit == null ? 'unknown' : data.cacheHit ? 'hit' : 'miss'}</span>
+            <span>{data.timings?.totalMs ?? "—"} ms</span>
+            <span>
+              Cache:{" "}
+              {data.cacheHit == null
+                ? "unknown"
+                : data.cacheHit
+                  ? "hit"
+                  : "miss"}
+            </span>
             {!data.complete && (
               <span className="flex items-center gap-1">
                 <CircleAlert size={14} />
@@ -155,7 +166,7 @@ export function FileIntelligenceExplorer({
             files={data.items?.rankedFiles ?? []}
             onOpen={(path) => {
               onChange({ ...value, path });
-              setMobilePanel('code');
+              setMobilePanel("code");
             }}
           />
           <FileTimeline
@@ -167,7 +178,9 @@ export function FileIntelligenceExplorer({
           {!!data.warnings?.length && (
             <details>
               <summary>Analysis warnings ({data.warnings.length})</summary>
-              <pre className="overflow-auto text-xs">{JSON.stringify(data.warnings, null, 2)}</pre>
+              <pre className="overflow-auto text-xs">
+                {JSON.stringify(data.warnings, null, 2)}
+              </pre>
             </details>
           )}
         </div>
@@ -186,20 +199,23 @@ export function FileIntelligenceExplorer({
             onChange({
               ...value,
               repository: event.target.value,
-              path: '',
-              ref: 'main',
+              path: "",
+              ref: "main",
             });
-            setMobilePanel('files');
+            setMobilePanel("files");
           }}
         >
           <option value="">Select repository</option>
-          {[...new Set([...repositories, ...(value.repository ? [value.repository] : [])])].map(
-            (repo) => (
-              <option key={repo} value={repo}>
-                {repo.split('/').at(-1)}
-              </option>
-            ),
-          )}
+          {[
+            ...new Set([
+              ...repositories,
+              ...(value.repository ? [value.repository] : []),
+            ]),
+          ].map((repo) => (
+            <option key={repo} value={repo}>
+              {repo.split("/").at(-1)}
+            </option>
+          ))}
         </select>
         <details className="relative shrink-0">
           <summary
@@ -221,7 +237,9 @@ export function FileIntelligenceExplorer({
               Depth
               <select
                 value={value.depth}
-                onChange={(e) => onChange({ ...value, depth: Number(e.target.value) })}
+                onChange={(e) =>
+                  onChange({ ...value, depth: Number(e.target.value) })
+                }
               >
                 {[1, 2, 3, 4, 5].map((n) => (
                   <option key={n}>{n}</option>
@@ -237,22 +255,24 @@ export function FileIntelligenceExplorer({
           repo={value.repository}
           revision={value.ref}
           onSelect={(ref) => {
-            onChange({ ...value, ref, path: '' });
-            setMobilePanel('files');
+            onChange({ ...value, ref, path: "" });
+            setMobilePanel("files");
           }}
         />
-        <span className="flex-1 truncate text-right">{value.path || 'No file selected'}</span>
+        <span className="flex-1 truncate text-right">
+          {value.path || "No file selected"}
+        </span>
         <Button
           size="sm"
           variant="outline"
           disabled={!value.path || query.isFetching}
           onClick={() => {
-            setMobilePanel('relations');
+            setMobilePanel("relations");
             void query.refetch();
           }}
         >
           <Network size={14} />
-          {query.isFetching ? 'Analyzing' : 'Analyze'}
+          {query.isFetching ? "Analyzing" : "Analyze"}
         </Button>
       </div>
       {!value.repository ? (
@@ -267,18 +287,18 @@ export function FileIntelligenceExplorer({
             role="group"
             aria-label="Explorer panels"
           >
-            {(['files', 'code', 'relations'] as const).map((panel) => (
+            {(["files", "code", "relations"] as const).map((panel) => (
               <Button
                 key={panel}
                 type="button"
                 size="sm"
-                variant={mobilePanel === panel ? 'secondary' : 'ghost'}
+                variant={mobilePanel === panel ? "secondary" : "ghost"}
                 aria-pressed={mobilePanel === panel}
                 onClick={() => setMobilePanel(panel)}
               >
-                {panel === 'files' ? (
+                {panel === "files" ? (
                   <FolderTree size={14} />
-                ) : panel === 'code' ? (
+                ) : panel === "code" ? (
                   <Code2 size={14} />
                 ) : (
                   <Network size={14} />
@@ -287,14 +307,20 @@ export function FileIntelligenceExplorer({
               </Button>
             ))}
           </div>
-          <div hidden={mobilePanel !== 'files'}>{navigation}</div>
-          <div className="min-w-0 max-w-full overflow-hidden" hidden={mobilePanel !== 'code'}>
+          <div hidden={mobilePanel !== "files"}>{navigation}</div>
+          <div
+            className="min-w-0 max-w-full overflow-hidden"
+            hidden={mobilePanel !== "code"}
+          >
             {preview}
           </div>
-          <div hidden={mobilePanel !== 'relations'}>{relations}</div>
+          <div hidden={mobilePanel !== "relations"}>{relations}</div>
         </div>
       ) : (
-        <Group orientation="horizontal" className="min-h-[480px] rounded-md border">
+        <Group
+          orientation="horizontal"
+          className="min-h-[480px] rounded-md border"
+        >
           <Panel defaultSize="22%" minSize="15%">
             <div className="p-2 overflow-auto">{navigation}</div>
           </Panel>

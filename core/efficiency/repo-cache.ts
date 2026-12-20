@@ -3,7 +3,7 @@
  * Caches repository state and metadata
  */
 
-import { LRUCache } from './cache.ts';
+import { LRUCache } from "./cache.ts";
 
 /**
  * Repository metadata
@@ -22,7 +22,8 @@ export interface RepositoryMetadata {
  */
 export class RepositoryCache {
   private metadataCache: LRUCache<RepositoryMetadata> = new LRUCache(50);
-  private stateCache: Map<string, { timestamp: number; data: unknown }> = new Map();
+  private stateCache: Map<string, { timestamp: number; data: unknown }> =
+    new Map();
 
   /**
    * Get repository metadata

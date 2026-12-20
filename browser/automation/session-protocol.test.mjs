@@ -1,62 +1,66 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import test from "node:test";
+import assert from "node:assert/strict";
 
-import { createFrameReader, encodeFrame, validateRequest } from './session-protocol.mjs';
+import {
+  createFrameReader,
+  encodeFrame,
+  validateRequest,
+} from "./session-protocol.mjs";
 
-const sessionId = '11111111-1111-4111-8111-111111111111';
+const sessionId = "11111111-1111-4111-8111-111111111111";
 
 function request(operation, params = {}) {
   return {
     version: 1,
-    id: 'test',
+    id: "test",
     operation,
     params,
   };
 }
 
-test('validates protocol envelope', () => {
-  assert.deepEqual(validateRequest(request('health')), request('health'));
+test("validates protocol envelope", () => {
+  assert.deepEqual(validateRequest(request("health")), request("health"));
 });
 
-test('rejects unsupported protocol versions', () => {
+test("rejects unsupported protocol versions", () => {
   assert.throws(() =>
     validateRequest({
-      ...request('health'),
+      ...request("health"),
       version: 2,
     }),
   );
 });
 
-test('rejects arbitrary operations', () => {
-  assert.throws(() => validateRequest(request('evaluate')));
+test("rejects arbitrary operations", () => {
+  assert.throws(() => validateRequest(request("evaluate")));
 });
 
-test('rejects arbitrary session actions', () => {
+test("rejects arbitrary session actions", () => {
   assert.throws(() =>
     validateRequest(
-      request('session.run', {
+      request("session.run", {
         sessionId,
-        action: 'evaluate',
+        action: "evaluate",
       }),
     ),
   );
 });
 
-test('requires a session identity', () => {
-  assert.throws(() => validateRequest(request('session.status')));
+test("requires a session identity", () => {
+  assert.throws(() => validateRequest(request("session.status")));
 });
 
-test('rejects unsupported navigation', () => {
+test("rejects unsupported navigation", () => {
   for (const url of [
-    'file:///etc/passwd',
-    'javascript:alert(1)',
-    'https://user:pass@example.com',
+    "file:///etc/passwd",
+    "javascript:alert(1)",
+    "https://user:pass@example.com",
   ]) {
     assert.throws(() =>
       validateRequest(
-        request('session.run', {
+        request("session.run", {
           sessionId,
-          action: 'navigate',
+          action: "navigate",
           url,
         }),
       ),
@@ -64,32 +68,32 @@ test('rejects unsupported navigation', () => {
   }
 });
 
-test('accepts bounded fill input', () => {
-  const input = request('session.run', {
+test("accepts bounded fill input", () => {
+  const input = request("session.run", {
     sessionId,
-    action: 'fill',
-    selector: 'input',
-    value: '',
+    action: "fill",
+    selector: "input",
+    value: "",
   });
 
   assert.deepEqual(validateRequest(input), input);
 });
 
-test('rejects oversized fill input', () => {
+test("rejects oversized fill input", () => {
   assert.throws(() =>
     validateRequest(
-      request('session.run', {
+      request("session.run", {
         sessionId,
-        action: 'fill',
-        selector: 'input',
-        value: 'x'.repeat(8193),
+        action: "fill",
+        selector: "input",
+        value: "x".repeat(8193),
       }),
     ),
   );
 });
 
-test('reassembles fragmented UTF-8 frames', () => {
-  const input = { value: 'Prisma 🦋' };
+test("reassembles fragmented UTF-8 frames", () => {
+  const input = { value: "Prisma 🦋" };
   const bytes = Buffer.from(encodeFrame(input));
   const reader = createFrameReader(1024);
 
@@ -100,31 +104,31 @@ test('reassembles fragmented UTF-8 frames', () => {
   assert.deepEqual(reader.push(bytes.subarray(-1)), input);
 });
 
-test('rejects oversized frames', () => {
+test("rejects oversized frames", () => {
   const reader = createFrameReader(8);
 
   assert.throws(() => reader.push(Buffer.alloc(9)));
 });
 
-test('rejects malformed JSON', () => {
+test("rejects malformed JSON", () => {
   const reader = createFrameReader(1024);
 
-  assert.throws(() => reader.push('{\n'));
+  assert.throws(() => reader.push("{\n"));
 });
 
-test('rejects multiple frames per connection', () => {
+test("rejects multiple frames per connection", () => {
   const reader = createFrameReader(1024);
 
-  assert.throws(() => reader.push('{}\n{}\n'));
+  assert.throws(() => reader.push("{}\n{}\n"));
 });
 
-test('rejects malformed semantic references', () => {
-  for (const ref of [null, 1, [], ['e1'], 'e0', 'e1000']) {
+test("rejects malformed semantic references", () => {
+  for (const ref of [null, 1, [], ["e1"], "e0", "e1000"]) {
     assert.throws(() =>
       validateRequest(
-        request('session.run', {
+        request("session.run", {
           sessionId,
-          action: 'click',
+          action: "click",
           ref,
           token: sessionId,
         }),
@@ -133,143 +137,156 @@ test('rejects malformed semantic references', () => {
   }
 });
 
-test('rejects semantic references mixed with selectors', () => {
+test("rejects semantic references mixed with selectors", () => {
   assert.throws(() =>
     validateRequest(
-      request('session.run', {
+      request("session.run", {
         sessionId,
-        action: 'click',
-        ref: 'e1',
+        action: "click",
+        ref: "e1",
         token: sessionId,
-        selector: 'button',
+        selector: "button",
       }),
     ),
   );
 });
 
-test('rejects semantic references without valid tokens', () => {
+test("rejects semantic references without valid tokens", () => {
   assert.throws(() =>
     validateRequest(
-      request('session.run', {
+      request("session.run", {
         sessionId,
-        action: 'click',
-        ref: 'e1',
-        token: 'invalid',
+        action: "click",
+        ref: "e1",
+        token: "invalid",
       }),
     ),
   );
 });
 
-test('rejects snapshot tokens without references', () => {
+test("rejects snapshot tokens without references", () => {
   assert.throws(() =>
     validateRequest(
-      request('session.run', {
+      request("session.run", {
         sessionId,
-        action: 'click',
-        selector: 'button',
+        action: "click",
+        selector: "button",
         token: sessionId,
       }),
     ),
   );
 });
 
-test('accepts valid semantic references', () => {
-  const input = request('session.run', {
+test("accepts valid semantic references", () => {
+  const input = request("session.run", {
     sessionId,
-    action: 'click',
-    ref: 'e1',
+    action: "click",
+    ref: "e1",
     token: sessionId,
   });
 
   assert.deepEqual(validateRequest(input), input);
 });
 
-test('validates bounded persistent scroll', () => {
-  const input = request('session.run', {
+test("validates bounded persistent scroll", () => {
+  const input = request("session.run", {
     sessionId,
-    action: 'scroll',
+    action: "scroll",
     deltaY: 3500,
   });
 
   assert.deepEqual(validateRequest(input), input);
 
-  for (const deltaY of [4097, -4097, 1.5, '100', undefined]) {
-    assert.throws(() => validateRequest({ ...input, params: { ...input.params, deltaY } }));
+  for (const deltaY of [4097, -4097, 1.5, "100", undefined]) {
+    assert.throws(() =>
+      validateRequest({ ...input, params: { ...input.params, deltaY } }),
+    );
   }
 });
 
-test('network.start requires exactly one of sessionId or tabId', () => {
-  assert.doesNotThrow(() => validateRequest(request('network.start', { sessionId })));
-  assert.doesNotThrow(() => validateRequest(request('network.start', { tabId: 'abc-123' })));
-  assert.throws(() => validateRequest(request('network.start', {})), /exactly one/);
+test("network.start requires exactly one of sessionId or tabId", () => {
+  assert.doesNotThrow(() =>
+    validateRequest(request("network.start", { sessionId })),
+  );
+  assert.doesNotThrow(() =>
+    validateRequest(request("network.start", { tabId: "abc-123" })),
+  );
   assert.throws(
-    () => validateRequest(request('network.start', { sessionId, tabId: 'abc' })),
+    () => validateRequest(request("network.start", {})),
     /exactly one/,
   );
   assert.throws(
-    () => validateRequest(request('network.start', { sessionId: 'not-a-uuid' })),
+    () =>
+      validateRequest(request("network.start", { sessionId, tabId: "abc" })),
+    /exactly one/,
+  );
+  assert.throws(
+    () =>
+      validateRequest(request("network.start", { sessionId: "not-a-uuid" })),
     /session identity/,
   );
 });
 
-test('network.start rejects unsafe tab ids', () => {
+test("network.start rejects unsafe tab ids", () => {
   assert.throws(
-    () => validateRequest(request('network.start', { tabId: '../etc/passwd' })),
+    () => validateRequest(request("network.start", { tabId: "../etc/passwd" })),
     /tab identity/,
   );
 });
 
-test('session.batch validates session id and bounded steps', () => {
+test("session.batch validates session id and bounded steps", () => {
   assert.doesNotThrow(() =>
     validateRequest(
-      request('session.batch', {
+      request("session.batch", {
         sessionId,
         steps: [
-          { action: 'navigate', url: 'https://example.com' },
-          { action: 'wait', ms: 500 },
-          { action: 'scroll', deltaY: 100 },
-          { action: 'activate' },
-          { action: 'snapshot' },
+          { action: "navigate", url: "https://example.com" },
+          { action: "wait", ms: 500 },
+          { action: "scroll", deltaY: 100 },
+          { action: "activate" },
+          { action: "snapshot" },
         ],
       }),
     ),
   );
   // Missing session identity.
-  assert.throws(() => validateRequest(request('session.batch', { steps: [] })));
+  assert.throws(() => validateRequest(request("session.batch", { steps: [] })));
   // Empty and oversized batches.
-  assert.throws(() => validateRequest(request('session.batch', { sessionId, steps: [] })));
+  assert.throws(() =>
+    validateRequest(request("session.batch", { sessionId, steps: [] })),
+  );
   assert.throws(() =>
     validateRequest(
-      request('session.batch', {
+      request("session.batch", {
         sessionId,
-        steps: Array.from({ length: 33 }, () => ({ action: 'activate' })),
+        steps: Array.from({ length: 33 }, () => ({ action: "activate" })),
       }),
     ),
   );
 });
 
-test('session.batch rejects element-targeted and unsafe steps', () => {
+test("session.batch rejects element-targeted and unsafe steps", () => {
   assert.throws(() =>
     validateRequest(
-      request('session.batch', {
+      request("session.batch", {
         sessionId,
-        steps: [{ action: 'click', ref: 'e1', token: sessionId }],
+        steps: [{ action: "click", ref: "e1", token: sessionId }],
       }),
     ),
   );
   assert.throws(() =>
     validateRequest(
-      request('session.batch', {
+      request("session.batch", {
         sessionId,
-        steps: [{ action: 'navigate', url: 'javascript:alert(1)' }],
+        steps: [{ action: "navigate", url: "javascript:alert(1)" }],
       }),
     ),
   );
   assert.throws(() =>
     validateRequest(
-      request('session.batch', {
+      request("session.batch", {
         sessionId,
-        steps: [{ action: 'scroll', deltaY: 999999 }],
+        steps: [{ action: "scroll", deltaY: 999999 }],
       }),
     ),
   );

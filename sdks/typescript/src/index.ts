@@ -15,7 +15,13 @@ function optionMetadata(option: Option) {
     ...(option.short ? { short: option.short.slice(1) } : {}),
     description: option.description,
     type: values.length ? "enum" : takesValue ? "string" : "boolean",
-    action: takesValue ? option.variadic ? "append" : "set" : option.negate ? "setFalse" : "setTrue",
+    action: takesValue
+      ? option.variadic
+        ? "append"
+        : "set"
+      : option.negate
+        ? "setFalse"
+        : "setTrue",
     required: option.mandatory,
     hidden: option.hidden,
     repeatable: option.variadic,
@@ -48,7 +54,9 @@ function describe(command: Command): Record<string, unknown> {
       ...command.options.map(optionMetadata),
       ...command.registeredArguments.map(argumentMetadata),
     ],
-    commands: command.commands.filter(child => child.name() !== "__orb").map(describe),
+    commands: command.commands
+      .filter((child) => child.name() !== "__orb")
+      .map(describe),
   };
 }
 
@@ -60,7 +68,9 @@ export function manifest(root: Command, identity: PluginIdentity) {
     ...identity,
     description: root.description(),
     compatibility: { protocol: 1, orb: ">=0.1.0" },
-    commands: root.commands.filter(child => child.name() !== "__orb").map(describe),
+    commands: root.commands
+      .filter((child) => child.name() !== "__orb")
+      .map(describe),
     extensions: { rootArgumentsDelegated: true },
   };
 }
@@ -70,9 +80,10 @@ export function handleManifest(
   root: Command,
   identity: PluginIdentity,
   args = process.argv.slice(2),
-  write: (value: string) => unknown = value => process.stdout.write(value),
+  write: (value: string) => unknown = (value) => process.stdout.write(value),
 ): boolean {
-  if (args.length !== 2 || args[0] !== "__orb" || args[1] !== "manifest") return false;
+  if (args.length !== 2 || args[0] !== "__orb" || args[1] !== "manifest")
+    return false;
   write(JSON.stringify(manifest(root, identity)) + "\n");
   return true;
 }

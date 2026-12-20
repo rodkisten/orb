@@ -1,28 +1,34 @@
-import { createHash } from 'node:crypto';
-import { normalizeResponseSchema } from './contract-schema.mjs';
+import { createHash } from "node:crypto";
+import { normalizeResponseSchema } from "./contract-schema.mjs";
 
 const VERSION = 1;
 const identifier = /^[\w.-]{1,100}$/;
 const operationName = /^[A-Za-z_]\w{0,99}$/;
-const methods = new Set(['GET', 'POST']);
+const methods = new Set(["GET", "POST"]);
 const hosts = new Set([
-  'x.com',
-  'www.x.com',
-  'api.x.com',
-  'twitter.com',
-  'www.twitter.com',
-  'api.twitter.com',
+  "x.com",
+  "www.x.com",
+  "api.x.com",
+  "twitter.com",
+  "www.twitter.com",
+  "api.twitter.com",
 ]);
 
 function canonicalKeys(values) {
   if (!Array.isArray(values)) return [];
-  return [...new Set(values.filter((value) => typeof value === 'string' && identifier.test(value)))]
+  return [
+    ...new Set(
+      values.filter(
+        (value) => typeof value === "string" && identifier.test(value),
+      ),
+    ),
+  ]
     .sort()
     .slice(0, 150);
 }
 
 export function normalizeContract(input) {
-  if (!input || typeof input !== 'object') return null;
+  if (!input || typeof input !== "object") return null;
 
   let endpoint;
   try {
@@ -32,21 +38,21 @@ export function normalizeContract(input) {
   }
 
   if (
-    endpoint.protocol !== 'https:' ||
+    endpoint.protocol !== "https:" ||
     endpoint.username ||
     endpoint.password ||
     endpoint.port ||
     !hosts.has(endpoint.hostname) ||
-    typeof input.operation !== 'string' ||
-    typeof input.queryId !== 'string' ||
+    typeof input.operation !== "string" ||
+    typeof input.queryId !== "string" ||
     !operationName.test(input.operation) ||
-    !identifier.test(input.queryId ?? '') ||
+    !identifier.test(input.queryId ?? "") ||
     !methods.has(input.method)
   )
     return null;
 
   const suffix = `/graphql/${input.queryId}/${input.operation}`;
-  const pathname = endpoint.pathname.replace(/\/$/, '');
+  const pathname = endpoint.pathname.replace(/\/$/, "");
   const allowed = [suffix, `/i/api${suffix}`, `/api${suffix}`];
   if (!allowed.includes(pathname)) return null;
   const expected = pathname;
@@ -69,7 +75,7 @@ export function contractFingerprint(input) {
   const contract = normalizeContract(input);
   if (!contract) return null;
 
-  return createHash('sha256').update(JSON.stringify(contract)).digest('hex');
+  return createHash("sha256").update(JSON.stringify(contract)).digest("hex");
 }
 
 export function createContractRegistry({
@@ -85,7 +91,7 @@ export function createContractRegistry({
     maxVersions < 1 ||
     maxVersions > 64
   )
-    throw new RangeError('Invalid registry limits');
+    throw new RangeError("Invalid registry limits");
 
   const operations = new Map();
 
@@ -124,7 +130,10 @@ export function createContractRegistry({
     }
 
     version.lastSeen = timestamp;
-    version.observations = Math.min(Number.MAX_SAFE_INTEGER, version.observations + 1);
+    version.observations = Math.min(
+      Number.MAX_SAFE_INTEGER,
+      version.observations + 1,
+    );
 
     operation.versions.delete(fingerprint);
     operation.versions.set(fingerprint, version);
@@ -154,10 +163,12 @@ export function createContractRegistry({
     snapshot() {
       return structuredClone({
         version: VERSION,
-        operations: [...operations.values()].map(({ versions, ...operation }) => ({
-          ...operation,
-          versions: [...versions.values()],
-        })),
+        operations: [...operations.values()].map(
+          ({ versions, ...operation }) => ({
+            ...operation,
+            versions: [...versions.values()],
+          }),
+        ),
       });
     },
     clear() {
