@@ -64,7 +64,7 @@
 - [x] Bridge autenticado e provas do candidato exato (testes isolados).
 - [x] Política de entrega observacional com CI, provenance, jobs e health.
 - [x] Proxy MCP com claim durável, diagnóstico e escopo por repositório.
-- [x] CAS de recuperação de gate pending sem SHA; validação final em andamento.
+- [x] CAS de recuperação de gate pending sem SHA; testes isolados PASS.
 - [ ] Reconciliação de aceite incerto do engine mediante prova independente.
 
 ### Lote E — Prisma persistente
@@ -135,7 +135,7 @@
 
 ## Próxima ação concreta
 
-Validar o SHA final da recuperação de gate e entregar o handoff externo.
+Handoff externo: revisar e integrar branch, aplicar migração e validar no ambiente real.
 Não executar operações reais de infraestrutura neste fluxo.
 
 ## Handoff de desenvolvimento — 2026-12-19
@@ -303,7 +303,7 @@ SHA de código validado: `4bdba001b6cfc57e88f99ff3bd3cce93382e16f5`.
 
 ### Lote D/H e REST Prisma — conclusão de código em andamento
 
-[ORB FLOW / PRISMA] [D/H/REST] [PUBLICADO; VALIDAÇÃO EM ANDAMENTO] [`347e1258d6f26df4b587c129b3fb1f6d9d318d9f`]
+[ORB FLOW / PRISMA] [D/H/REST] [VALIDADO EM RUNNER ISOLADO] [`6c48439d17b0fdb58575a59db1d5e175d832d909`]
 
 - `8889b43` → `674a8d7`: proxy MCP Flow submit/status/wait/cancel/list/health, com D1
   `flow_runs` (migração `0014_flow_runs.sql`), autorização por repositório e
@@ -391,3 +391,32 @@ SHA de código validado: `4bdba001b6cfc57e88f99ff3bd3cce93382e16f5`.
   arquivos alterados `71d0957d-fd8e-4809-8d6f-bfef3425658a`.
   Aguardando resultados. A suíte root verde de `1218589` não exercita os
   arquivos API/Flow modificados na recuperação.
+
+## Handoff final — validações verdes
+
+`6c48439d17b0fdb58575a59db1d5e175d832d909` é o SHA final de código.
+**340 API + 23 Flow = 363/363 PASS**, typecheck recursivo PASS, formatação
+Prettier check PASS, no Runner isolado. Teste SQLite de reclaim CAS passou.
+Na suíte geral anterior (`1218589`), **666 PASS, 2 skipped, 0 falhas**;
+não houve mudanças em pacotes exercitados pela suíte root depois desse SHA.
+Nenhuma dependência nova.
+
+### Entrega e fronteiras
+
+- Flow: control plane durável via MCP/REST, gate/publish/verify
+  separados, política opt-in de confirmação de entrega, deadlines e
+  cancelamento, diagnóstico, recuperação segura da preparação e logs
+  estruturados sem conteúdo do commit.
+- Execution Reliability: leases/heartbeat, timeout, recuperação
+  conservadora e testes existentes preservados.
+- Prisma: paridade do Host Agent, captura/registry/drift por sessão,
+  batches, catálogo REST e integração simulada verificadas.
+- Pendências que não são certificadas por testes isolados: aceite incerto
+  do Hatchet sem runId exige comprovação externa, logs/retry da engine não
+  são expostos sem contrato seguro, coleta de telemetria/alertas real
+  requer configuração externa, capture real e smoke de runtime pendentes.
+- Agente de infraestrutura: revisar `deploy/flow/README.md`, migrar D1
+  0014, configurar tokens/audiências e verificar o release no ambiente
+  descartável. Não ativar política de entrega enquanto não houver
+  workflow de branch autorizado e prova real. Integração na main,
+  deploy, provisionamento e captura real não foram executados.
