@@ -52,9 +52,9 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
     accessSecret: env.ORB_FLOW_CONTROL_ACCESS_SECRET,
   };
 
-  async function call(path: string, body?: unknown): Promise<unknown> {
+  async function call(path: string, body?: unknown, timeoutMs = 15000): Promise<unknown> {
     if (!credentials.token || credentials.token.length < 32) throw new Error('FLOW_UNCONFIGURED');
-    const response = await requestService(credentials, path, body, 15000);
+    const response = await requestService(credentials, path, body, timeoutMs);
     if (!response?.ok) throw new Error('FLOW_UPSTREAM_UNAVAILABLE');
     const reader = response.body?.getReader();
     if (!reader) throw new Error('FLOW_INVALID_RESPONSE');
@@ -136,11 +136,11 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
     },
   );
 
-  async function observe(input: z.infer<typeof identity>) {
+  async function observe(input: z.infer<typeof identity>, timeoutMs = 15000) {
     const found = await guard(input);
     if (!found) return denied('FLOW_OPERATION_NOT_FOUND');
     if (!found.run_id) return denied('FLOW_SUBMISSION_UNCONFIRMED');
-    const result = status.parse(await call('/flow/status/' + found.run_id));
+    const result = status.parse(await call('/flow/status/' + found.run_id, undefined, timeoutMs));
     if (result.workflowRunId !== found.run_id) return denied('FLOW_STATUS_MISMATCH');
     const terminal = ['COMPLETED', 'FAILED', 'CANCELLED'].includes(result.status);
     if (result.terminal !== terminal) return denied('FLOW_STATUS_MISMATCH');
@@ -159,14 +159,14 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
     'flow_wait',
     {
       description: 'Wait briefly for a tracked operation; returns the latest status after at most ten seconds of polling.',
-      inputSchema: { ...identity.shape, timeoutMs: z.number().int().min(0).max(10000).default(5000) },
+      inputSchema: { ...identity.shape, timeoutMs: z.number().int().min(1000).max(10000).default(5000) },
       annotations,
     },
     async ({ timeoutMs, ...input }) => {
       try {
         const deadline = Date.now() + timeoutMs;
         while (true) {
-          const result = await observe(input);
+          const result = await observe(input, Math.max(1, deadline - Date.now()));
           if (result.isError || JSON.parse(result.content[0]!.text).terminal || Date.now() + 500 >= deadline)
             return result;
           await new Promise((resolve) => setTimeout(resolve, 500));
