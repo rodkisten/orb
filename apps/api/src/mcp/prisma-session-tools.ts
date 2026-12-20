@@ -3,7 +3,13 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import { annotations, writeAnnotations, type McpEnv } from './shared';
 
-import { historyIndex, sessionAction, sessionId, snapshotVersion } from './prisma-session-schema';
+import {
+  historyIndex,
+  sessionAction,
+  sessionBatch,
+  sessionId,
+  snapshotVersion,
+} from './prisma-session-schema';
 
 import { createPrismaSessionTransport } from './prisma-session-transport';
 
@@ -40,7 +46,8 @@ export function registerPrismaSessions(server: McpServer, env: McpEnv) {
   server.registerTool(
     'prisma_contract_registry_history',
     {
-      description: 'Read chronological retained GraphQL contract transitions for an operation, including revisits and schema availability.',
+      description:
+        'Read chronological retained GraphQL contract transitions for an operation, including revisits and schema availability.',
       inputSchema: { ...contractIdentity, index: z.number().int().min(0).max(9999).default(0) },
       annotations,
     },
@@ -49,7 +56,8 @@ export function registerPrismaSessions(server: McpServer, env: McpEnv) {
   server.registerTool(
     'prisma_contract_registry_diff',
     {
-      description: 'Compare two retained sanitized GraphQL contract fingerprints for the same operation and method.',
+      description:
+        'Compare two retained sanitized GraphQL contract fingerprints for the same operation and method.',
       inputSchema: { ...contractIdentity, from: fingerprint, to: fingerprint },
       annotations,
     },
@@ -73,15 +81,27 @@ export function registerPrismaSessions(server: McpServer, env: McpEnv) {
   server.registerTool(
     'prisma_network_start',
     {
-      description: 'Passively capture sanitized GraphQL contracts on a selected tab.',
+      description:
+        'Passively capture sanitized GraphQL contracts on a session tab. Prefer sessionId; tabId is a legacy escape hatch.',
       inputSchema: {
-        tabId: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/),
+        sessionId: sessionId.optional(),
+        tabId: z
+          .string()
+          .regex(/^[a-zA-Z0-9_-]{1,128}$/)
+          .optional(),
         operations: z.array(z.string().max(80)).max(100).default([]),
         ttlMs: z.number().int().min(1000).max(900000).default(60000),
       },
       annotations: writeAnnotations,
     },
-    async (input) => call('network.start', input),
+    async ({ sessionId: sid, tabId, ...rest }) => {
+      if ((sid === undefined) === (tabId === undefined))
+        throw new Error('Provide exactly one of sessionId or tabId');
+      return call('network.start', {
+        ...(sid ? { sessionId: sid } : { tabId }),
+        ...rest,
+      });
+    },
   );
   server.registerTool(
     'prisma_network_list',
@@ -140,6 +160,17 @@ export function registerPrismaSessions(server: McpServer, env: McpEnv) {
         sessionId,
         ...step,
       }),
+  );
+
+  server.registerTool(
+    'prisma_session_batch',
+    {
+      description:
+        'Run a bounded (max 32) ordered batch of navigation/wait/scroll/activate/snapshot steps in one session lock. Click/fill are not allowed here; snapshot then run them individually.',
+      inputSchema: sessionBatch,
+      annotations: writeAnnotations,
+    },
+    async ({ sessionId, steps }) => call('session.batch', { sessionId, steps }),
   );
 
   server.registerTool(

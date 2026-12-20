@@ -32,9 +32,15 @@ import {
  */
 const gitCache = new GitCache();
 
+type CommitBatchPhase = (
+  | { kind: 'gate'; dryRun: boolean }
+  | { kind: 'publish' | 'verify'; candidateSha: string }
+) & { deliveryPolicy?: string };
+
 export function createCommitBatchHandler(
   env: McpEnv,
   snapshot?: { treeSha: string; fingerprint: string },
+  phase?: CommitBatchPhase,
 ) {
   return async ({
     repository: repo,
@@ -49,6 +55,8 @@ export function createCommitBatchHandler(
     allowSafeRebase,
     recoverCommitSha,
   }: CommitBatchInput) => {
+    if (phase && (!operationId || dryRun || recoverCommitSha || allowDefaultBranch || snapshot))
+      return reply({ code: 'FLOW_INVALID_STAGED_OPERATION' }, true);
     if (!repositoryAllowed(env, repo)) return reply({ error: 'Repository unavailable' }, true);
     if (githubAuthMode(env) !== 'app') return reply({ error: 'GitHub App required' }, true);
     const identity = env as typeof env & {
@@ -261,6 +269,8 @@ export function createCommitBatchHandler(
               files,
               Boolean(allowSafeRebase),
               ...(snapshot ? [snapshot.treeSha, snapshot.fingerprint] : []),
+              ...(phase ? ['flow-staged-v1', phase.kind === 'gate' && phase.dryRun] : []),
+              ...(phase?.deliveryPolicy ? [phase.deliveryPolicy] : []),
             ])
           : '';
       if (!operationId && !snapshot && digest) operationId = 'auto-' + digest;
@@ -274,38 +284,67 @@ export function createCommitBatchHandler(
         );
 
       const key = repo.toLowerCase() + ':' + branch + ':' + operationId;
+      let reclaimedGateClaim = false;
       if (journal) {
         const existing = await db!
-          .prepare('SELECT digest,state,commit_sha FROM commit_operations WHERE operation_key=?')
+          .prepare(
+            'SELECT digest,state,commit_sha,updated_at FROM commit_operations WHERE operation_key=?',
+          )
           .bind(key)
           .first<{
             digest: string;
             state: string;
             commit_sha: string | null;
+            updated_at: number;
           }>();
         if (existing) {
           if (existing.digest !== digest)
             return reply({ error: 'Operation ID already used with different payload' }, true);
+          if (phase?.kind === 'verify' && existing.state !== 'published')
+            return reply({ code: 'FLOW_PUBLICATION_UNCONFIRMED' }, true);
+          if (phase?.kind === 'verify' && existing.commit_sha !== phase.candidateSha)
+            return reply({ code: 'FLOW_CANDIDATE_MISMATCH' }, true);
+          if (phase?.kind === 'publish' && existing.commit_sha !== phase.candidateSha)
+            return reply({ code: 'FLOW_CANDIDATE_MISMATCH' }, true);
           if (existing.commit_sha) {
             const comparison = await api<{ status: string }>(
               '/compare/' + existing.commit_sha + '...' + head.object.sha,
             );
-            if (['identical', 'ahead'].includes(comparison.status)) {
+            const reachable = ['identical', 'ahead'].includes(comparison.status);
+            if (reachable && (!phase || existing.state === 'published')) {
               await journal.record(key, digest, existing.commit_sha, 'published');
+              if (phase?.kind === 'gate') {
+                const candidate = await api<{ parents: Array<{ sha: string }> }>(
+                  '/git/commits/' + existing.commit_sha,
+                );
+                const parent = candidate.parents[0]?.sha;
+                if (candidate.parents.length !== 1 || !parent)
+                  return reply({ code: 'FLOW_CANDIDATE_PARENT_MISMATCH' }, true);
+                return reply({
+                  commitSha: existing.commit_sha,
+                  passed: true,
+                  effectiveHeadSha: parent,
+                  rebased: parent !== expectedHeadSha,
+                });
+              }
               return reply({
                 sha: existing.commit_sha,
                 recovered: true,
                 operationId,
               });
             }
+            if (phase?.kind === 'verify')
+              return reply({ code: 'FLOW_PUBLICATION_UNCONFIRMED' }, true);
             // An identical journaled retry is safe to resume without a separate flag.
             if (!dryRun && existing.state === 'prepared') {
               const prepared = await api<{ parents: Array<{ sha: string }> }>(
                 '/git/commits/' + existing.commit_sha,
               );
+              const preparedParent = prepared.parents[0]?.sha;
               if (
                 prepared.parents.length !== 1 ||
-                prepared.parents[0]?.sha !== head.object.sha ||
+                !preparedParent ||
+                ((!phase || !reachable) && preparedParent !== head.object.sha) ||
                 (snapshot && prepared.parents[0]?.sha !== expectedHeadSha)
               )
                 return reply({ error: 'Prepared commit parent mismatch', operationId }, true);
@@ -318,7 +357,7 @@ export function createCommitBatchHandler(
                 digest,
                 repository: repo,
                 sha: existing.commit_sha,
-                parentSha: head.object.sha,
+                parentSha: preparedParent,
                 authorizedPaths: allPaths,
                 renameTargets: files.flatMap((file) =>
                   file.renameTo ? [file.path, file.renameTo] : [],
@@ -340,9 +379,11 @@ export function createCommitBatchHandler(
                   formatting.state === 'failed',
                 );
               if (formatting.state === 'changes') {
+                if (phase?.kind === 'publish' || (phase && reachable))
+                  return reply({ code: 'FLOW_CANDIDATE_REQUIRES_FORMAT' }, true);
                 const formatted = await createFormattedCandidate(
                   existing.commit_sha,
-                  head.object.sha,
+                  preparedParent,
                   formatting.changes,
                 );
                 await journal.reprepare(key, digest, existing.commit_sha, formatted.sha);
@@ -362,7 +403,7 @@ export function createCommitBatchHandler(
                 digest,
                 repository: repo,
                 sha: existing.commit_sha,
-                parentSha: head.object.sha,
+                parentSha: preparedParent,
                 pollBudgetMs: 5000,
                 changedPaths: allPaths,
               });
@@ -380,7 +421,21 @@ export function createCommitBatchHandler(
                   },
                   gate.state === 'failed',
                 );
-              await requireBranch(api, refPath, head.object.sha);
+              if (phase && gate.state !== 'passed')
+                return reply({ code: 'FLOW_GATE_PROOF_REQUIRED' }, true);
+              if (!reachable) await requireBranch(api, refPath, preparedParent);
+              if (phase?.kind === 'gate')
+                return reply({
+                  commitSha: existing.commit_sha,
+                  passed: true,
+                  effectiveHeadSha: preparedParent,
+                  rebased: preparedParent !== expectedHeadSha,
+                  formatSkipped: formatting.state === 'skipped',
+                });
+              if (reachable) {
+                await journal.record(key, digest, existing.commit_sha, 'published');
+                return reply({ sha: existing.commit_sha, recovered: true, operationId });
+              }
               try {
                 await api(refPath, 'PATCH', {
                   sha: existing.commit_sha,
@@ -396,6 +451,14 @@ export function createCommitBatchHandler(
                   true,
                 );
               }
+              if (phase?.kind === 'publish') {
+                const latest = await requireBranch(api, refPath);
+                const verified = await api<{ status: string }>(
+                  '/compare/' + existing.commit_sha + '...' + latest.object.sha,
+                );
+                if (!['identical', 'ahead'].includes(verified.status))
+                  return reply({ code: 'FLOW_PUBLICATION_UNCONFIRMED' }, true);
+              }
               await journal.record(key, digest, existing.commit_sha, 'published');
               return reply({
                 sha: existing.commit_sha,
@@ -404,17 +467,24 @@ export function createCommitBatchHandler(
               });
             }
           }
-          return reply(
-            {
-              error: 'Existing operation requires reconciliation',
-              operationId,
-              state: existing.state,
-              commitSha: existing.commit_sha,
-            },
-            true,
-          );
+          if (phase?.kind === 'gate' && existing.state === 'pending' && !existing.commit_sha) {
+            reclaimedGateClaim = await journal.reclaimPreparation(key, digest, existing.updated_at);
+            if (!reclaimedGateClaim) return reply({ code: 'FLOW_PREPARATION_PENDING' });
+          }
+          if (!reclaimedGateClaim)
+            return reply(
+              {
+                error: 'Existing operation requires reconciliation',
+                operationId,
+                state: existing.state,
+                commitSha: existing.commit_sha,
+              },
+              true,
+            );
         }
       }
+      if (phase?.kind === 'publish' || phase?.kind === 'verify')
+        return reply({ code: 'FLOW_PREPARED_OPERATION_REQUIRED' }, true);
       const effectiveHeadSha = head.object.sha;
       const rebased = effectiveHeadSha !== expectedHeadSha;
 
@@ -600,8 +670,10 @@ export function createCommitBatchHandler(
           rebased,
           plan,
         });
-      if (journal) {
+      if (journal && !reclaimedGateClaim) {
         const claim = await journal.claim(key, digest);
+        if (!claim.acquired && phase?.kind === 'gate')
+          return reply({ code: 'FLOW_PREPARATION_PENDING' });
         if (!claim.acquired)
           return reply(
             {
@@ -716,7 +788,17 @@ export function createCommitBatchHandler(
             },
             gate.state === 'failed',
           );
+        if (phase && gate.state !== 'passed')
+          return reply({ code: 'FLOW_GATE_PROOF_REQUIRED' }, true);
         await requireBranch(api, refPath, publicationBase);
+        if (phase?.kind === 'gate')
+          return reply({
+            commitSha: commit.sha,
+            passed: true,
+            effectiveHeadSha: publicationBase,
+            rebased: publicationBase !== expectedHeadSha,
+            formatSkipped: formatting.state === 'skipped',
+          });
         let publishError: unknown;
         try {
           await api(refPath, 'PATCH', { sha: commit.sha, force: false });

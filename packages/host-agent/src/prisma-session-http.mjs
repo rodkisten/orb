@@ -107,15 +107,20 @@ function statusFor(result) {
     case 'SESSION_UNAVAILABLE':
       return 404;
 
+    case 'UNSUPPORTED_ACTION':
+    case 'UNSUPPORTED_OPERATION':
+      return 400;
+
     case 'SERVICE_BUSY':
       return 429;
 
-    case 'TIMEOUT':
-      return 504;
-
     case 'SERVICE_UNAVAILABLE':
     case 'DISCONNECTED':
+    case 'REMOTE_ERROR':
       return 503;
+
+    case 'TIMEOUT':
+      return 504;
 
     default:
       return 422;
