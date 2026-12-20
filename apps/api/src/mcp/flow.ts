@@ -214,6 +214,35 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
   );
 
   server.registerTool(
+    'flow_diagnose',
+    {
+      description: 'Inspect tracked submission disposition and journal metadata without exposing intent or automatically replaying uncertain operations.',
+      inputSchema: identity.shape,
+      annotations,
+    },
+    async (input) => {
+      try {
+        const found = await guard(input);
+        if (!found) return denied('FLOW_OPERATION_NOT_FOUND');
+        if (!found.run_id) return reply({
+          operationId: found.operation_id,
+          state: 'submission_unconfirmed',
+          createdAt: found.created_at,
+          reconciliationRequired: true,
+          retrySafe: false,
+        });
+        return reply({
+          operationId: found.operation_id,
+          workflowRunId: found.run_id,
+          state: 'tracked',
+          createdAt: found.created_at,
+          reconciliationRequired: false,
+        });
+      } catch { return denied('FLOW_DIAGNOSIS_UNAVAILABLE'); }
+    },
+  );
+
+  server.registerTool(
     'flow_health',
     { description: 'Check bounded Flow control-plane availability.', inputSchema: {}, annotations },
     async () => {
