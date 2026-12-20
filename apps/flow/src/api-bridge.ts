@@ -84,48 +84,46 @@ export function createHttpFlowApiBridge(config: FlowBridgeConfig): FlowApiBridge
     return (await response.json()) as T;
   }
 
-  async function gate(input: CommitJournalInput, signal: AbortSignal): Promise<GateOutput> {
-    // Each API call polls the immutable Runner jobs for only a short budget.
-    // Preserve the workflow task and its operation ID while those jobs run.
-    const deadline = Date.now() + Math.min(input.deadlineSeconds * 1000, 18 * 60 * 1000);
-    while (true) {
-      signal.throwIfAborted();
-      try {
-        return await call<GateOutput>('/flow/commit/gate', input, signal);
-      } catch (error) {
-        if (
-          !(error instanceof BridgeError) ||
-          ![
-            'ORB_QUALITY_GATE_FORMAT_PENDING',
-            'ORB_QUALITY_GATE_FORMAT_APPLIED',
-            'ORB_QUALITY_GATE_PENDING',
-          ].includes(error.code) ||
-          error.status !== 503
-        )
-          throw error;
-        if (Date.now() + 1000 >= deadline) throw new BridgeError('FLOW_GATE_DEADLINE', 408, false);
-        await new Promise<void>((resolve, reject) => {
-          const abort = () => {
-            clearTimeout(timer);
-            reject(signal.reason);
-          };
-          const timer = setTimeout(() => {
-            signal.removeEventListener('abort', abort);
-            resolve();
-          }, 1000);
-          signal.addEventListener('abort', abort, { once: true });
-          if (signal.aborted) abort();
-        });
+  async function poll<T>(
+    path: string, body: unknown, input: CommitJournalInput, signal: AbortSignal,
+    pending: readonly string[], stage: 'GATE' | 'DEPLOY', budget: number,
+  ): Promise<T> {
+    const timeout = AbortSignal.timeout(Math.min(input.deadlineSeconds * 1000, budget));
+    const combined = AbortSignal.any([signal, timeout]);
+    try {
+      while (true) {
+        combined.throwIfAborted();
+        try {
+          return await call<T>(path, body, combined);
+        } catch (error) {
+          if (!(error instanceof BridgeError) || error.status !== 503 || !pending.includes(error.code))
+            throw error;
+          await new Promise<void>((resolve, reject) => {
+            const abort = () => { clearTimeout(timer); reject(combined.reason); };
+            const timer = setTimeout(() => {
+              combined.removeEventListener('abort', abort);
+              resolve();
+            }, 1000);
+            combined.addEventListener('abort', abort, { once: true });
+            if (combined.aborted) abort();
+          });
+        }
       }
+    } catch (error) {
+      if (signal.aborted) throw signal.reason;
+      if (timeout.aborted) throw new BridgeError('FLOW_' + stage + '_DEADLINE', 408, false);
+      throw error;
     }
   }
 
   return {
-    gate,
+    gate: (input, signal) => poll<GateOutput>('/flow/commit/gate', input, input, signal, [
+      'ORB_QUALITY_GATE_FORMAT_PENDING', 'ORB_QUALITY_GATE_FORMAT_APPLIED', 'ORB_QUALITY_GATE_PENDING',
+    ], 'GATE', 18 * 60 * 1000),
     publish: (input, gate, signal) =>
       call<PublishOutput>('/flow/commit/publish', { input, gate }, signal),
     deploy: (input, published, signal) =>
-      call<DeployOutput>('/flow/commit/deploy', { input, published }, signal),
+      poll<DeployOutput>('/flow/commit/deploy', { input, published }, input, signal, ['FLOW_DEPLOY_PENDING'], 'DEPLOY', 13 * 60 * 1000),
   };
 }
 
