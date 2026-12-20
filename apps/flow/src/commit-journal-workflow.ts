@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   commitJournalInputSchema,
   commitJournalResultSchema,
@@ -54,6 +55,45 @@ export interface BuiltCommitJournalWorkflow {
   deploy: FlowTaskHandle;
 }
 
+// A stable identity is required before a retryable step can change state.
+// Derive it from the normalized commit intent, not a run ID or scheduling
+// metadata. Explicit keys remain authoritative and are checked by the journal.
+export function resolveCommitJournalInput(
+  raw: unknown,
+): CommitJournalInput & { operationId: string } {
+  const input = commitJournalInputSchema.parse(raw);
+  if (input.operationId) return { ...input, operationId: input.operationId };
+
+  const intent = {
+    repository: input.repository,
+    branch: input.branch,
+    expectedHeadSha: input.expectedHeadSha,
+    message: input.message,
+    allowSafeRebase: input.allowSafeRebase,
+    dryRun: input.dryRun,
+    deploy: input.deploy,
+    files: input.files,
+  };
+  const digest = createHash('sha256').update(JSON.stringify(intent)).digest('hex');
+  return { ...input, operationId: 'flow-' + digest };
+}
+
+function fail(code: string): never {
+  throw Object.assign(new Error(code), { code });
+}
+
+function requireReachable(published: { reachable: boolean }): void {
+  if (!published.reachable) fail('PUBLISH_NOT_REACHABLE');
+}
+
+function requireConfirmedDeployment(
+  published: { sha: string },
+  deployed: { confirmed: boolean; deployedSha?: string },
+): void {
+  if (!deployed.confirmed) fail('DEPLOY_UNCONFIRMED');
+  if (deployed.deployedSha !== published.sha) fail('DEPLOY_SHA_MISMATCH');
+}
+
 // The durable commit-journal workflow.
 //
 // Steps reuse the existing, idempotent `github_commit_batch` pipeline via the
@@ -81,7 +121,7 @@ export function buildCommitJournalWorkflow(
     executionTimeout: '20m',
     scheduleTimeout: '15m',
     fn: async (raw: unknown, ctx: FlowTaskContext) => {
-      const input = commitJournalInputSchema.parse(raw);
+      const input = resolveCommitJournalInput(raw);
       const out = await bridge.gate(input, signalOf(ctx));
       // Never publish a candidate the gate did not validate.
       const parsed = GateOutputSchema.parse(out);
@@ -100,11 +140,15 @@ export function buildCommitJournalWorkflow(
     backoff: { factor: 2, maxSeconds: 20 },
     executionTimeout: '10m',
     fn: async (raw: unknown, ctx: FlowTaskContext) => {
-      const input = commitJournalInputSchema.parse(raw);
+      const input = resolveCommitJournalInput(raw);
       const gated = GateOutputSchema.parse(await ctx.parentOutput(gate));
+      if (!gated.passed) fail(gated.failureCode ?? 'QUALITY_GATE_FAILED');
+      if (input.dryRun) return { sha: gated.commitSha, reachable: false };
+
       const out = await bridge.publish(input, gated, signalOf(ctx));
       const parsed = PublishOutputSchema.parse(out);
       assertPublishedMatchesGate(gated.commitSha, parsed.sha);
+      requireReachable(parsed);
       return parsed;
     },
   });
@@ -116,11 +160,14 @@ export function buildCommitJournalWorkflow(
     backoff: { factor: 2, maxSeconds: 30 },
     executionTimeout: '15m',
     fn: async (raw: unknown, ctx: FlowTaskContext) => {
-      const input = commitJournalInputSchema.parse(raw);
+      const input = resolveCommitJournalInput(raw);
       const published = PublishOutputSchema.parse(await ctx.parentOutput(publish));
-      if (!input.deploy) return { confirmed: false, rollback: false };
-      const out = await bridge.deploy(input, published, signalOf(ctx));
-      return DeployOutputSchema.parse(out);
+      if (!input.deploy || input.dryRun) return { confirmed: false, rollback: false };
+
+      requireReachable(published);
+      const parsed = DeployOutputSchema.parse(await bridge.deploy(input, published, signalOf(ctx)));
+      requireConfirmedDeployment(published, parsed);
+      return parsed;
     },
   });
 
@@ -135,15 +182,21 @@ export function assembleResult(
   published: { sha: string; reachable: boolean; url?: string },
   deployed?: { confirmed: boolean; deployedSha?: string },
 ): CommitJournalResult {
+  const resolved = resolveCommitJournalInput(input);
+  assertPublishedMatchesGate(gate.commitSha, published.sha);
+  if (!resolved.dryRun) requireReachable(published);
+  const confirmed = !resolved.dryRun && resolved.deploy && Boolean(deployed?.confirmed);
+  if (confirmed && deployed) requireConfirmedDeployment(published, deployed);
+
   return commitJournalResultSchema.parse({
-    operationId: input.operationId ?? 'auto',
+    operationId: resolved.operationId,
     repository: input.repository,
     branch: input.branch,
     commitSha: gate.commitSha,
-    published: true,
-    reachable: published.reachable,
-    deployed: deployed?.confirmed ?? false,
-    ...(deployed?.deployedSha ? { deployedSha: deployed.deployedSha } : {}),
-    ...(published.url ? { url: published.url } : {}),
+    published: !resolved.dryRun && published.reachable,
+    reachable: !resolved.dryRun && published.reachable,
+    deployed: confirmed,
+    ...(confirmed && deployed?.deployedSha ? { deployedSha: deployed.deployedSha } : {}),
+    ...(!resolved.dryRun && published.url ? { url: published.url } : {}),
   });
 }
