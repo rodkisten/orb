@@ -99,7 +99,8 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
   server.registerTool(
     'flow_submit',
     {
-      description: 'Submit a durable commit workflow. Requires a stable operationId; dry-run by default. Deployment requires an explicitly configured observation-only delivery policy.',
+      description:
+        'Submit a durable commit workflow. Requires a stable operationId; dry-run by default. Deployment requires an explicitly configured observation-only delivery policy.',
       inputSchema: submit.shape,
       annotations: writeAnnotations,
     },
@@ -108,7 +109,11 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
       if (!parsed.success) return denied('FLOW_INVALID_INPUT');
       const input = { ...parsed.data, repository: parsed.data.repository.toLowerCase() };
       if (!db || !repositoryAllowed(env, input.repository)) return denied('FLOW_UNAVAILABLE');
-      if (input.deploy && !input.dryRun && !(await flowDeliveryPolicy(env.ORB_FLOW_DELIVERY_POLICY, input.repository, input.branch)))
+      if (
+        input.deploy &&
+        !input.dryRun &&
+        !(await flowDeliveryPolicy(env.ORB_FLOW_DELIVERY_POLICY, input.repository, input.branch))
+      )
         return denied('FLOW_DEPLOY_POLICY_REQUIRED');
       if (!credentials.url || !credentials.token || credentials.token.length < 32)
         return denied('FLOW_UNCONFIGURED');
@@ -120,18 +125,28 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
         if (existing) {
           if (existing.digest !== digest) return denied('FLOW_OPERATION_CONFLICT');
           if (!existing.run_id) return denied('FLOW_SUBMISSION_UNCONFIRMED');
-          return reply({ workflowRunId: existing.run_id, operationId: input.operationId, accepted: true });
+          return reply({
+            workflowRunId: existing.run_id,
+            operationId: input.operationId,
+            accepted: true,
+          });
         }
-        const claim = await db.prepare(
-          'INSERT INTO flow_runs(repository,operation_id,digest,created_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING',
-        ).bind(input.repository, input.operationId, digest, Date.now()).run();
+        const claim = await db
+          .prepare(
+            'INSERT INTO flow_runs(repository,operation_id,digest,created_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING',
+          )
+          .bind(input.repository, input.operationId, digest, Date.now())
+          .run();
         if (claim.meta.changes !== 1) return denied('FLOW_SUBMISSION_UNCONFIRMED');
         // Never retry an ambiguous submit: the engine may already have accepted it.
         const result = accepted.parse(await call('/flow/submit', input));
         if (result.operationId !== input.operationId) return denied('FLOW_SUBMISSION_UNCONFIRMED');
-        const saved = await db.prepare(
-          'UPDATE flow_runs SET run_id=? WHERE repository=? AND operation_id=? AND digest=? AND run_id IS NULL',
-        ).bind(result.workflowRunId, input.repository, input.operationId, digest).run();
+        const saved = await db
+          .prepare(
+            'UPDATE flow_runs SET run_id=? WHERE repository=? AND operation_id=? AND digest=? AND run_id IS NULL',
+          )
+          .bind(result.workflowRunId, input.repository, input.operationId, digest)
+          .run();
         if (saved.meta.changes !== 1) return denied('FLOW_SUBMISSION_UNCONFIRMED');
         return reply(result);
       } catch {
@@ -153,17 +168,29 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
 
   server.registerTool(
     'flow_status',
-    { description: 'Read one repository-scoped Flow operation.', inputSchema: identity.shape, annotations },
+    {
+      description: 'Read one repository-scoped Flow operation.',
+      inputSchema: identity.shape,
+      annotations,
+    },
     async (input) => {
-      try { return await observe(input); } catch { return denied('FLOW_STATUS_UNAVAILABLE'); }
+      try {
+        return await observe(input);
+      } catch {
+        return denied('FLOW_STATUS_UNAVAILABLE');
+      }
     },
   );
 
   server.registerTool(
     'flow_wait',
     {
-      description: 'Wait briefly for a tracked operation; returns the latest status after at most ten seconds of polling.',
-      inputSchema: { ...identity.shape, timeoutMs: z.number().int().min(1000).max(10000).default(5000) },
+      description:
+        'Wait briefly for a tracked operation; returns the latest status after at most ten seconds of polling.',
+      inputSchema: {
+        ...identity.shape,
+        timeoutMs: z.number().int().min(1000).max(10000).default(5000),
+      },
       annotations,
     },
     async ({ timeoutMs, ...input }) => {
@@ -171,52 +198,71 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
         const deadline = Date.now() + timeoutMs;
         while (true) {
           const result = await observe(input, Math.max(1, deadline - Date.now()));
-          if (result.isError || JSON.parse(result.content[0]!.text).terminal || Date.now() + 500 >= deadline)
+          if (
+            result.isError ||
+            JSON.parse(result.content[0]!.text).terminal ||
+            Date.now() + 500 >= deadline
+          )
             return result;
           await new Promise((resolve) => setTimeout(resolve, 500));
         }
-      } catch { return denied('FLOW_STATUS_UNAVAILABLE'); }
+      } catch {
+        return denied('FLOW_STATUS_UNAVAILABLE');
+      }
     },
   );
 
   server.registerTool(
     'flow_cancel',
-    { description: 'Cancel a tracked Flow operation without retrying it.', inputSchema: identity.shape, annotations: writeAnnotations },
+    {
+      description: 'Cancel a tracked Flow operation without retrying it.',
+      inputSchema: identity.shape,
+      annotations: writeAnnotations,
+    },
     async (input) => {
       try {
         const found = await guard(input);
         if (!found?.run_id) return denied('FLOW_OPERATION_NOT_FOUND');
-        const result = z.object({ workflowRunId: runId, canceled: z.literal(true) }).parse(
-          await call('/flow/cancel', { workflowRunId: found.run_id }),
-        );
+        const result = z
+          .object({ workflowRunId: runId, canceled: z.literal(true) })
+          .parse(await call('/flow/cancel', { workflowRunId: found.run_id }));
         if (result.workflowRunId !== found.run_id) return denied('FLOW_STATUS_MISMATCH');
         return reply(result);
-      } catch { return denied('FLOW_CANCEL_UNCONFIRMED'); }
+      } catch {
+        return denied('FLOW_CANCEL_UNCONFIRMED');
+      }
     },
   );
 
   server.registerTool(
     'flow_list',
     {
-      description: 'List tracked Flow operations for one authorized repository without exposing commit bodies or engine payloads.',
+      description:
+        'List tracked Flow operations for one authorized repository without exposing commit bodies or engine payloads.',
       inputSchema: { repository: repo, limit: z.number().int().min(1).max(50).default(20) },
       annotations,
     },
     async ({ repository, limit }) => {
       if (!db || !repositoryAllowed(env, repository)) return denied('FLOW_UNAVAILABLE');
       try {
-        const result = await db.prepare(
-          'SELECT operation_id,run_id,created_at FROM flow_runs WHERE repository=? ORDER BY created_at DESC,operation_id LIMIT ?',
-        ).bind(repository.toLowerCase(), limit).all<Omit<Row, 'digest' | 'repository'>>();
+        const result = await db
+          .prepare(
+            'SELECT operation_id,run_id,created_at FROM flow_runs WHERE repository=? ORDER BY created_at DESC,operation_id LIMIT ?',
+          )
+          .bind(repository.toLowerCase(), limit)
+          .all<Omit<Row, 'digest' | 'repository'>>();
         return reply({ operations: result.results });
-      } catch { return denied('FLOW_LIST_UNAVAILABLE'); }
+      } catch {
+        return denied('FLOW_LIST_UNAVAILABLE');
+      }
     },
   );
 
   server.registerTool(
     'flow_diagnose',
     {
-      description: 'Inspect tracked submission disposition and journal metadata without exposing intent or automatically replaying uncertain operations.',
+      description:
+        'Inspect tracked submission disposition and journal metadata without exposing intent or automatically replaying uncertain operations.',
       inputSchema: identity.shape,
       annotations,
     },
@@ -224,13 +270,14 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
       try {
         const found = await guard(input);
         if (!found) return denied('FLOW_OPERATION_NOT_FOUND');
-        if (!found.run_id) return reply({
-          operationId: found.operation_id,
-          state: 'submission_unconfirmed',
-          createdAt: found.created_at,
-          reconciliationRequired: true,
-          retrySafe: false,
-        });
+        if (!found.run_id)
+          return reply({
+            operationId: found.operation_id,
+            state: 'submission_unconfirmed',
+            createdAt: found.created_at,
+            reconciliationRequired: true,
+            retrySafe: false,
+          });
         return reply({
           operationId: found.operation_id,
           workflowRunId: found.run_id,
@@ -238,7 +285,9 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
           createdAt: found.created_at,
           reconciliationRequired: false,
         });
-      } catch { return denied('FLOW_DIAGNOSIS_UNAVAILABLE'); }
+      } catch {
+        return denied('FLOW_DIAGNOSIS_UNAVAILABLE');
+      }
     },
   );
 
@@ -246,8 +295,11 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
     'flow_health',
     { description: 'Check bounded Flow control-plane availability.', inputSchema: {}, annotations },
     async () => {
-      try { return reply(z.object({ ok: z.literal(true) }).parse(await call('/health'))); }
-      catch { return denied('FLOW_UNAVAILABLE'); }
+      try {
+        return reply(z.object({ ok: z.literal(true) }).parse(await call('/health')));
+      } catch {
+        return denied('FLOW_UNAVAILABLE');
+      }
     },
   );
 }
