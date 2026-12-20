@@ -7,7 +7,8 @@
 ## Convenção
 
 - Formato de status: `[PROJETO] [ETAPA] [STATUS] [SHA] [PRÓXIMA AÇÃO]`
-- Commits intermediários: `[skip ci]`. Commit final de lote: `[deploy]`.
+- Commits de desenvolvimento: `[skip ci]` na `feat/orb-flow`. Deploy e
+  integração real somente pelo agente de infraestrutura.
 - Checkpoint remoto a cada unidade funcional concluída.
 
 ## Branches e PRs
@@ -202,7 +203,7 @@ infraestrutura neste fluxo.
 
 ### Lote D — Bridge de commit em fases (implementação)
 
-[ORB FLOW] [D] [PUBLICADO; VALIDAÇÃO ISOLADA EM ANDAMENTO] [`7c3b15bcc75f2dfd45d7e69b22f98b19935a2f3d`]
+[ORB FLOW] [D] [TESTES E TYPECHECK PASS; FORMATAÇÃO PENDENTE] [`c3bb83109748e0689ab44ffcc8f6813e40179d5b`]
 [Validar formatação, testes e typecheck; completar política de deploy]
 
 - `0653fa8`, `f80772a`, `85dcbe5`, `8ab4f00`: divisão interna do
@@ -234,3 +235,25 @@ infraestrutura neste fluxo.
   com FLOW_DEPLOY_POLICY_REQUIRED antes de modificar refs: falta política
   autorizada de entrega, identidade do artefato, verificação e rollback.
   Não houve merge, provisionamento nem deploy.
+
+#### Validação do bridge
+
+- Primeira rodada: API 331/332; regressão estática na expressão de parent
+  guard do worktree, corrigida em `c3bb831`. Typecheck apontou a opção
+  `ignoreBOM` obrigatória da tipagem Worker, corrigida em `82a81e5`
+  junto à validação strict dos arquivos.
+- API no SHA `c3bb831`, job `e1c1c197-1ced-45d8-a068-62530482e3cc`:
+  **332/332 PASS**.
+- Typecheck recursivo no mesmo SHA, job
+  `764b6839-5db5-4688-87a0-9b879ee4e522`: **PASS**.
+- Flow no SHA `7c3b15b`, job `45c77a05-354c-4262-ab39-485a73c4699d`:
+  **21/21 PASS**, incluindo polling e abort; nenhum arquivo de Flow mudou
+  nos dois fixes posteriores.
+- O executável oxfmt não estava disponível diretamente na imagem do Runner.
+  Formatação solicitada com Prettier do workspace e opções single quote,
+  print width 100, trailing comma all; patch revisável
+  `6ed93555-131c-4098-9aee-0136c39ff43a` pendente.
+- Limitações conhecidas: testes do HTTP bridge usam dependências simuladas;
+  integração real com Access/D1/GitHub/Runner depende de validação externa.
+  Uma operação interrompida entre claim e gravação do SHA continua exigindo
+  reconciliação conservadora; não tentar publicar às cegas.
