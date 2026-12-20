@@ -275,7 +275,9 @@ export function createCommitBatchHandler(
       let reclaimedGateClaim = false;
       if (journal) {
         const existing = await db!
-          .prepare('SELECT digest,state,commit_sha,updated_at FROM commit_operations WHERE operation_key=?')
+          .prepare(
+            'SELECT digest,state,commit_sha,updated_at FROM commit_operations WHERE operation_key=?',
+          )
           .bind(key)
           .first<{
             digest: string;
@@ -457,15 +459,16 @@ export function createCommitBatchHandler(
             reclaimedGateClaim = await journal.reclaimPreparation(key, digest, existing.updated_at);
             if (!reclaimedGateClaim) return reply({ code: 'FLOW_PREPARATION_PENDING' });
           }
-          if (!reclaimedGateClaim) return reply(
-            {
-              error: 'Existing operation requires reconciliation',
-              operationId,
-              state: existing.state,
-              commitSha: existing.commit_sha,
-            },
-            true,
-          );
+          if (!reclaimedGateClaim)
+            return reply(
+              {
+                error: 'Existing operation requires reconciliation',
+                operationId,
+                state: existing.state,
+                commitSha: existing.commit_sha,
+              },
+              true,
+            );
         }
       }
       if (phase?.kind === 'publish' || phase?.kind === 'verify')
