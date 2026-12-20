@@ -343,3 +343,25 @@ SHA de código validado: `4bdba001b6cfc57e88f99ff3bd3cce93382e16f5`.
   intenção via status). Não expor logs brutos da engine nem retry cego.
   Pulse MCP e eventos JSON de serviço estão disponíveis; exportação,
   alertas e coleta em produção são requisitos de ativação externa.
+
+#### Fechamento de confiabilidade do gate
+
+- Rodada `375d15d`: testes conjuntos e typecheck PASS.
+- Formatação revisada por checksum
+  `5ae1db4872eb5a26fdbb23636d9d2265557f8b7a16a4aa6ab38afcf3fe992f91`,
+  aplicada sobre blobs exatos e publicada em `1218589` (13 arquivos).
+- `06fb8b3`, `5a4a379`, `ac5fee9`, `bcd9c54`, `c905a98`:
+  CAS de recuperação de claim pending sem SHA após 60s, exclusivo do
+  gate Flow. Preparação nunca move ref; concorrência continua vinculada
+  ao CAS de commit_sha. Estado ativo retorna FLOW_PREPARATION_PENDING
+  para polling. Publish/verify nunca criam novo candidato. Teste em SQLite
+  cobre lease ativo, digest divergente, claim concorrente e SHA preparado.
+- Root tests e typecheck em `1218589`: jobs
+  `556b4e75-4173-4b0e-85b3-f28c0d776cba`,
+  `995941d2-f855-47b5-8ccc-e272d68e5573`.
+  Jobs redundantes pós-formatação foram cancelados para validar o SHA
+  que inclui recuperação. Patch de formatação da recuperação:
+  `8e23c190-6cb0-45c8-aba2-52ca56b7ae23`.
+- O gap de aceitação do engine (claim do proxy sem runId) permanece
+  conservador: não é o mesmo gap de preparação do Git. A reconciliação
+  depende de prova externa da identidade do run e não dispara retry.
