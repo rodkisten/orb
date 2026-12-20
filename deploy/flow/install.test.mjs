@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, copyFileSync, mkdirSync, rmSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -9,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const installer = fileURLToPath(new URL("./install.sh", import.meta.url));
 
 function run(password, mode = "ready") {
-  const dir = mkdtempSync(join(tmpdir(), "orb-flow-test-"));
+  const dir = mkdtempSync(join(process.cwd(), ".orb-flow-test-"));
   try {
     const bin = join(dir, "bin");
     mkdirSync(bin);
@@ -26,6 +25,7 @@ fi`);
     mock("curl", '[[ "$MODE" != "unready" ]]');
     mock("sleep", "exit 0");
     const trace = join(dir, "trace");
+    writeFileSync(trace, "");
     const result = spawnSync("bash", [join(dir, "install.sh")], {
       encoding: "utf8",
       timeout: 15000,
@@ -34,6 +34,8 @@ fi`);
           services: { "flow-postgres": { environment: { POSTGRES_PASSWORD: password } } }
         }) }
     });
+    assert.ifError(result.error);
+    assert.notEqual(result.status, null, result.stderr);
     return { ...result, trace: readFileSync(trace, "utf8") };
   } finally {
     rmSync(dir, { recursive: true, force: true });
