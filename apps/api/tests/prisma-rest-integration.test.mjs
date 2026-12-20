@@ -8,11 +8,18 @@ const env = { ORB_HOST_AGENT_URL: 'https://host.example.test', ORB_HOST_AGENT_TO
 const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 async function rpc(method, params) {
-  return serveDispatchMcp(new Request('https://api.example.test/mcp', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  }), async () => new Response(null, { status: 405 }), env);
+  return serveDispatchMcp(
+    new Request('https://api.example.test/mcp', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    }),
+    async () => new Response(null, { status: 405 }),
+    env,
+  );
 }
 
 test('Prisma REST catalog exposes network capture and registry tools', async () => {
@@ -20,7 +27,14 @@ test('Prisma REST catalog exposes network capture and registry tools', async () 
   assert.equal(response.status, 200);
   const result = (await response.json()).result;
   const spec = mcpOpenApi(result.tools);
-  for (const name of ['prisma_network_start', 'prisma_network_get', 'prisma_contract_registry_summary', 'prisma_contract_registry_diff', 'flow_submit', 'flow_status']) {
+  for (const name of [
+    'prisma_network_start',
+    'prisma_network_get',
+    'prisma_contract_registry_summary',
+    'prisma_contract_registry_diff',
+    'flow_submit',
+    'flow_status',
+  ]) {
     assert.ok(spec.paths['/mcp/tools/' + name]?.post, name);
   }
 });
