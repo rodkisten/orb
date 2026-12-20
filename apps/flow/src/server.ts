@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { V1TaskStatus } from '@hatchet-dev/typescript-sdk/core';
 import { commitJournalInputSchema } from './contracts.ts';
+import { resolveCommitJournalInput } from './commit-journal-workflow.ts';
 
 // Bounded control plane for Orb Flow. The Cloudflare API proxies these routes
 // behind Access. Submitting never blocks on the workflow: it returns the run
@@ -91,10 +92,11 @@ export function createFlowServer(options: FlowServerOptions): Server {
         const parsed = commitJournalInputSchema.safeParse(body);
         if (!parsed.success)
           return reply(400, { error: 'invalid_input', issues: parsed.error.issues.length });
-        const ref = await options.workflows.commit.runNoWait(parsed.data);
+        const input = resolveCommitJournalInput(parsed.data);
+        const ref = await options.workflows.commit.runNoWait(input);
         const workflowRunId = await ref.workflowRunId;
         if (!uuid.test(workflowRunId)) throw new Error('invalid run id');
-        return reply(202, { workflowRunId, accepted: true });
+        return reply(202, { workflowRunId, operationId: input.operationId, accepted: true });
       }
 
       if (req.method === 'GET' && url.pathname.startsWith('/flow/status/')) {
