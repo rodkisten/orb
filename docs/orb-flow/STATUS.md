@@ -323,3 +323,23 @@ SHA de código validado: `4bdba001b6cfc57e88f99ff3bd3cce93382e16f5`.
   proxy; manter instância e token do engine isolados. Política de entrega é
   opcional e não deve ser habilitada até existir workflow externo autorizado
   para a branch e health com releaseSha confirmado. Não houve deploy.
+
+#### Fechamento de entregas e rodada consolidada
+
+- Validação inicial em `db1bb49`: testes API + Flow e typecheck PASS.
+- `70ceab0`, `a35fd39`: flow_diagnose identifica claim sem runId e
+  reconciliação necessária; nunca autoriza retry automático incerto.
+- `1ed769a`, `375d15d`: teste do endpoint deploy configurado confirma
+  fase verify (somente leitura), candidato exato e pending de prova.
+- `772519d`: runbook atualizado com política, control plane, migração,
+  riscos de aceitação incerta e endpoints REST Prisma já existentes.
+- Rodada consolidada no SHA `375d15d`: formatação
+  `9848c7f2-1fd0-4c30-85b9-db8ff5984aaa`, testes
+  `4b304cd7-76cb-4cf0-8256-e7474499a83f`, typecheck
+  `c3a7c105-e9c8-4a61-933e-9afd44978eaa`. Aguardando resultados.
+- Limites: o observer de release suporta o runtime Orb existente e
+  workflow com provenance; não inicia entrega. Reconciliação de submissão
+  incerta exige evidência externa (engine não fornece confirmação de
+  intenção via status). Não expor logs brutos da engine nem retry cego.
+  Pulse MCP e eventos JSON de serviço estão disponíveis; exportação,
+  alertas e coleta em produção são requisitos de ativação externa.
