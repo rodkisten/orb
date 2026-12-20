@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import { startSessionService } from './session-service.mjs';
+import { loadMosaicoAuthorizer } from './session-mosaico-auth.mjs';
 
 const SOCKET_PATH = '/run/prisma/sessions.sock';
 const MEMORY_PATH = '/run/prisma/dom-memory.sqlite';
@@ -26,6 +27,7 @@ async function main() {
     path: SOCKET_PATH,
     memoryPath: MEMORY_PATH,
     registryPath: REGISTRY_PATH,
+    mosaicoAuthorization: await loadMosaicoAuthorizer(),
     daemonOptions: {
       ttlMs: 300000,
       maxSessions: 8,

@@ -6,6 +6,7 @@ import { createSessionDispatcher } from './session-dispatch.mjs';
 import { createMemoryDispatcher } from './session-memory-dispatch.mjs';
 import { openSessionMemory } from './session-memory.mjs';
 import { startSessionServer } from './session-server.mjs';
+import { createMosaicoListDomain } from './session-mosaico-domain.mjs';
 
 export const DEFAULT_SESSION_SOCKET = '/tmp/orbrowser/prisma/sessions.sock';
 
@@ -19,6 +20,7 @@ export async function startSessionService({
   memoryPath = null,
   registryPath = null,
   inspectorOptions = {},
+  mosaicoAuthorization = null,
   execute,
 }) {
   const daemon = createSessionDaemon({
@@ -41,10 +43,18 @@ export async function startSessionService({
   let server;
   let memory;
   let dispatcher;
+  let mosaicoDomain;
 
   try {
     if (registryPath !== null) {
       registry = createAsyncRegistry(registryPath, { domPath: ':memory:' });
+    }
+    if (registry && mosaicoAuthorization) {
+      mosaicoDomain = createMosaicoListDomain({
+        daemon,
+        registry,
+        authorize: mosaicoAuthorization,
+      });
     }
     if (memoryPath !== null) {
       memory = openSessionMemory(memoryPath);
@@ -62,11 +72,18 @@ export async function startSessionService({
             return {
               ...daemon.health(),
               networkInspector: true,
+              mosaicoListDomain: Boolean(mosaicoDomain),
               networkCaptures: inspector.activeCount(),
               ...(registry
                 ? { contractRegistry: await registry.summary(), registryHealth: registry.health() }
                 : {}),
             };
+          case 'mosaico.list.identity':
+          case 'mosaico.list.inspect':
+          case 'mosaico.list.add':
+            if (!mosaicoDomain)
+              throw new ProtocolError('SERVICE_UNAVAILABLE', 'Mosaico list domain disabled');
+            return mosaicoDomain.run(operation.slice('mosaico.list.'.length), params);
           case 'network.contracts.summary':
             return requireRegistry().summary();
           case 'network.contracts.page':
