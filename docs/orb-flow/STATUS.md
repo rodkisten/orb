@@ -151,3 +151,26 @@ infraestrutura neste fluxo.
 - Próximo lote independente: bridge do commit journal (D), depois testes e
   observabilidade (H). Lote G live e API REST permanecem requisitos do
   projeto, com a REST ao final da fila.
+
+### Lote D — Invariantes do workflow (entrega de desenvolvimento)
+
+[ORB FLOW] [D] [CÓDIGO PUBLICADO, TESTES PENDENTES] [`6ab136eecdf1aaf1f73039a176fef5aac0bcf9ec`]
+[Validar testes isolados; implementar handlers autenticados do bridge]
+
+- `faf3e745412af49e17aac22ac234d3beec24da48`: identidade estável de operação derivada da intenção
+  normalizada quando ausente; chave explícita preservada; dry-run não chama
+  publish/deploy; publicação precisa estar alcançável e deploy precisa confirmar
+  o SHA publicado. A divergência falha fechada.
+- `91e4ec404fbd2e7af9a0e64007590fd17aec1355`: regressões de idempotência, dry-run, gate reprovado,
+  publicação inalcançável e confirmação de SHA.
+- `2eb0bb61317a7b1144fed515d60eb5e12771b0b4`: submit HTTP devolve `operationId` e envia a mesma
+  identidade à engine.
+- `6ab136eecdf1aaf1f73039a176fef5aac0bcf9ec`: regressão da resposta de submit.
+- Testes: verificação sintática local dos quatro arquivos com Node 24 passou.
+  Zod não está no cache local; testes e typecheck do workspace solicitados no
+  Runner isolado: `237efcae-ad04-47d9-b62f-26ed544ee9cc`, `c16b4cc6-dfe9-40e5-a956-ac3688318e0a` (aguardando resultado).
+- Dependências: nenhuma nova. Mantém SDK Hatchet 1.52.0 e Zod 3.25.76.
+- Ativação externa: integrar a branch, validar o bridge antes de iniciar o
+  worker, confirmar cobertura de idempotência ponta a ponta e versionamento
+  do artefato. Não houve merge, deploy nem alteração de infraestrutura nesta
+  entrega. A REST do Prisma continua no fim da fila.
