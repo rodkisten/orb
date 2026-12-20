@@ -5,9 +5,10 @@
 Reusable building blocks intended to reduce token consumption, redundant MCP calls, data
 transfer, execution time, and human intervention in AI-assisted development sessions.
 
-This change ships the modules plus **two real integrations** (GET dedup in the service
-transport and a read-through cache for workspace resume). The remaining caches are available
-but intentionally not yet wired — see [Integration status](#integration-status).
+This change ships the modules plus the integrations listed under [Integrations](#integrations)
+(GET dedup, workspace-resume cache, immutable Git-object caching, repository-metadata caching
+on read-only tools and structural reply compaction). The remaining modules are available but
+intentionally not yet wired — see [Available, not yet wired](#integrations).
 
 ## Modules (`core/efficiency/`)
 
@@ -76,6 +77,14 @@ Node (`--experimental-strip-types`), matching the `apps/api` convention.
 - `observe.ts` / `telemetry.ts` / `reply.ts` / `index-workspaces.ts` / `workspace-cache.ts` —
   building blocks with no call site yet.
 
+## Remaining follow-ups
+
+1. Wire `observe.ts`/`telemetry.ts` if token/call metrics are wanted (needs a sink decision).
+2. `quality-gate-runtime.ts` still re-derives the `.orb.yml` policy per `readCandidateConfig`
+   call (commit → tree → blob). The Git objects are already served from the shared `GitCache`
+   in `git.ts`, so only the composition is repeated; memoizing by `(repository, sha)` is only
+   worthwhile if the gates are ever called outside the commit flow.
+
 ## Validation
 
 - `pnpm -r --if-present typecheck` — passes (15 packages).
@@ -89,10 +98,3 @@ Node (`--experimental-strip-types`), matching the `apps/api` convention.
   `tests/repository-meta-cache.test.mjs` (read-only metadata cached, write paths re-read,
   archived-mid-flight still blocks) and `tests/reply-compact.test.mjs` (large batch compacted
   to budget with valid JSON; small responses unchanged).
-
-## Next steps
-
-1. Wire `observe.ts`/`telemetry.ts` if token/call metrics are wanted (needs a sink decision).
-2. The quality-gate modules (`quality-gate-scope.ts`, `quality-gate-runtime.ts`) still keep
-   per-call tree/blob maps; they now share the request-level `cachedGitApi` from `git.ts`, so
-   revisiting them is only worthwhile if called outside the commit flow.
