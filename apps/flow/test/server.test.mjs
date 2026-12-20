@@ -69,6 +69,8 @@ test('submit returns the run id immediately (202) without waiting', async () => 
     assert.equal(body.workflowRunId, runId);
     assert.equal(body.accepted, true);
     assert.equal(calls.submit.length, 1);
+    assert.match(body.operationId, /^flow-[a-f0-9]{64}$/);
+    assert.equal(calls.submit[0].operationId, body.operationId);
   } finally {
     server.close();
   }
