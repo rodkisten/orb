@@ -20,6 +20,19 @@ export class CommitJournal {
     if (!row) throw new Error('Journal unavailable');
     return { acquired: result.meta.changes === 1, row };
   }
+  // Only a Flow gate may reclaim an old claim without a candidate.
+  // Gate preparation never mutates refs; a competing recorder still has to
+  // win the existing commit_sha CAS in record().
+  async reclaimPreparation(key: string, digest: string, priorUpdatedAt: number, now = Date.now()) {
+    if (now - priorUpdatedAt < 60000) return false;
+    const result = await this.db
+      .prepare(
+        "UPDATE commit_operations SET updated_at=? WHERE operation_key=? AND digest=? AND state='pending' AND commit_sha IS NULL AND updated_at=?",
+      )
+      .bind(now, key, digest, priorUpdatedAt)
+      .run();
+    return result.meta.changes === 1;
+  }
   async reprepare(key: string, digest: string, priorSha: string, nextSha: string) {
     const result = await this.db
       .prepare(
