@@ -125,7 +125,9 @@ export function createMosaicoListDomain({
           if (action === 'identity') {
             await resolveMosaicoContract(registry, 'membership');
             await resolveMosaicoContract(registry, 'add');
-            return identity;
+            return ['development', 'production'].includes(authorize.environment)
+              ? { ...identity, environment: authorize.environment }
+              : identity;
           }
           if (identity.accountId !== params.accountId) return { code: 'ACCOUNT_MISMATCH' };
 

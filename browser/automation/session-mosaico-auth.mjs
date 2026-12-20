@@ -1,21 +1,42 @@
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, lstat } from 'node:fs/promises';
+import { join } from 'node:path';
 
-const secretPath = '/run/prisma/mosaico-api-token';
+const environments = {
+  development: {
+    origin: 'https://dev.mosaico.migos.club',
+    tokenFile: 'mosaico-api-dev-token',
+  },
+  production: {
+    origin: 'https://mosaico.migos.club',
+    tokenFile: 'mosaico-api-token',
+  },
+};
 
-export async function loadMosaicoAuthorizer() {
+async function readProtected(path) {
+  const info = await lstat(path);
+  if (!info.isFile() || (info.mode & 0o077) !== 0 || info.size > 4096) {
+    throw new Error('INVALID_CONFIGURATION_FILE');
+  }
+  return (await readFile(path, 'utf8')).trim();
+}
+
+export async function loadMosaicoAuthorizer({ directory = '/run/prisma', fetchImpl = fetch } = {}) {
   let token;
+  let environment;
+  let configuration;
   try {
-    const info = await stat(secretPath);
-    if (!info.isFile() || (info.mode & 0o077) !== 0 || info.size > 4096) return null;
-    token = (await readFile(secretPath, 'utf8')).trim();
+    environment = await readProtected(join(directory, 'mosaico-environment'));
+    if (!Object.hasOwn(environments, environment)) return null;
+    configuration = environments[environment];
+    token = await readProtected(join(directory, configuration.tokenFile));
     if (token.length < 32 || /\s/.test(token)) return null;
   } catch {
     return null;
   }
 
-  return async ({ operationId, leaseToken, accountId, listId, userId }) => {
-    const response = await fetch(
-      'https://mosaico.migos.club/v1/operations/' + operationId + '/authorize-member',
+  const authorize = async ({ operationId, leaseToken, accountId, listId, userId }) => {
+    const response = await fetchImpl(
+      configuration.origin + '/v1/operations/' + operationId + '/authorize-member',
       {
         method: 'POST',
         redirect: 'error',
@@ -34,4 +55,5 @@ export async function loadMosaicoAuthorizer() {
       throw new Error('LEASE_LOST');
     return result.leaseUntil;
   };
+  return Object.assign(authorize, { environment });
 }

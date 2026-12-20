@@ -3,8 +3,15 @@
 The session Unix socket gains three strictly scoped operations: mosaico.list.identity,
 mosaico.list.inspect and mosaico.list.add. The HTTP bridge rejects all mosaico.*
 operations; do not expose these operations as public browser/CDP methods. The service
-is disabled unless the local permission-restricted /run/prisma/mosaico-api-token
-file contains the configured server-side Mosaico API token. Do not log or commit it.
+is disabled unless permission-restricted `/run/prisma/mosaico-environment` selects
+`development` or `production` and the matching protected server token exists.
+Development uses `/run/prisma/mosaico-api-dev-token` and only
+`https://dev.mosaico.migos.club`; production uses `/run/prisma/mosaico-api-token`
+and only `https://mosaico.migos.club`. The mounted host directory is
+`~/.local/state/prisma-selkies/sessions`. All configuration files must be
+regular files with no group/world permission bits; never log or commit secrets.
+Health and private identity advertise the selected environment, not the token.
+Do not configure production until a scoped development validation passes.
 
 The runtime selects only the tab owned by the session lease, checks the X account,
 resolves recent observed list contracts from the registry, checks live membership

@@ -73,6 +73,7 @@ export async function startSessionService({
               ...daemon.health(),
               networkInspector: true,
               mosaicoListDomain: Boolean(mosaicoDomain),
+              mosaicoListEnvironment: mosaicoAuthorization?.environment ?? null,
               networkCaptures: inspector.activeCount(),
               ...(registry
                 ? { contractRegistry: await registry.summary(), registryHealth: registry.health() }
