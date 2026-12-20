@@ -73,7 +73,11 @@ test('gate returns only the immutable proof and disallows default branch opt-in'
   assert.deepEqual(await res.json(), { ...gate, rebased: false, formatSkipped: false });
   assert.equal(h.calls[0].args.allowDefaultBranch, false);
   assert.deepEqual(h.calls[0].phase, { kind: 'gate', dryRun: false });
-  const rejected = await handleFlowCommit(request('gate', { ...input, allowDefaultBranch: true }), env, h.deps);
+  const rejected = await handleFlowCommit(
+    request('gate', { ...input, allowDefaultBranch: true }),
+    env,
+    h.deps,
+  );
   assert.equal(rejected.status, 400);
   assert.equal(h.calls.length, 1);
 });
@@ -83,7 +87,10 @@ test('dry-run gates preserve intent and cannot enter publish', async () => {
   const dryRun = { ...input, dryRun: true };
   assert.equal((await handleFlowCommit(request('gate', dryRun), env, h.deps)).status, 200);
   assert.deepEqual(h.calls[0].phase, { kind: 'gate', dryRun: true });
-  assert.equal((await handleFlowCommit(request('publish', { input: dryRun, gate }), env, h.deps)).status, 409);
+  assert.equal(
+    (await handleFlowCommit(request('publish', { input: dryRun, gate }), env, h.deps)).status,
+    409,
+  );
   assert.equal(h.calls.length, 1);
 });
 
@@ -93,13 +100,29 @@ test('publication is pinned to the passed candidate and rejects mismatched resul
   assert.deepEqual(await res.json(), { sha: candidate, reachable: true });
   assert.deepEqual(h.calls[0].phase, { kind: 'publish', candidateSha: candidate });
   const wrong = harness(reply({ sha: parent }));
-  assert.equal((await handleFlowCommit(request('publish', { input, gate }), env, wrong.deps)).status, 503);
-  assert.equal((await handleFlowCommit(request('publish', { input, gate: { ...gate, passed: false } }), env, h.deps)).status, 409);
+  assert.equal(
+    (await handleFlowCommit(request('publish', { input, gate }), env, wrong.deps)).status,
+    503,
+  );
+  assert.equal(
+    (
+      await handleFlowCommit(
+        request('publish', { input, gate: { ...gate, passed: false } }),
+        env,
+        h.deps,
+      )
+    ).status,
+    409,
+  );
   assert.equal(h.calls.length, 1);
 });
 
 test('pending, formatted and blocked candidates have stable retry status', async () => {
-  for (const code of ['ORB_QUALITY_GATE_FORMAT_PENDING', 'ORB_QUALITY_GATE_FORMAT_APPLIED', 'ORB_QUALITY_GATE_PENDING']) {
+  for (const code of [
+    'ORB_QUALITY_GATE_FORMAT_PENDING',
+    'ORB_QUALITY_GATE_FORMAT_APPLIED',
+    'ORB_QUALITY_GATE_PENDING',
+  ]) {
     const h = harness(reply({ code }));
     const res = await handleFlowCommit(request('gate', input), env, h.deps);
     assert.equal(res.status, 503);
@@ -132,7 +155,10 @@ test('both journal paths return gate evidence before any ref mutation', async ()
     assert.ok(nextPatch > returned.index);
     assert.match(source.slice(returned.index, nextPatch), /passed: true/);
   }
-  assert.match(source, /phase\?\.kind === 'publish' && existing\.commit_sha !== phase\.candidateSha/);
+  assert.match(
+    source,
+    /phase\?\.kind === 'publish' && existing\.commit_sha !== phase\.candidateSha/,
+  );
   assert.match(source, /FLOW_PREPARED_OPERATION_REQUIRED/);
   assert.match(source, /flow-staged-v1/);
 });
