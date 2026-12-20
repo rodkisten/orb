@@ -24,7 +24,12 @@ export interface FlowServerOptions {
   runs: FlowRuns;
   workflows: { commit: FlowCommitWorkflow };
   token: string;
-  log?: (event: { component: 'orb.flow.http'; route: string; status: number; durationMs: number }) => void;
+  log?: (event: {
+    component: 'orb.flow.http';
+    route: string;
+    status: number;
+    durationMs: number;
+  }) => void;
 }
 
 const MAX_BODY = 65536;
@@ -76,7 +81,16 @@ export function createFlowServer(options: FlowServerOptions): Server {
         'Cache-Control': 'no-store',
       });
       res.end(body);
-      try { options.log?.({ component: 'orb.flow.http', route, status, durationMs: Date.now() - started }); } catch { /* telemetry cannot affect requests */ }
+      try {
+        options.log?.({
+          component: 'orb.flow.http',
+          route,
+          status,
+          durationMs: Date.now() - started,
+        });
+      } catch {
+        /* telemetry cannot affect requests */
+      }
     };
 
     if (!timingSafeEqual(digest(req.headers.authorization ?? ''), expected)) {
@@ -86,7 +100,16 @@ export function createFlowServer(options: FlowServerOptions): Server {
 
     try {
       const url = new URL(req.url ?? '/', 'http://127.0.0.1');
-      route = url.pathname.startsWith('/flow/status/') ? 'status' : ({ '/health': 'health', '/flow/submit': 'submit', '/flow/list': 'list', '/flow/cancel': 'cancel' } as Record<string, string>)[url.pathname] ?? 'unknown';
+      route = url.pathname.startsWith('/flow/status/')
+        ? 'status'
+        : ((
+            {
+              '/health': 'health',
+              '/flow/submit': 'submit',
+              '/flow/list': 'list',
+              '/flow/cancel': 'cancel',
+            } as Record<string, string>
+          )[url.pathname] ?? 'unknown');
       if (req.method === 'GET' && url.pathname === '/health') {
         req.resume();
         return reply(200, { ok: true });
@@ -113,7 +136,9 @@ export function createFlowServer(options: FlowServerOptions): Server {
 
       if (req.method === 'GET' && url.pathname === '/flow/list') {
         const requested = Number(url.searchParams.get('limit') ?? 20);
-        const limit = Number.isFinite(requested) ? Math.min(50, Math.max(1, Math.trunc(requested))) : 20;
+        const limit = Number.isFinite(requested)
+          ? Math.min(50, Math.max(1, Math.trunc(requested)))
+          : 20;
         return reply(200, await options.runs.list(limit));
       }
 
