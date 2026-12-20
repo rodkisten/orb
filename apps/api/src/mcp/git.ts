@@ -24,8 +24,7 @@ import {
   type McpEnv,
 } from './shared';
 type CommitBatchPhase =
-  | { kind: 'gate'; dryRun: boolean }
-  | { kind: 'publish'; candidateSha: string };
+  { kind: 'gate'; dryRun: boolean } | { kind: 'publish'; candidateSha: string };
 
 export function createCommitBatchHandler(
   env: McpEnv,
@@ -45,9 +44,7 @@ export function createCommitBatchHandler(
     allowSafeRebase,
     recoverCommitSha,
   }: CommitBatchInput) => {
-    if (
-      phase && (!operationId || dryRun || recoverCommitSha || allowDefaultBranch || snapshot)
-    )
+    if (phase && (!operationId || dryRun || recoverCommitSha || allowDefaultBranch || snapshot))
       return reply({ code: 'FLOW_INVALID_STAGED_OPERATION' }, true);
     if (!repositoryAllowed(env, repo)) return reply({ error: 'Repository unavailable' }, true);
     if (githubAuthMode(env) !== 'app') return reply({ error: 'GitHub App required' }, true);
@@ -285,9 +282,7 @@ export function createCommitBatchHandler(
         if (existing) {
           if (existing.digest !== digest)
             return reply({ error: 'Operation ID already used with different payload' }, true);
-          if (
-            phase?.kind === 'publish' && existing.commit_sha !== phase.candidateSha
-          )
+          if (phase?.kind === 'publish' && existing.commit_sha !== phase.candidateSha)
             return reply({ code: 'FLOW_CANDIDATE_MISMATCH' }, true);
           if (existing.commit_sha) {
             const comparison = await api<{ status: string }>(
