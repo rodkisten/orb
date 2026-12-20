@@ -3,8 +3,8 @@
  * Caches workspace state to reduce redundant file operations
  */
 
-import { EfficiencyCache } from './cache';
-import { WorkspaceIndexer, type WorkspaceIndex } from './index-workspaces';
+import { EfficiencyCache } from './cache.ts';
+import { WorkspaceIndexer, type WorkspaceIndex } from './index-workspaces.ts';
 
 /**
  * Workspace cache entry type

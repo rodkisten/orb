@@ -1,4 +1,4 @@
-import type { DedupCache } from '../efficiency/dedup';
+import type { DedupCache } from '../efficiency/dedup.ts';
 
 export interface ServiceCredentials {
   url?: string;
@@ -17,9 +17,10 @@ export interface ServiceCredentials {
 let dedupCache: DedupCache | undefined;
 
 /**
- * Register the deduplication cache used for GET requests.
+ * Register the deduplication cache used for GET requests. Pass `undefined` to
+ * disable deduplication.
  */
-export function setDedupCache(cache: DedupCache): void {
+export function setDedupCache(cache: DedupCache | undefined): void {
   dedupCache = cache;
 }
 

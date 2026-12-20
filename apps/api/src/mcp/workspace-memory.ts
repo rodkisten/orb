@@ -9,6 +9,27 @@ import {
   type McpEnv,
 } from './shared';
 import { redactDiagnostic } from './redaction';
+import { EfficiencyCache } from '../../../../core/efficiency/cache.ts';
+
+/**
+ * Short-lived read-through cache for the latest workspace checkpoint.
+ *
+ * The TTL is deliberately short (2s): in a serverless deployment each isolate
+ * holds its own cache, so a write in another isolate cannot invalidate this
+ * entry. Writes confirmed in this isolate invalidate immediately; the TTL is
+ * the upper bound for cross-isolate staleness and only deduplicates repeat
+ * reads made in quick succession.
+ */
+const CHECKPOINT_TTL_MS = 2_000;
+const checkpointCache = new EfficiencyCache<{
+  revision: number;
+  payload: string;
+  created_at: number;
+} | null>();
+
+function checkpointKey(repo: string, workspace: string): string {
+  return repo.toLowerCase() + ':' + workspace;
+}
 
 const workspace = z
   .string()
@@ -63,6 +84,7 @@ export function registerWorkspaceMemory(server: McpServer, env: McpEnv) {
           .run();
         if (result.meta.changes !== 1)
           return reply({ error: 'Revision conflict; resume before retrying' }, true);
+        checkpointCache.delete(checkpointKey(key, workspace));
         return reply({ repository: key, workspace, revision, saved: true });
       } catch {
         return reply({ error: 'Checkpoint not confirmed; resume before retrying' }, true);
@@ -81,12 +103,17 @@ export function registerWorkspaceMemory(server: McpServer, env: McpEnv) {
       if (!db || !repositoryAllowed(env, repo))
         return reply({ error: 'Workspace unavailable' }, true);
       try {
-        const row = await db
-          .prepare(
-            'SELECT revision,payload,created_at FROM workspace_checkpoints WHERE repository=? AND workspace=? ORDER BY revision DESC LIMIT 1',
-          )
-          .bind(repo.toLowerCase(), workspace)
-          .first<{ revision: number; payload: string; created_at: number }>();
+        const cacheKey = checkpointKey(repo, workspace);
+        let row = checkpointCache.get(cacheKey);
+        if (row === undefined) {
+          row = await db
+            .prepare(
+              'SELECT revision,payload,created_at FROM workspace_checkpoints WHERE repository=? AND workspace=? ORDER BY revision DESC LIMIT 1',
+            )
+            .bind(repo.toLowerCase(), workspace)
+            .first<{ revision: number; payload: string; created_at: number }>();
+          checkpointCache.set(cacheKey, row, CHECKPOINT_TTL_MS);
+        }
         return reply({
           repository: repo,
           workspace,

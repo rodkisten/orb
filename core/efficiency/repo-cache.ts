@@ -3,7 +3,7 @@
  * Caches repository state and metadata
  */
 
-import { LRUCache } from './cache';
+import { LRUCache } from './cache.ts';
 
 /**
  * Repository metadata

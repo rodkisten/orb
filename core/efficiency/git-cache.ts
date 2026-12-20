@@ -3,7 +3,7 @@
  * Caches git operations and commit history
  */
 
-import { LRUCache } from './cache';
+import { LRUCache } from './cache.ts';
 
 /**
  * Git operation types

@@ -3,7 +3,7 @@
  * Optimizes reply generation and caching
  */
 
-import { EfficiencyCache } from './cache';
+import { EfficiencyCache } from './cache.ts';
 
 /**
  * Reply request type

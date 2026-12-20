@@ -4,35 +4,40 @@
  */
 
 // Cache module
-export { EfficiencyCache, LRUCache, memoize } from './cache';
+export { EfficiencyCache, LRUCache, memoize } from './cache.ts';
 
 // Deduplication module
-export { DedupCache, createDedupMiddleware } from './dedup';
+export { DedupCache, createDedupMiddleware } from './dedup.ts';
 
 // Trimming module
-export { trimTail, trimHead, trimSmart, estimateTokens, type TrimOptions } from './trim';
+export { trimTail, trimHead, trimSmart, estimateTokens, type TrimOptions } from './trim.ts';
 
 // Observation module
-export { Observer, type Metrics } from './observe';
+export { Observer, type Metrics } from './observe.ts';
 
 // Workspace indexing module
-export { WorkspaceIndexer, type WorkspaceIndex } from './index-workspaces';
+export { WorkspaceIndexer, type WorkspaceIndex } from './index-workspaces.ts';
 
 // Workspace cache module
 export {
   WorkspaceMemoryCache,
   createWorkspaceMemoryCache,
   type WorkspaceCacheEntry,
-} from './workspace-cache';
+} from './workspace-cache.ts';
 
 // Repository cache module
-export { RepositoryCache, createRepositoryCache, type RepositoryMetadata } from './repo-cache';
+export { RepositoryCache, createRepositoryCache, type RepositoryMetadata } from './repo-cache.ts';
 
 // Git cache module
-export { GitCache, createGitCache, type GitOperationType, type GitCacheEntry } from './git-cache';
+export {
+  GitCache,
+  createGitCache,
+  type GitOperationType,
+  type GitCacheEntry,
+} from './git-cache.ts';
 
 // Job batching module
-export { JobBatcher, createJobBatcher, type JobRequest, type BatchResult } from './job-batch';
+export { JobBatcher, createJobBatcher, type JobRequest, type BatchResult } from './job-batch.ts';
 
 // Telemetry module
 export {
@@ -41,7 +46,7 @@ export {
   type TelemetryConfig,
   type MetricPoint,
   type MetricType,
-} from './telemetry';
+} from './telemetry.ts';
 
 // Reply optimization module
 export {
@@ -50,4 +55,4 @@ export {
   type ReplyRequest,
   type ReplyResult,
   type ReplyCacheEntry,
-} from './reply';
+} from './reply.ts';

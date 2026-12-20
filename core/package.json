@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test tool-registry.test.mjs telemetry/pulse.test.mjs transport/service-http.test.mjs"
+    "test": "node --experimental-strip-types --test tool-registry.test.mjs telemetry/pulse.test.mjs transport/service-http.test.mjs efficiency/efficiency.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

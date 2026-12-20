@@ -3,7 +3,7 @@
  * Collects and reports efficiency metrics
  */
 
-import { LRUCache } from './cache';
+import { LRUCache } from './cache.ts';
 
 /**
  * Metric types

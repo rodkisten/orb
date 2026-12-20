@@ -45,3 +45,29 @@ test('preserves authenticated JSON transport and disables redirects', async (t) 
   assert.equal(init.redirect, 'manual');
   assert.equal(init.body, '{"id":1}');
 });
+test('deduplicates repeated GET requests when a dedup cache is registered', async (t) => {
+  const { setDedupCache } = await import('./service-http.ts');
+  const { DedupCache } = await import('../efficiency/dedup.ts');
+  const cache = new DedupCache(60_000, 100);
+  setDedupCache(cache);
+  try {
+    const mock = t.mock.method(
+      globalThis,
+      'fetch',
+      async () => new Response('{"ok":true}', { status: 200 }),
+    );
+    const config = { url: 'https://example.com', token: 'test' };
+    const first = await requestService(config, '/state', undefined, 100);
+    const second = await requestService(config, '/state', undefined, 100);
+    assert.equal(mock.mock.calls.length, 1);
+    assert.equal(await second.text(), '{"ok":true}');
+    assert.equal(await first.text(), '{"ok":true}');
+
+    // POST is never deduplicated.
+    await requestService(config, '/state', { write: true }, 100);
+    await requestService(config, '/state', { write: true }, 100);
+    assert.equal(mock.mock.calls.length, 3);
+  } finally {
+    setDedupCache(undefined);
+  }
+});
