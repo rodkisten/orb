@@ -2,6 +2,19 @@
 // Unknown field names may be account IDs or other dynamic private keys.
 const fields = new Set([
   'data',
+  'user_result',
+  'user_results',
+  'tweet_results',
+  'list_results',
+  'timeline_response',
+  'timeline_timeline',
+  'moduleItems',
+  'item',
+  'entryId',
+  'sortIndex',
+  'rest_id',
+  'media_results',
+  'extended_entities',
   'errors',
   'extensions',
   'result',
@@ -38,9 +51,9 @@ const fields = new Set([
 ]);
 const scalarTypes = new Set(['null', 'number', 'string', 'boolean', 'unknown']);
 
-export function normalizeResponseSchema(input, depth = 0) {
+export function normalizeResponseSchema(input, depth = 0, budget = { left: 512 }) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
-  if (depth >= 3) return { type: 'unknown', truncated: true };
+  if (--budget.left < 0 || depth >= 12) return { type: 'unknown', truncated: true };
   const { type } = input;
   if (scalarTypes.has(type)) {
     return input.truncated === true ? { type, truncated: true } : { type };
@@ -55,20 +68,20 @@ export function normalizeResponseSchema(input, depth = 0) {
       type,
       fields: Object.fromEntries(
         keys
-          .slice(0, 6)
+          .slice(0, 24)
           .map((key) => [
             key,
-            normalizeResponseSchema(source[key], depth + 1) ?? { type: 'unknown' },
+            normalizeResponseSchema(source[key], depth + 1, budget) ?? { type: 'unknown' },
           ]),
       ),
       truncated:
-        input.truncated === true || keys.length > 6 || keys.length !== Object.keys(source).length,
+        input.truncated === true || keys.length > 24 || keys.length !== Object.keys(source).length,
     };
   }
   if (type === 'array' && Array.isArray(input.items)) {
     const variants = new Map();
     for (const item of input.items.slice(0, 4)) {
-      const schema = normalizeResponseSchema(item, depth + 1) ?? { type: 'unknown' };
+      const schema = normalizeResponseSchema(item, depth + 1, budget) ?? { type: 'unknown' };
       variants.set(JSON.stringify(schema), schema);
     }
     return {
