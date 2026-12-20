@@ -154,7 +154,7 @@ infraestrutura neste fluxo.
 
 ### Lote D — Invariantes do workflow (entrega de desenvolvimento)
 
-[ORB FLOW] [D] [CÓDIGO PUBLICADO, TESTES PENDENTES] [`6ab136eecdf1aaf1f73039a176fef5aac0bcf9ec`]
+[ORB FLOW] [D] [VALIDADO EM TESTES ISOLADOS] [`6ab136eecdf1aaf1f73039a176fef5aac0bcf9ec`]
 [Validar testes isolados; implementar handlers autenticados do bridge]
 
 - `faf3e745412af49e17aac22ac234d3beec24da48`: identidade estável de operação derivada da intenção
@@ -168,9 +168,34 @@ infraestrutura neste fluxo.
 - `6ab136eecdf1aaf1f73039a176fef5aac0bcf9ec`: regressão da resposta de submit.
 - Testes: verificação sintática local dos quatro arquivos com Node 24 passou.
   Zod não está no cache local; testes e typecheck do workspace solicitados no
-  Runner isolado: `237efcae-ad04-47d9-b62f-26ed544ee9cc`, `c16b4cc6-dfe9-40e5-a956-ac3688318e0a` (aguardando resultado).
+  Runner isolado: `237efcae-ad04-47d9-b62f-26ed544ee9cc`, `c16b4cc6-dfe9-40e5-a956-ac3688318e0a` (ambos PASS: 18 testes aprovados, typecheck aprovado).
 - Dependências: nenhuma nova. Mantém SDK Hatchet 1.52.0 e Zod 3.25.76.
 - Ativação externa: integrar a branch, validar o bridge antes de iniciar o
   worker, confirmar cobertura de idempotência ponta a ponta e versionamento
   do artefato. Não houve merge, deploy nem alteração de infraestrutura nesta
   entrega. A REST do Prisma continua no fim da fila.
+
+### Lotes E/F — Paridade do transporte Prisma (correção)
+
+[PRISMA] [E/F] [VALIDADO LOCALMENTE, PUBLICADO] [`8534e356b9995234ced10d0010390836d8b4f71a`]
+[Agente de infraestrutura: repetir suíte completa na branch atual]
+
+- Validação independente informada do SHA `7ebde18`: typecheck PASS;
+  618 testes aprovados, 1 falhou, 2 skipped. Falha em
+  `packages/host-agent/tests/prisma-packaging.test.mjs:20` (paridade dos
+  módulos canônicos e empacotados).
+- No HEAD posterior `65ef813`, o erro ainda existia: `session-client.mjs`
+  já era idêntico, mas `session-protocol.mjs` e `session-host-bridge.mjs`
+  divergiam. Não havia correção posterior para esses dois arquivos.
+- `b6a9d19936b4c876e7e6094076ac874064765212`: protocolo empacotado sincronizado.
+- `8534e356b9995234ced10d0010390836d8b4f71a`: bridge empacotado sincronizado.
+- Em uma cópia local dos blobs exatos do HEAD, executado
+  `bash deploy/prisma/sync-transport.sh`, seguido de
+  `bash deploy/prisma/sync-transport.sh --check` (PASS) e
+  `node --test packages/host-agent/tests/prisma-packaging.test.mjs`
+  (2/2 PASS, incluindo resolução do release standalone). Paridade revalidada
+  no remoto: os três pares têm os mesmos Git blob SHAs.
+- Dependências: nenhuma nova; somente cópias geradas foram alteradas.
+- Ativação externa: repetir testes completos/typecheck no SHA publicado,
+  empacotar Host Agent a partir do código validado, fazer atualização e smoke
+  de Prisma apenas pelo agente de infraestrutura. Não foi executado deploy.
