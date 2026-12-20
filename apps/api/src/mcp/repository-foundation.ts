@@ -15,12 +15,40 @@ import { redactDiagnostic } from './redaction';
 import { squashMergePayload } from './merge-policy';
 import { GitCache } from '../../../../core/efficiency/git-cache.ts';
 import { cachedGitRequest } from './cached-git-api.ts';
+import { EfficiencyCache } from '../../../../core/efficiency/cache.ts';
 
 /**
  * Cross-call cache for immutable Git objects (commits/trees/blobs by SHA) read by
  * the repository-inspection tools. Content-addressed, so it can never go stale.
  */
 const gitCache = new GitCache();
+
+/**
+ * Short-lived cache for `GET /` repository metadata, used only by read-only tools.
+ *
+ * Metadata is mutable (a repository can be archived or renamed), so it is never
+ * cached on write paths and expires quickly. Read paths re-verify branch HEAD
+ * afterwards, so a stale `default_branch` cannot cause a wrong write.
+ */
+const REPO_META_TTL_MS = 2_000;
+const repoMetaCache = new EfficiencyCache<{ default_branch: string; archived: boolean }>();
+
+/**
+ * Read `GET /` metadata for a repository, caching it briefly. Only read-only
+ * tools should call this; write paths must read metadata fresh so `archived`
+ * and `default_branch` guards stay authoritative.
+ */
+async function readRepoMeta(
+  repo: string,
+  request: <T>(path: string, body?: unknown, method?: string) => Promise<T>,
+): Promise<{ default_branch: string; archived: boolean }> {
+  const key = repo.toLowerCase();
+  const cached = repoMetaCache.get(key);
+  if (cached !== undefined) return cached;
+  const meta = await request<{ default_branch: string; archived: boolean }>('');
+  repoMetaCache.set(key, meta, REPO_META_TTL_MS);
+  return meta;
+}
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const branch = z
@@ -486,7 +514,7 @@ export function registerRepositoryFoundation(server: McpServer, env: McpEnv) {
       if (!repositoryAllowed(env, repo)) return reply({ error: 'Repository unavailable' }, true);
       try {
         const { request } = await client(env, repo);
-        const meta = await request<{ default_branch: string }>('');
+        const meta = await readRepoMeta(repo, request);
         const [owner] = repo.split('/');
         const [head, base, pulls] = await Promise.all([
           request<Ref>(refPath(branch)),
@@ -563,10 +591,7 @@ export function registerRepositoryFoundation(server: McpServer, env: McpEnv) {
       if (!repositoryAllowed(env, repo)) return reply({ error: 'Repository unavailable' }, true);
       try {
         const { request } = await client(env, repo);
-        const metadata = await request<{
-          default_branch: string;
-          archived: boolean;
-        }>('');
+        const metadata = await readRepoMeta(repo, request);
         const [head, pulls, runs] = await Promise.allSettled([
           request<Ref>(refPath(metadata.default_branch)),
           request<Pull[]>('/pulls?state=open&per_page=30'),
