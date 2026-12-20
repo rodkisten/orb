@@ -295,3 +295,31 @@ SHA de código validado: `4bdba001b6cfc57e88f99ff3bd3cce93382e16f5`.
 - Não houve merge na main, deploy, SSH, alteração real de infraestrutura ou
   captura live neste lote; validar credenciais e integrações reais pelo
   agente responsável.
+
+### Lote D/H e REST Prisma — conclusão de código em andamento
+
+[ORB FLOW / PRISMA] [D/H/REST] [PUBLICADO; VALIDAÇÃO EM ANDAMENTO] [`347e1258d6f26df4b587c129b3fb1f6d9d318d9f`]
+
+- `8889b43` → `674a8d7`: proxy MCP Flow submit/status/wait/cancel/list/health, com D1
+  `flow_runs` (migração `0014_flow_runs.sql`), autorização por repositório e
+  claim exclusivo do operationId. Resposta de submit ambígua não autoriza
+  nova submissão. Somente IDs/digest/timestamps persistidos, sem payload.
+- `fa50934` → `bd03df3`: política opt-in `ORB_FLOW_DELIVERY_POLICY` para
+  observar CI, provenance do artefato, jobs obrigatórios e SHA runtime.
+  Digest da política vinculado ao staged journal. Deploy não executa
+  dispatch/rollback; observa entrega externa. Default branch não permitida.
+  Ausência de política permanece fail-closed antes da publicação.
+- `ea02fa1`: polling de gate e deploy com deadlines canceláveis.
+- `8864ff5`: teste de integração do catálogo MCP e adapter REST de
+  Network Inspector/Contract Registry (transporte simulado).
+- `61a139f` → `347e125`: shutdown antes de worker.start, telemetria JSON
+  sanitizada da API Flow, limites normalizados e regressões de controle/polling.
+- Validação inicial em `db1bb49`: API + Flow
+  `7de219da-8dde-4aa8-ad99-26c25a360944`, typecheck
+  `9df9838b-894a-4486-82d4-af70bfd58a41`, patch de formatação
+  `d0cb3ae2-b566-412d-a16f-f6422fb04033`. Aguardando resultados.
+- Dependências: nenhuma nova. Ativação externa: aplicar migração D1
+  0014; configurar ORB_FLOW_CONTROL_URL/TOKEN e credenciais Access do
+  proxy; manter instância e token do engine isolados. Política de entrega é
+  opcional e não deve ser habilitada até existir workflow externo autorizado
+  para a branch e health com releaseSha confirmado. Não houve deploy.
