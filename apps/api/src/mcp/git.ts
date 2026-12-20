@@ -293,7 +293,8 @@ export function createCommitBatchHandler(
             const comparison = await api<{ status: string }>(
               '/compare/' + existing.commit_sha + '...' + head.object.sha,
             );
-            if (['identical', 'ahead'].includes(comparison.status)) {
+            const reachable = ['identical', 'ahead'].includes(comparison.status);
+            if (reachable && (!phase || existing.state === 'published')) {
               await journal.record(key, digest, existing.commit_sha, 'published');
               if (phase?.kind === 'gate') {
                 const candidate = await api<{ parents: Array<{ sha: string }> }>(
@@ -320,10 +321,12 @@ export function createCommitBatchHandler(
               const prepared = await api<{ parents: Array<{ sha: string }> }>(
                 '/git/commits/' + existing.commit_sha,
               );
+              const preparedParent = prepared.parents[0]?.sha;
               if (
                 prepared.parents.length !== 1 ||
-                prepared.parents[0]?.sha !== head.object.sha ||
-                (snapshot && prepared.parents[0]?.sha !== expectedHeadSha)
+                !preparedParent ||
+                ((!phase || !reachable) && preparedParent !== head.object.sha) ||
+                (snapshot && preparedParent !== expectedHeadSha)
               )
                 return reply({ error: 'Prepared commit parent mismatch', operationId }, true);
 
@@ -335,7 +338,7 @@ export function createCommitBatchHandler(
                 digest,
                 repository: repo,
                 sha: existing.commit_sha,
-                parentSha: head.object.sha,
+                parentSha: preparedParent,
                 authorizedPaths: allPaths,
                 renameTargets: files.flatMap((file) =>
                   file.renameTo ? [file.path, file.renameTo] : [],
@@ -357,11 +360,11 @@ export function createCommitBatchHandler(
                   formatting.state === 'failed',
                 );
               if (formatting.state === 'changes') {
-                if (phase?.kind === 'publish')
+                if (phase?.kind === 'publish' || (phase && reachable))
                   return reply({ code: 'FLOW_CANDIDATE_REQUIRES_FORMAT' }, true);
                 const formatted = await createFormattedCandidate(
                   existing.commit_sha,
-                  head.object.sha,
+                  preparedParent,
                   formatting.changes,
                 );
                 await journal.reprepare(key, digest, existing.commit_sha, formatted.sha);
@@ -381,7 +384,7 @@ export function createCommitBatchHandler(
                 digest,
                 repository: repo,
                 sha: existing.commit_sha,
-                parentSha: head.object.sha,
+                parentSha: preparedParent,
                 pollBudgetMs: 5000,
                 changedPaths: allPaths,
               });
@@ -401,15 +404,19 @@ export function createCommitBatchHandler(
                 );
               if (phase && gate.state !== 'passed')
                 return reply({ code: 'FLOW_GATE_PROOF_REQUIRED' }, true);
-              await requireBranch(api, refPath, head.object.sha);
+              if (!reachable) await requireBranch(api, refPath, preparedParent);
               if (phase?.kind === 'gate')
                 return reply({
                   commitSha: existing.commit_sha,
                   passed: true,
-                  effectiveHeadSha: head.object.sha,
-                  rebased: head.object.sha !== expectedHeadSha,
+                  effectiveHeadSha: preparedParent,
+                  rebased: preparedParent !== expectedHeadSha,
                   formatSkipped: formatting.state === 'skipped',
                 });
+              if (reachable) {
+                await journal.record(key, digest, existing.commit_sha, 'published');
+                return reply({ sha: existing.commit_sha, recovered: true, operationId });
+              }
               try {
                 await api(refPath, 'PATCH', {
                   sha: existing.commit_sha,
