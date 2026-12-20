@@ -156,6 +156,26 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
   );
 
   server.registerTool(
+    'flow_wait',
+    {
+      description: 'Wait briefly for a tracked operation; returns the latest status after at most ten seconds of polling.',
+      inputSchema: { ...identity.shape, timeoutMs: z.number().int().min(0).max(10000).default(5000) },
+      annotations,
+    },
+    async ({ timeoutMs, ...input }) => {
+      try {
+        const deadline = Date.now() + timeoutMs;
+        while (true) {
+          const result = await observe(input);
+          if (result.isError || JSON.parse(result.content[0]!.text).terminal || Date.now() + 500 >= deadline)
+            return result;
+          await new Promise((resolve) => setTimeout(resolve, 500));
+        }
+      } catch { return denied('FLOW_STATUS_UNAVAILABLE'); }
+    },
+  );
+
+  server.registerTool(
     'flow_cancel',
     { description: 'Cancel a tracked Flow operation without retrying it.', inputSchema: identity.shape, annotations: writeAnnotations },
     async (input) => {
