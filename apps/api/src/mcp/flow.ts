@@ -87,7 +87,7 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
     body?: unknown,
     timeoutMs = 15000,
   ): Promise<unknown> {
-    if (!credentials.token || credentials.token.length < 32)
+    if (!credentials.url || !credentials.token || credentials.token.length < 32)
       throw new Error("FLOW_UNCONFIGURED");
 
     const response = await requestService(credentials, path, body, timeoutMs);
@@ -419,8 +419,18 @@ export function registerFlow(server: McpServer, env: FlowEnv) {
         return reply(
           z.object({ ok: z.literal(true) }).parse(await call("/health")),
         );
-      } catch {
-        return denied("FLOW_UNAVAILABLE");
+      } catch (error) {
+        const code = error instanceof Error ? error.message : '';
+
+        switch (code) {
+          case 'FLOW_UNCONFIGURED':
+          case 'FLOW_UPSTREAM_UNAVAILABLE':
+          case 'FLOW_INVALID_RESPONSE':
+          case 'FLOW_RESPONSE_LIMIT':
+            return denied(code);
+          default:
+            return denied('FLOW_UNAVAILABLE');
+        }
       }
     },
   );
