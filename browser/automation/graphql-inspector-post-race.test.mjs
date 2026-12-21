@@ -117,3 +117,49 @@ test('a reused request id does not receive stale POST metadata', async () => {
   assert.deepEqual(entry.variables, {});
   capture.close();
 });
+
+for (const failure of ['reject', 'timeout']) {
+  test('publishes a partial contract when POST metadata ' + failure + ' occurs', async () => {
+    let listener;
+    let resolveContract;
+    const published = new Promise((resolve) => {
+      resolveContract = resolve;
+    });
+    const client = {
+      subscribe(fn) {
+        listener = fn;
+        return () => {};
+      },
+      send(method) {
+        if (method === 'Network.getRequestPostData') {
+          return failure === 'reject'
+            ? Promise.reject(new Error('CDP unavailable'))
+            : new Promise(() => {});
+        }
+        return Promise.resolve({ body: '{"data":{"success":true}}', base64Encoded: false });
+      },
+    };
+    const capture = observeGraphQL(client, { onContract: resolveContract });
+    await listener('Network.requestWillBeSent', {
+      requestId: 'post',
+      request: {
+        url: 'https://x.com/i/api/graphql/abc/FavoriteTweet',
+        method: 'POST',
+        hasPostData: true,
+      },
+    });
+    await listener('Network.responseReceived', {
+      requestId: 'post',
+      response: { status: 200, headers: {} },
+    });
+    await listener('Network.loadingFinished', { requestId: 'post' });
+    const guard = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('publication stalled')), 2500),
+    );
+    const contract = await Promise.race([published, guard]);
+    assert.equal(contract.operation, 'FavoriteTweet');
+    assert.deepEqual(contract.variables, []);
+    assert.equal(contract.responseSchema.fields.data.type, 'object');
+    capture.close();
+  });
+}
