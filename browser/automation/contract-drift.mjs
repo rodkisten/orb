@@ -32,11 +32,17 @@ function schemaDelta(before, after) {
   let breaking = false;
 
   function record(path, kind, details = {}) {
+    const { uncertain: isUncertain, breaking: isBreaking, ...rest } = details;
     count++;
-    if (details.uncertain) uncertain = true;
-    if (details.breaking) breaking = true;
+    if (isUncertain) uncertain = true;
+    if (isBreaking) breaking = true;
     if (changes.length < MAX_CHANGES) {
-      changes.push({ path, kind, ...details });
+      changes.push({
+        path,
+        kind,
+        ...rest,
+        ...(isUncertain ? { uncertain: true } : {}),
+      });
     }
   }
 
@@ -137,7 +143,7 @@ export function compareContracts(previous, next) {
 export function contractKey({ operation, method = 'GET' } = {}) {
   if (
     typeof operation !== 'string' ||
-    !/^[A-Za-z_]\\w{0,99}$/.test(operation) ||
+    !/^[A-Za-z_]\w{0,99}$/.test(operation) ||
     !['GET', 'POST'].includes(method)
   )
     throw new RangeError('Invalid contract identity');
