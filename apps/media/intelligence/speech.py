@@ -3,11 +3,49 @@ import json
 import math
 import os
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 MAX_BYTES = 24 * 1024 * 1024
 MAX_SECONDS = 1800
 MAX_SEGMENTS = 4000
+
+
+def validate_audio_duration(path: Path) -> None:
+    """WebM from MediaRecorder may not declare duration; bound decoded samples."""
+    import av
+
+    with av.open(str(path)) as source:
+        duration = source.duration
+        if duration is not None and not 0 < duration / av.time_base <= MAX_SECONDS:
+            raise ValueError("Unsupported audio duration")
+        if not source.streams.audio:
+            raise ValueError("Audio stream required")
+
+        seconds = 0.0
+        for frame in source.decode(audio=0):
+            if frame.sample_rate <= 0 or frame.samples < 0:
+                raise ValueError("Invalid audio frame")
+            seconds += frame.samples / frame.sample_rate
+            if seconds > MAX_SECONDS:
+                raise ValueError("Unsupported audio duration")
+        if seconds <= 0:
+            raise ValueError("Empty audio")
+
+
+@lru_cache(maxsize=1)
+def load_model(model_path: Path):
+    """The single-request ASR service reuses its model until restarted."""
+    from faster_whisper import WhisperModel
+
+    return WhisperModel(
+        str(model_path),
+        device="cpu",
+        compute_type="int8",
+        cpu_threads=2,
+        num_workers=1,
+        local_files_only=True,
+    )
 
 
 def transcribe(path: Path, model_path: Path) -> dict:
@@ -16,18 +54,8 @@ def transcribe(path: Path, model_path: Path) -> dict:
     if not model_path.is_dir():
         raise ValueError("Local model required")
 
-    import av
-    from faster_whisper import WhisperModel
-
-    with av.open(str(path)) as source:
-        duration = source.duration
-        if duration is None or not 0 < duration / av.time_base <= MAX_SECONDS:
-            raise ValueError("Unsupported audio duration")
-        if not source.streams.audio:
-            raise ValueError("Audio stream required")
-
-    model = WhisperModel(str(model_path), device="cpu", compute_type="int8",
-                         cpu_threads=2, num_workers=1, local_files_only=True)
+    validate_audio_duration(path)
+    model = load_model(model_path)
     language = os.environ.get("ASR_LANGUAGE", "pt").strip().lower()
     segments, info = model.transcribe(str(path), beam_size=3,
                                       language=None if language == "auto" else language,
