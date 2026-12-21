@@ -35,20 +35,33 @@ export interface GitCacheEntry {
 export class GitCache {
   private cache: LRUCache<GitCacheEntry> = new LRUCache(100);
   private defaultTTL: number = 30_000; // 30 seconds
+  private counters = { hits: 0, misses: 0 };
 
   /**
    * Get cached git result
    */
   get(operation: GitOperationType, key: string): unknown | undefined {
     const entry = this.cache.get(`${operation}:${key}`);
-    if (!entry) return undefined;
-
-    if (this.isExpired(entry)) {
-      this.cache.delete(`${operation}:${key}`);
+    if (!entry) {
+      this.counters.misses++;
       return undefined;
     }
 
+    if (this.isExpired(entry)) {
+      this.cache.delete(`${operation}:${key}`);
+      this.counters.misses++;
+      return undefined;
+    }
+
+    this.counters.hits++;
     return entry.result;
+  }
+
+  /**
+   * Cumulative hit/miss counters for observability.
+   */
+  hits(): { hits: number; misses: number } {
+    return { ...this.counters };
   }
 
   /**

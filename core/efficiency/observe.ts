@@ -32,6 +32,9 @@ export interface ObservationPoint {
  * Observer for collecting metrics
  */
 export class Observer {
+  /** Upper bound on distinct `other()` keys held in memory. */
+  static readonly MAX_CUSTOM_KEYS = 256;
+
   private metrics: Metrics = {
     requests: 0,
     responses: 0,
@@ -43,6 +46,8 @@ export class Observer {
     executionTimeMs: 0,
   };
 
+  private counters: Map<string, number> = new Map();
+  private overflows = 0;
   private observations: ObservationPoint[] = [];
 
   /**
@@ -102,6 +107,28 @@ export class Observer {
   }
 
   /**
+   * Record a named counter that has no dedicated field. Bounded by
+   * `MAX_CUSTOM_KEYS` distinct names so a caller cannot grow memory without
+   * limit; later names for a known key keep counting.
+   */
+  other(name: string, tag?: string): void {
+    const key = tag ? name + ':' + tag : name;
+    const current = this.counters.get(key) ?? 0;
+    if (current === 0 && this.counters.size >= Observer.MAX_CUSTOM_KEYS) {
+      this.overflows++;
+      return;
+    }
+    this.counters.set(key, current + 1);
+  }
+
+  /**
+   * Cumulative value of a named counter recorded with `other()`.
+   */
+  custom(name: string, tag?: string): number {
+    return this.counters.get(tag ? name + ':' + tag : name) ?? 0;
+  }
+
+  /**
    * Observe a point in time
    */
   observe(
@@ -147,6 +174,8 @@ export class Observer {
       trimSavings: 0,
       executionTimeMs: 0,
     };
+    this.counters.clear();
+    this.overflows = 0;
     this.observations = [];
   }
 

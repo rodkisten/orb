@@ -4,7 +4,7 @@ import { cachedGitApi } from './cached-git-api.ts';
 import {
   candidateFormatGate,
   candidateQualityGate,
-  readCandidateConfig,
+  readCandidatePolicy,
 } from './quality-gate-runtime';
 import { planRevert } from './commit-revert';
 import { BranchGuardError, requireBranch } from './branch-guard';
@@ -1110,7 +1110,7 @@ export function registerGit(server: McpServer, env: McpEnv) {
             expectedHeadSha,
             changes: plan.changes,
           });
-        if ((await readCandidateConfig(cachedApi, expectedHeadSha)) !== null)
+        if ((await readCandidatePolicy(cachedApi, repo, expectedHeadSha)) !== null)
           return reply(
             {
               code: 'ORB_QUALITY_GATE_REVERT_REQUIRES_BATCH',

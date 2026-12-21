@@ -22,6 +22,12 @@ export interface MetricPoint {
 }
 
 /**
+ * Sink that receives flushed metric batches. Returning a promise lets the
+ * flush await delivery so a failure is observable by the caller.
+ */
+export type TelemetrySink = (points: MetricPoint[]) => void | Promise<void>;
+
+/**
  * Telemetry configuration
  */
 export interface TelemetryConfig {
@@ -29,6 +35,7 @@ export interface TelemetryConfig {
   flushIntervalMs: number;
   maxPoints: number;
   endpoint?: string;
+  sink?: TelemetrySink;
 }
 
 /**
@@ -39,6 +46,7 @@ export class Telemetry {
   private points: MetricPoint[] = [];
   private timers: Map<string, number> = new Map();
   private flushTimer: ReturnType<typeof setInterval> | null = null;
+  private dropped = 0;
 
   constructor(config: Partial<TelemetryConfig> = {}) {
     this.config = {
@@ -141,7 +149,12 @@ export class Telemetry {
   }
 
   /**
-   * Flush metrics
+   * Flush metrics to the configured sink.
+   *
+   * Without a sink the batch is discarded: silently shipping metrics to an
+   * undeclared destination is worse than losing them. Errors from a sink are
+   * swallowed here so a metrics failure never breaks the caller; check
+   * `stats().dropped` to detect loss.
    */
   flush(): void {
     if (this.points.length === 0) return;
@@ -149,10 +162,20 @@ export class Telemetry {
     const batch = [...this.points];
     this.points = [];
 
-    // In production, this would send to a telemetry backend
-    // For now, we just log the batch size
-    if (this.config.endpoint) {
-      console.log(`[Telemetry] Sending ${batch.length} points to ${this.config.endpoint}`);
+    const sink = this.config.sink;
+    if (!sink) {
+      this.dropped += batch.length;
+      return;
+    }
+    try {
+      const result = sink(batch);
+      if (result && typeof (result as Promise<void>).catch === 'function') {
+        (result as Promise<void>).catch(() => {
+          this.dropped += batch.length;
+        });
+      }
+    } catch {
+      this.dropped += batch.length;
     }
   }
 
@@ -178,10 +201,11 @@ export class Telemetry {
   /**
    * Get stats
    */
-  stats(): { pending: number; timers: number } {
+  stats(): { pending: number; timers: number; dropped: number } {
     return {
       pending: this.points.length,
       timers: this.timers.size,
+      dropped: this.dropped,
     };
   }
 }

@@ -19,21 +19,35 @@ interface CacheEntry<T> {
 export class EfficiencyCache<T> {
   private cache: Map<string, CacheEntry<T>> = new Map();
   private defaultTTL: number = 5_000; // 5 seconds
+  private counters = { hits: 0, misses: 0 };
 
   /**
    * Get value from cache
    */
   get(key: string): T | undefined {
     const entry = this.cache.get(key);
-    if (!entry) return undefined;
+    if (!entry) {
+      this.counters.misses++;
+      return undefined;
+    }
 
     entry.hits++;
     if (this.isExpired(entry)) {
       this.cache.delete(key);
+      this.counters.misses++;
       return undefined;
     }
 
+    this.counters.hits++;
     return entry.value;
+  }
+
+  /**
+   * Cumulative hit/miss counters. `misses` counts every lookup that did not
+   * return a value, including absent and expired keys.
+   */
+  hits(): { hits: number; misses: number } {
+    return { ...this.counters };
   }
 
   /**

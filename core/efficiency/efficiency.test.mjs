@@ -75,6 +75,29 @@ test('DedupCache returns undefined after TTL and bounds size', async () => {
   assert.equal(cache.getString('a'), undefined);
 });
 
+test('caches expose cumulative hit/miss counters', async () => {
+  const efficiency = new EfficiencyCache();
+  efficiency.set('hit', 1);
+  efficiency.set('expiring', 2, 5);
+  assert.equal(efficiency.get('hit'), 1);
+  assert.equal(efficiency.get('never-set'), undefined);
+  await new Promise((resolve) => setTimeout(resolve, 12));
+  assert.equal(efficiency.get('expiring'), undefined);
+  assert.deepEqual(efficiency.hits(), { hits: 1, misses: 2 });
+
+  const git = new GitCache();
+  git.set('commit', 'a'.repeat(40), { sha: 'a' });
+  assert.deepEqual(git.get('commit', 'a'.repeat(40)), { sha: 'a' });
+  assert.equal(git.get('commit', 'b'.repeat(40)), undefined);
+  assert.deepEqual(git.hits(), { hits: 1, misses: 1 });
+
+  const dedup = new DedupCache(10, 2);
+  dedup.setString('k', 'v');
+  assert.equal(dedup.getString('k'), 'v');
+  assert.equal(dedup.getString('absent'), undefined);
+  assert.deepEqual(dedup.hits(), { hits: 1, misses: 1 });
+});
+
 test('dedup middleware only deduplicates GET requests', async () => {
   const middleware = createDedupMiddleware();
   let calls = 0;
@@ -217,6 +240,45 @@ test('Telemetry records points and flushes', () => {
   const disabled = new Telemetry({ enabled: false });
   disabled.counter('x');
   assert.equal(disabled.stats().pending, 0);
+});
+
+test('Telemetry delivers to the sink and counts drops without one', async () => {
+  const batches = [];
+  const telemetry = new Telemetry({ sink: (points) => batches.push(points) });
+  telemetry.counter('a', 2);
+  telemetry.gauge('b', 7);
+  telemetry.flush();
+  assert.equal(batches.length, 1);
+  assert.deepEqual(
+    batches[0].map((p) => [p.name, p.type, p.value]),
+    [
+      ['a', 'count', 2],
+      ['b', 'gauge', 7],
+    ],
+  );
+  assert.equal(telemetry.stats().dropped, 0);
+
+  // No sink: the batch is discarded, never silently "sent".
+  const sinkless = new Telemetry();
+  sinkless.counter('c');
+  sinkless.flush();
+  assert.equal(sinkless.stats().dropped, 1);
+
+  // A failing sink drops the batch instead of surfacing the error.
+  const failing = new Telemetry({
+    sink: () => {
+      throw new Error('sink down');
+    },
+  });
+  failing.counter('d');
+  failing.flush();
+  assert.equal(failing.stats().dropped, 1);
+
+  const rejecting = new Telemetry({ sink: () => Promise.reject(new Error('offline')) });
+  rejecting.counter('e');
+  rejecting.flush();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(rejecting.stats().dropped, 1);
 });
 
 test('ReplyOptimizer caches identical prompts', async () => {

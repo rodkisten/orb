@@ -15,6 +15,7 @@ export class DedupCache {
   private cache: Map<string, CacheEntry> = new Map();
   private ttl: number;
   private maxSize: number;
+  private counters = { hits: 0, misses: 0 };
 
   constructor(ttl: number = 60_000, maxSize: number = 1000) {
     this.ttl = ttl;
@@ -30,12 +31,24 @@ export class DedupCache {
    */
   get<T = unknown>(key: string): T | undefined {
     const entry = this.cache.get(key);
-    if (!entry) return undefined;
-    if (this.isExpired(entry)) {
-      this.cache.delete(key);
+    if (!entry) {
+      this.counters.misses++;
       return undefined;
     }
+    if (this.isExpired(entry)) {
+      this.cache.delete(key);
+      this.counters.misses++;
+      return undefined;
+    }
+    this.counters.hits++;
     return entry.value as T;
+  }
+
+  /**
+   * Cumulative hit/miss counters for observability.
+   */
+  hits(): { hits: number; misses: number } {
+    return { ...this.counters };
   }
 
   /**

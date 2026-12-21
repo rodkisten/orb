@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { candidateFormatGate } from '../src/mcp/quality-gate-runtime.ts';
+import {
+  candidateFormatGate,
+  clearCandidatePolicyCache,
+  readCandidatePolicy,
+} from '../src/mcp/quality-gate-runtime.ts';
 
 const sha = 'a'.repeat(40),
   parentSha = 'b'.repeat(40),
@@ -215,10 +219,28 @@ test('rename-only candidates do not queue Prettier', async () => {
 });
 
 test('policy changes fail before a formatter job can be submitted', async () => {
+  clearCandidatePolicyCache();
+  // A parent that already had `.orb.yml` may not change it without admin
+  // approval. Serving the parent its own blob is the reachable shape: a
+  // commit's tree is immutable, so only that SHA can resolve to that content.
+  const parentConfig = 'version: 1\nextends: orb:typescript/pnpm\nallow: []\n';
   const read = async (path) => {
-    if (path === '/git/trees/' + sha) return { tree: [] };
+    if (path === '/git/commits/' + parentSha)
+      return { tree: { sha: parentSha }, parents: [{ sha: parentSha }] };
+    if (path === '/git/trees/' + parentSha)
+      return {
+        tree: [{ path: '.orb.yml', type: 'blob', mode: '100644', sha: 'parent-config' }],
+        truncated: false,
+      };
+    if (path === '/git/blobs/parent-config')
+      return { encoding: 'base64', size: parentConfig.length, content: btoa(parentConfig) };
     return api(path);
   };
+  assert.equal(
+    await readCandidatePolicy(read, repo, parentSha),
+    parentConfig,
+    'fixture sanity: the parent already carries its own configuration',
+  );
   await assert.rejects(
     candidateFormatGate({
       api: read,
