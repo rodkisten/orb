@@ -87,6 +87,16 @@ export function observeGraphQL(
     if (finalized.has(entry)) return;
     finalized.add(entry);
     if (!onContract) return;
+    if (entry.requestMetadata) {
+      const pending = entry.requestMetadata;
+      entry.requestMetadata = null;
+      pending.finally(() => emitContract(entry));
+      return;
+    }
+    emitContract(entry);
+  }
+
+  function emitContract(entry) {
     // Only structural metadata crosses the durable boundary.
     try {
       const result = onContract({
@@ -123,7 +133,43 @@ export function observeGraphQL(
       entries.delete(id);
       const parsed = parseGraphQL(params.request);
       if (!parsed || (operations.length && !operations.includes(parsed.operation))) return;
-      entries.set(id, { ...parsed, at: Date.now(), bodyState: 'pending' });
+      const entry = { ...parsed, at: Date.now(), bodyState: 'pending' };
+      entries.set(id, entry);
+      if (
+        params.request.method === 'POST' &&
+        params.request.hasPostData &&
+        !params.request.postData
+      ) {
+        let timer;
+        const timeout = new Promise((resolve) => {
+          timer = setTimeout(() => resolve(null), 1000);
+          timer.unref?.();
+        });
+        const read = Promise.resolve()
+          .then(() => client.send('Network.getRequestPostData', { requestId: id }))
+          .catch(() => null);
+        entry.requestMetadata = Promise.race([read, timeout])
+          .then((result) => {
+            const data = result?.postData;
+            if (
+              entries.get(id) !== entry ||
+              typeof data !== 'string' ||
+              Buffer.byteLength(data, 'utf8') > 262144
+            )
+              return;
+            const recovered = parseGraphQL({ ...params.request, postData: data });
+            if (
+              !recovered ||
+              recovered.operation !== entry.operation ||
+              recovered.endpoint !== entry.endpoint
+            )
+              return;
+            entry.variables = recovered.variables;
+            entry.features = recovered.features;
+            entry.fieldToggles = recovered.fieldToggles;
+          })
+          .finally(() => clearTimeout(timer));
+      }
       if (entries.size > maxEntries) {
         const [oldId, oldEntry] = entries.entries().next().value;
         discard(oldId, oldEntry);
@@ -184,12 +230,15 @@ export function observeGraphQL(
     finish,
     snapshot() {
       sweep();
-      return structuredClone([...entries.values()]);
+      if (closed) return [];
+      return structuredClone([...entries.values()].map(({ requestMetadata, ...entry }) => entry));
     },
     close() {
+      const pending = [...entries.values()].map((entry) => entry.requestMetadata).filter(Boolean);
       finish();
       closed = true;
-      entries.clear();
+      if (pending.length) Promise.allSettled(pending).then(() => entries.clear());
+      else entries.clear();
     },
   };
 }
