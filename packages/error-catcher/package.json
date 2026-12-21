@@ -8,7 +8,9 @@
     "./browser": "./src/browser.ts",
     "./vite": "./src/vite.ts",
     "./debug-id": "./src/debug-id.ts",
-    "./cloudflare": "./src/cloudflare.ts"
+    "./cloudflare": "./src/cloudflare.ts",
+    "./telemetry": "./src/telemetry.ts",
+    "./userscript": "./src/telemetry.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
