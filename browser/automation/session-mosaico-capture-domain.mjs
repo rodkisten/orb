@@ -1,6 +1,10 @@
 import { connectPage } from './x3-cdp.mjs';
+import { createCaptureCoordinator } from './session-mosaico-capture-coordinator.mjs';
+import { createCaptureRouter } from './session-mosaico-capture-router.mjs';
+import { createCdpCaptureAdapter } from './session-mosaico-capture-adapter.mjs';
+import { createDomCaptureExecutor } from './session-mosaico-capture-executor.mjs';
 import { getTargets, selectTarget } from './session-mosaico-domain.mjs';
-import { captureKind, resolveCaptureContract } from './session-mosaico-capture-contract.mjs';
+import { captureKind } from './session-mosaico-capture-contract.mjs';
 import { discoverXBearer, xCapturePageOperation } from './session-mosaico-capture-browser.mjs';
 import { parseCaptureTimeline } from './session-mosaico-capture-parser.mjs';
 
@@ -14,45 +18,16 @@ export function validCaptureParams(params) {
     !Array.isArray(params) &&
     Object.keys(params).length === 3 &&
     ['sessionId', 'accountId', 'sourceId'].every((key) => Object.hasOwn(params, key)) &&
+    typeof params.sessionId === 'string' &&
     uuid.test(params.sessionId) &&
+    typeof params.accountId === 'string' &&
     numericId.test(params.accountId) &&
+    typeof params.sourceId === 'string' &&
     captureKind(params.sourceId) !== null
   );
 }
 
-export function sanitizeCaptureFilters(settingsJson) {
-  let settings;
-  try {
-    settings = JSON.parse(settingsJson);
-  } catch {
-    throw new Error('INVALID_SETTINGS');
-  }
-  const filters = settings?.filters;
-  if (
-    !settings ||
-    typeof settings !== 'object' ||
-    typeof settings.destinationId !== 'string' ||
-    settings.destinationId === 'default' ||
-    !/^[A-Za-z0-9_:@./-]{1,160}$/.test(settings.destinationId) ||
-    !filters ||
-    typeof filters !== 'object' ||
-    !['all', 'video', 'photo', 'mixed'].includes(filters.media) ||
-    ['retweets', 'replies', 'quotes'].some((key) => typeof filters[key] !== 'boolean') ||
-    ['minLikes', 'minRetweets'].some(
-      (key) => !Number.isSafeInteger(filters[key]) || filters[key] < 0 || filters[key] > 1000000,
-    )
-  )
-    throw new Error('INVALID_SETTINGS');
-
-  return {
-    retweets: filters.retweets,
-    replies: filters.replies,
-    quotes: filters.quotes,
-    media: filters.media,
-    minLikes: filters.minLikes,
-    minRetweets: filters.minRetweets,
-  };
-}
+export { sanitizeCaptureFilters } from './session-mosaico-capture-settings.mjs';
 
 export function cleanCapturePage(value, input) {
   if (
@@ -100,39 +75,96 @@ export function cleanCapturePage(value, input) {
   };
 }
 
+export function captureSourceUrl(sourceId) {
+  if (sourceId === 'likes') {
+    return 'https://x.com/i/history/likes';
+  }
+
+  if (sourceId === 'bookmarks') {
+    return 'https://x.com/i/bookmarks';
+  }
+
+  if (typeof sourceId === 'string' && /^list:\d{1,30}$/.test(sourceId)) {
+    return 'https://x.com/i/lists/' + sourceId.slice(5);
+  }
+
+  throw new Error('INVALID_REQUEST');
+}
+
 export function createMosaicoCaptureDomain({
   daemon,
   registry,
   authorize,
   fetchTargets = getTargets,
   connect = connectPage,
+  createAdapter = createCdpCaptureAdapter,
+  createExecutor = createDomCaptureExecutor,
 }) {
   if (
     !registry ||
     typeof authorize?.capture?.claim !== 'function' ||
     typeof authorize.capture.page !== 'function'
-  )
+  ) {
     throw new Error('SERVICE_UNAVAILABLE');
+  }
+
+  const active = new Set();
 
   async function run(params, { signal: requestSignal } = {}) {
-    if (!validCaptureParams(params)) return { code: 'INVALID_REQUEST' };
+    if (!validCaptureParams(params)) {
+      return { code: 'INVALID_REQUEST' };
+    }
+
+    const key = params.accountId + ':' + params.sourceId;
+
+    if (active.has(key)) {
+      return { code: 'CAPTURE_BUSY' };
+    }
+
+    active.add(key);
 
     try {
+      requestSignal?.throwIfAborted();
+
       const tabId = await daemon.tabId(params.sessionId);
-      return await daemon.run(params.sessionId, async (_page, sessionSignal) => {
-        const signal = requestSignal
-          ? AbortSignal.any([sessionSignal, requestSignal])
-          : sessionSignal;
+
+      return await daemon.run(params.sessionId, async (page, sessionSignal) => {
+        const signals = [sessionSignal, requestSignal, AbortSignal.timeout(85000)].filter(Boolean);
+
+        const signal = AbortSignal.any(signals);
 
         signal.throwIfAborted();
-        signal.throwIfAborted();
+
+        if (typeof page?.goto !== 'function') {
+          return { code: 'PROVIDER_UNAVAILABLE' };
+        }
+
         const target = selectTarget(await fetchTargets(), tabId);
-        if (!target) return { code: 'ORIGIN_MISMATCH' };
 
-        const cdp = await connect(target, { timeoutMs: 90000 });
+        if (!target) {
+          return { code: 'ORIGIN_MISMATCH' };
+        }
+
+        const cdp = await connect(target, {
+          connectTimeoutMs: 5000,
+          commandTimeoutMs: 5000,
+        });
+
+        let adapter;
+
+        const abortConnection = () => cdp.close();
+
+        signal.addEventListener('abort', abortConnection, { once: true });
+
         try {
-          async function evaluate(input) {
+          async function verifyIdentity() {
             signal.throwIfAborted();
+
+            const input = {
+              action: 'identity',
+              accountId: params.accountId,
+            };
+
             const expression =
               '(' +
               xCapturePageOperation.toString() +
@@ -143,73 +175,100 @@ export function createMosaicoCaptureDomain({
               '),(' +
               discoverXBearer.toString() +
               '))';
-            const result = await cdp.send('Runtime.evaluate', {
+
+            const response = await cdp.send('Runtime.evaluate', {
               expression,
               awaitPromise: true,
               returnByValue: true,
             });
+
             signal.throwIfAborted();
-            return cleanCapturePage(result?.result?.value, input);
+
+            const identity = cleanCapturePage(response?.result?.value, input);
+
+            return {
+              verified: identity.code === 'OK' && identity.accountId === params.accountId,
+              accountId: identity.code === 'OK' ? identity.accountId : null,
+            };
           }
 
-          const identity = await evaluate({
-            action: 'identity',
-            accountId: params.accountId,
-          });
-          if (identity.code !== 'OK') return identity;
-          if (identity.accountId !== params.accountId) return { code: 'ACCOUNT_MISMATCH' };
+          const dom = {
+            async run(input) {
+              signal.throwIfAborted();
 
-          const contract = await resolveCaptureContract(registry, params.sourceId);
-          const claim = await authorize.capture.claim(params);
-          if (claim.code !== 'OK') return claim;
-          const filters = sanitizeCaptureFilters(claim.filters_json);
-          if (claim.lease_until <= Date.now() + 5000) return { code: 'LEASE_LOST' };
+              const remaining = input.leaseUntil - Date.now() - 15000;
 
-          const response = await evaluate({
-            action: 'page',
-            accountId: params.accountId,
-            sourceId: params.sourceId,
-            kind: captureKind(params.sourceId),
-            contract,
-            filters,
-            cursor: claim.cursor,
-            leaseUntil: claim.lease_until,
-          });
-          if (response.code !== 'OK') return response;
-          if (response.until > Date.now()) return { code: 'RATE_LIMITED', until: response.until };
-          if (Date.now() >= claim.lease_until - 5000) return { code: 'LEASE_LOST' };
+              if (remaining < 10000) {
+                return {
+                  reason: 'LEASE_LOST',
+                  eligible: false,
+                  complete: false,
+                  matched: [],
+                };
+              }
 
-          const saved = await authorize.capture.page({
-            accountId: params.accountId,
-            sourceId: params.sourceId,
-            leaseToken: claim.leaseToken,
-            cursor: response.cursor,
-            tweetIds: response.tweetIds,
-          });
-          if (saved.code !== 'OK') return saved;
-          return {
-            code: 'OK',
-            recorded: saved.recorded,
-            newDeliveries: saved.newDeliveries,
-            scanned: response.scanned,
-            hasNextPage: response.cursor !== null,
+              await cdp.send('Network.enable', {});
+
+              adapter = createAdapter({
+                cdp,
+                sourceId: input.sourceId,
+                verifyIdentity: async () => (await verifyIdentity()).verified,
+                settleMs: 1200,
+              });
+
+              await page.goto(captureSourceUrl(input.sourceId), {
+                waitUntil: 'load',
+                timeout: 15000,
+              });
+
+              signal.throwIfAborted();
+
+              const executor = createExecutor({
+                adapter,
+              });
+
+              return executor.run({
+                filters: input.filters,
+                signal,
+                leaseUntil: input.leaseUntil,
+                budget: {
+                  maxPosts: 100,
+                  maxScrolls: 8,
+                  maxIdleRounds: 3,
+                  maxDurationMs: Math.min(45000, remaining - 5000),
+                  scrollDistance: 1200,
+                },
+              });
+            },
           };
+
+          const router = createCaptureRouter({ dom });
+
+          const coordinator = createCaptureCoordinator({
+            capture: authorize.capture,
+            router,
+            verifyIdentity,
+          });
+
+          return await coordinator.run(params, {
+            signal,
+          });
         } finally {
+          adapter?.close();
+
+          signal.removeEventListener('abort', abortConnection);
+
           cdp.close();
         }
       });
-    } catch (error) {
-      const known = new Set([
-        'CONTRACT_UNAVAILABLE',
-        'CONTRACT_DRIFT',
-        'INVALID_SETTINGS',
-        'LEASE_LOST',
-        'INVALID_RESPONSE',
-      ]);
+    } catch {
       return {
-        code: known.has(error?.message) ? error.message : 'TRANSPORT_UNAVAILABLE',
+        code: requestSignal?.aborted ? 'ABORTED' : 'TRANSPORT_UNAVAILABLE',
       };
+    } finally {
+      active.delete(key);
     }
   }
+
   return { run };
 }

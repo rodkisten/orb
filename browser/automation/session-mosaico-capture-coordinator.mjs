@@ -1,4 +1,4 @@
-import { sanitizeCaptureFilters } from './session-mosaico-capture-domain.mjs';
+import { sanitizeCaptureFilters } from './session-mosaico-capture-settings.mjs';
 
 const numericId = /^\d{1,30}$/;
 
