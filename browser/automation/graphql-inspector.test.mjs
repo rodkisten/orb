@@ -119,3 +119,33 @@ test('captures base64 response after loadingFinished', async () => {
   capture.close();
   assert.equal(listener, null);
 });
+
+test('classifies timeline body failures without exposing private errors', async () => {
+  for (const [stage, send] of [
+    ['cdp', async () => { throw new Error('private response details'); }],
+    ['decode', async () => ({ body: null })],
+    ['json', async () => ({ body: 'private invalid JSON' })],
+  ]) {
+    let listener;
+    const capture = observeGraphQL({
+      subscribe(fn) {
+        listener = fn;
+        return () => {};
+      },
+      send,
+    }, { operations: ['ListTimeline'] });
+    await listener('Network.requestWillBeSent', {
+      requestId: 'timeline',
+      request: {
+        url: 'https://api.x.com/graphql/abc/ListTimeline',
+        method: 'GET',
+      },
+    });
+    await listener('Network.loadingFinished', { requestId: 'timeline' });
+    const [entry] = capture.snapshot();
+    assert.equal(entry.bodyState, 'unavailable');
+    assert.equal(entry.bodyFailureStage, stage);
+    assert.equal(JSON.stringify(entry).includes('private'), false);
+    capture.close();
+  }
+});
