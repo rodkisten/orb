@@ -258,7 +258,7 @@ export function createDomAccumulator({ maxPosts = 200 } = {}) {
 }
 
 // Evaluated in the browser with canonicalPostIdentity injected.
-// Returns identities and positive media evidence only.
+// Returns identities and conservative semantic evidence.
 export function collectDomSnapshot(identify, root = document, vocabulary) {
   const selectors = vocabulary ?? {
     article: 'article, [role="article"], [data-testid="tweet"]',
@@ -270,6 +270,108 @@ export function collectDomSnapshot(identify, root = document, vocabulary) {
     photo: '[data-testid="tweetPhoto"], img[src*="pbs.twimg.com/media/"]',
     extension: '#x3-root',
   };
+
+  function collectPostMetadata(article, owns, quoteSelector) {
+    const parseCount = (value) => {
+      if (typeof value !== 'string') return null;
+
+      const text = value.trim();
+
+      if (!/^(?:\d+|\d{1,3}(?:[., ]\d{3})+)$/.test(text)) {
+        return null;
+      }
+
+      const count = Number(text.replace(/[., ]/g, ''));
+
+      return Number.isSafeInteger(count) && count >= 0 ? count : null;
+    };
+
+    const select = (selector) => [...article.querySelectorAll(selector)].filter(owns);
+
+    const attr = (node, name) => node.getAttribute?.(name) ?? null;
+
+    const metric = (selector, labelPattern) => {
+      const values = new Set();
+
+      for (const node of select(selector)) {
+        const explicit = parseCount(attr(node, 'data-count'));
+
+        if (explicit !== null) {
+          values.add(explicit);
+        }
+
+        const label = attr(node, 'aria-label') ?? '';
+
+        const match = label.match(labelPattern);
+
+        if (match) {
+          const count = parseCount(match[1]);
+
+          if (count !== null) {
+            values.add(count);
+          }
+        }
+
+        const visible = parseCount(node.textContent);
+
+        if (visible !== null) {
+          values.add(visible);
+        }
+      }
+
+      return values.size === 1 ? values.values().next().value : null;
+    };
+
+    const likes = metric(
+      [
+        '[data-testid="like"]',
+        '[data-testid="unlike"]',
+        '[data-engagement-action="like"] button',
+      ].join(', '),
+      /^([\d., ]+)\s+(?:likes?|curtidas?|me gusta)(?:[.,]|$)/i,
+    );
+
+    const retweets = metric(
+      [
+        '[data-testid="retweet"]',
+        '[data-testid="unretweet"]',
+        '[data-engagement-action="retweet"] button',
+      ].join(', '),
+      /^([\d., ]+)\s+(?:reposts?|retweets?|republicações)(?:[.,]|$)/i,
+    );
+
+    const repostPattern = /\b(?:reposted|retweeted|republicou|retuitou|repostou)\b/i;
+
+    const socialContexts = select('[data-testid="socialContext"]');
+
+    const retweet = socialContexts.some((node) => repostPattern.test(node.textContent ?? ''))
+      ? true
+      : null;
+
+    const replyPattern = /^(?:replying to|respondendo a|en respuesta a)\b/i;
+
+    const replyContexts = select('[data-testid="replyContext"]');
+
+    const reply = replyContexts.some((node) => replyPattern.test((node.textContent ?? '').trim()))
+      ? true
+      : null;
+
+    // The quote frame itself is intentionally outside
+    // normal ownership. Verify its containing element.
+    const quote = [...article.querySelectorAll(quoteSelector)].some(
+      (node) => node.parentElement && owns(node.parentElement),
+    )
+      ? true
+      : null;
+
+    return {
+      retweet,
+      reply,
+      quote,
+      likes,
+      retweets,
+    };
+  }
 
   const scope =
     root.querySelector('[data-testid="primaryColumn"]') ??
@@ -397,15 +499,13 @@ export function collectDomSnapshot(identify, root = document, vocabulary) {
 
     const photo = [...article.querySelectorAll(selectors.photo)].some(ownsMedia);
 
+    const metadata = collectPostMetadata(article, ownsMedia, selectors.quote);
+
     rows.push({
       ...identity,
       video: video ? true : null,
       photo: photo ? true : null,
-      retweet: null,
-      reply: null,
-      quote: null,
-      likes: null,
-      retweets: null,
+      ...metadata,
     });
   }
 
