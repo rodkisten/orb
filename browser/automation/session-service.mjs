@@ -7,6 +7,7 @@ import { createMemoryDispatcher } from './session-memory-dispatch.mjs';
 import { openSessionMemory } from './session-memory.mjs';
 import { startSessionServer } from './session-server.mjs';
 import { createMosaicoListDomain } from './session-mosaico-domain.mjs';
+import { createMosaicoCaptureDomain } from './session-mosaico-capture-domain.mjs';
 
 export const DEFAULT_SESSION_SOCKET = '/tmp/orbrowser/prisma/sessions.sock';
 
@@ -44,6 +45,7 @@ export async function startSessionService({
   let memory;
   let dispatcher;
   let mosaicoDomain;
+  let captureDomain;
 
   try {
     if (registryPath !== null) {
@@ -51,6 +53,13 @@ export async function startSessionService({
     }
     if (registry && mosaicoAuthorization) {
       mosaicoDomain = createMosaicoListDomain({
+        daemon,
+        registry,
+        authorize: mosaicoAuthorization,
+      });
+    }
+    if (registry && mosaicoAuthorization?.capture) {
+      captureDomain = createMosaicoCaptureDomain({
         daemon,
         registry,
         authorize: mosaicoAuthorization,
@@ -73,6 +82,7 @@ export async function startSessionService({
               ...daemon.health(),
               networkInspector: true,
               mosaicoListDomain: Boolean(mosaicoDomain),
+              mosaicoCaptureDomain: Boolean(captureDomain),
               mosaicoListEnvironment: mosaicoAuthorization?.environment ?? null,
               networkCaptures: inspector.activeCount(),
               ...(registry
@@ -85,6 +95,10 @@ export async function startSessionService({
             if (!mosaicoDomain)
               throw new ProtocolError('SERVICE_UNAVAILABLE', 'Mosaico list domain disabled');
             return mosaicoDomain.run(operation.slice('mosaico.list.'.length), params);
+          case 'mosaico.capture.run':
+            if (!captureDomain)
+              throw new ProtocolError('SERVICE_UNAVAILABLE', 'Mosaico capture disabled');
+            return captureDomain.run(params);
           case 'network.contracts.summary':
             return requireRegistry().summary();
           case 'network.contracts.page':

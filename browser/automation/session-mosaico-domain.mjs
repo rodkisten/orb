@@ -75,7 +75,7 @@ function cleanResult(value, action) {
   };
 }
 
-async function getTargets() {
+export async function getTargets() {
   const response = await fetch("http://127.0.0.1:9222/json/list", {
     redirect: "error",
     signal: AbortSignal.timeout(3000),
@@ -86,7 +86,7 @@ async function getTargets() {
   return response.json();
 }
 
-function selectTarget(targets, tabId) {
+export function selectTarget(targets, tabId) {
   return (
     Array.isArray(targets) &&
     /^[\w-]{1,128}$/.test(tabId) &&

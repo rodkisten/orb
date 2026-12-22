@@ -1,5 +1,6 @@
 import { readFile, lstat } from "node:fs/promises";
 import { join } from "node:path";
+import { createMosaicoCaptureClient } from "./session-mosaico-capture-api.mjs";
 
 const environments = {
   development: {
@@ -78,5 +79,12 @@ export async function loadMosaicoAuthorizer({
     return result.leaseUntil;
   };
 
-  return Object.assign(authorize, { environment });
+  return Object.assign(authorize, {
+    environment,
+    capture: createMosaicoCaptureClient({
+      origin: configuration.origin,
+      token,
+      fetchImpl,
+    }),
+  });
 }

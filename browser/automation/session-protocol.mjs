@@ -30,6 +30,7 @@ const operations = new Set([
   'mosaico.list.identity',
   'mosaico.list.inspect',
   'mosaico.list.add',
+  'mosaico.capture.run',
 ]);
 
 const actions = new Set(['navigate', 'snapshot', 'click', 'fill', 'activate', 'scroll']);
@@ -263,6 +264,19 @@ export function validateRequest(request) {
     if (hasSession && !validUuid(params.sessionId)) invalid('Invalid session identity');
     if (hasTab && (typeof params.tabId !== 'string' || !/^[\w-]{1,128}$/.test(params.tabId)))
       invalid('Invalid tab identity');
+  }
+
+  if (request.operation === 'mosaico.capture.run') {
+    if (
+      Object.keys(params).length !== 3 ||
+      !validUuid(params.sessionId) ||
+      typeof params.accountId !== 'string' ||
+      !/^\d{1,30}$/.test(params.accountId) ||
+      typeof params.sourceId !== 'string' ||
+      !/^(likes|bookmarks|list:\d{1,30})$/.test(params.sourceId)
+    ) {
+      invalid('Invalid capture source identity');
+    }
   }
 
   validateMemoryParams(request.operation, params);

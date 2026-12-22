@@ -248,6 +248,26 @@ test('session.batch validates session id and bounded steps', () => {
   );
 });
 
+test("Mosaico capture accepts only an owned session and known source", () => {
+  const valid = request("mosaico.capture.run", {
+    sessionId,
+    accountId: "100",
+    sourceId: "list:42",
+  });
+  assert.deepEqual(validateRequest(valid), valid);
+  for (const params of [
+    { ...valid.params, sourceId: "../../relay" },
+    { ...valid.params, accountId: "not-numeric" },
+    { ...valid.params, javascript: "unexpected" },
+    { accountId: "100", sourceId: "likes" },
+  ]) {
+    assert.throws(
+      () => validateRequest(request("mosaico.capture.run", params)),
+      /capture source identity/,
+    );
+  }
+});
+
 test('session.batch rejects element-targeted and unsafe steps', () => {
   assert.throws(() =>
     validateRequest(
