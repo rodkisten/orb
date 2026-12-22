@@ -197,20 +197,27 @@ export function observeGraphQL(
     }
     if (method !== 'Network.loadingFinished' || reading.has(entry)) return;
     reading.add(entry);
+    let bodyStage = 'cdp';
     try {
       const result = await client.send('Network.getResponseBody', { requestId: id });
       if (closed || finished || finalized.has(entry) || entries.get(id) !== entry) return;
+      bodyStage = 'decode';
       const bytes = Buffer.from(result.body, result.base64Encoded ? 'base64' : 'utf8');
       if (bytes.length > maxBodyBytes) {
         entry.bodyState = 'too_large';
         return;
       }
+      bodyStage = 'json';
       const body = JSON.parse(bytes.toString('utf8'));
+      bodyStage = 'schema';
       entry.schema = inferSchema(body);
       entry.body = sanitize(body);
       entry.bodyState = 'captured';
     } catch {
-      if (!finished && !finalized.has(entry)) entry.bodyState = 'unavailable';
+      if (!finished && !finalized.has(entry)) {
+        entry.bodyState = 'unavailable';
+        entry.bodyFailureStage = bodyStage;
+      }
     } finally {
       publish(entry);
     }
