@@ -45,6 +45,7 @@ export function createDomCaptureExecutor({ adapter, now = Date.now }) {
 
     const accumulator = createDomAccumulator({
       maxPosts: budget.maxPosts,
+      now,
     });
 
     const startedAt = now();
@@ -264,6 +265,7 @@ export function createDomCaptureExecutor({ adapter, now = Date.now }) {
       scanned: result.scanned,
       unique: result.unique,
       duplicates: result.duplicates,
+      evidence: result.evidence,
       matched: eligible ? result.matched : [],
       excluded: result.excluded,
       unknown: result.unknown,

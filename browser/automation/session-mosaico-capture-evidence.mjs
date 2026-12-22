@@ -73,6 +73,48 @@ export function createEvidenceMerger({ maxPosts = 200, maxObservations = 32 } = 
 
     const post = posts.get(id);
 
+    const updates = [];
+
+    for (const [field, value] of entries) {
+      if (value === null) continue;
+
+      const records = post.fields.get(field) ?? [];
+
+      if (metricFields.includes(field)) {
+        const latest = records.length
+          ? Math.max(...records.map((record) => record.observedAt))
+          : -1;
+
+        if (observedAt < latest) continue;
+
+        const current = observedAt > latest ? [] : records;
+
+        const duplicate = current.some(
+          (record) =>
+            record.source === source && record.value === value && record.observedAt === observedAt,
+        );
+
+        if (duplicate) continue;
+
+        updates.push([field, [...current, { value, source, observedAt }]]);
+
+        continue;
+      }
+
+      const duplicate = records.some(
+        (record) => record.source === source && record.value === value,
+      );
+
+      if (duplicate) continue;
+
+      updates.push([field, [...records, { value, source, observedAt }]]);
+    }
+
+    // Repeated observations do not consume capacity.
+    if (!updates.length) {
+      return { accepted: true };
+    }
+
     if (post.observations >= maxObservations) {
       return {
         accepted: false,
@@ -82,18 +124,8 @@ export function createEvidenceMerger({ maxPosts = 200, maxObservations = 32 } = 
 
     post.observations++;
 
-    for (const [field, value] of entries) {
-      if (value === null) continue;
-
-      if (!post.fields.has(field)) {
-        post.fields.set(field, []);
-      }
-
-      post.fields.get(field).push({
-        value,
-        source,
-        observedAt,
-      });
+    for (const [field, records] of updates) {
+      post.fields.set(field, records);
     }
 
     return {

@@ -1,3 +1,5 @@
+import { createEvidenceMerger } from './session-mosaico-capture-evidence.mjs';
+
 // Serializable, read-only DOM capture primitives.
 // No credential access, private request replay or DOM mutations.
 
@@ -159,22 +161,54 @@ export function matchDomFilters(post, filters = {}) {
   };
 }
 
-export function createDomAccumulator({ maxPosts = 200 } = {}) {
+export function createDomAccumulator({
+  maxPosts = 200,
+  maxObservations = 128,
+  now = Date.now,
+} = {}) {
   if (!Number.isSafeInteger(maxPosts) || maxPosts < 1 || maxPosts > 1000) {
     throw new Error('INVALID_CAPTURE_LIMIT');
   }
 
-  const posts = new Map();
+  if (typeof now !== 'function') {
+    throw new Error('INVALID_CAPTURE_CLOCK');
+  }
+
+  const evidence = createEvidenceMerger({
+    maxPosts,
+    maxObservations,
+  });
+
+  const identities = new Set();
+  const saturated = new Set();
 
   let scanned = 0;
   let duplicates = 0;
   let invalid = 0;
   let dropped = 0;
+  let observationDrops = 0;
+  let lastObservedAt = -1;
 
   function ingest(rows) {
     if (!Array.isArray(rows)) {
       throw new Error('INVALID_DOM_SNAPSHOT');
     }
+
+    const timestamp = now();
+
+    if (!Number.isSafeInteger(timestamp) || timestamp < 0) {
+      throw new Error('INVALID_CAPTURE_CLOCK');
+    }
+
+    // Preserve snapshot ordering even when the wall clock
+    // has millisecond collisions or moves backwards.
+    const observedAt = Math.max(timestamp, lastObservedAt + 1);
+
+    if (!Number.isSafeInteger(observedAt)) {
+      throw new Error('INVALID_CAPTURE_CLOCK');
+    }
+
+    lastObservedAt = observedAt;
 
     let added = 0;
 
@@ -188,33 +222,40 @@ export function createDomAccumulator({ maxPosts = 200 } = {}) {
         continue;
       }
 
-      const previous = posts.get(post.id);
+      const exists = identities.has(post.id);
 
-      if (previous) {
+      if (exists) {
         duplicates++;
-
-        for (const key of ['retweet', 'reply', 'quote', 'video', 'photo', 'likes', 'retweets']) {
-          if (previous[key] === null && post[key] !== null) {
-            previous[key] = post[key];
-          }
-        }
-
-        continue;
-      }
-
-      if (posts.size >= maxPosts) {
+      } else if (identities.size >= maxPosts) {
         dropped++;
         continue;
       }
 
-      posts.set(post.id, post);
-      added++;
+      const { id, url, ...metadata } = post;
+
+      const result = evidence.ingest({
+        id,
+        source: 'dom',
+        observedAt,
+        metadata,
+      });
+
+      if (!result.accepted) {
+        observationDrops++;
+        saturated.add(id);
+        continue;
+      }
+
+      if (!exists) {
+        identities.add(id);
+        added++;
+      }
     }
 
     return {
       added,
-      total: posts.size,
-      full: posts.size >= maxPosts,
+      total: identities.size,
+      full: identities.size >= maxPosts,
     };
   }
 
@@ -223,19 +264,52 @@ export function createDomAccumulator({ maxPosts = 200 } = {}) {
     const excluded = [];
     const unknown = [];
 
-    for (const post of posts.values()) {
+    let conflictingPosts = 0;
+
+    for (const id of identities) {
+      const resolved = evidence.resolve(id);
+
+      if (!resolved) {
+        unknown.push({
+          id,
+          fields: ['evidence'],
+        });
+
+        continue;
+      }
+
+      if (resolved.conflicts.length) {
+        conflictingPosts++;
+      }
+
+      // Never deliver using potentially stale evidence
+      // after observation capacity has been exhausted.
+      if (saturated.has(id)) {
+        unknown.push({
+          id,
+          fields: ['evidenceCapacity'],
+        });
+
+        continue;
+      }
+
+      const post = normalizeDomPost({
+        id,
+        ...resolved.metadata,
+      });
+
       const decision = matchDomFilters(post, filters);
 
       if (decision.status === 'matched') {
-        matched.push({ ...post });
+        matched.push(post);
       } else if (decision.status === 'excluded') {
         excluded.push({
-          id: post.id,
+          id,
           reasons: decision.reasons,
         });
       } else {
         unknown.push({
-          id: post.id,
+          id,
           fields: decision.unknown,
         });
       }
@@ -247,10 +321,15 @@ export function createDomAccumulator({ maxPosts = 200 } = {}) {
       duplicates,
       invalid,
       dropped,
-      unique: posts.size,
+      unique: identities.size,
       matched,
       excluded,
       unknown,
+      evidence: {
+        conflictingPosts,
+        observationDrops,
+        saturatedPosts: saturated.size,
+      },
     };
   }
 
