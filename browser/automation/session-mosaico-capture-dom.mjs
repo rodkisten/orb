@@ -336,8 +336,66 @@ export function collectDomSnapshot(identify, root = document, vocabulary) {
 
     const identity = candidates.values().next().value;
 
-    const video = [...article.querySelectorAll(selectors.video)].some(own);
-    const photo = [...article.querySelectorAll(selectors.photo)].some(own);
+    // Nested article wrappers can represent the same post.
+    // Require explicit identity at every nested boundary.
+    const identityCache = new Map();
+
+    const localIdentities = (owner) => {
+      if (identityCache.has(owner)) {
+        return identityCache.get(owner);
+      }
+
+      const ids = new Set();
+
+      for (const anchor of owner.querySelectorAll(selectors.permalink)) {
+        if (anchor.closest(selectors.extension)) continue;
+        if (anchor.closest(selectors.quote)) continue;
+
+        if (anchor.closest(selectors.article) !== owner) {
+          continue;
+        }
+
+        const candidate = identify(anchor.href, location.origin);
+
+        if (candidate) {
+          ids.add(candidate.id);
+        }
+      }
+
+      identityCache.set(owner, ids);
+
+      return ids;
+    };
+
+    const ownsMedia = (node) => {
+      if (own(node)) return true;
+
+      if (!node || node.closest(selectors.extension) || node.closest(selectors.quote)) {
+        return false;
+      }
+
+      let owner = node.closest(selectors.article);
+
+      if (!owner || owner === article) {
+        return false;
+      }
+
+      while (owner && owner !== article) {
+        const ids = localIdentities(owner);
+
+        if (ids.size !== 1 || !ids.has(identity.id)) {
+          return false;
+        }
+
+        owner = owner.parentElement?.closest(selectors.article);
+      }
+
+      return owner === article;
+    };
+
+    const video = [...article.querySelectorAll(selectors.video)].some(ownsMedia);
+
+    const photo = [...article.querySelectorAll(selectors.photo)].some(ownsMedia);
 
     rows.push({
       ...identity,
