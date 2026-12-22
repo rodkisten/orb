@@ -259,10 +259,24 @@ export function createDomAccumulator({ maxPosts = 200 } = {}) {
 
 // Evaluated in the browser with canonicalPostIdentity injected.
 // Returns identities and positive media evidence only.
-export function collectDomSnapshot(identify, root = document) {
-  const scope = root.querySelector('main, [role="main"]') ?? root;
+export function collectDomSnapshot(identify, root = document, vocabulary) {
+  const selectors = vocabulary ?? {
+    article: 'article, [role="article"], [data-testid="tweet"]',
+    main: '[data-testid="primaryColumn"], main, [role="main"]',
+    quote: '[data-slot="embedded-tweet-frame"], [data-testid="quoteTweet"]',
+    permalink: 'a[href*="/status/"]',
+    time: 'time',
+    video: 'video, [data-testid="videoPlayer"]',
+    photo: '[data-testid="tweetPhoto"], img[src*="pbs.twimg.com/media/"]',
+    extension: '#x3-root',
+  };
 
-  const articles = scope.querySelectorAll('article, [role="article"]');
+  const scope =
+    root.querySelector('[data-testid="primaryColumn"]') ??
+    root.querySelector(selectors.main) ??
+    root;
+
+  const articles = scope.querySelectorAll(selectors.article);
 
   const rows = [];
 
@@ -270,18 +284,29 @@ export function collectDomSnapshot(identify, root = document) {
   let missingIdentity = 0;
 
   for (const article of [...articles].slice(0, 200)) {
-    if (article.closest('#x3-root')) continue;
+    if (article.closest(selectors.extension)) continue;
+    if (article.closest(selectors.quote)) continue;
 
-    if (article.parentElement?.closest('article, [role="article"]')) {
+    if (article.parentElement?.closest(selectors.article)) {
       continue;
     }
 
+    const own = (node) =>
+      Boolean(
+        node &&
+        !node.closest(selectors.extension) &&
+        !node.closest(selectors.quote) &&
+        node.closest(selectors.article) === article,
+      );
+
     const candidates = new Map();
 
-    for (const time of article.querySelectorAll('time')) {
+    for (const time of article.querySelectorAll(selectors.time)) {
+      if (!own(time)) continue;
+
       const anchor = time.closest('a[href]');
 
-      if (!anchor) continue;
+      if (!own(anchor)) continue;
 
       const identity = identify(anchor.href, location.origin);
 
@@ -291,7 +316,9 @@ export function collectDomSnapshot(identify, root = document) {
     }
 
     if (!candidates.size) {
-      for (const anchor of article.querySelectorAll('a[href*="/status/"]')) {
+      for (const anchor of article.querySelectorAll(selectors.permalink)) {
+        if (!own(anchor)) continue;
+
         const identity = identify(anchor.href, location.origin);
 
         if (identity) {
@@ -309,11 +336,8 @@ export function collectDomSnapshot(identify, root = document) {
 
     const identity = candidates.values().next().value;
 
-    const video = article.querySelector('video, [data-testid="videoPlayer"]');
-
-    const photo = article.querySelector(
-      '[data-testid="tweetPhoto"], img[src*="pbs.twimg.com/media/"]',
-    );
+    const video = [...article.querySelectorAll(selectors.video)].some(own);
+    const photo = [...article.querySelectorAll(selectors.photo)].some(own);
 
     rows.push({
       ...identity,

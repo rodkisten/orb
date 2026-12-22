@@ -173,6 +173,7 @@ test('collects article identity without tweet test id', () => {
   try {
     const anchor = {
       href: 'https://x.com/example/status/123',
+      closest: (selector) => (selector.includes('article') ? article : null),
     };
 
     const article = {
@@ -181,7 +182,12 @@ test('collects article identity without tweet test id', () => {
       querySelector: () => null,
       querySelectorAll(selector) {
         if (selector === 'time') {
-          return [{ closest: () => anchor }];
+          return [
+            {
+              closest: (selector) =>
+                selector === 'a[href]' ? anchor : selector.includes('article') ? article : null,
+            },
+          ];
         }
 
         return [];

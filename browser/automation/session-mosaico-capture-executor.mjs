@@ -203,10 +203,42 @@ export function createDomCaptureExecutor({ adapter, now = Date.now }) {
       verified = false;
     }
 
+    if (verified) {
+      try {
+        const stopped = stopReason();
+
+        if (stopped && stopped !== 'TIME_LIMIT') {
+          reason = stopped;
+          verified = false;
+        } else if (stopped === 'TIME_LIMIT') {
+          reason = stopped;
+          verified = false;
+        } else {
+          const finalError = await inspect();
+
+          if (finalError) {
+            reason = finalError;
+            verified = false;
+          }
+
+          const finalStop = stopReason();
+
+          if (finalStop) {
+            reason = finalStop;
+            verified = false;
+          }
+        }
+      } catch {
+        reason = stopReason() ?? 'TRANSPORT_UNAVAILABLE';
+        verified = false;
+      }
+    }
+
     const result = accumulator.result(filters);
 
     const unsafe = new Set([
       'ABORTED',
+      'TIME_LIMIT',
       'LEASE_LOST',
       'ACCOUNT_UNCONFIRMED',
       'ROUTE_UNCONFIRMED',
