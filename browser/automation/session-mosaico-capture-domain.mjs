@@ -114,12 +114,17 @@ export function createMosaicoCaptureDomain({
   )
     throw new Error('SERVICE_UNAVAILABLE');
 
-  async function run(params) {
+  async function run(params, { signal: requestSignal } = {}) {
     if (!validCaptureParams(params)) return { code: 'INVALID_REQUEST' };
 
     try {
       const tabId = await daemon.tabId(params.sessionId);
-      return await daemon.run(params.sessionId, async (_page, signal) => {
+      return await daemon.run(params.sessionId, async (_page, sessionSignal) => {
+        const signal = requestSignal
+          ? AbortSignal.any([sessionSignal, requestSignal])
+          : sessionSignal;
+
+        signal.throwIfAborted();
         signal.throwIfAborted();
         const target = selectTarget(await fetchTargets(), tabId);
         if (!target) return { code: 'ORIGIN_MISMATCH' };
@@ -208,4 +213,3 @@ export function createMosaicoCaptureDomain({
   }
   return { run };
 }
-

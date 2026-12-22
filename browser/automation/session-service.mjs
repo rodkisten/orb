@@ -74,7 +74,7 @@ export async function startSessionService({
     server = await startSessionServer({
       ...serverOptions,
       path,
-      dispatch: async (request) => {
+      dispatch: async (request, { signal } = {}) => {
         const { operation, params } = validateRequest(request);
         switch (operation) {
           case 'health':
@@ -98,7 +98,7 @@ export async function startSessionService({
           case 'mosaico.capture.run':
             if (!captureDomain)
               throw new ProtocolError('SERVICE_UNAVAILABLE', 'Mosaico capture disabled');
-            return captureDomain.run(params);
+            return captureDomain.run(params, { signal });
           case 'network.contracts.summary':
             return requireRegistry().summary();
           case 'network.contracts.page':

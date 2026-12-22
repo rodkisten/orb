@@ -7,31 +7,44 @@ import {
   MAX_REQUEST_BYTES,
   ProtocolError,
   success,
+  validateRequest,
 } from './session-protocol.mjs';
 
 import { prepareSocket, secureSocket } from './session-socket.mjs';
 
 function attachClient(client, dispatch, options) {
   const reader = createFrameReader(MAX_REQUEST_BYTES);
+  const controller = new AbortController();
 
   let handled = false;
+  let deadline;
 
-  const deadline = setTimeout(() => client.destroy(), options.timeoutMs);
+  function armDeadline(timeoutMs) {
+    clearTimeout(deadline);
 
-  deadline.unref();
+    deadline = setTimeout(() => {
+      controller.abort();
+      client.destroy();
+    }, timeoutMs);
+
+    deadline.unref();
+  }
+
+  armDeadline(options.timeoutMs);
 
   client.once('close', () => {
     clearTimeout(deadline);
+    controller.abort();
   });
 
-  client.setTimeout(options.timeoutMs, () => {
+  client.on('error', () => {
+    controller.abort();
     client.destroy();
   });
 
-  client.on('error', () => client.destroy());
-
   client.on('data', async (chunk) => {
     if (handled) {
+      controller.abort();
       client.destroy();
       return;
     }
@@ -46,10 +59,17 @@ function attachClient(client, dispatch, options) {
       }
 
       handled = true;
+      request = validateRequest(request);
 
-      const result = await dispatch(request);
+      if (request.operation === 'mosaico.capture.run') {
+        armDeadline(options.captureTimeoutMs);
+      }
 
-      if (!client.destroyed) {
+      const result = await dispatch(request, {
+        signal: controller.signal,
+      });
+
+      if (!client.destroyed && !controller.signal.aborted) {
         client.end(encodeFrame(success(request.id, result)));
       }
     } catch (error) {
@@ -79,6 +99,7 @@ export async function startSessionServer({
   path,
   dispatch,
   timeoutMs = 30000,
+  captureTimeoutMs = 115000,
   maxConnections = 16,
   maxInFlight = 16,
 }) {
@@ -91,7 +112,10 @@ export async function startSessionServer({
     maxConnections > 128 ||
     !Number.isSafeInteger(timeoutMs) ||
     timeoutMs < 100 ||
-    timeoutMs > 120000
+    timeoutMs > 120000 ||
+    !Number.isSafeInteger(captureTimeoutMs) ||
+    captureTimeoutMs < timeoutMs ||
+    captureTimeoutMs > 120000
   ) {
     throw new Error('Invalid server configuration');
   }
@@ -102,12 +126,15 @@ export async function startSessionServer({
   const inFlight = new Set();
   let stopping = false;
 
-  async function boundedDispatch(request) {
+  async function boundedDispatch(request, context) {
     if (stopping || inFlight.size >= maxInFlight) {
       throw new ProtocolError('SERVICE_BUSY', 'Session service capacity unavailable');
     }
 
-    const operation = Promise.resolve().then(() => dispatch(request));
+    const operation = Promise.resolve().then(() => {
+      context.signal.throwIfAborted();
+      return dispatch(request, context);
+    });
 
     inFlight.add(operation);
 
@@ -130,7 +157,10 @@ export async function startSessionServer({
       clients.delete(client);
     });
 
-    attachClient(client, boundedDispatch, { timeoutMs });
+    attachClient(client, boundedDispatch, {
+      timeoutMs,
+      captureTimeoutMs,
+    });
   });
 
   await listen(server, path);

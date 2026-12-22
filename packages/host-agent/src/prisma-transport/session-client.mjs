@@ -75,9 +75,17 @@ function exchange(path, request, timeoutMs) {
   });
 }
 
-export function createSessionClient({ path, timeoutMs = 30000 }) {
+export function createSessionClient({ path, timeoutMs = 30000, captureTimeoutMs = 120000 }) {
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 120000) {
     throw new Error('Invalid client timeout');
+  }
+
+  if (
+    !Number.isSafeInteger(captureTimeoutMs) ||
+    captureTimeoutMs < timeoutMs ||
+    captureTimeoutMs > 120000
+  ) {
+    throw new Error('Invalid capture timeout');
   }
 
   function request(operation, params = {}) {
@@ -88,7 +96,9 @@ export function createSessionClient({ path, timeoutMs = 30000 }) {
       params,
     });
 
-    return exchange(path, input, timeoutMs);
+    const deadline = operation === 'mosaico.capture.run' ? captureTimeoutMs : timeoutMs;
+
+    return exchange(path, input, deadline);
   }
 
   return {
