@@ -89,11 +89,21 @@ export function createNetworkInspector({
       )
         throw new Error('Invalid capture limits');
       if (
-        captures.size + reserved.size >= maxCaptures ||
+        reserved.size + [...captures.values()].filter((entry) => !entry.stopped).length >=
+          maxCaptures ||
         reserved.has(tabId) ||
         [...captures.values()].some((e) => e.tabId === tabId && !e.stopped)
       )
         throw new Error('Capture capacity reached');
+      // Keep completed snapshots bounded.
+      const retained = [...captures.values()]
+        .filter((entry) => entry.stopped)
+        .sort((a, b) => a.startedAt - b.startedAt);
+
+      while (retained.length >= 16) {
+        clear(retained.shift().id);
+      }
+
       reserved.add(tabId);
       let client;
       let observer;
