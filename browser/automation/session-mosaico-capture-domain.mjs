@@ -1,3 +1,4 @@
+import { bootstrapCaptureTarget } from './session-mosaico-capture-bootstrap.mjs';
 import { connectPage } from './x3-cdp.mjs';
 import { createCaptureCoordinator } from './session-mosaico-capture-coordinator.mjs';
 import { createCaptureRouter } from './session-mosaico-capture-router.mjs';
@@ -139,7 +140,14 @@ export function createMosaicoCaptureDomain({
           return { code: 'PROVIDER_UNAVAILABLE' };
         }
 
-        const target = selectTarget(await fetchTargets(), tabId);
+        const bootstrapped = await bootstrapCaptureTarget({
+          page,
+          tabId,
+          fetchTargets,
+          signal,
+        });
+
+        const target = bootstrapped ? selectTarget([bootstrapped], tabId) : null;
 
         if (!target) {
           return { code: 'ORIGIN_MISMATCH' };
