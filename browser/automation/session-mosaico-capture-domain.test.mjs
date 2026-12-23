@@ -24,6 +24,9 @@ const settings = JSON.stringify({
 function fixture({
   account = '100',
   finalAccount = account,
+  readinessAccount = account,
+  readinessStates = [],
+  readinessDelayMs = 0,
   reason = 'SCROLL_LIMIT',
   eligible = true,
   abort = false,
@@ -34,6 +37,8 @@ function fixture({
   const calls = [];
   const controller = new AbortController();
   let identities = 0;
+  let inspections = 0;
+  let inspecting = false;
 
   const domain = createMosaicoCaptureDomain({
     daemon: {
@@ -66,6 +71,16 @@ function fixture({
             lease_until: leaseUntil,
             filters_json: filtersJson,
             cursor,
+          };
+        },
+
+        release: async (payload) => {
+          calls.push(['release', payload]);
+
+          return {
+            code: 'OK',
+            released: true,
+            nextRunAt: Date.now() + 60000,
           };
         },
 
@@ -106,7 +121,7 @@ function fixture({
           result: {
             value: {
               code: 'OK',
-              accountId: identities === 1 ? account : finalAccount,
+              accountId: identities === 1 ? account : inspecting ? readinessAccount : finalAccount,
             },
           },
         };
@@ -117,7 +132,37 @@ function fixture({
       },
     }),
 
-    createAdapter: () => ({
+    createAdapter: ({ verifyIdentity }) => ({
+      async inspect(context) {
+        context.signal?.throwIfAborted();
+
+        const index = inspections++;
+
+        calls.push(['inspect', index]);
+
+        if (readinessDelayMs > 0) {
+          await new Promise((resolve) => setTimeout(resolve, readinessDelayMs));
+        }
+
+        const state = readinessStates[Math.min(index, readinessStates.length - 1)] ?? {};
+
+        inspecting = true;
+
+        try {
+          const identityVerified = await verifyIdentity(context);
+
+          return {
+            blocked: false,
+            rateLimited: false,
+            routeVerified: true,
+            ...state,
+            identityVerified,
+          };
+        } finally {
+          inspecting = false;
+        }
+      },
+
       close() {
         calls.push('adapter-close');
       },
@@ -125,7 +170,7 @@ function fixture({
 
     createExecutor: () => ({
       async run(input) {
-        calls.push(['execute', input.filters]);
+        calls.push(['execute', input.filters, input.budget]);
 
         return {
           reason,
@@ -164,7 +209,7 @@ test('navigates and persists through coordinator', async () => {
   assert.deepEqual(saved[1].tweetIds, ['123', '234']);
 
   assert.equal(saved[1].cursor, 'previous');
-  assert.equal(calls.filter((x) => x === 'identity').length, 2);
+  assert.equal(calls.filter((x) => x === 'identity').length, 3);
   assert.equal(calls.at(-1), 'close');
 });
 
@@ -266,4 +311,112 @@ test('navigation targets are fixed and validated', () => {
   assert.equal(captureSourceUrl('list:123'), 'https://x.com/i/lists/123');
 
   assert.throws(() => captureSourceUrl('https://example.com'));
+});
+
+test('readiness waits before creating capture execution', async () => {
+  const { domain, calls } = fixture({
+    readinessStates: [{ routeVerified: false }, { routeVerified: true }],
+  });
+
+  const result = await domain.run(params);
+
+  assert.equal(result.code, 'OK');
+
+  const inspections = calls.filter((call) => call?.[0] === 'inspect');
+
+  assert.equal(inspections.length, 2);
+
+  const execution = calls.findIndex((call) => call?.[0] === 'execute');
+
+  const lastInspection = calls.findIndex((call) => call?.[0] === 'inspect' && call[1] === 1);
+
+  assert.ok(execution > lastInspection);
+  assert.ok(calls.some((call) => call?.[0] === 'save'));
+});
+
+test('readiness account mismatch prevents execution', async () => {
+  const { domain, calls } = fixture({
+    readinessAccount: '101',
+  });
+
+  const result = await domain.run(params);
+
+  assert.equal(result.code, 'ACCOUNT_UNCONFIRMED');
+
+  assert.equal(
+    calls.some((call) => call?.[0] === 'execute'),
+    false,
+  );
+
+  assert.equal(
+    calls.some((call) => call?.[0] === 'save'),
+    false,
+  );
+
+  assert.equal(calls.filter((call) => call?.[0] === 'release').length, 1);
+});
+
+for (const [state, expected] of [
+  [{ rateLimited: true }, 'RATE_LIMITED'],
+  [{ blocked: true }, 'UPSTREAM_BLOCKED'],
+]) {
+  test('readiness stops immediately on ' + expected, async () => {
+    const { domain, calls } = fixture({
+      readinessStates: [state],
+    });
+
+    const result = await domain.run(params);
+
+    assert.equal(result.code, expected);
+
+    assert.equal(calls.filter((call) => call?.[0] === 'inspect').length, 1);
+
+    assert.equal(
+      calls.some((call) => call?.[0] === 'execute'),
+      false,
+    );
+
+    assert.equal(
+      calls.some((call) => call?.[0] === 'save'),
+      false,
+    );
+
+    assert.equal(calls.filter((call) => call?.[0] === 'release').length, 1);
+  });
+}
+
+test('readiness recalculates remaining capture budget', async () => {
+  const leaseUntil = Date.now() + 40000;
+
+  const { domain, calls } = fixture({
+    leaseUntil,
+    readinessDelayMs: 200,
+    readinessStates: [{ routeVerified: false }, { routeVerified: true }],
+  });
+
+  const result = await domain.run(params);
+
+  assert.equal(result.code, 'OK');
+
+  const execution = calls.find((call) => call?.[0] === 'execute');
+
+  assert.ok(execution);
+
+  const budget = execution[2];
+
+  assert.ok(budget.maxDurationMs > 0);
+
+  assert.ok(budget.maxDurationMs <= 19500, 'Readiness elapsed time must reduce capture budget');
+
+  assert.ok(budget.maxDurationMs <= 45000);
+});
+
+test('successful readiness does not release a saved lease twice', async () => {
+  const { domain, calls } = fixture();
+
+  assert.equal((await domain.run(params)).code, 'OK');
+
+  assert.equal(calls.filter((call) => call?.[0] === 'save').length, 1);
+
+  assert.equal(calls.filter((call) => call?.[0] === 'release').length, 0);
 });

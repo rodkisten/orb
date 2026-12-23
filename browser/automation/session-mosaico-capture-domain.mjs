@@ -1,3 +1,4 @@
+import { waitForCaptureReadiness } from './session-mosaico-capture-readiness.mjs';
 import { bootstrapCaptureTarget } from './session-mosaico-capture-bootstrap.mjs';
 import { connectPage } from './x3-cdp.mjs';
 import { createCaptureCoordinator } from './session-mosaico-capture-coordinator.mjs';
@@ -231,6 +232,38 @@ export function createMosaicoCaptureDomain({
 
               signal.throwIfAborted();
 
+              const readinessDeadline = Math.min(Date.now() + 8000, input.leaseUntil - 15000);
+
+              const readiness = await waitForCaptureReadiness({
+                adapter,
+                signal,
+                deadline: readinessDeadline,
+                timeoutMs: 8000,
+                intervalMs: 400,
+              });
+
+              if (!readiness.ready) {
+                return {
+                  reason: readiness.reason,
+                  eligible: false,
+                  complete: false,
+                  matched: [],
+                };
+              }
+
+              signal.throwIfAborted();
+
+              const captureRemaining = input.leaseUntil - Date.now() - 15000;
+
+              if (captureRemaining < 10000) {
+                return {
+                  reason: 'LEASE_LOST',
+                  eligible: false,
+                  complete: false,
+                  matched: [],
+                };
+              }
+
               const executor = createExecutor({
                 adapter,
               });
@@ -243,7 +276,7 @@ export function createMosaicoCaptureDomain({
                   maxPosts: 100,
                   maxScrolls: 8,
                   maxIdleRounds: 3,
-                  maxDurationMs: Math.min(45000, remaining - 5000),
+                  maxDurationMs: Math.min(45000, captureRemaining - 5000),
                   scrollDistance: 1200,
                 },
               });
