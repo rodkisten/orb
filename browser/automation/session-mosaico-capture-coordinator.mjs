@@ -129,6 +129,19 @@ export function createCaptureCoordinator({ capture, router, verifyIdentity, now 
     active.add(key);
 
     let claim;
+    let persistenceStarted = false;
+    let releaseReason = 'TRANSPORT_UNAVAILABLE';
+    let releaseUntil;
+
+    function fail(code, until) {
+      releaseReason = safeCode(code);
+
+      if (releaseReason === 'RATE_LIMITED' && Number.isSafeInteger(until) && until > now()) {
+        releaseUntil = until;
+      }
+
+      return failure(code);
+    }
 
     function stopReason() {
       if (signal?.aborted) {
@@ -146,7 +159,7 @@ export function createCaptureCoordinator({ capture, router, verifyIdentity, now 
       const initialStop = stopReason();
 
       if (initialStop) {
-        return failure(initialStop);
+        return fail(initialStop);
       }
 
       const identity = await verifyIdentity({
@@ -155,21 +168,21 @@ export function createCaptureCoordinator({ capture, router, verifyIdentity, now 
       });
 
       if (identity?.verified !== true || identity.accountId !== job.accountId) {
-        return failure('ACCOUNT_UNCONFIRMED');
+        return fail('ACCOUNT_UNCONFIRMED');
       }
 
       if (stopReason()) {
-        return failure(stopReason());
+        return fail(stopReason());
       }
 
       const acquired = await capture.claim(job);
 
       if (acquired?.code !== 'OK') {
-        return failure(acquired?.code);
+        return fail(acquired?.code);
       }
 
       if (!validateClaim(acquired)) {
-        return failure('INVALID_RESPONSE');
+        return fail('INVALID_RESPONSE');
       }
 
       claim = acquired;
@@ -177,7 +190,7 @@ export function createCaptureCoordinator({ capture, router, verifyIdentity, now 
       const filters = sanitizeCaptureFilters(claim.filters_json);
 
       if (stopReason()) {
-        return failure(stopReason());
+        return fail(stopReason());
       }
 
       const result = await router.run({
@@ -191,15 +204,15 @@ export function createCaptureCoordinator({ capture, router, verifyIdentity, now 
       });
 
       if (stopReason()) {
-        return failure(stopReason());
+        return fail(stopReason());
       }
 
       if (result?.eligible !== true) {
-        return failure(result?.reason);
+        return fail(result?.reason, result?.until);
       }
 
       if (!['dom', 'authorized'].includes(result.strategy)) {
-        return failure('INVALID_PROVIDER_RESULT');
+        return fail('INVALID_PROVIDER_RESULT');
       }
 
       const tweetIds = extractIds(result.matched);
@@ -212,12 +225,14 @@ export function createCaptureCoordinator({ capture, router, verifyIdentity, now 
       });
 
       if (finalIdentity?.verified !== true || finalIdentity.accountId !== job.accountId) {
-        return failure('ACCOUNT_UNCONFIRMED');
+        return fail('ACCOUNT_UNCONFIRMED');
       }
 
       if (stopReason()) {
-        return failure(stopReason());
+        return fail(stopReason());
       }
+
+      persistenceStarted = true;
 
       const saved = await capture.page({
         accountId: job.accountId,
@@ -228,7 +243,7 @@ export function createCaptureCoordinator({ capture, router, verifyIdentity, now 
       });
 
       if (saved?.code !== 'OK') {
-        return failure(saved?.code);
+        return fail(saved?.code);
       }
 
       if (
@@ -239,7 +254,7 @@ export function createCaptureCoordinator({ capture, router, verifyIdentity, now 
         saved.newDeliveries < 0 ||
         saved.newDeliveries > saved.recorded
       ) {
-        return failure('INVALID_RESPONSE');
+        return { code: 'PERSISTENCE_UNCERTAIN' };
       }
 
       return {
@@ -255,9 +270,51 @@ export function createCaptureCoordinator({ capture, router, verifyIdentity, now 
         checkpointAdvanced: cursor !== claim.cursor,
       };
     } catch (error) {
-      return failure(stopReason() ?? error?.message);
+      if (persistenceStarted) {
+        return { code: 'PERSISTENCE_UNCERTAIN' };
+      }
+
+      return fail(stopReason() ?? error?.message);
     } finally {
-      active.delete(key);
+      try {
+        if (
+          claim &&
+          !persistenceStarted &&
+          now() < claim.lease_until &&
+          typeof capture.release === 'function'
+        ) {
+          const supported = new Set([
+            'ABORTED',
+            'RATE_LIMITED',
+            'TIME_LIMIT',
+            'TRANSPORT_UNAVAILABLE',
+            'ACCOUNT_UNCONFIRMED',
+            'ROUTE_UNCONFIRMED',
+            'UPSTREAM_BLOCKED',
+            'INVALID_SETTINGS',
+            'INVALID_RESPONSE',
+            'INVALID_PROVIDER_RESULT',
+            'PROVIDER_UNAVAILABLE',
+            'CONTRACT_UNAVAILABLE',
+            'CONTRACT_DRIFT',
+          ]);
+
+          const reason = supported.has(releaseReason) ? releaseReason : 'TRANSPORT_UNAVAILABLE';
+
+          await capture.release({
+            accountId: job.accountId,
+            sourceId: job.sourceId,
+            leaseToken: claim.leaseToken,
+            reason,
+            ...(releaseUntil === undefined ? {} : { until: releaseUntil }),
+          });
+        }
+      } catch {
+        // The lease remains fenced by its expiration.
+        // Cleanup must not mask the original outcome.
+      } finally {
+        active.delete(key);
+      }
     }
   }
 

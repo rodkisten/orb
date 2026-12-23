@@ -54,6 +54,55 @@ export function createMosaicoCaptureClient({ origin, token, fetchImpl = fetch })
         throw new Error('INVALID_RESPONSE');
       return { code: 'OK', ...result };
     },
+    async release(input) {
+      const reasons = new Set([
+        'ABORTED',
+        'RATE_LIMITED',
+        'TIME_LIMIT',
+        'TRANSPORT_UNAVAILABLE',
+        'ACCOUNT_UNCONFIRMED',
+        'ROUTE_UNCONFIRMED',
+        'UPSTREAM_BLOCKED',
+        'INVALID_SETTINGS',
+        'INVALID_RESPONSE',
+        'INVALID_PROVIDER_RESULT',
+        'PROVIDER_UNAVAILABLE',
+        'CONTRACT_UNAVAILABLE',
+        'CONTRACT_DRIFT',
+      ]);
+
+      if (
+        typeof input.leaseToken !== 'string' ||
+        !tokenPattern.test(input.leaseToken) ||
+        !reasons.has(input.reason) ||
+        (input.until !== undefined && (!Number.isSafeInteger(input.until) || input.until <= 0))
+      ) {
+        throw new Error('INVALID_REQUEST');
+      }
+
+      const result = await request(resource(input) + '/release', {
+        leaseToken: input.leaseToken,
+        reason: input.reason,
+        ...(input.until === undefined ? {} : { until: input.until }),
+      });
+
+      if (result.code === 'CONFLICT') {
+        return { code: 'LEASE_LOST' };
+      }
+
+      if (
+        result.released !== true ||
+        !Number.isSafeInteger(result.nextRunAt) ||
+        result.nextRunAt <= 0
+      ) {
+        throw new Error('INVALID_RESPONSE');
+      }
+
+      return {
+        code: 'OK',
+        nextRunAt: result.nextRunAt,
+      };
+    },
     async page(input) {
       if (
         !tokenPattern.test(input.leaseToken) ||
@@ -85,4 +134,3 @@ export function createMosaicoCaptureClient({ origin, token, fetchImpl = fetch })
     },
   };
 }
-
