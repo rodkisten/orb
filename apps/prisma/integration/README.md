@@ -1,0 +1,49 @@
+# Prisma / Mosaico capture integration
+
+This suite exercises the real Prisma capture HTTP client,
+Mosaico capture routes, capture repository and SQL migrations.
+
+The default Mosaico revision is pinned to the verified
+cross-project integration checkpoint.
+
+## Run
+
+```bash
+bash apps/prisma/integration/run-mosaico.sh
+```
+
+To test another locally available Mosaico revision:
+
+```bash
+MOSAICO_REPO="$HOME/code/mosaico" \
+MOSAICO_REF=origin/main \
+bash apps/prisma/integration/run-mosaico.sh
+```
+
+The runner creates a detached disposable Mosaico worktree.
+Dependencies are installed using its frozen lockfile.
+
+## Coverage
+
+- Optional author identity persistence.
+- Legacy tweet ID compatibility.
+- Subsequent author enrichment.
+- Preservation of previously verified author identities.
+- Stale lease rejection.
+- Cursor and lease consistency.
+- Deduplicated delivery outbox insertion.
+
+## Isolation
+
+The suite uses an in-memory SQLite database and a D1 adapter.
+It does not use remote D1, real credentials, external Relay
+delivery, browser sessions or production services.
+
+HTTP requests are dispatched directly to the real Hono routes.
+Authentication is simulated with a temporary fixture token.
+
+This suite does not replace deployed Worker, D1 or live
+browser integration tests.
+
+The Mosaico worktree is removed after execution when clean.
+Diagnostic logs remain in the reported temporary directory.
