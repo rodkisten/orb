@@ -1,3 +1,5 @@
+import { classifyDependencyEviction, recentSessionIds, storagePolicy } from './storage-policy.mjs';
+import { discoverDependencies, evictDependencies, storageUsage } from './storage-eviction.mjs';
 import { runWorktreeRecipe } from './run.mjs';
 import { classifyWorktree } from './gc-policy.mjs';
 import { planReconciliation } from './reconcile.mjs';
@@ -129,6 +131,123 @@ export function createWorktreeEngine({
   }
 
   return {
+    storageSessions() {
+      return store.activeSessions();
+    },
+
+    async storageUsage() {
+      return storageUsage(root);
+    },
+
+    async storageEvict(id, { inspectExternal, policy = storagePolicy, apply = false } = {}) {
+      return locked(
+        id,
+        async () => {
+          const value = session(id);
+          const project = projectFor(value);
+          const directory = await directoryFor(value);
+
+          const verify = async () => {
+            const current = session(id);
+            const external = await inspectExternal?.(current);
+
+            if (
+              current.updated_at !== value.updated_at ||
+              current.state !== 'ready' ||
+              current.pinned !== 0 ||
+              store.leases(id).length > 0 ||
+              external?.busy !== false ||
+              external?.openPr !== false ||
+              external?.pinned === true
+            ) {
+              return false;
+            }
+
+            return !recentSessionIds(store.activeSessions(), policy.keepRecent).has(id);
+          };
+
+          if (!(await verify())) {
+            return {
+              id,
+              eligible: false,
+              reasons: ['protected-or-unavailable'],
+              removed: [],
+            };
+          }
+
+          await verifyOrigin(project);
+
+          const inventory = await runGit(project.directory, [
+            'worktree',
+            'list',
+            '--porcelain',
+            '-z',
+          ]);
+
+          const head = (await runGit(directory, ['rev-parse', 'HEAD'])).trim();
+
+          const dirty = Boolean(
+            await runGit(directory, ['status', '--porcelain=v1', '-z', '--untracked-files=all']),
+          );
+
+          const decision = classifyDependencyEviction(
+            value,
+            {
+              busy: false,
+              pinned: false,
+              recent: false,
+              dirty,
+              unpublished: head !== value.base_sha,
+              registered: inventory.split('\0').includes('worktree ' + directory),
+            },
+            Date.now(),
+            policy,
+          );
+
+          if (!decision.eligible) {
+            return { ...decision, removed: [] };
+          }
+
+          const candidates = await discoverDependencies(directory, runGit);
+
+          if (!apply) {
+            return {
+              ...decision,
+              candidates: candidates.length,
+              removed: [],
+            };
+          }
+
+          const result = await evictDependencies({
+            directory,
+            runGit,
+            candidates,
+            verify: async () => {
+              if (!(await verify())) return false;
+
+              const currentHead = (await runGit(directory, ['rev-parse', 'HEAD'])).trim();
+
+              const status = await runGit(directory, [
+                'status',
+                '--porcelain=v1',
+                '-z',
+                '--untracked-files=all',
+              ]);
+
+              return currentHead === value.base_sha && status.length === 0;
+            },
+          });
+
+          return {
+            ...decision,
+            candidates: candidates.length,
+            ...result,
+          };
+        },
+        { touch: false },
+      );
+    },
+
     async run(id, { recipe, fingerprint }) {
       return locked(id, async () => {
         const value = session(id);
@@ -140,11 +259,24 @@ export function createWorktreeEngine({
         if (before.fingerprint !== fingerprint) throw new Error('SNAPSHOT_FINGERPRINT_MISMATCH');
         store.clearValidation(id);
         const result = await runWorktreeRecipe(directory, recipe);
-        const after = await pinSnapshot(directory, id, await createSnapshot(directory, value.base_sha), runGit);
-        const validated = result.status === 'succeeded' && recipe === 'typecheck' && before.fingerprint === after.fingerprint;
+        const after = await pinSnapshot(
+          directory,
+          id,
+          await createSnapshot(directory, value.base_sha),
+          runGit,
+        );
+        const validated =
+          result.status === 'succeeded' &&
+          recipe === 'typecheck' &&
+          before.fingerprint === after.fingerprint;
         if (validated) store.recordValidation(id, after.fingerprint);
-        return { ...result, recipe, fingerprint: after.fingerprint,
-          changed: before.fingerprint !== after.fingerprint, validated };
+        return {
+          ...result,
+          recipe,
+          fingerprint: after.fingerprint,
+          changed: before.fingerprint !== after.fingerprint,
+          validated,
+        };
       });
     },
 
@@ -158,7 +290,8 @@ export function createWorktreeEngine({
 
         const directory = await directoryFor(value);
 
-        if (store.validation(id)?.fingerprint !== fingerprint) throw new Error('WORKTREE_VALIDATION_REQUIRED');
+        if (store.validation(id)?.fingerprint !== fingerprint)
+          throw new Error('WORKTREE_VALIDATION_REQUIRED');
         return exportChangeSet(directory, id, value.base_sha, fingerprint, runGit);
       });
     },
@@ -175,7 +308,10 @@ export function createWorktreeEngine({
 
         try {
           await runGit(project.directory, [
-            'fetch', '--no-tags', '--no-write-fetch-head', 'origin',
+            'fetch',
+            '--no-tags',
+            '--no-write-fetch-head',
+            'origin',
             'refs/heads/' + value.branch + ':' + ref,
           ]);
           const actual = (await runGit(project.directory, ['rev-parse', ref])).trim();
@@ -183,7 +319,13 @@ export function createWorktreeEngine({
           if (store.validation(id)?.fingerprint !== fingerprint)
             throw new Error('WORKTREE_VALIDATION_REQUIRED');
           await runGit(directory, ['merge-base', '--is-ancestor', value.base_sha, remoteSha]);
-          const changeset = await exportChangeSet(directory, id, value.base_sha, fingerprint, runGit);
+          const changeset = await exportChangeSet(
+            directory,
+            id,
+            value.base_sha,
+            fingerprint,
+            runGit,
+          );
           const plan = await planReconciliation(directory, changeset, remoteSha, runGit);
           return { ...plan, sourceId: id, fingerprint, remoteSha, branch: value.branch };
         } finally {
@@ -206,9 +348,11 @@ export function createWorktreeEngine({
 
       if (typeof operationId !== 'string' || !/^[A-Za-z0-9_.-]{8,100}$/.test(operationId))
         throw new Error('INVALID_OPERATION_ID');
-      const candidateOperationId = 'reconcile-' + createHash('sha256')
-        .update(JSON.stringify([id, fingerprint, remoteSha, operationId]))
-        .digest('hex');
+      const candidateOperationId =
+        'reconcile-' +
+        createHash('sha256')
+          .update(JSON.stringify([id, fingerprint, remoteSha, operationId]))
+          .digest('hex');
       const source = session(id);
       const candidate = await this.create({
         project: source.project,
@@ -226,10 +370,19 @@ export function createWorktreeEngine({
         const baseTree = (await runGit(directory, ['rev-parse', remoteSha + '^{tree}'])).trim();
         if (initial.treeSha !== baseTree) {
           const existing = await pinSnapshot(directory, candidate.id, initial, runGit);
-          const changeset = await exportChangeSet(directory, candidate.id, remoteSha, existing.fingerprint, runGit);
-          const normalize = (entries) => JSON.stringify(entries.map((entry) =>
-            entry.delete ? [entry.path, null] : [entry.path, entry.content],
-          ).sort((a, b) => a[0].localeCompare(b[0])));
+          const changeset = await exportChangeSet(
+            directory,
+            candidate.id,
+            remoteSha,
+            existing.fingerprint,
+            runGit,
+          );
+          const normalize = (entries) =>
+            JSON.stringify(
+              entries
+                .map((entry) => (entry.delete ? [entry.path, null] : [entry.path, entry.content]))
+                .sort((a, b) => a[0].localeCompare(b[0])),
+            );
           if (normalize(changeset.files) !== normalize(plan.changes))
             throw new Error('WORKTREE_HAS_UNPUBLISHED_CHANGES');
           return {
@@ -247,7 +400,14 @@ export function createWorktreeEngine({
 
         const prepared = [];
         for (const change of plan.changes) {
-          const existing = await runGit(directory, ['--literal-pathspecs', 'ls-tree', '-z', remoteSha, '--', change.path]);
+          const existing = await runGit(directory, [
+            '--literal-pathspecs',
+            'ls-tree',
+            '-z',
+            remoteSha,
+            '--',
+            change.path,
+          ]);
           const expectedHash = existing ? (await files.read({ path: change.path })).hash : null;
           prepared.push({ change, expectedHash });
         }
@@ -260,7 +420,10 @@ export function createWorktreeEngine({
         }
 
         const snapshot = await pinSnapshot(
-          directory, candidate.id, await createSnapshot(directory, remoteSha), runGit,
+          directory,
+          candidate.id,
+          await createSnapshot(directory, remoteSha),
+          runGit,
         );
         return {
           status: 'candidate_ready',
@@ -271,7 +434,6 @@ export function createWorktreeEngine({
           validated: false,
         };
       });
-
     },
 
     async snapshot(id) {
