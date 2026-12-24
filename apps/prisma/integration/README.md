@@ -103,3 +103,16 @@ Their individual logs and aggregate counts are preserved.
 These tests exercise SQL persistence, not the complete
 TypeScript failure-classification-to-persistence path.
 They do not contact Cloudflare D1 or external Relay services.
+
+## Capture coordinator source matrix
+
+The coordinator suite exercises the real Prisma coordinator
+against simulated capture providers and persistence clients.
+
+The same contract is verified for likes, bookmarks and list
+timelines, including filter propagation, optional author
+identity, legacy payloads, account fencing, rate limits,
+ambiguous persistence and cancellation.
+
+The suite does not navigate X or use authenticated browser
+sessions. It does not validate automatic scheduling.

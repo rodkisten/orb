@@ -70,6 +70,7 @@ for name in \
   mosaico-capture.test.ts \
   mosaico-relay.test.ts \
   mosaico-dispatcher.test.ts \
+  mosaico-coordinator.test.ts \
   prisma-integration.config.mts
 do
   test ! -e "$API/$name"
@@ -97,6 +98,9 @@ copy_fixture "$HERE/mosaico-relay.test.ts" \
 
 copy_fixture "$HERE/mosaico-dispatcher.test.ts" \
   mosaico-dispatcher.test.ts
+
+copy_fixture "$HERE/mosaico-coordinator.test.ts" \
+  mosaico-coordinator.test.ts
 
 copy_fixture "$HERE/vitest.config.mts" \
   prisma-integration.config.mts
