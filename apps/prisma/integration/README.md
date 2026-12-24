@@ -65,3 +65,15 @@ access are forbidden in the fixture.
 
 These tests validate runtime admission and dispatch boundaries,
 not actual delivery, retry timing or circuit transitions.
+
+## Dispatcher and Relay client integration
+
+The dispatcher suite uses the real Mosaico dispatcher and
+Relay client with an injected in-memory store and service
+binding. It verifies submission, reconciliation, remote
+identity validation, lease loss, rate-limit interruption,
+circuit admission and overlapping execution protection.
+
+No external HTTP requests are made. Durable failure-state
+persistence, retry timing and circuit-state transitions
+require separate repository integration tests.
