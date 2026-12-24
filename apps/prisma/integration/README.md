@@ -116,3 +116,16 @@ ambiguous persistence and cancellation.
 
 The suite does not navigate X or use authenticated browser
 sessions. It does not validate automatic scheduling.
+
+## Automatic capture scheduler regressions
+
+The integration runner includes eight upstream Mosaico
+capture suites covering discovery, execution, fencing,
+guards, reconciliation, recovery, runtime and scheduling.
+
+These tests execute from the pinned Mosaico fixture
+alongside the Prisma coordinator and capture integration
+suites.
+
+This does not activate the deployed scheduler or access
+authenticated browser sessions.
