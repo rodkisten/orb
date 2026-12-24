@@ -33,7 +33,7 @@ module.exports = {
         path: '^apps/api/',
       },
       to: {
-        path: '^(?:apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|mcp|packages/error-catcher|packages/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
+        path: '^(?:apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|mcp|packages/error-catcher|apps/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
         dependencyTypes: ['local'],
       },
     },
@@ -44,7 +44,7 @@ module.exports = {
         path: '^apps/flow/',
       },
       to: {
-        path: '^(?:apps/api|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|mcp|packages/error-catcher|packages/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
+        path: '^(?:apps/api|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|mcp|packages/error-catcher|apps/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
         dependencyTypes: ['local'],
       },
     },
@@ -55,7 +55,7 @@ module.exports = {
         path: '^apps/media/',
       },
       to: {
-        path: '^(?:apps/api|apps/flow|apps/web|core|mcp|packages/error-catcher|packages/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
+        path: '^(?:apps/api|apps/flow|apps/web|core|mcp|packages/error-catcher|apps/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
         dependencyTypes: ['local'],
       },
     },
@@ -66,7 +66,7 @@ module.exports = {
         path: '^apps/media/api/',
       },
       to: {
-        path: '^(?:apps/api|apps/flow|apps/media/gateway|apps/media/video|apps/web|core|mcp|packages/error-catcher|packages/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
+        path: '^(?:apps/api|apps/flow|apps/media/gateway|apps/media/video|apps/web|core|mcp|packages/error-catcher|apps/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
         dependencyTypes: ['local'],
       },
     },
@@ -77,7 +77,7 @@ module.exports = {
         path: '^apps/media/gateway/',
       },
       to: {
-        path: '^(?:apps/api|apps/flow|apps/media/api|apps/media/video|apps/web|core|mcp|packages/error-catcher|packages/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
+        path: '^(?:apps/api|apps/flow|apps/media/api|apps/media/video|apps/web|core|mcp|packages/error-catcher|apps/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
         dependencyTypes: ['local'],
       },
     },
@@ -88,7 +88,7 @@ module.exports = {
         path: '^apps/media/video/',
       },
       to: {
-        path: '^(?:apps/api|apps/flow|apps/media/api|apps/media/gateway|apps/web|core|mcp|packages/error-catcher|packages/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
+        path: '^(?:apps/api|apps/flow|apps/media/api|apps/media/gateway|apps/web|core|mcp|packages/error-catcher|apps/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
         dependencyTypes: ['local'],
       },
     },
@@ -99,7 +99,7 @@ module.exports = {
         path: '^apps/web/',
       },
       to: {
-        path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|core|mcp|packages/error-catcher|packages/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
+        path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|core|mcp|packages/error-catcher|apps/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
         dependencyTypes: ['local'],
       },
     },
@@ -110,7 +110,7 @@ module.exports = {
         path: '^packages/core/',
       },
       to: {
-        path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|mcp|packages/error-catcher|packages/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
+        path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|mcp|packages/error-catcher|apps/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
         dependencyTypes: ['local'],
       },
     },
@@ -121,7 +121,7 @@ module.exports = {
         path: '^mcp/',
       },
       to: {
-        path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|packages/error-catcher|packages/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
+        path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|packages/error-catcher|apps/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
         dependencyTypes: ['local'],
       },
     },
@@ -132,7 +132,7 @@ module.exports = {
         path: '^packages/error-catcher/',
       },
       to: {
-        path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|mcp|packages/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
+        path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|mcp|apps/host-agent|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
         dependencyTypes: ['local'],
       },
     },
@@ -140,7 +140,7 @@ module.exports = {
       name: 'workspace-boundary-packages-host-agent',
       severity: 'warn',
       from: {
-        path: '^packages/host-agent/',
+        path: '^apps/host-agent/',
       },
       to: {
         path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|mcp|packages/error-catcher|packages/runner-core|packages/sdk|packages/workflow-core|vps)/',
@@ -154,7 +154,7 @@ module.exports = {
         path: '^packages/runner-core/',
       },
       to: {
-        path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|mcp|packages/error-catcher|packages/host-agent|packages/sdk|packages/workflow-core|vps)/',
+        path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|mcp|packages/error-catcher|apps/host-agent|packages/sdk|packages/workflow-core|vps)/',
         dependencyTypes: ['local'],
       },
     },
@@ -165,7 +165,7 @@ module.exports = {
         path: '^packages/sdk/',
       },
       to: {
-        path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|mcp|packages/error-catcher|packages/host-agent|packages/runner-core|packages/workflow-core|vps)/',
+        path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|mcp|packages/error-catcher|apps/host-agent|packages/runner-core|packages/workflow-core|vps)/',
         dependencyTypes: ['local'],
       },
     },
@@ -176,7 +176,7 @@ module.exports = {
         path: '^packages/workflow-core/',
       },
       to: {
-        path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|mcp|packages/error-catcher|packages/host-agent|packages/runner-core|packages/sdk|vps)/',
+        path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|mcp|packages/error-catcher|apps/host-agent|packages/runner-core|packages/sdk|vps)/',
         dependencyTypes: ['local'],
       },
     },
@@ -187,7 +187,7 @@ module.exports = {
         path: '^vps/',
       },
       to: {
-        path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|mcp|packages/error-catcher|packages/host-agent|packages/runner-core|packages/sdk|packages/workflow-core)/',
+        path: '^(?:apps/api|apps/flow|apps/media|apps/media/api|apps/media/gateway|apps/media/video|apps/web|core|mcp|packages/error-catcher|apps/host-agent|packages/runner-core|packages/sdk|packages/workflow-core)/',
         dependencyTypes: ['local'],
       },
     },

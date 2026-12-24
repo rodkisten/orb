@@ -133,3 +133,8 @@ transport modules without workspace node_modules.
 
 Transport distribution integrity is checked by the
 Prisma Transport Integrity GitHub Actions workflow.
+
+
+## Host Agent relocation update
+
+The Architecture V2 integration branch relocates the Host Agent to `apps/host-agent`. The distribution path becomes `apps/host-agent/src/prisma-transport`. The original Prisma handoff checkpoint retains the previous path until integration.

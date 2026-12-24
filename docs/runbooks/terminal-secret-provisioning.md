@@ -27,14 +27,14 @@ The CLI reads the existing root-owned gateway.env directly (no shell evaluation,
 
 ```sh
 cd /home/rod/code/orb
-/opt/node24/bin/node packages/host-agent/src/terminal-secret-cli.mjs --dry-run
+/opt/node24/bin/node apps/host-agent/src/terminal-secret-cli.mjs --dry-run
 ```
 
 Only after a satisfactory dry run and review of identity permissions, run the same command with --apply from the trusted local context. The CLI does not change DNS, Access applications, tunnel ingress, or Worker bindings. Apply acquires /run/lock/rod-terminal-secret-provision; an existing lock prevents a second apply. Uncertain outcomes retain the lock. Reconcile vault and Cloudflare inventory before an authorized operator removes the empty lock directory; never blindly rerun or rotate. The lock is local to the host and cannot coordinate external operators.
 
 Dry-run performs authenticated reads only. Reuse checks the named token's client ID, enabled state and expiry but cannot verify the existing secret against Cloudflare until authenticated integration testing. Incomplete inventory fails closed; do not bypass it.
 
-Tests: npm --prefix packages/host-agent run test:terminal-provision (Node 24, mocked HTTP, no real credentials).
+Tests: npm --prefix apps/host-agent run test:terminal-provision (Node 24, mocked HTTP, no real credentials).
 
 ## Activation gates
 
@@ -84,7 +84,7 @@ reviewed Manage code**, run from the trusted operator context:
 
 ```sh
 cd /home/rod/code/orb
-/opt/node24/bin/node packages/host-agent/src/terminal-worker-cli.mjs --dry-run
+/opt/node24/bin/node apps/host-agent/src/terminal-worker-cli.mjs --dry-run
 ```
 
 The read-only output includes the deployment and version IDs, binding names
@@ -129,7 +129,7 @@ wildcards and paths), existing DNS and unexpected tunnel state.
 
 ```sh
 cd /home/rod/code/orb
-/opt/node24/bin/node packages/host-agent/src/terminal-edge-cli.mjs --dry-run
+/opt/node24/bin/node apps/host-agent/src/terminal-edge-cli.mjs --dry-run
 ```
 
 Only after reviewing the dry run, serialize other infrastructure writers and
@@ -150,7 +150,7 @@ After edge activation, the separate Worker CLI remains responsible for remote
 negative/positive smoke, PTY/SFTP, and the reviewed Worker binding deployment.
 Do not attempt activation until the dedicated token has been safely stored.
 
-Tests: npm --prefix packages/host-agent run test:terminal-provision.
+Tests: npm --prefix apps/host-agent run test:terminal-provision.
 
 ## Operator diagnostics
 

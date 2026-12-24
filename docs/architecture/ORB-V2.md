@@ -45,7 +45,7 @@ Audited revision: `398e9965418bbee9ff06ce1a32bfbd3ed95b9574`
 | `core`                   | `@orb/core`                | typecheck, test                            | None                                         |
 | `mcp`                    | `@orb/mcp`                 | typecheck                                  | @orb/core                                    |
 | `packages/error-catcher` | `@rodkisten/error-catcher` | typecheck, test                            | None                                         |
-| `packages/host-agent`    | `@orb/host-agent`          | test, test:terminal-provision              | None                                         |
+| `apps/host-agent`    | `@orb/host-agent`          | test, test:terminal-provision              | None                                         |
 | `packages/runner-core`   | `@orb/runner-core`         | test                                       | None                                         |
 | `packages/sdk`           | `@orb/sdk`                 | generate, typecheck, build                 | None                                         |
 | `packages/workflow-core` | `@orb/workflow-core`       | None                                       | None                                         |
@@ -89,7 +89,7 @@ Independent Rust, Python, browser and other toolchains must be preserved until a
 | `core`                | `packages/core`      |
 | `mcp`                 | `apps/mcp`           |
 | `vps`                 | `apps/vps`           |
-| `packages/host-agent` | `apps/host-agent`    |
+| `apps/host-agent` | `apps/host-agent`    |
 | `apps/media-api`      | `apps/media-api`     |
 | `apps/media-gateway`  | `apps/media-gateway` |
 | `apps/media-video`    | `apps/media-video`   |

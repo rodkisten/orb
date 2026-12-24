@@ -15,32 +15,19 @@
   ],
   "tasks": {
     "typecheck": {
-      "dependsOn": [
-        "^typecheck"
-      ],
+      "dependsOn": ["^typecheck"],
       "outputs": [],
-      "env": [
-        "NODE_ENV",
-        "CI"
-      ],
+      "env": ["NODE_ENV", "CI"],
       "cache": false
     },
     "test": {
-      "dependsOn": [
-        "^test"
-      ],
+      "dependsOn": ["^test"],
       "outputs": [],
-      "env": [
-        "NODE_ENV",
-        "CI"
-      ],
+      "env": ["NODE_ENV", "CI"],
       "cache": false
     },
     "build": {
-      "dependsOn": [
-        "^build",
-        "typecheck"
-      ],
+      "dependsOn": ["^build", "typecheck"],
       "cache": false,
       "outputs": []
     },
@@ -49,15 +36,10 @@
       "persistent": true
     },
     "@orb/prisma#test": {
-      "dependsOn": [
-        "^test"
-      ],
+      "dependsOn": ["^test"],
       "cache": false,
       "outputs": [],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/packages/host-agent/src/prisma-transport/**"
-      ]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/host-agent/src/prisma-transport/**"]
     }
   }
 }

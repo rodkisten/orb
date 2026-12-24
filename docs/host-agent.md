@@ -81,7 +81,7 @@ readlink -f ~/.local/share/orb-host-agent/runtime/current
 # Consulta os logs do serviço sem reiniciá-lo.
 journalctl --user -u orb-host-agent -n 100 --no-pager
 # Executa testes a partir da raiz do repositório.
-npm --prefix packages/host-agent test
+npm --prefix apps/host-agent test
 ```
 
 The Zsh precmd hook displays queued update outcome notifications on the next prompt. No tmux is required.
@@ -156,7 +156,7 @@ Routes:
 
 The `/v1/*` surface never accepts `ORB_HOST_TOKEN`. It requires a distinct `ORB_EXEC_TOKEN`, and the Host Agent rejects reuse of the administrative credential.
 
-Direct exec runs argv directly in a registered trusted VPS checkout, with bounded timeout and shared policy in packages/host-agent/src/exec-policy.mjs. It is not a sandbox. The December 15 policy expansion supports pnpm/yarn script shorthand, pnpm workspace filters and recursive commands, npm workspaces, additional runtime flags, Python pytest, Cargo, Git stash/worktree listing, oxlint/oxfmt and ls colors. Exact allowed grammar is defined by the policy source, not this summary. Arbitrary package scripts execute with host user permissions; use [isolated Runner developer execution](runner.md) for untrusted code. The installed policy smoke passed 11/11 at 759c22b. The client-side MCP schema may lag the installed policy; git ls-remote was rejected by the connected tool during the documentation audit.
+Direct exec runs argv directly in a registered trusted VPS checkout, with bounded timeout and shared policy in apps/host-agent/src/exec-policy.mjs. It is not a sandbox. The December 15 policy expansion supports pnpm/yarn script shorthand, pnpm workspace filters and recursive commands, npm workspaces, additional runtime flags, Python pytest, Cargo, Git stash/worktree listing, oxlint/oxfmt and ls colors. Exact allowed grammar is defined by the policy source, not this summary. Arbitrary package scripts execute with host user permissions; use [isolated Runner developer execution](runner.md) for untrusted code. The installed policy smoke passed 11/11 at 759c22b. The client-side MCP schema may lag the installed policy; git ls-remote was rejected by the connected tool during the documentation audit.
 
 The authenticated admin route `POST /admin/exec-token` rotates the dedicated token. Rotation validates a 64-character lowercase hex token, persists it atomically in the private Host Agent env file with mode 0600 and updates the live `/v1/*` authentication digest without restarting the service.
 

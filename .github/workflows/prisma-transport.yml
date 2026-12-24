@@ -5,7 +5,7 @@ on:
     paths:
       - 'apps/prisma/**'
       - 'packages/contracts/**'
-      - 'packages/host-agent/**'
+      - 'apps/host-agent/**'
       - 'deploy/prisma/**'
       - '.github/workflows/prisma-transport.yml'
   push:
@@ -14,7 +14,7 @@ on:
     paths:
       - 'apps/prisma/**'
       - 'packages/contracts/**'
-      - 'packages/host-agent/**'
+      - 'apps/host-agent/**'
       - 'deploy/prisma/**'
       - '.github/workflows/prisma-transport.yml'
 
@@ -40,4 +40,4 @@ jobs:
         run: node --test packages/contracts/tests/*.test.mjs
 
       - name: Verify standalone packaging
-        run: node --test packages/host-agent/tests/prisma-packaging.test.mjs
+        run: node --test apps/host-agent/tests/prisma-packaging.test.mjs

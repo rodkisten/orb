@@ -2,7 +2,7 @@
 set -euo pipefail
 
 repo="${ORB_HOST_REPOSITORY_DIR:-$HOME/code/orb}"
-source_dir="$repo/packages/host-agent"
+source_dir="$repo/apps/host-agent"
 runtime_root="$HOME/.local/share/orb-host-agent/runtime"
 helper_source="$repo/deploy/host-agent/self-update.sh"
 helper_target="$HOME/.local/bin/orb-host-agent-refresh"
@@ -28,10 +28,6 @@ if [[ ${1:-} != --apply ]]; then
   exit 0
 fi
 
-[[ -d "$source_dir/src" && -f "$source_dir/package.json" ]] || {
-  echo "Host Agent source is missing" >&2
-  exit 1
-}
 
 mkdir -p "$runtime_root" "$HOME/.local/bin" "$HOME/.local/share/orb-host-agent"
 # Serializa atualizações concorrentes.
@@ -56,6 +52,11 @@ remote=$(git -C "$repo" rev-parse origin/main)
   exit 1
 }
 
+[[ -d "$source_dir/src" && -f "$source_dir/package.json" ]] || {
+  echo "Host Agent source is missing" >&2
+  exit 1
+}
+
 release="$runtime_root/$head"
 next="$runtime_root/.next-$head-$$"
 # Limpa somente os temporários desta execução.
@@ -64,7 +65,7 @@ trap 'rm -rf -- "$next"; rm -f -- "${link:-$next.link}"' EXIT
 # Preserva releases existentes e publica sem aninhar diretórios.
 if [[ ! -e "$release" && ! -L "$release" ]]; then
   mkdir -m 0700 "$next"
-  git -C "$repo" archive "$head" packages/host-agent/src packages/host-agent/package.json | tar -xf - -C "$next" --strip-components=2
+  git -C "$repo" archive "$head" apps/host-agent/src apps/host-agent/package.json | tar -xf - -C "$next" --strip-components=2
   /opt/orb/runtime/bin/node --input-type=module -e 'await import(process.argv[1])' "$next/src/service.mjs"
   chmod -R u=rwX,go= "$next"
   mv -T "$next" "$release"

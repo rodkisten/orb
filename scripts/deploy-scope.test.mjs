@@ -23,7 +23,7 @@ test('host only and explicit targets', () => {
   assert.deepEqual(
     resolveScope({
       message: '[deploy]',
-      changed: (c) => affects(c, 'packages/host-agent/src/git-sync.mjs'),
+      changed: (c) => affects(c, 'apps/host-agent/src/git-sync.mjs'),
     }),
     ['host'],
   );

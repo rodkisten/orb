@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 test('Host Agent self-update stays inside the rod user boundary', async () => {
   const [executor, updater, unit, installer] = await Promise.all([
-    readFile(new URL('../../../packages/host-agent/src/executor.mjs', import.meta.url), 'utf8'),
+    readFile(new URL('../src/executor.mjs', import.meta.url), 'utf8'),
     readFile(new URL('../../../deploy/host-agent/self-update.sh', import.meta.url), 'utf8'),
     readFile(new URL('../../../deploy/host-agent/orb-host-agent.service', import.meta.url), 'utf8'),
     readFile(new URL('../../../deploy/host-agent/install.sh', import.meta.url), 'utf8'),
@@ -21,4 +21,21 @@ test('Host Agent self-update stays inside the rod user boundary', async () => {
   assert.match(installer, /loginctl enable-linger/);
   assert.match(installer, /systemctl --user/);
   assert.doesNotMatch(installer, /NOPASSWD/);
+});
+
+test('relocated source is validated after synchronization', async () => {
+  const fs = await import('node:fs/promises');
+  const assert = await import('node:assert/strict');
+  const script = await fs.readFile(
+    new URL('../../../deploy/host-agent/self-update.sh', import.meta.url),
+    'utf8',
+  );
+
+  const merge = script.indexOf('merge --ff-only');
+  const sourceGuard = script.indexOf('Host Agent source is missing');
+
+  assert.ok(merge >= 0);
+  assert.ok(sourceGuard > merge);
+  assert.ok(script.includes('apps/host-agent/src apps/host-agent/package.json'));
+  assert.ok(script.includes('--strip-components=2'));
 });

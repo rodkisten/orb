@@ -9,8 +9,8 @@
     "build": "pnpm -r --if-present build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test packages/runner-core/tests/*.test.mjs packages/host-agent/tests/*.test.mjs packages/file-intelligence/*.test.mjs deploy/runner/supervisor-contract.test.mjs && pnpm --filter @rodkisten/error-catcher test && pnpm test:media",
-    "test:host": "node --test packages/host-agent/tests/*.test.mjs",
+    "test": "node --test packages/runner-core/tests/*.test.mjs apps/host-agent/tests/*.test.mjs packages/file-intelligence/*.test.mjs deploy/runner/supervisor-contract.test.mjs && pnpm --filter @rodkisten/error-catcher test && pnpm test:media",
+    "test:host": "node --test apps/host-agent/tests/*.test.mjs",
     "quality:check": "rod-standards . --full --baseline .rod-baseline.json",
     "quality:report": "rod-standards . --full --report-only",
     "quality:baseline": "rod-standards . --full --write-baseline .rod-baseline.json",
@@ -31,12 +31,12 @@
   "devDependencies": {
     "@rodkisten/code-standards": "0.9.2",
     "dependency-cruiser": "18.9.1",
+    "jscpd": "5.4.4",
+    "knip": "6.57.0",
     "prettier": "^3.6.2",
     "turbo": "2.11.17",
     "typescript": "7.1.1-rc",
-    "typescript-legacy": "npm:typescript@6.0.3",
-    "jscpd": "5.4.4",
-    "knip": "6.57.0"
+    "typescript-legacy": "npm:typescript@6.0.3"
   },
   "engines": {
     "node": ">=22"

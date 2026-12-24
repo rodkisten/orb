@@ -222,7 +222,7 @@ importers:
         version: link:../../packages/core
       '@orb/host-agent':
         specifier: workspace:*
-        version: link:../../packages/host-agent
+        version: link:../host-agent
       '@orb/mcp':
         specifier: workspace:*
         version: link:../mcp
@@ -282,6 +282,8 @@ importers:
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
+
+  apps/host-agent: {}
 
   apps/mcp:
     dependencies:
@@ -535,8 +537,6 @@ importers:
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
-
-  packages/host-agent: {}
 
   packages/runner-core: {}
 

@@ -7,7 +7,7 @@ source="$root/packages/contracts/src/prisma"
 
 targets=(
   "$root/apps/prisma/runtime"
-  "$root/packages/host-agent/src/prisma-transport"
+  "$root/apps/host-agent/src/prisma-transport"
 )
 
 files=(

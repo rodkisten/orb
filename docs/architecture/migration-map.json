@@ -58,7 +58,16 @@
     {
       "from": "packages/host-agent",
       "to": "apps/host-agent",
-      "status": "planned"
+      "status": "relocated",
+      "package": "@orb/host-agent",
+      "standalonePackagingValidated": true,
+      "functionalValidationPassed": true,
+      "legacyUpdaterCompatibilityPending": true,
+      "transportIntegrityValidated": true,
+      "archiveLayoutCompatibilityValidated": true,
+      "differentialLintIntroduced": 0,
+      "productionActivationBlocked": true,
+      "transitionRunbook": "docs/architecture/HOST-AGENT-TRANSITION.md"
     },
     {
       "from": "apps/media/api",

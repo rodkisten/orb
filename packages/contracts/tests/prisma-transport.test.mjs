@@ -14,7 +14,7 @@ const canonical = new URL('../src/prisma/', import.meta.url);
 
 const distributions = [
   new URL('../../../apps/prisma/runtime/', import.meta.url),
-  new URL('../../host-agent/src/prisma-transport/', import.meta.url),
+  new URL('../../../apps/host-agent/src/prisma-transport/', import.meta.url),
 ];
 
 test('canonical transport exposes the stable public contract', () => {
