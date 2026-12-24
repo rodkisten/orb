@@ -27,7 +27,7 @@ jobs:
       - name: Validate Compose
         run: docker compose -f browser/compose.prisma.yaml config --quiet
       - name: Build production runtime
-        run: docker build --build-arg PRISMA_SCRIPTCAT=1 -t browser-prisma:ci browser
+        run: docker build --build-context prisma=apps/prisma/runtime --build-arg PRISMA_SCRIPTCAT=1 -t browser-prisma:ci browser
       - name: Sandboxed browser tests
         run: bash browser/scripts/test-prisma.sh browser-prisma:ci
       - name: Storage hygiene after tests
