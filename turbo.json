@@ -8,7 +8,7 @@
     "tsconfig*.json",
     "vendor/**",
     "deploy/**",
-    "scripts/**",
+    "tooling/scripts/**",
     "packages/file-intelligence/**",
     "packages/contracts/src/prisma/**",
     "deploy/prisma/sync-transport.sh"

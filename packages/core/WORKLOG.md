@@ -234,7 +234,7 @@ Source [2e0e8b887901418c5ddf3c0ae5b892810881cdc6](https://github.com/rodkisten/o
 
 Verified production incident and recovery. The public Infisical hostname was protected by Cloudflare Access and returned HTTP 302 before requests reached Infisical, while the same container was already safely bound to `127.0.0.1:8093` and returned HTTP 200 locally. Human CLI profiles are instance-bound; services must use the `orb-vps` Machine Identity with Universal Auth over loopback.
 
-GitHub MCP failures were independent. Sanitized diagnostics showed the Worker authenticated as GitHub App `ploocky` (App ID `5784353`) while using Installation ID `187843132`, which belongs to the dedicated Orbot identity. The coherent Orbot trio was synchronized to the `production` environment using `scripts/sync-orbot-production.sh`, followed by API-only deployment run `46758259070`. Worker deployment `483606f0-a85c-4748-9437-f9ca231dd6fb` restored `github_repository_snapshot`, `github_workflow_runs_list` and `github_tree_list`.
+GitHub MCP failures were independent. Sanitized diagnostics showed the Worker authenticated as GitHub App `ploocky` (App ID `5784353`) while using Installation ID `187843132`, which belongs to the dedicated Orbot identity. The coherent Orbot trio was synchronized to the `production` environment using `tooling/scripts/sync-orbot-production.sh`, followed by API-only deployment run `46758259070`. Worker deployment `483606f0-a85c-4748-9437-f9ca231dd6fb` restored `github_repository_snapshot`, `github_workflow_runs_list` and `github_tree_list`.
 
 A failed temporary workflow confirmed that `ORB_INFISICAL_*` credentials are scoped to the `infisical-bootstrap` environment rather than `production`; the temporary workflow and trigger were removed. Remaining work: provision the Host Agent Machine Identity in its private user environment. Full incident notes: [Orbot / Infisical recovery runbook](../docs/runbooks/orbot-infisical-recovery-2026-12-01.md).
 
@@ -243,7 +243,7 @@ A failed temporary workflow confirmed that `ORB_INFISICAL_*` credentials are sco
 Continuation of the Orbot/Infisical recovery:
 
 - Host Agent example configuration now targets `http://127.0.0.1:8093` and sets both `INFISICAL_API_URL` and `INFISICAL_DOMAIN`.
-- `scripts/github-app-preflight.mjs` validates App ID, private key identity and Installation ID against GitHub before Worker deployment; CI covers valid identity, App mismatch, installation 404 and inconsistent installation metadata.
+- `tooling/scripts/github-app-preflight.mjs` validates App ID, private key identity and Installation ID against GitHub before Worker deployment; CI covers valid identity, App mismatch, installation 404 and inconsistent installation metadata.
 - `POST /admin/infisical-machine-identity` accepts only a Machine Identity client ID/secret through the existing Access + Host Agent Bearer boundary. Candidate credentials must authenticate and read `prod/orb` before the private environment file is changed.
 - Machine Identity persistence is atomic, mode 0600, de-duplicates managed keys and refuses unexpected Infisical endpoints or unsafe values.
 - `.github/workflows/sync-host-infisical.yml` separates secret scopes intentionally: `infisical-bootstrap` reads the scoped bootstrap credentials and mints an Orbot installation token; `production` receives only the Machine Identity and provisions the Host Agent over the authenticated tunnel.

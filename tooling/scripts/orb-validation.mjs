@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 
-import { planValidationSafely } from '../apps/host-agent/src/validation/impact.mjs';
+import { planValidationSafely } from '../../apps/host-agent/src/validation/impact.mjs';
 
 function capture(binary, args) {
   return execFileSync(binary, args, {

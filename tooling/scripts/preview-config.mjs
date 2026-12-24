@@ -12,7 +12,7 @@ function parseJsonc(source) {
 const pr = process.argv[2];
 if (!/^[1-9][0-9]*$/.test(pr ?? '')) throw Error('Invalid PR number');
 for (const app of ['api', 'web']) {
-  const file = new URL('../apps/' + app + '/wrangler.jsonc', import.meta.url);
+  const file = new URL('../../apps/' + app + '/wrangler.jsonc', import.meta.url);
   const config = parseJsonc(readFileSync(file, 'utf8'));
   config.name = 'orb-' + app + '-pr-' + pr;
   config.routes = [

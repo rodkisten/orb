@@ -64,7 +64,7 @@ Production GitHub authentication uses three values that form one indivisible ide
 
 The App ID and private key must authenticate the same GitHub App, and the Installation ID must be one of that App's installations. A syntactically valid Installation ID from another App returns HTTP 404 when requesting an installation token.
 
-Before changing production credentials, use `scripts/sync-orbot-production.sh`. It validates the PEM against the GitHub App API, verifies the expected Orbot App and the `rodkisten` installation, updates the `production` environment, and then dispatches an API-only production deploy.
+Before changing production credentials, use `tooling/scripts/sync-orbot-production.sh`. It validates the PEM against the GitHub App API, verifies the expected Orbot App and the `rodkisten` installation, updates the `production` environment, and then dispatches an API-only production deploy.
 
 The MCP authentication path also returns sanitized App/installation diagnostics when installation-token creation fails with 404. These diagnostics expose only App metadata and installation IDs, never JWTs, access tokens, or private keys.
 

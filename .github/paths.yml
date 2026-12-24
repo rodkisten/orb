@@ -7,7 +7,7 @@ repositories:
         paths:
           - 'apps/api/**'
           - 'packages/**'
-          - 'scripts/**'
+          - 'tooling/scripts/**'
         depends-on: [workspace]
       web:
         paths:
@@ -19,7 +19,7 @@ repositories:
         - 'packages/**'
       parser:
         - 'packages/workflow-core/**'
-        - 'scripts/workflow-parser-probe.mjs'
+        - 'tooling/scripts/workflow-parser-probe.mjs'
       infrastructure:
         paths:
           - '.github/**'

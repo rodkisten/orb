@@ -6,17 +6,19 @@ const components = ['api', 'web', 'host'];
 export function affects(component, path) {
   if (/^(docs\/|.*\.md$)|(^|\/)(tests?|__tests__)\/|\.test\.[^/]+$/.test(path)) return false;
   if (
-    /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.github\/actions\/setup\/|\.github\/workflows\/deploy\.yml|scripts\/deploy-scope\.mjs)/.test(
+    /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.github\/actions\/setup\/|\.github\/workflows\/deploy\.yml|(?:tooling\/)?scripts\/deploy-scope\.mjs)/.test(
       path,
     )
   )
     return true;
   if (component === 'api')
-    return /^(apps\/api\/|packages\/workflow-core\/|packages\/host-agent\/src\/exec-policy(?:[./]|$)|scripts\/(api-deploy|github-app-preflight))/.test(
+    return /^(apps\/api\/|packages\/workflow-core\/|(?:apps|packages)\/host-agent\/src\/exec-policy(?:[./]|$)|(?:tooling\/)?scripts\/(api-deploy|github-app-preflight))/.test(
       path,
     );
   if (component === 'web') return /^(apps\/web\/|packages\/workflow-core\/)/.test(path);
-  return /^(packages\/(host-agent|runner-core)\/|deploy\/host-agent\/|vps\/)/.test(path);
+  return /^((?:apps\/host-agent|packages\/(?:host-agent|runner-core))\/|deploy\/host-agent\/|(?:apps\/)?vps\/)/.test(
+    path,
+  );
 }
 
 function command(bin, args) {

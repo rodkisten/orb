@@ -5,7 +5,7 @@ umask 077
 
 ACCOUNT_ID="549830258550a5d0ada2e37040751904"
 WORKER="orb-api"
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(builtin cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 SECRETS_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/orb"
 SECRETS_FILE="$SECRETS_DIR/security.env"
 API_DIR="$ROOT/apps/api"

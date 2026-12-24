@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createDeploymentProvenance } from '../../../scripts/deployment-provenance.mjs';
+import { createDeploymentProvenance } from '../../../tooling/scripts/deployment-provenance.mjs';
 
 const sha = 'a'.repeat(40);
 
@@ -130,5 +130,7 @@ test('artifact name is scoped to run and attempt', () => {
     workflow.includes('orb-deploy-provenance-${{ github.run_id }}-${{ github.run_attempt }}'),
   );
 
-  assert.ok(workflow.includes('node scripts/deployment-provenance.mjs "$(git rev-parse HEAD)"'));
+  assert.ok(
+    workflow.includes('node tooling/scripts/deployment-provenance.mjs "$(git rev-parse HEAD)"'),
+  );
 });

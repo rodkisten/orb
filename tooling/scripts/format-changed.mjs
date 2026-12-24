@@ -10,7 +10,7 @@ if (
   !/^[a-f0-9]{40}$/.test(base) ||
   !/^(HEAD|[a-f0-9]{40})$/.test(head)
 ) {
-  throw new Error('Usage: node scripts/format-changed.mjs check|write BASE_SHA [HEAD_SHA]');
+  throw new Error('Usage: node tooling/scripts/format-changed.mjs check|write BASE_SHA [HEAD_SHA]');
 }
 const root = process.cwd();
 const paths = execFileSync(

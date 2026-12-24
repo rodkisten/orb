@@ -3,7 +3,7 @@
   "project": "orb",
   "pullRequest": 71,
   "branch": "refactor/orb-architecture-v2",
-  "status": "integration-in-progress",
+  "status": "physical-relocation-complete",
   "prisma": {
     "path": "apps/prisma",
     "package": "@orb/prisma",
@@ -87,7 +87,17 @@
     {
       "from": "scripts",
       "to": "tooling/scripts",
-      "status": "planned"
+      "status": "relocated",
+      "functionalValidationPassed": true,
+      "differentialValidationPending": false,
+      "differentialLintIntroduced": 0,
+      "previewConfigurationValidated": true,
+      "securityRootValidated": true,
+      "deploymentScopeValidated": true,
+      "operationalReviewPending": false,
+      "operationalReviewComplete": true,
+      "legacyDeploymentPathsSupported": true,
+      "baselinePreserved": true
     }
   ],
   "newPackages": [
@@ -127,5 +137,7 @@
     "resolvedDiagnosticCandidates": 3,
     "absoluteLintClean": false,
     "comparisonMode": "relocation-aware-oxlint"
-  }
+  },
+  "physicalRelocationComplete": true,
+  "nextPhase": "toolchain-resolution"
 }
