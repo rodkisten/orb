@@ -120,4 +120,9 @@ grep -Fq "E2E: 6/6 PASS" "$REPORT/test.log"
 
 grep -E 'Test Files|Tests ' "$REPORT/test.log"
 
+section "DURABLE RELAY REGRESSIONS"
+
+bash "$HERE/run-relay-regressions.sh" \
+  "$API" "$REPORT"
+
 echo "INTEGRATION: PASS"

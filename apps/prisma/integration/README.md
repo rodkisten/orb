@@ -77,3 +77,29 @@ circuit admission and overlapping execution protection.
 No external HTTP requests are made. Durable failure-state
 persistence, retry timing and circuit-state transitions
 require separate repository integration tests.
+
+## Durable SQL regression suites
+
+The runner executes the upstream Mosaico Relay repository
+and circuit breaker regression suites against the same
+pinned fixture revision.
+
+Both suites use isolated in-memory SQLite databases and
+extract SQL from the actual Mosaico source files.
+
+Coverage includes:
+
+- Durable retry cooldown and failure persistence.
+- Expired and stale lease rejection.
+- Remote job identity preservation.
+- Terminal uncertain and sent states.
+- Exclusive circuit leases.
+- Open, half-open and closed circuit transitions.
+- Database integrity and outbox deduplication.
+
+The two Python suites execute concurrently after Vitest.
+Their individual logs and aggregate counts are preserved.
+
+These tests exercise SQL persistence, not the complete
+TypeScript failure-classification-to-persistence path.
+They do not contact Cloudflare D1 or external Relay services.
