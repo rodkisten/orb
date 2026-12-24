@@ -68,6 +68,7 @@ API="$FIXTURE/apps/api"
 for name in \
   mosaico-capture.mts \
   mosaico-capture.test.ts \
+  mosaico-relay.test.ts \
   prisma-integration.config.mts
 do
   test ! -e "$API/$name"
@@ -90,6 +91,9 @@ copy_fixture "$HERE/mosaico-capture.mts" \
 copy_fixture "$HERE/mosaico-capture.test.ts" \
   mosaico-capture.test.ts
 
+copy_fixture "$HERE/mosaico-relay.test.ts" \
+  mosaico-relay.test.ts
+
 copy_fixture "$HERE/vitest.config.mts" \
   prisma-integration.config.mts
 
@@ -109,5 +113,7 @@ grep -E \
   "$REPORT/test.log"
 
 grep -Fq "E2E: 6/6 PASS" "$REPORT/test.log"
+
+grep -E 'Test Files|Tests ' "$REPORT/test.log"
 
 echo "INTEGRATION: PASS"

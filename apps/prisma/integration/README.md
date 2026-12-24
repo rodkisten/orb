@@ -47,3 +47,21 @@ browser integration tests.
 
 The Mosaico worktree is removed after execution when clean.
 Diagnostic logs remain in the reported temporary directory.
+
+## Relay runtime boundary
+
+The Relay contract suite verifies:
+
+- Non-production execution is blocked.
+- Consumer activation must be explicit.
+- Missing database, binding or authentication fails closed.
+- Each dispatch tick is bounded to five jobs.
+- Dispatcher failures do not expose sensitive details.
+
+The production environment used in these tests is a synthetic
+configuration object. No deployed production service is accessed.
+The dispatch function is injected, and external HTTP and database
+access are forbidden in the fixture.
+
+These tests validate runtime admission and dispatch boundaries,
+not actual delivery, retry timing or circuit transitions.
