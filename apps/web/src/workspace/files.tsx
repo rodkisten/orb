@@ -1,4 +1,4 @@
-import type { OpenWorkflow } from './explorer';
+import type { OpenWorkflow } from './contracts';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 type Entry = {

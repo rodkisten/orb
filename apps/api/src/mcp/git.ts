@@ -1,5 +1,5 @@
 import { commitBatchSchema, type CommitBatchInput } from './commit-batch-schema';
-import { GitCache } from '../../../../core/efficiency/git-cache.ts';
+import { GitCache } from '@orb/core/efficiency/git-cache';
 import { cachedGitApi } from './cached-git-api.ts';
 import {
   candidateFormatGate,
@@ -51,7 +51,6 @@ export function createCommitBatchHandler(
     allowDefaultBranch,
     dryRun,
     operationId,
-    resumePrepared,
     allowSafeRebase,
     recoverCommitSha,
   }: CommitBatchInput) => {

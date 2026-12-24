@@ -1,4 +1,4 @@
-import { mutateResource as sharedMutateResource } from '../../../../core/github/mutations';
+import { mutateResource as sharedMutateResource } from '@orb/core/github/mutations';
 import { githubAuthMode, githubToken } from '../github-auth';
 import { pulse } from '../pulse';
 import type { McpEnv } from './shared';

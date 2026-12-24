@@ -14,9 +14,9 @@ import {
 } from './shared';
 import { redactDiagnostic } from './redaction';
 import { squashMergePayload } from './merge-policy';
-import { GitCache } from '../../../../core/efficiency/git-cache.ts';
+import { GitCache } from '@orb/core/efficiency/git-cache';
 import { cachedGitRequest } from './cached-git-api.ts';
-import { EfficiencyCache } from '../../../../core/efficiency/cache.ts';
+import { EfficiencyCache } from '@orb/core/efficiency/cache';
 
 /**
  * Cross-call cache for immutable Git objects (commits/trees/blobs by SHA) read by
@@ -63,7 +63,7 @@ const path = z
   .max(512)
   .refine(
     (value) =>
-      !/[\\\x00-\x1f]/.test(value) &&
+      !Array.from(value).some((character) => character === '\\' || character.charCodeAt(0) <= 31) &&
       value
         .split('/')
         .every((part) => part && part !== '.' && part !== '..' && part.toLowerCase() !== '.git'),

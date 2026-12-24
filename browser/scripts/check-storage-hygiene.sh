@@ -5,7 +5,7 @@ ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
 bad="$(
-  git ls-files browser/automation \
+  git ls-files apps/prisma/runtime \
     | grep -E '\.(sqlite|sqlite3|db)(-(wal|shm|journal))?$' \
     || true
 )"
@@ -16,7 +16,7 @@ if [[ -n "$bad" ]]; then
 fi
 
 bad="$(
-  find browser/automation \
+  find apps/prisma/runtime \
     -path '*/node_modules' -prune -o \
     -type f \
     \( -name '*.sqlite' \

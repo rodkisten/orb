@@ -314,7 +314,7 @@ jobs:
           MODULE_SHA: ${{ needs.gate.outputs.sha }}
           MODULE_ORIGIN: https://orb.migos.club
         run: |
-          pnpm --filter @orb/web add -D --save-exact @module-federation/vite@1.25.1
+          pnpm --filter @orb/web exec node -p "require.resolve('@module-federation/vite')"
           pnpm --filter @orb/web exec vite build --config vite.federation.config.mts
       - name: Prepare federated module publication
         uses: rodkisten/github/publish-module@f6336dd4d0cbcd1c34a01d80d22b604cfa558905

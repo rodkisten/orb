@@ -1,5 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { registerIssues as registerSharedIssues } from '../../../../core/github/issues';
+import { registerIssues as registerSharedIssues } from '@orb/core/github/issues';
 import { githubAuthMode, githubToken } from '../github-auth';
 import { pulse } from '../pulse';
 import type { McpEnv } from './shared';

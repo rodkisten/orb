@@ -9,7 +9,7 @@ import {
   type McpEnv,
 } from './shared';
 import { redactDiagnostic } from './redaction';
-import { EfficiencyCache } from '../../../../core/efficiency/cache.ts';
+import { EfficiencyCache } from '@orb/core/efficiency/cache';
 
 /**
  * Short-lived read-through cache for the latest workspace checkpoint.

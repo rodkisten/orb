@@ -1,4 +1,4 @@
-import { repositoryInScope } from '../packages/runner-core/src/repository-policy.mjs';
+import { repositoryInScope } from '@orb/runner-core/repository-policy';
 import { compactValue } from './efficiency/trim.ts';
 
 /** Minimal runtime-independent repository authorization configuration. */

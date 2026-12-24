@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 2,
+  "project": "orb",
+  "pullRequest": 71,
+  "branch": "refactor/orb-architecture-v2",
+  "status": "integration-in-progress",
+  "prisma": {
+    "path": "apps/prisma",
+    "package": "@orb/prisma",
+    "kind": "application",
+    "checkpoint": "7308ef9dfb735e214ee611cf172a187fa06d6d6b",
+    "functionalPatchIntegrated": true,
+    "physicalRelocationComplete": true,
+    "dependencyReconciliationComplete": true,
+    "productionActivation": false,
+    "integratedValidationComplete": true,
+    "workspaceCreated": true,
+    "workspacePath": "apps/prisma",
+    "workspaceIdentity": "@orb/prisma",
+    "runtimePath": "apps/prisma/runtime",
+    "runtimeRelocated": true,
+    "runtimeValidationPassed": true,
+    "transportDeduplicated": false,
+    "handoffReady": true,
+    "transportDistributionValidated": true,
+    "canonicalTransport": {
+      "package": "@orb/contracts",
+      "path": "packages/contracts/src/prisma",
+      "distributionMode": "verified-versioned-copies",
+      "syncCommand": "bash deploy/prisma/sync-transport.sh --write",
+      "validated": true
+    },
+    "transportCiPrepared": true,
+    "handoffDocument": "docs/architecture/PRISMA-HANDOFF.md",
+    "coordinationMode": "isolated-feature-branch-from-published-checkpoint"
+  },
+  "moves": [
+    {
+      "from": "core",
+      "to": "packages/core",
+      "status": "planned"
+    },
+    {
+      "from": "mcp",
+      "to": "apps/mcp",
+      "status": "relocated"
+    },
+    {
+      "from": "vps",
+      "to": "apps/vps",
+      "status": "relocated"
+    },
+    {
+      "from": "packages/host-agent",
+      "to": "apps/host-agent",
+      "status": "planned"
+    },
+    {
+      "from": "apps/media/api",
+      "to": "apps/media-api",
+      "status": "relocated"
+    },
+    {
+      "from": "apps/media/gateway",
+      "to": "apps/media-gateway",
+      "status": "relocated"
+    },
+    {
+      "from": "apps/media/video",
+      "to": "apps/media-video",
+      "status": "relocated"
+    },
+    {
+      "from": "scripts",
+      "to": "tooling/scripts",
+      "status": "planned"
+    }
+  ],
+  "newPackages": [
+    {
+      "name": "@orb/contracts",
+      "path": "packages/contracts",
+      "status": "planned"
+    }
+  ],
+  "newApplications": [
+    {
+      "name": "@orb/prisma",
+      "path": "apps/prisma",
+      "status": "workspace-created"
+    }
+  ],
+  "coordination": {
+    "allowConcurrentPhysicalMoves": false,
+    "allowAutomaticMerge": false,
+    "allowProductionDeploy": false,
+    "preserveCheckpoint": true
+  },
+  "toolchain": {
+    "codeStandards": "0.9.2",
+    "turbo": "2.11.17",
+    "dependencyCruiser": "18.9.1"
+  },
+  "quality": {
+    "failedFunctionalGates": 0,
+    "absoluteLintStatus": 1,
+    "baselineGuardStatus": 0,
+    "relocationInventoryComplete": true,
+    "differentialQualityComplete": true,
+    "baselinePreserved": true,
+    "differentialReportGenerated": true,
+    "introducedDiagnosticCandidates": 0,
+    "resolvedDiagnosticCandidates": 3,
+    "absoluteLintClean": false,
+    "comparisonMode": "relocation-aware-oxlint"
+  }
+}

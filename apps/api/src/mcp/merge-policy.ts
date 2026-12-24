@@ -1,1 +1,1 @@
-export * from '../../../../core/merge-policy';
+export * from '@orb/core/merge-policy';

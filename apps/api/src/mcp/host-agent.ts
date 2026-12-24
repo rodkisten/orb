@@ -1,11 +1,11 @@
 import { registerPrisma } from './prisma';
 import { registerPrismaSessions } from './prisma-session-tools';
-import { requestService } from '../../../../core/transport/service-http';
+import { requestService } from '@orb/core/transport/service-http';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { hostRecipe } from './job-schemas';
 import { annotations, writeAnnotations, reply, type McpEnv } from './shared';
-import { validateHostExecArgv } from '../../../../packages/host-agent/src/exec-policy.mjs';
+import { validateHostExecArgv } from '@orb/host-agent/exec-policy';
 
 function createHostAgentTransport(env: McpEnv) {
   const config = env as McpEnv & {

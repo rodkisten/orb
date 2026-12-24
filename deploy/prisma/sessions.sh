@@ -132,10 +132,10 @@ release() {
   session_image="orb-prisma-sessions:$sha"
   batch_image="orb-prisma-automation:$sha"
 
-  docker build -f "$root/browser/automation/Dockerfile.sessions" \
-    -t "$session_image" "$root/browser/automation"
-  docker build -f "$root/browser/automation/Dockerfile.selkies" \
-    -t "$batch_image" "$root/browser/automation"
+  docker build -f "$root/apps/prisma/runtime/Dockerfile.sessions" \
+    -t "$session_image" "$root/apps/prisma/runtime"
+  docker build -f "$root/apps/prisma/runtime/Dockerfile.selkies" \
+    -t "$batch_image" "$root/apps/prisma/runtime"
 
   deploy "$session_image"
   docker tag "$batch_image" orb-prisma-automation:v1

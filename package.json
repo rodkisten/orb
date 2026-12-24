@@ -19,13 +19,24 @@
     "format:ox": "rod-standards format -c .oxfmtrc.json",
     "format:ox:check": "rod-standards format -c .oxfmtrc.json --check",
     "repair": "node scripts/repair-dry-run.mjs --dry-run",
-    "test:media": "pnpm --filter @orb/media-api --filter @orb/media-gateway test"
+    "test:media": "pnpm --filter @orb/media-api --filter @orb/media-gateway test",
+    "turbo:typecheck": "turbo run typecheck",
+    "turbo:test": "turbo run test",
+    "turbo:build": "turbo run build",
+    "turbo:check": "turbo run typecheck test",
+    "turbo:affected": "turbo run typecheck test --affected",
+    "turbo:plan": "turbo run typecheck test --dry=json",
+    "turbo:graph": "turbo run typecheck test --graph"
   },
   "devDependencies": {
-    "@rodkisten/code-standards": "main",
+    "@rodkisten/code-standards": "0.9.2",
+    "dependency-cruiser": "18.9.1",
     "prettier": "^3.6.2",
+    "turbo": "2.11.17",
     "typescript": "7.1.1-rc",
-    "typescript-legacy": "npm:typescript@6.0.3"
+    "typescript-legacy": "npm:typescript@6.0.3",
+    "jscpd": "5.4.4",
+    "knip": "6.57.0"
   },
   "engines": {
     "node": ">=22"

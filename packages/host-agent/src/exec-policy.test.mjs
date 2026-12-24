@@ -1,4 +1,13 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+
+function expect(actual) {
+  return {
+    toBe(expected) {
+      assert.strictEqual(actual, expected);
+    },
+  };
+}
 import { validateHostExecArgv, safePath } from './exec-policy.mjs';
 
 describe('safePath - Validação de Caminhos Relativos', () => {

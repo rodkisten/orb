@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-root="$(cd "$(dirname "$0")/../.." && pwd)"
+root="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 
-source="$root/browser/automation"
-target="$root/packages/host-agent/src/prisma-transport"
+source="$root/packages/contracts/src/prisma"
 
-mkdir -p "$target"
+targets=(
+  "$root/apps/prisma/runtime"
+  "$root/packages/host-agent/src/prisma-transport"
+)
 
 files=(
   session-client.mjs
@@ -14,12 +16,37 @@ files=(
   session-host-bridge.mjs
 )
 
+mode="${1:---check}"
+
+case "$mode" in
+  --check|--write)
+    ;;
+  *)
+    printf 'Usage: %s [--check|--write]\n' "$0" >&2
+    exit 2
+    ;;
+esac
+
 for file in "${files[@]}"; do
-  if [[ "${1:-}" == "--check" ]]; then
-    cmp "$source/$file" "$target/$file"
-  else
-    install -m 0644 "$source/$file" "$target/$file"
-  fi
+  [[ -f "$source/$file" && ! -L "$source/$file" ]]
 done
 
-printf 'PASS: Prisma transport synchronized\n'
+for target in "${targets[@]}"; do
+  [[ ! -L "$target" ]]
+
+  if [[ "$mode" == "--write" ]]; then
+    mkdir -p "$target"
+  fi
+
+  for file in "${files[@]}"; do
+    [[ ! -L "$target/$file" ]]
+
+    if [[ "$mode" == "--write" ]]; then
+      install -m 0644 "$source/$file" "$target/$file"
+    fi
+
+    cmp "$source/$file" "$target/$file"
+  done
+done
+
+printf 'PASS: Prisma canonical transport synchronized\n'

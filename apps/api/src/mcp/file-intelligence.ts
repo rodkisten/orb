@@ -1,10 +1,10 @@
-import { requestService } from '../../../../core/transport/service-http';
+import { requestService } from '@orb/core/transport/service-http';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import {
   createFileIntelligence as createSharedFileIntelligence,
   type FileIntelligenceDependencies,
-} from '../../../../core/file-intelligence/service';
-import { registerFileTools } from '../../../../core/file-intelligence/tools';
+} from '@orb/core/file-intelligence/service';
+import { registerFileTools } from '@orb/core/file-intelligence/tools';
 import { githubToken } from '../github-auth';
 import { pulse } from '../pulse';
 import type { McpEnv } from './shared';

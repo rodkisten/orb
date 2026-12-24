@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 
 const source = new URL('../src/', import.meta.url);
 
-const browser = new URL('../../../browser/automation/', import.meta.url);
+const browser = new URL('../../../apps/prisma/runtime/', import.meta.url);
 
 const modules = ['session-client.mjs', 'session-protocol.mjs', 'session-host-bridge.mjs'];
 

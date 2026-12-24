@@ -6,7 +6,7 @@ import { once } from 'node:events';
 
 import { handlePrismaSessionRequest } from './prisma-session-http.mjs';
 
-import { createSessionHostBridge } from '../../../browser/automation/session-host-bridge.mjs';
+import { createSessionHostBridge } from '../../../apps/prisma/runtime/session-host-bridge.mjs';
 
 async function fixture(t, options = {}) {
   const calls = [];

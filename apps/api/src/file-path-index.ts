@@ -1,7 +1,7 @@
 import { githubToken } from './github-auth';
 import { githubFetch, githubHeaders, githubRepositoryUrl } from './mcp/github-client';
 import { repositoryAllowed } from './mcp/shared';
-import { GitCache } from '../../../core/efficiency/git-cache.ts';
+import { GitCache } from '@orb/core/efficiency/git-cache';
 
 type Env = Parameters<typeof githubToken>[0] & { ORB_CI_REPOSITORIES?: string };
 

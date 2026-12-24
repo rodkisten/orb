@@ -1,5 +1,5 @@
-import { Observer } from '../../../../core/efficiency/observe.ts';
-import { Telemetry, type MetricPoint } from '../../../../core/efficiency/telemetry.ts';
+import { Observer } from '@orb/core/efficiency/observe';
+import { Telemetry, type MetricPoint } from '@orb/core/efficiency/telemetry';
 import { setGitCacheObserver } from './cached-git-api.ts';
 
 /**
