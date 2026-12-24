@@ -33,8 +33,14 @@ test('runs typecheck in the isolated directory', async () => {
   });
   assert.equal(result.status, 'succeeded');
   assert.deepEqual(calls, [
-    ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'],
-    ['pnpm', 'run', 'typecheck'],
+    [
+      'pnpm',
+      '--config.enable-global-virtual-store=false',
+      'install',
+      '--frozen-lockfile',
+      '--prefer-offline',
+    ],
+    ['pnpm', '--config.enable-global-virtual-store=false', 'run', 'typecheck'],
   ]);
 });
 

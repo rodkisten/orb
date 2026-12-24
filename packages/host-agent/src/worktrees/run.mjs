@@ -1,3 +1,4 @@
+import { applyDependencyMode, configureDependencyArgv } from './dependency-mode.mjs';
 import { inspectProject, createPlan } from '../planner.mjs';
 import { spawnCommand } from '../executor.mjs';
 import { resolveToolchainPath } from '../toolchain-path.mjs';
@@ -83,6 +84,7 @@ export async function runWorktreeRecipe(
       .map((key) => [key, process.env[key]]),
   );
   env.PATH = await resolveToolchainPath(env.PATH ?? '/usr/bin:/bin', env.HOME);
+  const dependencyMode = await applyDependencyMode(directory, env);
   env.CI = '1';
   env.GIT_TERMINAL_PROMPT = '0';
   const completed = [];
@@ -97,7 +99,7 @@ export async function runWorktreeRecipe(
   };
   for (const step of plan.steps) {
     try {
-      await run(prepareWorktreeArgv(step.argv), {
+      await run(configureDependencyArgv(prepareWorktreeArgv(step.argv), dependencyMode), {
         cwd: directory,
         env,
         signal,
