@@ -1,7 +1,6 @@
 packages:
   - apps/*
   - packages/*
-  - core
 
 allowBuilds:
   esbuild: true

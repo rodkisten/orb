@@ -219,7 +219,7 @@ importers:
         version: 7.0.8
       '@orb/core':
         specifier: workspace:*
-        version: link:../../core
+        version: link:../../packages/core
       '@orb/host-agent':
         specifier: workspace:*
         version: link:../../packages/host-agent
@@ -287,7 +287,7 @@ importers:
     dependencies:
       '@orb/core':
         specifier: workspace:*
-        version: link:../../core
+        version: link:../../packages/core
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
@@ -348,7 +348,7 @@ importers:
         version: 1.32.2(supports-color@10.2.2)(zod@3.25.76)
       '@orb/core':
         specifier: workspace:*
-        version: link:../../core
+        version: link:../../packages/core
       '@orb/runner-core':
         specifier: workspace:*
         version: link:../../packages/runner-core
@@ -496,14 +496,16 @@ importers:
         specifier: ^6.0.0
         version: 6.4.6(@types/node@18.19.130)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1)
 
-  core:
+  packages/contracts: {}
+
+  packages/core:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(supports-color@10.2.2)(zod@3.25.76)
       '@orb/runner-core':
         specifier: workspace:*
-        version: link:../packages/runner-core
+        version: link:../runner-core
       jose:
         specifier: 6.2.18
         version: 6.2.18

@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { requestService } from '../../../../core/transport/service-http';
+import { requestService } from '@orb/core/transport/service-http';
 import { annotations, writeAnnotations, reply, type McpEnv } from './shared';
 
 const ref = z.number().int().min(1).max(200);

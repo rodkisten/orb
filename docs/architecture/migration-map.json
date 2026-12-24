@@ -38,7 +38,12 @@
     {
       "from": "core",
       "to": "packages/core",
-      "status": "planned"
+      "status": "relocated",
+      "package": "@orb/core",
+      "functionalValidationPassed": true,
+      "publicExportsPreserved": true,
+      "differentialLintIntroduced": 0,
+      "baselinePreserved": true
     },
     {
       "from": "mcp",
