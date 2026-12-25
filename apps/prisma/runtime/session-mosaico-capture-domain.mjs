@@ -192,8 +192,6 @@ async function runDomCapture({
     };
   }
 
-  await trace.phase('network-enable', () => cdp.send('Network.enable', {}));
-
   const adapter = createAdapter({
     cdp,
     sourceId: input.sourceId,
@@ -203,6 +201,8 @@ async function runDomCapture({
   });
 
   onAdapter(adapter);
+
+  await trace.phase('network-enable', () => cdp.send('Network.enable', {}));
 
   await trace.phase('navigation', () =>
     page.goto(captureSourceUrl(input.sourceId), {

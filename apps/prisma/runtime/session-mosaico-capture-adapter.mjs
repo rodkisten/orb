@@ -1,3 +1,4 @@
+import { createTransportCoverage, isCaptureHost } from './session-mosaico-capture-coverage.mjs';
 import {
   createDiscoveryReporter,
   describeCapturePath,
@@ -202,9 +203,11 @@ function createCaptureTransport({ cdp, now, isClosed }) {
   return { guard, send, evaluate };
 }
 
-function subscribeCaptureNetwork({ cdp, state, authorObserver }) {
+function subscribeCaptureNetwork({ cdp, state, authorObserver, coverage }) {
   const unsubscribe = cdp.subscribe?.((method, params) => {
     if (state.closed) return;
+
+    coverage.observe(method, params);
 
     if (method === 'Network.loadingFailed') {
       authorObserver.discard(params);
@@ -223,7 +226,7 @@ function subscribeCaptureNetwork({ cdp, state, authorObserver }) {
     try {
       const url = new URL(params.response.url);
 
-      if (!['x.com', 'api.x.com', 'twitter.com', 'api.twitter.com'].includes(url.hostname)) {
+      if (!isCaptureHost(url.hostname)) {
         return;
       }
 
@@ -415,10 +418,13 @@ export function createCdpCaptureAdapter({
     isActive: () => !state.closed && !state.blocked && !state.rateLimited,
   });
 
+  const coverage = createTransportCoverage();
+
   const unsubscribe = subscribeCaptureNetwork({
     cdp,
     state,
     authorObserver,
+    coverage,
   });
 
   const transport = createCaptureTransport({
@@ -441,6 +447,19 @@ export function createCdpCaptureAdapter({
     if (state.closed) return;
 
     state.closed = true;
+
+    try {
+      console.log(
+        JSON.stringify({
+          service: 'prisma-capture-discovery',
+          event: 'transport-coverage',
+          sourceKind: sourceId.startsWith('list:') ? 'list' : sourceId,
+          ...coverage.snapshot(),
+        }),
+      );
+    } catch {
+      // Diagnostic output must not prevent cleanup.
+    }
 
     authorObserver.close();
 
