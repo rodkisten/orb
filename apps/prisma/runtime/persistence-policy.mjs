@@ -1,3 +1,4 @@
+import { captureOperations } from './session-mosaico-capture-operations.mjs';
 import { normalizeContract } from './contract-registry.mjs';
 
 // Unknown dynamic keys are deliberately excluded from durable storage.
@@ -41,6 +42,7 @@ const fieldToggleKeys = new Set([
 ]);
 
 const operations = new Set([
+  ...Object.values(captureOperations),
   'earlyActiveUserRequestQuery',
   'fetchNotificationBadgeCountsQuery',
   'grokTabEducationQuery',
@@ -54,11 +56,8 @@ const operations = new Set([
   'UserByRestId',
   'TweetDetail',
   'SearchTimeline',
-  'ListLatestTweetsTimeline',
   'ListMembers',
   'ListsManagementPageTimeline',
-  'Bookmarks',
-  'Likes',
 ]);
 
 export function sanitizePersistentContract(input) {

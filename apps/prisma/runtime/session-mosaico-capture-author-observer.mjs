@@ -9,11 +9,7 @@ import {
   parseCaptureSemanticEvidence,
 } from './session-mosaico-capture-parser.mjs';
 
-const operations = {
-  likes: new Set(['Likes']),
-  bookmarks: new Set(['Bookmarks']),
-  list: new Set(['ListLatestTweetsTimeline']),
-};
+import { captureKind, matchesCaptureOperation } from './session-mosaico-capture-operations.mjs';
 
 const allowedHosts = new Set([
   'x.com',
@@ -68,7 +64,7 @@ function createObservationState(options) {
   return {
     reportDiscovery: createDiscoveryReporter('network-response'),
     ...options,
-    kind: options.sourceId.startsWith('list:') ? 'list' : options.sourceId,
+    kind: captureKind(options.sourceId),
     cache: createAuthorIdentityCache(),
     semantic: [],
     semanticIncomplete: false,
@@ -103,7 +99,7 @@ function observeResponse(state, params, url) {
     return;
   }
 
-  if (!operations[state.kind]?.has(operation)) {
+  if (!matchesCaptureOperation(state.sourceId, operation)) {
     return;
   }
 
@@ -281,7 +277,7 @@ function reportNetworkDiscovery(state, params, url, operation) {
 
   if (!description) return;
 
-  const operationKnown = operations[state.kind]?.has(operation) === true;
+  const operationKnown = matchesCaptureOperation(state.sourceId, operation) === true;
 
   const scopeMatched = matchesAuthorScope({
     url,

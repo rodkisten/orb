@@ -1,16 +1,8 @@
 import { normalizeContract } from './contract-registry.mjs';
 
-export const captureOperations = Object.freeze({
-  likes: 'likesQuery',
-  bookmarks: 'BookmarkTimeline',
-  list: 'ListTimeline',
-});
+import { captureKind, captureOperations } from './session-mosaico-capture-operations.mjs';
 
-export function captureKind(sourceId) {
-  if (sourceId === 'likes' || sourceId === 'bookmarks') return sourceId;
-  if (/^list:\d{1,30}$/.test(sourceId ?? '')) return 'list';
-  return null;
-}
+export { captureKind, captureOperations };
 
 export async function resolveCaptureContract(registry, sourceId, now = Date.now()) {
   const kind = captureKind(sourceId);

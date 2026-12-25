@@ -1,3 +1,5 @@
+import { matchesCaptureOperation } from './session-mosaico-capture-operations.mjs';
+
 const numericId = /^[0-9]{1,30}$/;
 
 function validId(value) {
@@ -31,19 +33,19 @@ function matchesAccount(variables, accountId) {
 }
 
 function matchesSource({ operation, sourceId, accountId, variables }) {
+  if (!matchesCaptureOperation(sourceId, operation)) {
+    return false;
+  }
+
   if (sourceId === 'likes') {
-    return operation === 'Likes' && variables.userId === accountId;
+    return variables.userId === accountId;
   }
 
   if (sourceId === 'bookmarks') {
-    return operation === 'Bookmarks';
+    return true;
   }
 
-  if (/^list:[0-9]{1,30}$/.test(sourceId)) {
-    return operation === 'ListLatestTweetsTimeline' && variables.listId === sourceId.slice(5);
-  }
-
-  return false;
+  return variables.listId === sourceId.slice(5);
 }
 
 export function matchesAuthorScope({ url, operation, sourceId, accountId }) {
