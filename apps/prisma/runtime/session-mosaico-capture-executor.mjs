@@ -277,7 +277,27 @@ function reconcileMatchedAuthors(context, result, eligible) {
   return result.matched;
 }
 
+function reconcileSemanticEvidence(context) {
+  if (!isCaptureEligible(context)) return null;
+
+  if (typeof context.adapter.semanticEvidence !== 'function') {
+    return null;
+  }
+
+  const evidence = context.adapter.semanticEvidence();
+
+  if (!evidence || evidence.metrics?.incomplete) {
+    return evidence?.metrics ?? null;
+  }
+
+  return {
+    ...evidence.metrics,
+    ...context.accumulator.enrich(evidence.rows),
+  };
+}
+
 function buildCaptureResult(context) {
+  const semantic = reconcileSemanticEvidence(context);
   const result = context.accumulator.result(context.filters);
 
   const eligible = isCaptureEligible(context);
@@ -295,7 +315,10 @@ function buildCaptureResult(context) {
     scanned: result.scanned,
     unique: result.unique,
     duplicates: result.duplicates,
-    evidence: result.evidence,
+    evidence: {
+      ...result.evidence,
+      semantic,
+    },
     matched,
     excluded: result.excluded,
     unknown: result.unknown,

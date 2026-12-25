@@ -364,6 +364,7 @@ function createCaptureOperations({
     snapshot,
     scroll,
     finalizeAuthors: authorObserver.finalize,
+    semanticEvidence: authorObserver.semanticEvidence,
   };
 }
 

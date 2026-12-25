@@ -23,5 +23,32 @@ export function summarizeCaptureResult(result) {
     snapshots: count(result?.snapshots),
     scrolls: count(result?.scrolls),
     eligible: result?.eligible === true,
+    unknownFields: countUnknownFields(result?.unknown),
+    semantic: result?.evidence?.semantic ?? null,
   };
+}
+
+function countUnknownFields(rows) {
+  const counts = {};
+
+  const allowed = new Set([
+    'retweet',
+    'reply',
+    'quote',
+    'video',
+    'photo',
+    'likes',
+    'retweets',
+    'evidence',
+    'evidenceCapacity',
+  ]);
+
+  for (const row of rows ?? []) {
+    for (const field of new Set(row.fields ?? [])) {
+      if (!allowed.has(field)) continue;
+      counts[field] = (counts[field] ?? 0) + 1;
+    }
+  }
+
+  return counts;
 }

@@ -93,6 +93,47 @@ test('capture metrics contain counts rather than tweet identities', () => {
       snapshots: 2,
       scrolls: 1,
       eligible: true,
+      unknownFields: {},
+      semantic: null,
     },
   );
+});
+
+test('semantic telemetry counts unknown reasons without identities', () => {
+  const metrics = summarizeCaptureResult({
+    unknown: [
+      {
+        id: '987654321012345678',
+        fields: ['retweet', 'reply', 'reply'],
+      },
+      {
+        id: '987654321012345679',
+        fields: ['reply', 'evidenceCapacity'],
+      },
+    ],
+    evidence: {
+      semantic: {
+        responses: 2,
+        rejected: 0,
+        observations: 5,
+        incomplete: false,
+        applied: 3,
+        ignored: 2,
+      },
+    },
+  });
+
+  assert.deepEqual(metrics.unknownFields, {
+    retweet: 1,
+    reply: 2,
+    evidenceCapacity: 1,
+  });
+
+  assert.equal(metrics.semantic.responses, 2);
+  assert.equal(metrics.semantic.applied, 3);
+  assert.equal(metrics.unknown, 2);
+
+  assert.equal(JSON.stringify(metrics).includes('987654321012345678'), false);
+
+  assert.equal(JSON.stringify(metrics).includes('987654321012345679'), false);
 });
