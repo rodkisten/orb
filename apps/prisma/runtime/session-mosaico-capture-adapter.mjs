@@ -1,3 +1,4 @@
+import { classifyTimelineContent } from './session-mosaico-capture-content.mjs';
 import {
   canonicalPostIdentity,
   classifyCaptureRoute,
@@ -21,9 +22,86 @@ export function inspectCaptureDocument() {
       ),
     );
 
-  const root = document.scrollingElement;
+  function inspectContent() {
+    const main =
+      document.querySelector('[data-testid="primaryColumn"]') ??
+      document.querySelector('main, [role="main"]');
+
+    const articles = main
+      ? [...main.querySelectorAll('article, [data-testid="tweet"]')].filter(
+          (node) => !node.closest('#x3-root'),
+        )
+      : [];
+
+    const permalinkCount = articles.filter((article) =>
+      article.querySelector('a[href*="/status/"]'),
+    ).length;
+
+    const loading = Boolean(main?.querySelector('[role="progressbar"], [aria-busy="true"]'));
+
+    const emptyText = [...(main?.querySelectorAll('[data-testid="emptyState"]') ?? [])].map(
+      (node) => node.textContent?.trim() ?? '',
+    );
+
+    const explicitEmpty = emptyText.some((text) =>
+      /^(?:you haven.t liked any posts yet|save posts for later|you haven.t added any bookmarks yet|nenhum post curtido|nenhum item salvo)/i.test(
+        text,
+      ),
+    );
+
+    return {
+      main,
+      articles,
+      permalinkCount,
+      loading,
+      explicitEmpty,
+    };
+  }
+
+  function inspectScroll(main, articles) {
+    let root = document.scrollingElement;
+    let candidate = articles[0] ?? main;
+
+    while (candidate && candidate !== document.body) {
+      const style = getComputedStyle(candidate);
+
+      if (
+        /auto|scroll/.test(style.overflowY) &&
+        candidate.scrollHeight > candidate.clientHeight + 8
+      ) {
+        root = candidate;
+        break;
+      }
+
+      candidate = candidate.parentElement;
+    }
+
+    const bounds = root?.getBoundingClientRect();
+
+    const scrollX =
+      root === document.scrollingElement
+        ? innerWidth * 0.48
+        : Math.max(1, Math.min(innerWidth - 1, (bounds?.left ?? 0) + (bounds?.width ?? 0) / 2));
+
+    const scrollY =
+      root === document.scrollingElement
+        ? innerHeight * 0.65
+        : Math.max(1, Math.min(innerHeight - 1, (bounds?.top ?? 0) + (bounds?.height ?? 0) / 2));
+
+    return { root, scrollX, scrollY };
+  }
+
+  const { main, articles, permalinkCount, loading, explicitEmpty } = inspectContent();
+
+  const { root, scrollX, scrollY } = inspectScroll(main, articles);
 
   return {
+    articleCount: articles.length,
+    permalinkCount,
+    loading,
+    explicitEmpty,
+    scrollX: Math.floor(scrollX),
+    scrollY: Math.floor(scrollY),
     allowedOrigin: allowed.includes(location.origin),
     pathname: location.pathname,
     selectedTab: labels.length === 1 ? labels[0] : '',
@@ -196,6 +274,7 @@ function createCaptureOperations({
       rateLimited: state.rateLimited,
       identityVerified,
       routeVerified: verifyCaptureRoute(document, sourceId, profilePath),
+      contentState: classifyTimelineContent(document),
     };
   }
 
@@ -242,8 +321,8 @@ function createCaptureOperations({
       'Input.dispatchMouseEvent',
       {
         type: 'mouseWheel',
-        x: Math.floor(before.viewportWidth * 0.48),
-        y: Math.floor(before.viewportHeight * 0.65),
+        x: before.scrollX,
+        y: before.scrollY,
         deltaX: 0,
         deltaY: distance,
       },

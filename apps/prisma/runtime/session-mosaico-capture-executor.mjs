@@ -1,3 +1,4 @@
+import { summarizeCaptureResult } from './session-mosaico-capture-content.mjs';
 import { createDomAccumulator } from './session-mosaico-capture-dom.mjs';
 
 export const captureDefaults = Object.freeze({
@@ -193,7 +194,16 @@ async function scrollCapture(context) {
 
   context.scrolls++;
 
-  return movement?.moved === false ? 'NO_SCROLL_MOVEMENT' : null;
+  if (movement?.moved === false) {
+    context.stalledScrolls = (context.stalledScrolls ?? 0) + 1;
+    if (context.stalledScrolls >= 3) {
+      return 'NO_SCROLL_MOVEMENT';
+    }
+  } else {
+    context.stalledScrolls = 0;
+  }
+
+  return null;
 }
 
 async function captureRound(context) {
@@ -304,7 +314,21 @@ async function runCapture(adapter, now, options) {
   await executeCaptureLoop(context);
   await verifyFinalState(context);
 
-  return buildCaptureResult(context);
+  const result = buildCaptureResult(context);
+
+  try {
+    console.log(
+      JSON.stringify({
+        service: 'prisma-capture-metrics',
+        event: 'dom-result',
+        ...summarizeCaptureResult(result),
+      }),
+    );
+  } catch {
+    // Telemetry must not change capture behavior.
+  }
+
+  return result;
 }
 
 export function createDomCaptureExecutor({ adapter, now = Date.now }) {
