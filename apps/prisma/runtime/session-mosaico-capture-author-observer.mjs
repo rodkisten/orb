@@ -1,3 +1,7 @@
+import {
+  createDiscoveryReporter,
+  describeNetworkResponse,
+} from './session-mosaico-capture-discovery.mjs';
 import { matchesAuthorScope } from './session-mosaico-capture-author-scope.mjs';
 import { createAuthorIdentityCache } from './session-mosaico-capture-author-cache.mjs';
 import {
@@ -62,6 +66,7 @@ function parseResponse(response, kind, state) {
 
 function createObservationState(options) {
   return {
+    reportDiscovery: createDiscoveryReporter('network-response'),
     ...options,
     kind: options.sourceId.startsWith('list:') ? 'list' : options.sourceId,
     cache: createAuthorIdentityCache(),
@@ -85,6 +90,7 @@ function observeResponse(state, params, url) {
   if (!observationActive(state)) return;
 
   const operation = responseOperation(url);
+  reportNetworkDiscovery(state, params, url, operation);
 
   if (
     !matchesAuthorScope({
@@ -268,4 +274,26 @@ function collectSemanticEvidence(state) {
       incomplete,
     },
   };
+}
+
+function reportNetworkDiscovery(state, params, url, operation) {
+  const description = describeNetworkResponse(url, params.response.status);
+
+  if (!description) return;
+
+  const operationKnown = operations[state.kind]?.has(operation) === true;
+
+  const scopeMatched = matchesAuthorScope({
+    url,
+    operation,
+    sourceId: state.sourceId,
+    accountId: state.accountId,
+  });
+
+  state.reportDiscovery({
+    sourceKind: state.kind,
+    ...description,
+    operationKnown,
+    scopeMatched,
+  });
 }

@@ -1,3 +1,7 @@
+import {
+  createDiscoveryReporter,
+  describeCapturePath,
+} from './session-mosaico-capture-discovery.mjs';
 import { createReadinessReporter } from './session-mosaico-capture-diagnostics.mjs';
 import { classifyTimelineContent } from './session-mosaico-capture-content.mjs';
 import {
@@ -258,6 +262,7 @@ function createCaptureOperations({
   authorObserver,
 }) {
   const { guard, send, evaluate } = transport;
+  const reportRoute = createDiscoveryReporter('capture-route');
 
   function documentState(context) {
     return evaluate(
@@ -270,6 +275,15 @@ function createCaptureOperations({
 
   async function inspect(context = {}) {
     const document = await documentState(context);
+
+    reportRoute({
+      sourceKind: sourceId.startsWith('list:') ? 'list' : sourceId,
+      route: describeCapturePath(document.pathname),
+      classifiedKind: classifyCaptureRoute(document.pathname, document.selectedTab).kind,
+      allowedOrigin: document.allowedOrigin === true,
+      documentReady: document.ready === true,
+      routeVerified: verifyCaptureRoute(document, sourceId, profilePath),
+    });
 
     const identityVerified =
       document.allowedOrigin &&
