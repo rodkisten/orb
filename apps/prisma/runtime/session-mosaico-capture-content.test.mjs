@@ -1,11 +1,11 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import test from "node:test";
+import assert from "node:assert/strict";
 import {
   classifyTimelineContent,
   summarizeCaptureResult,
-} from './session-mosaico-capture-content.mjs';
+} from "./session-mosaico-capture-content.mjs";
 
-test('loading is not an empty timeline', () => {
+test("loading is not an empty timeline", () => {
   assert.equal(
     classifyTimelineContent({
       articleCount: 0,
@@ -13,72 +13,72 @@ test('loading is not an empty timeline', () => {
       loading: true,
       explicitEmpty: true,
     }),
-    'loading',
+    "loading",
   );
 });
 
-test('unconfirmed empty timeline remains pending', () => {
+test("unconfirmed empty timeline remains pending", () => {
   assert.equal(
     classifyTimelineContent({
       articleCount: 0,
       permalinkCount: 0,
       loading: false,
     }),
-    'pending',
+    "pending",
   );
 });
 
-test('explicit empty state is recognized', () => {
+test("explicit empty state is recognized", () => {
   assert.equal(
     classifyTimelineContent({
       articleCount: 0,
       permalinkCount: 0,
       explicitEmpty: true,
     }),
-    'empty',
+    "empty",
   );
 });
 
-test('articles without permalinks are not ready', () => {
+test("articles without permalinks are not ready", () => {
   assert.equal(
     classifyTimelineContent({
       articleCount: 2,
       permalinkCount: 0,
     }),
-    'pending',
+    "pending",
   );
 });
 
-test('timeline with usable post links is ready', () => {
+test("timeline with usable post links is ready", () => {
   assert.equal(
     classifyTimelineContent({
       articleCount: 3,
       permalinkCount: 2,
     }),
-    'content',
+    "content",
   );
 });
 
-test('blocked page never reports content ready', () => {
+test("blocked page never reports content ready", () => {
   assert.equal(
     classifyTimelineContent({
       blocked: true,
       articleCount: 3,
       permalinkCount: 3,
     }),
-    'unavailable',
+    "unavailable",
   );
 });
 
-test('capture metrics contain counts rather than tweet identities', () => {
+test("capture metrics contain counts rather than tweet identities", () => {
   assert.deepEqual(
     summarizeCaptureResult({
       scanned: 8,
       unique: 5,
       duplicates: 3,
-      matched: [{ id: '123' }],
-      excluded: [{ id: '456' }],
-      unknown: [{ id: '789' }],
+      matched: [{ id: "123" }],
+      excluded: [{ id: "456" }],
+      unknown: [{ id: "789" }],
       snapshots: 2,
       scrolls: 1,
       eligible: true,
@@ -99,16 +99,16 @@ test('capture metrics contain counts rather than tweet identities', () => {
   );
 });
 
-test('semantic telemetry counts unknown reasons without identities', () => {
+test("semantic telemetry counts unknown reasons without identities", () => {
   const metrics = summarizeCaptureResult({
     unknown: [
       {
-        id: '987654321012345678',
-        fields: ['retweet', 'reply', 'reply'],
+        id: "987654321012345678",
+        fields: ["retweet", "reply", "reply"],
       },
       {
-        id: '987654321012345679',
-        fields: ['reply', 'evidenceCapacity'],
+        id: "987654321012345679",
+        fields: ["reply", "evidenceCapacity"],
       },
     ],
     evidence: {
@@ -133,7 +133,7 @@ test('semantic telemetry counts unknown reasons without identities', () => {
   assert.equal(metrics.semantic.applied, 3);
   assert.equal(metrics.unknown, 2);
 
-  assert.equal(JSON.stringify(metrics).includes('987654321012345678'), false);
+  assert.equal(JSON.stringify(metrics).includes("987654321012345678"), false);
 
-  assert.equal(JSON.stringify(metrics).includes('987654321012345679'), false);
+  assert.equal(JSON.stringify(metrics).includes("987654321012345679"), false);
 });

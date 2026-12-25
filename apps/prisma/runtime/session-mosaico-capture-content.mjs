@@ -1,17 +1,18 @@
 export function classifyTimelineContent(state) {
-  if (!state || state.blocked) return 'unavailable';
+  if (!state || state.blocked) return "unavailable";
   if (state.articleCount > 0 && state.permalinkCount > 0) {
-    return 'content';
+    return "content";
   }
-  if (state.loading) return 'loading';
+  if (state.loading) return "loading";
   if (state.explicitEmpty && state.articleCount === 0) {
-    return 'empty';
+    return "empty";
   }
-  return 'pending';
+  return "pending";
 }
 
 export function summarizeCaptureResult(result) {
-  const count = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : null);
+  const count = (value) =>
+    Number.isSafeInteger(value) && value >= 0 ? value : null;
 
   return {
     scanned: count(result?.scanned),
@@ -32,15 +33,15 @@ function countUnknownFields(rows) {
   const counts = {};
 
   const allowed = new Set([
-    'retweet',
-    'reply',
-    'quote',
-    'video',
-    'photo',
-    'likes',
-    'retweets',
-    'evidence',
-    'evidenceCapacity',
+    "retweet",
+    "reply",
+    "quote",
+    "video",
+    "photo",
+    "likes",
+    "retweets",
+    "evidence",
+    "evidenceCapacity",
   ]);
 
   for (const row of rows ?? []) {

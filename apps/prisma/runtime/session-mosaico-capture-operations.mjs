@@ -1,16 +1,16 @@
 export const captureOperations = Object.freeze({
-  likes: 'Likes',
-  bookmarks: 'Bookmarks',
-  list: 'ListLatestTweetsTimeline',
+  likes: "Likes",
+  bookmarks: "Bookmarks",
+  list: "ListLatestTweetsTimeline",
 });
 
 export function captureKind(sourceId) {
-  if (sourceId === 'likes' || sourceId === 'bookmarks') {
+  if (sourceId === "likes" || sourceId === "bookmarks") {
     return sourceId;
   }
 
-  if (typeof sourceId === 'string' && /^list:\d{1,30}$/.test(sourceId)) {
-    return 'list';
+  if (typeof sourceId === "string" && /^list:\d{1,30}$/.test(sourceId)) {
+    return "list";
   }
 
   return null;

@@ -1,4 +1,5 @@
-const validId = (value) => typeof value === 'string' && /^\d{1,30}$/.test(value);
+const validId = (value) =>
+  typeof value === "string" && /^\d{1,30}$/.test(value);
 
 function knownCount(value) {
   return Number.isSafeInteger(value) && value >= 0 ? value : null;
@@ -8,13 +9,13 @@ function completeLegacy(tweet) {
   const legacy = tweet?.legacy;
 
   return (
-    tweet?.__typename === 'Tweet' &&
+    tweet?.__typename === "Tweet" &&
     validId(tweet.rest_id) &&
     legacy?.id_str === tweet.rest_id &&
     validId(legacy.user_id_str) &&
-    typeof legacy.full_text === 'string' &&
-    typeof legacy.created_at === 'string' &&
-    typeof legacy.is_quote_status === 'boolean' &&
+    typeof legacy.full_text === "string" &&
+    typeof legacy.created_at === "string" &&
+    typeof legacy.is_quote_status === "boolean" &&
     knownCount(legacy.favorite_count) !== null &&
     knownCount(legacy.retweet_count) !== null &&
     Array.isArray(legacy.entities?.hashtags) &&
@@ -24,30 +25,30 @@ function completeLegacy(tweet) {
 
 function optionalReference(value) {
   if (value === undefined || value === null) {
-    return 'absent';
+    return "absent";
   }
 
-  return validId(value) ? 'present' : 'invalid';
+  return validId(value) ? "present" : "invalid";
 }
 
 function optionalResult(value) {
   if (value === undefined || value === null) {
-    return 'absent';
+    return "absent";
   }
 
-  if (typeof value !== 'object' || Array.isArray(value)) {
-    return 'invalid';
+  if (typeof value !== "object" || Array.isArray(value)) {
+    return "invalid";
   }
 
-  return 'present';
+  return "present";
 }
 
 function classifyReferences(references, complete) {
-  if (references.includes('present')) {
+  if (references.includes("present")) {
     return true;
   }
 
-  if (references.includes('invalid') || !complete) {
+  if (references.includes("invalid") || !complete) {
     return null;
   }
 
@@ -104,7 +105,7 @@ function classifyMedia(legacy, complete) {
     };
   }
 
-  const knownTypes = new Set(['video', 'photo', 'animated_gif']);
+  const knownTypes = new Set(["video", "photo", "animated_gif"]);
 
   const known = media.every((part) => knownTypes.has(part?.type));
 
@@ -117,8 +118,8 @@ function classifyMedia(legacy, complete) {
   }
 
   return {
-    video: contains('video'),
-    photo: contains('photo'),
+    video: contains("video"),
+    photo: contains("photo"),
   };
 }
 

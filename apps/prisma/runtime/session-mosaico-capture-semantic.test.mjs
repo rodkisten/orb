@@ -1,23 +1,23 @@
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import assert from "node:assert/strict";
+import { test } from "node:test";
 
-import { semanticObservation } from './session-mosaico-capture-semantic.mjs';
+import { semanticObservation } from "./session-mosaico-capture-semantic.mjs";
 
-import { createDomAccumulator } from './session-mosaico-capture-dom.mjs';
+import { createDomAccumulator } from "./session-mosaico-capture-dom.mjs";
 
-import { parseCaptureSemanticEvidence } from './session-mosaico-capture-parser.mjs';
+import { parseCaptureSemanticEvidence } from "./session-mosaico-capture-parser.mjs";
 
-import { createDomCaptureExecutor } from './session-mosaico-capture-executor.mjs';
+import { createDomCaptureExecutor } from "./session-mosaico-capture-executor.mjs";
 
 function tweet(overrides = {}) {
   return {
-    __typename: 'Tweet',
-    rest_id: '101',
+    __typename: "Tweet",
+    rest_id: "101",
     legacy: {
-      id_str: '101',
-      user_id_str: '201',
-      full_text: 'fixture',
-      created_at: 'fixture',
+      id_str: "101",
+      user_id_str: "201",
+      full_text: "fixture",
+      created_at: "fixture",
       is_quote_status: false,
       favorite_count: 12,
       retweet_count: 3,
@@ -42,7 +42,7 @@ const filters = {
   replies: false,
 };
 
-test('complete structured original resolves social fields', () => {
+test("complete structured original resolves social fields", () => {
   const { metadata } = observation();
 
   assert.equal(metadata.retweet, false);
@@ -50,9 +50,9 @@ test('complete structured original resolves social fields', () => {
   assert.equal(metadata.quote, false);
 });
 
-test('partial structured tweet remains unknown', () => {
+test("partial structured tweet remains unknown", () => {
   const row = semanticObservation({
-    rest_id: '101',
+    rest_id: "101",
     legacy: {},
   });
 
@@ -60,26 +60,26 @@ test('partial structured tweet remains unknown', () => {
   assert.equal(row.metadata.reply, null);
 });
 
-test('explicit retweet and reply remain positive', () => {
+test("explicit retweet and reply remain positive", () => {
   const { metadata } = observation({
-    retweeted_status_id_str: '301',
-    in_reply_to_status_id_str: '401',
+    retweeted_status_id_str: "301",
+    in_reply_to_status_id_str: "401",
   });
 
   assert.equal(metadata.retweet, true);
   assert.equal(metadata.reply, true);
 });
 
-test('native video and animated gif remain distinct', () => {
+test("native video and animated gif remain distinct", () => {
   const video = observation({
     extended_entities: {
-      media: [{ type: 'video' }],
+      media: [{ type: "video" }],
     },
   });
 
   const gif = observation({
     extended_entities: {
-      media: [{ type: 'animated_gif' }],
+      media: [{ type: "animated_gif" }],
     },
   });
 
@@ -87,10 +87,10 @@ test('native video and animated gif remain distinct', () => {
   assert.equal(gif.metadata.video, false);
 });
 
-test('late evidence resolves previously unknown tweet', () => {
+test("late evidence resolves previously unknown tweet", () => {
   const accumulator = createDomAccumulator();
 
-  accumulator.ingest([{ id: '101' }]);
+  accumulator.ingest([{ id: "101" }]);
 
   assert.equal(accumulator.result(filters).unknown.length, 1);
 
@@ -103,10 +103,10 @@ test('late evidence resolves previously unknown tweet', () => {
   assert.equal(result.unique, 1);
 });
 
-test('semantic evidence cannot introduce unseen identities', () => {
+test("semantic evidence cannot introduce unseen identities", () => {
   const accumulator = createDomAccumulator();
 
-  accumulator.ingest([{ id: '999' }]);
+  accumulator.ingest([{ id: "999" }]);
 
   const counts = accumulator.enrich([observation()]);
 
@@ -115,10 +115,10 @@ test('semantic evidence cannot introduce unseen identities', () => {
   assert.equal(accumulator.result(filters).matched.length, 0);
 });
 
-test('conflicting social evidence remains unknown', () => {
+test("conflicting social evidence remains unknown", () => {
   const accumulator = createDomAccumulator();
 
-  accumulator.ingest([{ id: '101', retweet: true }]);
+  accumulator.ingest([{ id: "101", retweet: true }]);
 
   accumulator.enrich([observation()]);
 
@@ -128,17 +128,17 @@ test('conflicting social evidence remains unknown', () => {
   assert.equal(result.unknown.length, 1);
 });
 
-test('structured retweet is excluded by existing filters', () => {
+test("structured retweet is excluded by existing filters", () => {
   const accumulator = createDomAccumulator();
 
-  accumulator.ingest([{ id: '101' }]);
+  accumulator.ingest([{ id: "101" }]);
 
-  accumulator.enrich([observation({ retweeted_status_id_str: '301' })]);
+  accumulator.enrich([observation({ retweeted_status_id_str: "301" })]);
 
   assert.equal(accumulator.result(filters).excluded.length, 1);
 });
 
-test('semantic parser returns only bounded metadata', () => {
+test("semantic parser returns only bounded metadata", () => {
   const data = {
     bookmark_timeline_v2: {
       timeline: {
@@ -161,26 +161,26 @@ test('semantic parser returns only bounded metadata', () => {
     },
   };
 
-  const rows = parseCaptureSemanticEvidence(data, 'bookmarks');
+  const rows = parseCaptureSemanticEvidence(data, "bookmarks");
 
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].id, '101');
+  assert.equal(rows[0].id, "101");
   assert.equal(rows[0].metadata.reply, false);
-  assert.equal(JSON.stringify(rows).includes('full_text'), false);
+  assert.equal(JSON.stringify(rows).includes("full_text"), false);
 });
 
-test('executor reconciles semantics before final filters', async () => {
+test("executor reconciles semantics before final filters", async () => {
   const executor = createDomCaptureExecutor({
     adapter: {
       async inspect() {
         return {
           identityVerified: true,
           routeVerified: true,
-          contentState: 'content',
+          contentState: "content",
         };
       },
       async snapshot() {
-        return { rows: [{ id: '101' }] };
+        return { rows: [{ id: "101" }] };
       },
       async scroll() {
         return { moved: true };

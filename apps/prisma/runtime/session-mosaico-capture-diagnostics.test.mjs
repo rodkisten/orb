@@ -1,30 +1,33 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import test from "node:test";
+import assert from "node:assert/strict";
 
 import {
   summarizeReadiness,
   createReadinessReporter,
-} from './session-mosaico-capture-diagnostics.mjs';
+} from "./session-mosaico-capture-diagnostics.mjs";
 
-import { classifyCaptureRoute } from './session-mosaico-capture-dom.mjs';
+import { classifyCaptureRoute } from "./session-mosaico-capture-dom.mjs";
 
-import { serializeCaptureDocumentExpression } from './session-mosaico-capture-adapter.mjs';
+import { serializeCaptureDocumentExpression } from "./session-mosaico-capture-adapter.mjs";
 
-import { captureSelectors } from './session-mosaico-capture-selectors.mjs';
+import { captureSelectors } from "./session-mosaico-capture-selectors.mjs";
 
-test('dedicated bookmarks route does not require selected tab', () => {
-  assert.deepEqual(classifyCaptureRoute('/i/bookmarks'), { kind: 'bookmarks', confirmed: true });
+test("dedicated bookmarks route does not require selected tab", () => {
+  assert.deepEqual(classifyCaptureRoute("/i/bookmarks"), {
+    kind: "bookmarks",
+    confirmed: true,
+  });
 });
 
-test('generic history still requires source evidence', () => {
-  assert.equal(classifyCaptureRoute('/i/history').confirmed, false);
+test("generic history still requires source evidence", () => {
+  assert.equal(classifyCaptureRoute("/i/history").confirmed, false);
 });
 
-test('diagnostics do not expose account identifiers or page text', () => {
+test("diagnostics do not expose account identifiers or page text", () => {
   const result = summarizeReadiness(
-    'list:123456789',
+    "list:123456789",
     {
-      pathname: '/private-user/likes',
+      pathname: "/private-user/likes",
       articleCount: 4,
       permalinkCount: 3,
       ready: true,
@@ -32,30 +35,32 @@ test('diagnostics do not expose account identifiers or page text', () => {
     {
       identityVerified: true,
       routeVerified: true,
-      contentState: 'content',
+      contentState: "content",
     },
   );
 
-  assert.equal(result.sourceKind, 'list');
+  assert.equal(result.sourceKind, "list");
   assert.equal(result.articleCount, 4);
   assert.equal(result.permalinkCount, 3);
   assert.equal(result.identityVerified, true);
 
   const serialized = JSON.stringify(result);
 
-  assert.equal(serialized.includes('123456789'), false);
-  assert.equal(serialized.includes('private-user'), false);
+  assert.equal(serialized.includes("123456789"), false);
+  assert.equal(serialized.includes("private-user"), false);
 });
 
-test('reporter suppresses duplicate observations', () => {
+test("reporter suppresses duplicate observations", () => {
   const events = [];
 
-  const report = createReadinessReporter('likes', (event) => events.push(event));
+  const report = createReadinessReporter("likes", (event) =>
+    events.push(event),
+  );
 
   const state = {
     identityVerified: true,
     routeVerified: true,
-    contentState: 'pending',
+    contentState: "pending",
   };
 
   report({ articleCount: 0 }, state);
@@ -65,15 +70,15 @@ test('reporter suppresses duplicate observations', () => {
   assert.equal(events.length, 2);
 });
 
-test('diagnostics failures are isolated', () => {
-  const report = createReadinessReporter('likes', () => {
-    throw new Error('SINK_UNAVAILABLE');
+test("diagnostics failures are isolated", () => {
+  const report = createReadinessReporter("likes", () => {
+    throw new Error("SINK_UNAVAILABLE");
   });
 
   assert.doesNotThrow(() => report({}, {}));
 });
 
-test('serialized browser inspection uses shared article vocabulary', () => {
+test("serialized browser inspection uses shared article vocabulary", () => {
   const article = {
     closest: () => null,
     querySelector: () => ({}),
@@ -91,37 +96,39 @@ test('serialized browser inspection uses shared article vocabulary', () => {
   };
 
   const main = {
-    querySelectorAll: (selector) => (selector === captureSelectors.article ? [article] : []),
+    querySelectorAll: (selector) =>
+      selector === captureSelectors.article ? [article] : [],
     querySelector: () => null,
   };
 
   const document = {
     scrollingElement: root,
     body: article,
-    readyState: 'complete',
-    querySelector: (selector) => (selector === '[data-testid="primaryColumn"]' ? main : null),
+    readyState: "complete",
+    querySelector: (selector) =>
+      selector === '[data-testid="primaryColumn"]' ? main : null,
     querySelectorAll: () => [],
   };
 
   const execute = new Function(
-    'document',
-    'location',
-    'innerWidth',
-    'innerHeight',
-    'getComputedStyle',
-    'selectors',
-    'return ' + serializeCaptureDocumentExpression() + ';',
+    "document",
+    "location",
+    "innerWidth",
+    "innerHeight",
+    "getComputedStyle",
+    "selectors",
+    "return " + serializeCaptureDocumentExpression() + ";",
   );
 
   const result = execute(
     document,
     {
-      origin: 'https://x.com',
-      pathname: '/i/bookmarks',
+      origin: "https://x.com",
+      pathname: "/i/bookmarks",
     },
     800,
     600,
-    () => ({ overflowY: 'visible' }),
+    () => ({ overflowY: "visible" }),
     captureSelectors,
   );
 

@@ -1,12 +1,17 @@
 export function summarizeReadiness(sourceId, document, state) {
   const sourceKind =
-    sourceId === 'likes' ? 'likes' : sourceId === 'bookmarks' ? 'bookmarks' : 'list';
+    sourceId === "likes"
+      ? "likes"
+      : sourceId === "bookmarks"
+        ? "bookmarks"
+        : "list";
 
-  const count = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : null);
+  const count = (value) =>
+    Number.isSafeInteger(value) && value >= 0 ? value : null;
 
   return {
-    service: 'prisma-capture-diagnostics',
-    event: 'timeline-readiness',
+    service: "prisma-capture-diagnostics",
+    event: "timeline-readiness",
     sourceKind,
     allowedOrigin: document.allowedOrigin === true,
     documentReady: document.ready === true,
@@ -29,7 +34,7 @@ export function createReadinessReporter(
   sourceId,
   emit = (event) => console.log(JSON.stringify(event)),
 ) {
-  let previous = '';
+  let previous = "";
   let emitted = 0;
 
   return (document, state) => {

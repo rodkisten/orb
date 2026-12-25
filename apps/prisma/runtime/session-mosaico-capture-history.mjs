@@ -9,30 +9,34 @@ export function resolveHistoryTab(root, origin) {
   const kinds = new Set();
 
   function classify(value) {
-    const label = String(value ?? '')
+    const label = String(value ?? "")
       .trim()
-      .replace(/\s+/g, ' ')
+      .replace(/\s+/g, " ")
       .toLowerCase();
 
     if (/^(likes|curtidas|liked posts|me gusta)$/.test(label)) {
-      return 'likes';
+      return "likes";
     }
 
-    if (/^(bookmarks|salvos|itens salvos|favoritos|saved posts|marcadores)$/.test(label)) {
-      return 'bookmarks';
+    if (
+      /^(bookmarks|salvos|itens salvos|favoritos|saved posts|marcadores)$/.test(
+        label,
+      )
+    ) {
+      return "bookmarks";
     }
 
     return null;
   }
 
   for (const element of selected) {
-    if (element.closest('#x3-root')) continue;
+    if (element.closest("#x3-root")) continue;
     if (element.closest('[hidden], [aria-hidden="true"]')) continue;
 
     const labels = [
       element.textContent,
-      element.getAttribute('aria-label'),
-      element.getAttribute('title'),
+      element.getAttribute("aria-label"),
+      element.getAttribute("title"),
     ];
 
     for (const label of labels) {
@@ -40,7 +44,7 @@ export function resolveHistoryTab(root, origin) {
       if (kind) kinds.add(kind);
     }
 
-    const href = element.getAttribute('href');
+    const href = element.getAttribute("href");
 
     if (!href) continue;
 
@@ -49,19 +53,19 @@ export function resolveHistoryTab(root, origin) {
 
       if (url.origin !== origin) continue;
 
-      const path = url.pathname.replace(/\/+$/, '');
+      const path = url.pathname.replace(/\/+$/, "");
 
       if (/^\/i\/(?:likes|history\/likes|bookmarks\/likes)$/.test(path)) {
-        kinds.add('likes');
+        kinds.add("likes");
       }
 
       if (/^\/i\/(?:bookmarks|bookmarks\/all|history\/bookmarks)$/.test(path)) {
-        kinds.add('bookmarks');
+        kinds.add("bookmarks");
       }
     } catch {
       // Malformed navigation metadata is not evidence.
     }
   }
 
-  return kinds.size === 1 ? [...kinds][0] : '';
+  return kinds.size === 1 ? [...kinds][0] : "";
 }
