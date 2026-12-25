@@ -8,7 +8,7 @@ import {
 
 import { classifyCaptureRoute } from './session-mosaico-capture-dom.mjs';
 
-import { inspectCaptureDocument } from './session-mosaico-capture-adapter.mjs';
+import { serializeCaptureDocumentExpression } from './session-mosaico-capture-adapter.mjs';
 
 import { captureSelectors } from './session-mosaico-capture-selectors.mjs';
 
@@ -110,7 +110,7 @@ test('serialized browser inspection uses shared article vocabulary', () => {
     'innerHeight',
     'getComputedStyle',
     'selectors',
-    'return (' + inspectCaptureDocument.toString() + ')(selectors);',
+    'return ' + serializeCaptureDocumentExpression() + ';',
   );
 
   const result = execute(

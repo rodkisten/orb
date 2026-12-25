@@ -1,3 +1,4 @@
+import { resolveHistoryTab } from './session-mosaico-capture-history.mjs';
 import { createTransportCoverage, isCaptureHost } from './session-mosaico-capture-coverage.mjs';
 import {
   createDiscoveryReporter,
@@ -25,15 +26,7 @@ export function inspectCaptureDocument(
 ) {
   const allowed = ['https://x.com', 'https://twitter.com'];
 
-  const labels = [
-    ...document.querySelectorAll('[role="tab"][aria-selected="true"], a[aria-current="page"]'),
-  ]
-    .map((element) => element.textContent?.trim() ?? '')
-    .filter((label) =>
-      /^(likes|curtidas|liked posts|me gusta|bookmarks|salvos|itens salvos|favoritos)$/i.test(
-        label,
-      ),
-    );
+  const selectedTab = resolveHistoryTab(document, location.origin);
 
   function inspectContent() {
     const main =
@@ -115,7 +108,7 @@ export function inspectCaptureDocument(
     scrollY: Math.floor(scrollY),
     allowedOrigin: allowed.includes(location.origin),
     pathname: location.pathname,
-    selectedTab: labels.length === 1 ? labels[0] : '',
+    selectedTab,
     ready: document.readyState === 'interactive' || document.readyState === 'complete',
     blocked: Boolean(
       document.querySelector('input[type="password"], a[href="/login"]') ||
@@ -268,10 +261,7 @@ function createCaptureOperations({
   const reportRoute = createDiscoveryReporter('capture-route');
 
   function documentState(context) {
-    return evaluate(
-      `(${inspectCaptureDocument.toString()})(${JSON.stringify(captureSelectors)})`,
-      context,
-    );
+    return evaluate(serializeCaptureDocument(captureSelectors), context);
   }
 
   const reportReadiness = createReadinessReporter(sourceId);
@@ -470,4 +460,12 @@ export function createCdpCaptureAdapter({
     ...operations,
     close,
   };
+}
+
+export function serializeCaptureDocumentExpression() {
+  return `((resolveHistoryTab) => (${inspectCaptureDocument.toString()}))(${resolveHistoryTab.toString()})(selectors)`;
+}
+
+export function serializeCaptureDocument(selectors) {
+  return `((selectors) => ${serializeCaptureDocumentExpression()})(${JSON.stringify(selectors)})`;
 }
