@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test runtime/session-*.test.mjs runtime/network-inspector*.test.mjs runtime/tests/session-mosaico-*.test.mjs"
+    "test": "node --test runtime/session-*.test.mjs runtime/network-inspector*.test.mjs runtime/tests/session-mosaico-*.test.mjs runtime/contract-drift-coverage.test.mjs"
   },
   "dependencies": {
     "playwright": "1.58.2"
