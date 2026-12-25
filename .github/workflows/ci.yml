@@ -36,6 +36,7 @@ jobs:
     steps:
       - name: Evaluate changed paths
         id: paths
+        continue-on-error: true
         if: github.event_name == 'pull_request' || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[deploy]') && !contains(github.event.head_commit.message, '[deploy:api]') && !contains(github.event.head_commit.message, '[deploy:web]'))
         uses: rodkisten/github/paths-filter@main
         with:
@@ -47,10 +48,23 @@ jobs:
         id: matrix
         shell: bash
         env:
+          PATH_FILTER_OUTCOME: ${{ steps.paths.outcome }}
           MATCHES: ${{ steps.paths.outputs.changes }}
           FILTERED: ${{ steps.paths.outcome == 'success' }}
           REQUESTED: ${{ inputs.targets || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[deploy]') && contains(github.event.head_commit.message, '[deploy:api]') && !contains(github.event.head_commit.message, '[deploy:web]') && 'api,workspace,parser') || (github.event_name == 'push' && !contains(github.event.head_commit.message, '[deploy]') && contains(github.event.head_commit.message, '[deploy:web]') && !contains(github.event.head_commit.message, '[deploy:api]') && 'web,workspace,parser') || 'api,web,workspace,parser' }}
         run: |
+          if [[ "$PATH_FILTER_OUTCOME" == failure ]]; then
+            echo "::warning::Changed-path filter unavailable; verifying all targets."
+            FILTERED=false
+            REQUESTED=api,web,workspace,parser
+          fi
+          if [[ "$FILTERED" == true ]]; then
+            if ! jq -e 'type == "array" and all(.[]; . as $target | ["api","web","workspace","parser","infrastructure"] | index($target) != null)' <<< "$MATCHES" >/dev/null 2>&1; then
+              echo "::warning::Invalid changed-path result; verifying all targets."
+              FILTERED=false
+              REQUESTED=api,web,workspace,parser
+            fi
+          fi
           targets=$(jq -cn --arg requested "$REQUESTED" --arg matches "$MATCHES" --arg filtered "$FILTERED" '
             ["api", "web", "workspace", "parser"] as $allowed |
             ($requested | split(",")) as $wanted |
@@ -114,6 +128,7 @@ jobs:
         if: matrix.target == 'workspace'
         run: |
           for file in apps/vps/deploy/*.sh; do bash -n "$file"; done
+          node --test tooling/scripts/ci-planner.test.mjs
           pnpm --filter @orb/core test
           pnpm --filter @orb/vps test
       - name: Host Agent verification

@@ -21,52 +21,9 @@ permissions:
   issues: write
 jobs:
   format:
-    if: >-
-      github.event_name != 'pull_request' ||
-      (!github.event.pull_request.draft &&
-      !(github.event.pull_request.number == 71 &&
-      github.event.pull_request.head.repo.full_name == 'rodkisten/orb' &&
-      github.event.pull_request.head.ref == 'refactor/orb-architecture-v2' &&
-      github.event.pull_request.base.ref == 'main'))
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     uses: rodkisten/github/.github/workflows/format.yml@main
     with:
       scope: ${{ inputs.scope || 'diff' }}
       mode: ${{ inputs.mode || 'fix' }}
     secrets: inherit
-
-  architecture-migration:
-    name: Architecture migration format integrity
-    if: >-
-      github.event_name == 'pull_request' &&
-      !github.event.pull_request.draft &&
-      github.event.pull_request.number == 71 &&
-      github.event.pull_request.head.repo.full_name == 'rodkisten/orb' &&
-      github.event.pull_request.head.ref == 'refactor/orb-architecture-v2' &&
-      github.event.pull_request.base.ref == 'main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - name: Validate structural migration
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          set -euo pipefail
-          git diff --check "$BASE_SHA" HEAD
-          git diff --exit-code "$BASE_SHA" HEAD -- .rod-baseline.json
-          bash -n deploy/host-agent/self-update.sh
-          bash deploy/prisma/sync-transport.sh --check
-          node --test apps/host-agent/tests/self-update-contract.test.mjs
-          node --test apps/host-agent/tests/self-update-layout.test.mjs
-          node --test packages/contracts/tests/prisma-transport.test.mjs
-          git diff --exit-code
-          echo "Structural migration integrity verified."

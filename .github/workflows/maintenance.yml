@@ -98,7 +98,7 @@ jobs:
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
-          bot="$APP_SLUG[bot]"
+          bot="${APP_SLUG}[bot]"
           id=$(gh api "users/$bot" --jq .id)
           git config user.name "$bot"
           git config user.email "$id+$bot@users.noreply.github.com"
