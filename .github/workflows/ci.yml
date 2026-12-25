@@ -113,21 +113,21 @@ jobs:
       - name: Native MCP verification
         if: matrix.target == 'workspace'
         run: |
-          for file in vps/deploy/*.sh; do bash -n "$file"; done
+          for file in apps/vps/deploy/*.sh; do bash -n "$file"; done
           pnpm --filter @orb/core test
           pnpm --filter @orb/vps test
       - name: Host Agent verification
         if: matrix.target == 'workspace'
         run: |
-          for file in packages/host-agent/src/*.mjs; do node --check "$file"; done
-          node --test packages/host-agent/tests/*.test.mjs
+          for file in apps/host-agent/src/*.mjs; do node --check "$file"; done
+          node --test apps/host-agent/tests/*.test.mjs
       - name: API verification
         if: matrix.target == 'api'
         run: |
           pnpm --filter @orb/api typecheck
-          node --check scripts/api-deploy.mjs
-          node --check scripts/github-app-preflight.mjs
-          node --test scripts/github-app-preflight.test.mjs
+          node --check tooling/scripts/api-deploy.mjs
+          node --check tooling/scripts/github-app-preflight.mjs
+          node --test tooling/scripts/github-app-preflight.test.mjs
           node --check apps/api/scripts/mcp-smoke.mjs
           pnpm --filter @orb/api test
           pnpm --filter @orb/api exec wrangler deploy --dry-run --outdir ../../.wrangler-dry-run
@@ -151,7 +151,7 @@ jobs:
           ln -s ../.parser-probe/node_modules/@actions node_modules/@actions
           ln -s ../.parser-probe/node_modules/@code node_modules/@code
           ln -s ../.parser-probe/node_modules/web-tree-sitter node_modules/web-tree-sitter
-          .parser-probe/node_modules/.bin/esbuild scripts/workflow-parser-probe.mjs --bundle --platform=node --format=esm --banner:js='import {createRequire} from "node:module"; const require = createRequire(import.meta.url);' --external:web-tree-sitter --outfile=.parser-probe/probe.mjs
+          .parser-probe/node_modules/.bin/esbuild tooling/scripts/workflow-parser-probe.mjs --bundle --platform=node --format=esm --banner:js='import {createRequire} from "node:module"; const require = createRequire(import.meta.url);' --external:web-tree-sitter --outfile=.parser-probe/probe.mjs
           node .parser-probe/probe.mjs
       - name: Upload verified web bundle
         if: matrix.target == 'web'

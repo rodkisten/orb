@@ -7,9 +7,9 @@ RUN npm install --no-audit --no-fund && npm run build
 
 FROM node:24-bookworm-slim AS prisma-runtime
 WORKDIR /opt/prisma
-COPY automation/package.json ./
+COPY --from=prisma package.json ./
 RUN npm install --omit=dev --no-audit --no-fund
-COPY automation/*.mjs ./
+COPY --from=prisma *.mjs ./
 
 FROM debian:bookworm-slim
 

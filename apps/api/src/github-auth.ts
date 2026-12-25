@@ -2,10 +2,10 @@ import {
   githubAppDiagnostics as sharedGithubAppDiagnostics,
   githubToken as sharedGithubToken,
   type GitHubCredentials as SharedCredentials,
-} from '../../../core/auth/github-auth';
+} from '@orb/core/auth/github-auth';
 import { pulse, type PulseEnvironment } from './pulse.ts';
 
-export { githubAuthMode } from '../../../core/auth/github-auth';
+export { githubAuthMode } from '@orb/core/auth/github-auth';
 export type GitHubCredentials = SharedCredentials & PulseEnvironment;
 
 export function githubToken(env: GitHubCredentials): Promise<string> {

@@ -1,4 +1,4 @@
-import { repositoryAllowed } from '../../../core/contracts';
+import { repositoryAllowed } from '@orb/core/contracts';
 import { githubFetch } from './mcp/github-client';
 import { githubToken, type GitHubCredentials } from './github-auth';
 

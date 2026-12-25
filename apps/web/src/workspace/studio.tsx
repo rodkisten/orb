@@ -1,5 +1,6 @@
 import { useRouteState, updateRoute } from './state';
-import { WorkspaceExplorer, type OpenWorkflow } from './explorer';
+import { WorkspaceExplorer } from './explorer';
+import type { OpenWorkflow } from './contracts';
 import { Button } from '../components/ui/button';
 import { FolderGit2, Workflow, Play } from 'lucide-react';
 import { ApiWorkbench } from '../pages/api-workbench';

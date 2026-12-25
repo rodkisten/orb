@@ -2,7 +2,7 @@ import Studio, { type StudioAdapter } from '@code/workflow-studio';
 import { useEffect, useMemo, useState } from 'react';
 import { useWorkspace } from '../workspace/context';
 import { useRouteState, updateRoute } from '../workspace/state';
-import type { OpenWorkflow } from '../workspace/explorer';
+import type { OpenWorkflow } from '../workspace/contracts';
 export function ApiWorkbench({ file }: { file?: OpenWorkflow } = {}) {
   const { repos } = useWorkspace();
   const route = useRouteState();

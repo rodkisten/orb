@@ -48,8 +48,8 @@ trap 'rm -rf -- "$stage"' EXIT
 # Nunca modifica uma release já publicada.
 if [[ ! -e "$release" && ! -L "$release" ]]; then
   mkdir -m 0700 "$stage/release"
-  cp -R "$root/packages/host-agent/src" "$stage/release/"
-  cp "$root/packages/host-agent/package.json" "$stage/release/package.json"
+  cp -R "$root/apps/host-agent/src" "$stage/release/"
+  cp "$root/apps/host-agent/package.json" "$stage/release/package.json"
   /opt/orb/runtime/bin/node --input-type=module -e 'await import(process.argv[1])' "$stage/release/src/service.mjs"
   chmod -R u=rwX,go= "$stage/release"
   mv -T "$stage/release" "$release"

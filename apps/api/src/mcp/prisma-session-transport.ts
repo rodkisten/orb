@@ -1,4 +1,4 @@
-import { requestService } from '../../../../core/transport/service-http';
+import { requestService } from '@orb/core/transport/service-http';
 import { reply, type McpEnv } from './shared';
 
 type SessionOperation =

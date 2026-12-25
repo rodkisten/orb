@@ -1,4 +1,4 @@
-import { requestService, type ServiceCredentials } from '../../../../core/transport/service-http';
+import { requestService, type ServiceCredentials } from '@orb/core/transport/service-http';
 import { redactDiagnostic } from './redaction';
 import { failureEvidence } from './failure-evidence';
 

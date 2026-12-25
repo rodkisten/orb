@@ -22,3 +22,9 @@ coverage/
 /apps/orb-cli/target/
 
 /sdks/rust/target/
+
+# Turborepo
+.turbo/
+
+# Generated federation build
+apps/web/dist-module/

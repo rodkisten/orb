@@ -18,7 +18,7 @@ const identity = {
   operationId: input.operationId,
 };
 
-function setup(t) {
+function setup(t, overrides = {}) {
   const sqlite = new DatabaseSync(":memory:");
 
   t.after(() => sqlite.close());
@@ -59,12 +59,34 @@ function setup(t) {
       ORB_CI_REPOSITORIES: "rodkisten/orb,rodkisten/other",
       ORB_FLOW_CONTROL_URL: "https://flow.example.test",
       ORB_FLOW_CONTROL_TOKEN: "t".repeat(32),
+      ...overrides,
     },
   );
 
   return async (name, value) =>
     JSON.parse((await tools.get(name)(value)).content[0].text);
 }
+
+test('health reports missing configuration without exposing credentials', async (t) => {
+  const call = setup(t, { ORB_FLOW_CONTROL_URL: undefined });
+
+  assert.deepEqual(await call('flow_health', {}), {
+    code: 'FLOW_UNCONFIGURED',
+  });
+});
+
+test('health reports upstream failure without exposing response body', async (t) => {
+  const call = setup(t);
+
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response('private upstream detail', { status: 503 }),
+  );
+  assert.deepEqual(await call('flow_health', {}), {
+    code: 'FLOW_UPSTREAM_UNAVAILABLE',
+  });
+});
 
 test("submit journals one run, scopes lookup and never retries an identical operation", async (t) => {
   const call = setup(t);

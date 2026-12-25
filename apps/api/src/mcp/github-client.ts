@@ -1,11 +1,7 @@
-import { githubFetch as sharedGithubFetch } from '../../../../core/github/github-client';
+import { githubFetch as sharedGithubFetch } from '@orb/core/github/github-client';
 import { pulse } from '../pulse.ts';
 
-export {
-  githubHeaders,
-  githubRepositoryUrl,
-  githubTimeout,
-} from '../../../../core/github/github-client';
+export { githubHeaders, githubRepositoryUrl, githubTimeout } from '@orb/core/github/github-client';
 
 export function githubFetch(input: string | URL, init: RequestInit = {}): Promise<Response> {
   return sharedGithubFetch(

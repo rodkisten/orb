@@ -1,0 +1,49 @@
+{
+  "name": "@orb/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./auth/credentials-provider": "./auth/credentials-provider.ts",
+    "./auth/github-auth": "./auth/github-auth.ts",
+    "./contracts": "./contracts.ts",
+    "./efficiency/cache": "./efficiency/cache.ts",
+    "./efficiency/git-cache": "./efficiency/git-cache.ts",
+    "./efficiency/observe": "./efficiency/observe.ts",
+    "./efficiency/telemetry": "./efficiency/telemetry.ts",
+    "./file-intelligence/service": "./file-intelligence/service.ts",
+    "./file-intelligence/tools": "./file-intelligence/tools.ts",
+    "./github/code-search": "./github/code-search.ts",
+    "./github/comments": "./github/comments.ts",
+    "./github/commit-edits": "./github/commit-edits.ts",
+    "./github/commit-journal-contract": "./github/commit-journal-contract.ts",
+    "./github/commit-revert": "./github/commit-revert.ts",
+    "./github/configuration": "./github/configuration.ts",
+    "./github/failure-evidence": "./github/failure-evidence.ts",
+    "./github/github-client": "./github/github-client.ts",
+    "./github/issues": "./github/issues.ts",
+    "./github/mutations": "./github/mutations.ts",
+    "./github/operation-digest": "./github/operation-digest.ts",
+    "./github/pull-requests": "./github/pull-requests.ts",
+    "./merge-policy": "./merge-policy.ts",
+    "./redaction": "./redaction.ts",
+    "./schemas": "./schemas.ts",
+    "./telemetry/pulse": "./telemetry/pulse.ts",
+    "./tool-registry": "./tool-registry.ts",
+    "./transport/service-http": "./transport/service-http.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tool-registry.test.mjs telemetry/pulse.test.mjs transport/service-http.test.mjs efficiency/efficiency.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@orb/runner-core": "workspace:*",
+    "jose": "6.2.18",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.3"
+  }
+}

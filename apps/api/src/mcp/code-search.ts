@@ -1,1 +1,1 @@
-export * from '../../../../core/github/code-search';
+export * from '@orb/core/github/code-search';

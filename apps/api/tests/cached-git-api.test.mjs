@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { cachedGitApi, cachedGitRequest } from '../src/mcp/cached-git-api.ts';
-import { GitCache } from '../../../core/efficiency/git-cache.ts';
+import { GitCache } from '@orb/core/efficiency/git-cache';
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);

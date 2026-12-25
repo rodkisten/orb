@@ -2,10 +2,10 @@ name: 🧪 Host Agent · Runtime tests
 on:
   push:
     paths:
-      ['deploy/host-agent/**', 'packages/host-agent/**', '.github/workflows/host-agent-tests.yml']
+      ['deploy/host-agent/**', 'apps/host-agent/**', '.github/workflows/host-agent-tests.yml']
   pull_request:
     paths:
-      ['deploy/host-agent/**', 'packages/host-agent/**', '.github/workflows/host-agent-tests.yml']
+      ['deploy/host-agent/**', 'apps/host-agent/**', '.github/workflows/host-agent-tests.yml']
   workflow_dispatch:
 permissions:
   packages: read
@@ -29,4 +29,4 @@ jobs:
         run: |
           for file in deploy/host-agent/*.sh; do bash -n "$file"; done
       - name: 🧪 Unit and retention tests
-        run: npm --prefix packages/host-agent test
+        run: npm --prefix apps/host-agent test

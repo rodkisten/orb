@@ -1,7 +1,7 @@
 import { planQualityGate, type QualityGateTask } from './quality-gate';
 import { isFormatPath, validateFormatPayload, type FormatChange } from './quality-gate-format';
 import { verifyFormatChanges } from './quality-gate-scope';
-import { EfficiencyCache } from '../../../../core/efficiency/cache.ts';
+import { EfficiencyCache } from '@orb/core/efficiency/cache';
 
 type GitApi = <T>(path: string, method?: string, body?: unknown) => Promise<T>;
 type RunnerConfig = {

@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { requestService, type ServiceCredentials } from '../../../../core/transport/service-http';
+import { requestService, type ServiceCredentials } from '@orb/core/transport/service-http';
 import {
   annotations,
   writeAnnotations,

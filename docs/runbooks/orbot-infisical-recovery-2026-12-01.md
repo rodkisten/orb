@@ -70,7 +70,7 @@ O objetivo, porém, era usar o App dedicado Orbot, não voltar ao Ploocky.
 
 ## Correção aplicada
 
-Foi criado `scripts/sync-orbot-production.sh`.
+Foi criado `tooling/scripts/sync-orbot-production.sh`.
 
 O helper:
 
@@ -171,7 +171,7 @@ curl -fsS http://127.0.0.1:8093/api/status
 Sincronização futura do Orbot:
 
 ```bash
-bash scripts/sync-orbot-production.sh /caminho/para/orbot.pem
+bash tooling/scripts/sync-orbot-production.sh /caminho/para/orbot.pem
 ```
 
 ## Regras preventivas

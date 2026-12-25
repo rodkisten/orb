@@ -1,0 +1,45 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [
+    "pnpm-workspace.yaml",
+    ".npmrc",
+    ".oxfmtrc.json",
+    ".rod-baseline.json",
+    "tsconfig*.json",
+    "vendor/**",
+    "deploy/**",
+    "tooling/scripts/**",
+    "packages/file-intelligence/**",
+    "packages/contracts/src/prisma/**",
+    "deploy/prisma/sync-transport.sh"
+  ],
+  "tasks": {
+    "typecheck": {
+      "dependsOn": ["^typecheck"],
+      "outputs": [],
+      "env": ["NODE_ENV", "CI"],
+      "cache": false
+    },
+    "test": {
+      "dependsOn": ["^test"],
+      "outputs": [],
+      "env": ["NODE_ENV", "CI"],
+      "cache": false
+    },
+    "build": {
+      "dependsOn": ["^build", "typecheck"],
+      "cache": false,
+      "outputs": []
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "@orb/prisma#test": {
+      "dependsOn": ["^test"],
+      "cache": false,
+      "outputs": [],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/host-agent/src/prisma-transport/**"]
+    }
+  }
+}

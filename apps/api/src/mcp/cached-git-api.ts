@@ -1,4 +1,4 @@
-import { GitCache, type GitOperationType } from '../../../../core/efficiency/git-cache.ts';
+import { GitCache, type GitOperationType } from '@orb/core/efficiency/git-cache';
 
 /** `(path, method?, body?)` — used by git.ts and the quality gates. */
 type GitApi = <T>(path: string, method?: string, body?: unknown) => Promise<T>;

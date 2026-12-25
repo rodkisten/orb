@@ -1,5 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { registerComments as registerShared } from '../../../../core/github/comments';
+import { registerComments as registerShared } from '@orb/core/github/comments';
 import { githubMutationDependencies } from './mutation-dependencies';
 import type { McpEnv } from './shared';
 
