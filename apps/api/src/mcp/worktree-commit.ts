@@ -1,6 +1,6 @@
 import { createCommitBatchHandler } from './git';
 import { worktreeCommitSchema, prepareWorktreePublication } from './worktree-publication';
-import { requestService, type ServiceCredentials } from '../../../../core/transport/service-http';
+import { requestService, type ServiceCredentials } from '@orb/core/transport/service-http';
 import { repositoryAllowed, reply, type McpEnv } from './shared';
 
 type Config = McpEnv & {

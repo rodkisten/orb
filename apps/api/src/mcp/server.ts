@@ -1,4 +1,4 @@
-import { registerTools } from '../../../../core/tool-registry';
+import { registerTools } from '@orb/core/tool-registry';
 import { pulse, withPulseSpan, withPulseTrace } from '../pulse.ts';
 import { registerRunner } from './runner';
 import { registerHostAgent } from './host-agent';

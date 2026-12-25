@@ -1,3 +1,8 @@
 {
-  "extends": ["./node_modules/@rodkisten/code-standards/oxlint/base.json"]
+  "extends": [
+    "./node_modules/@rodkisten/code-standards/oxlint/base.json"
+  ],
+  "ignorePatterns": [
+    "**/dist-module/**"
+  ]
 }

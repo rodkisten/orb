@@ -10,5 +10,5 @@ export {
   writeAnnotations,
   environmentName,
   variableName,
-} from '../../../../core/schemas';
-export { repositoryAllowed, reply, replyCompact } from '../../../../core/contracts';
+} from '@orb/core/schemas';
+export { repositoryAllowed, reply, replyCompact } from '@orb/core/contracts';

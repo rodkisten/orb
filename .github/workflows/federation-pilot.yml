@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
       - name: Install federation pilot dependency
-        run: pnpm --filter @orb/web add -D --save-exact @module-federation/vite@1.25.1
+        run: pnpm --filter @orb/web exec node -p "require.resolve('@module-federation/vite')"
       - name: Build remote
         env:
           MODULE_SHA: ${{ github.sha }}

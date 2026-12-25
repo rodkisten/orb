@@ -1,0 +1,43 @@
+name: Prisma Transport Integrity
+
+on:
+  pull_request:
+    paths:
+      - 'apps/prisma/**'
+      - 'packages/contracts/**'
+      - 'apps/host-agent/**'
+      - 'deploy/prisma/**'
+      - '.github/workflows/prisma-transport.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/prisma/**'
+      - 'packages/contracts/**'
+      - 'apps/host-agent/**'
+      - 'deploy/prisma/**'
+      - '.github/workflows/prisma-transport.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  transport-integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Verify canonical distributions
+        run: bash deploy/prisma/sync-transport.sh --check
+
+      - name: Verify canonical contracts
+        run: node --test packages/contracts/tests/*.test.mjs
+
+      - name: Verify standalone packaging
+        run: node --test apps/host-agent/tests/prisma-packaging.test.mjs

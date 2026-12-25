@@ -1,4 +1,4 @@
-export { operationDigest } from '../../../../core/github/operation-digest';
+export { operationDigest } from '@orb/core/github/operation-digest';
 export type CommitOperation = {
   digest: string;
   state: string;

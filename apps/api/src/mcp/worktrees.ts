@@ -2,9 +2,12 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import { createWorktreeCommitHandler, boundedJson } from './worktree-commit';
 import { worktreeCommitSchema } from './worktree-publication';
-import { createReconciliationStepHandler, reconciliationStepSchema } from './reconciliation-handler';
+import {
+  createReconciliationStepHandler,
+  reconciliationStepSchema,
+} from './reconciliation-handler';
 
-import { requestService, type ServiceCredentials } from '../../../../core/transport/service-http';
+import { requestService, type ServiceCredentials } from '@orb/core/transport/service-http';
 
 import { annotations, writeAnnotations, repositoryAllowed, reply, type McpEnv } from './shared';
 
@@ -36,7 +39,8 @@ const descriptions: Record<WorktreeOperation, string> = {
   diff: 'Inspect changes against the immutable base using a validated snapshot.',
   snapshot: 'Create and pin an immutable Git tree snapshot. This does not publish a commit.',
   run: 'Run an authorized validation recipe on the exact worktree fingerprint. Typecheck success authorizes that snapshot only.',
-  reconcile: 'Reconcile an immutable snapshot against an exact remote HEAD in a separate candidate without publishing. Run fresh quality gates on the returned candidate before committing.',
+  reconcile:
+    'Reconcile an immutable snapshot against an exact remote HEAD in a separate candidate without publishing. Run fresh quality gates on the returned candidate before committing.',
   discard: 'Remove a clean worktree. Refuses unpublished changes and ignored files.',
 };
 
@@ -123,7 +127,12 @@ export function registerWorktrees(server: McpServer, env: McpEnv) {
 
         try {
           const route = operation === 'gc_plan' ? 'gc-plan' : operation;
-          const response = await requestService(credentials, `/worktrees/${route}`, body, operation === 'run' ? 150000 : 30000);
+          const response = await requestService(
+            credentials,
+            `/worktrees/${route}`,
+            body,
+            operation === 'run' ? 150000 : 30000,
+          );
 
           if (!response)
             return reply(

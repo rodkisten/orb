@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { GitCache } from '../../../core/efficiency/git-cache.ts';
+import { GitCache } from '@orb/core/efficiency/git-cache';
 import { cachedGitApi } from '../src/mcp/cached-git-api.ts';
 import {
   efficiencyObserver,

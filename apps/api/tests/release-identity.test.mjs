@@ -36,7 +36,10 @@ test('rejects mutable and malformed release identities', () => {
 });
 
 test('deployment binds the Worker to its checked out SHA', () => {
-  const source = readFileSync(new URL('../../../scripts/api-deploy.mjs', import.meta.url), 'utf8');
+  const source = readFileSync(
+    new URL('../../../tooling/scripts/api-deploy.mjs', import.meta.url),
+    'utf8',
+  );
 
   assert.match(source, /['"]rev-parse['"]\s*,\s*['"]HEAD['"]/);
   assert.match(source, /ORB_RELEASE_SHA:\$\{releaseSha\}/);

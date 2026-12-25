@@ -71,7 +71,7 @@ jobs:
           MANUAL_TARGET: ${{ inputs.target }}
           MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
           DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-        run: node scripts/deploy-scope.mjs
+        run: node tooling/scripts/deploy-scope.mjs
       - name: Check deployment target
         env:
           DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -84,7 +84,7 @@ jobs:
         env:
           DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          node scripts/deployment-provenance.mjs "$(git rev-parse HEAD)"
+          node tooling/scripts/deployment-provenance.mjs "$(git rev-parse HEAD)"
 
       - name: 📦 Publish deployment provenance
         if: github.event_name == 'workflow_run'
@@ -165,7 +165,7 @@ jobs:
           ORB_DISPATCH_TOKEN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_DISPATCH_TOKEN || secrets.ORB_DISPATCH_TOKEN }}
           ORB_BOOTSTRAP: '1'
           GH_TOKEN: ${{ vars.ORB_INFISICAL_DEPLOY == 'true' && env.ORB_BOOTSTRAP_GITHUB_TOKEN || secrets.ORB_BOOTSTRAP_GITHUB_TOKEN }}
-        run: node scripts/api-deploy.mjs
+        run: node tooling/scripts/api-deploy.mjs
 
   host:
     needs: [gate, verify-manual]
@@ -314,7 +314,7 @@ jobs:
           MODULE_SHA: ${{ needs.gate.outputs.sha }}
           MODULE_ORIGIN: https://orb.migos.club
         run: |
-          pnpm --filter @orb/web add -D --save-exact @module-federation/vite@1.25.1
+          pnpm --filter @orb/web exec node -p "require.resolve('@module-federation/vite')"
           pnpm --filter @orb/web exec vite build --config vite.federation.config.mts
       - name: Prepare federated module publication
         uses: rodkisten/github/publish-module@f6336dd4d0cbcd1c34a01d80d22b604cfa558905

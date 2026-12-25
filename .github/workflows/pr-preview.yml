@@ -91,10 +91,10 @@ jobs:
             exit 0
           fi
           echo "::group::Generate preview configuration"
-          node --check scripts/preview-config.mjs
+          node --check tooling/scripts/preview-config.mjs
           echo "::endgroup::"
-          node scripts/preview-config.mjs "$PR"
-          node scripts/preview-secrets.mjs /tmp/orb-preview-secrets.json
+          node tooling/scripts/preview-config.mjs "$PR"
+          node tooling/scripts/preview-secrets.mjs /tmp/orb-preview-secrets.json
           trap 'rm -f /tmp/orb-preview-secrets.json' EXIT
           pnpm --filter @orb/api exec wrangler deploy --config wrangler.preview.json --secrets-file /tmp/orb-preview-secrets.json
           pnpm --filter @orb/api exec wrangler deploy --config ../web/wrangler.preview.json
@@ -135,6 +135,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          node scripts/preview-config.mjs "$PR"
+          node tooling/scripts/preview-config.mjs "$PR"
           pnpm --filter @orb/api exec wrangler delete --config ../web/wrangler.preview.json --force
           pnpm --filter @orb/api exec wrangler delete --config wrangler.preview.json --force

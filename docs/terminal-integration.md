@@ -10,4 +10,4 @@ Status vocabulary: planned, in progress, implemented (not verified), verified, b
 - [ ] Define optional metadata/events adapter without SSH credentials, raw terminal input/output or new arbitrary execution capability.
 - [ ] Verify authorization, existing recipes and notifications remain unchanged.
 
-Baseline: docs/host-agent.md and packages/host-agent. No code changes or runtime verification. Orb is not the SSH gateway; integration follows canonical steps 02–04.
+Baseline: docs/host-agent.md and apps/host-agent. No code changes or runtime verification. Orb is not the SSH gateway; integration follows canonical steps 02–04.

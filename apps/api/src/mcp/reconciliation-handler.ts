@@ -5,11 +5,13 @@ import { ReconciliationJournal } from './reconciliation-journal';
 import { reconciliationAttemptId } from './reconciliation-identity';
 import { advanceReconciliation } from './reconciliation-step';
 import { boundedJson } from './worktree-commit';
-import { requestService, type ServiceCredentials } from '../../../../core/transport/service-http';
+import { requestService, type ServiceCredentials } from '@orb/core/transport/service-http';
 
-export const reconciliationStepSchema = worktreeSchemas.reconcile.extend({
-  branch: z.string().min(1).max(200),
-}).strict();
+export const reconciliationStepSchema = worktreeSchemas.reconcile
+  .extend({
+    branch: z.string().min(1).max(200),
+  })
+  .strict();
 
 const materializationSchema = z.object({
   status: z.string(),
@@ -47,27 +49,58 @@ export function createReconciliationStepHandler(env: McpEnv, credentials: Servic
         remote_sha: value.remoteSha,
       });
       const call = async (operation: string, body: object, timeout: number) => {
-        const response = await requestService(credentials, '/worktrees/' + operation,
-          { repository: value.repository, ...body }, timeout);
+        const response = await requestService(
+          credentials,
+          '/worktrees/' + operation,
+          { repository: value.repository, ...body },
+          timeout,
+        );
         if (!response || !response.ok) throw new Error('RECONCILIATION_HOST_FAILURE');
         const envelope = await boundedJson(response);
         if (envelope.repository !== value.repository || envelope.operation !== operation)
           throw new Error('RECONCILIATION_INVALID_RESPONSE');
         return envelope.result;
       };
-      const next = await advanceReconciliation(journal, row,
-        async () => materializationSchema.parse(await call('reconcile', {
-          id: value.id, fingerprint: value.fingerprint,
-          remoteSha: value.remoteSha, operationId: key,
-        }, 30000)),
-        async (id, fingerprint, recipe) => gateSchema.parse(await call('run', {
-          id, fingerprint, recipe,
-        }, 150000)),
+      const next = await advanceReconciliation(
+        journal,
+        row,
+        async () =>
+          materializationSchema.parse(
+            await call(
+              'reconcile',
+              {
+                id: value.id,
+                fingerprint: value.fingerprint,
+                remoteSha: value.remoteSha,
+                operationId: key,
+              },
+              30000,
+            ),
+          ),
+        async (id, fingerprint, recipe) =>
+          gateSchema.parse(
+            await call(
+              'run',
+              {
+                id,
+                fingerprint,
+                recipe,
+              },
+              150000,
+            ),
+          ),
       );
       return reply({ attempt: next, publicationAttempted: false });
     } catch {
-      return reply({ error: 'RECONCILIATION_STEP_UNCONFIRMED', operationId: key,
-        publicationAttempted: false, hint: 'Retry the identical step input.' }, true);
+      return reply(
+        {
+          error: 'RECONCILIATION_STEP_UNCONFIRMED',
+          operationId: key,
+          publicationAttempted: false,
+          hint: 'Retry the identical step input.',
+        },
+        true,
+      );
     }
   };
 }

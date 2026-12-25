@@ -1,6 +1,9 @@
 services:
   orbrowser:
-    build: .
+    build:
+      context: .
+      additional_contexts:
+        prisma: ../apps/prisma/runtime
     container_name: orbrowser
     # Mantém o identificador do host constante entre recriações de containers.
     hostname: orbrowser

@@ -1,0 +1,14 @@
+{
+  "name": "@orb/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./prisma/session-client": "./src/prisma/session-client.mjs",
+    "./prisma/session-protocol": "./src/prisma/session-protocol.mjs",
+    "./prisma/session-host-bridge": "./src/prisma/session-host-bridge.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

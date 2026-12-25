@@ -9,7 +9,7 @@ home=/home/rod
 uid=$(id -u "$user")
 
 echo "━━━ HOST AGENT TESTS ━━━"
-"$node" --test "$root"/packages/host-agent/tests/*.test.mjs
+"$node" --test "$root"/apps/host-agent/tests/*.test.mjs
 
 bash "$root/deploy/host-agent/install.sh"
 

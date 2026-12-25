@@ -1,0 +1,12 @@
+{
+  "name": "@orb/prisma",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test runtime/session-*.test.mjs runtime/network-inspector*.test.mjs runtime/tests/session-mosaico-*.test.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.58.2"
+  }
+}

@@ -3,6 +3,8 @@ services:
   prisma:
     build:
       context: .
+      additional_contexts:
+        prisma: ../apps/prisma/runtime
       args:
         PRISMA_SCRIPTCAT: '1'
     container_name: orbrowser-prisma

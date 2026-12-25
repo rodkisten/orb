@@ -1,5 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { registerConfiguration as registerShared } from '../../../../core/github/configuration';
+import { registerConfiguration as registerShared } from '@orb/core/github/configuration';
 import { githubMutationDependencies } from './mutation-dependencies';
 import type { McpEnv } from './shared';
 

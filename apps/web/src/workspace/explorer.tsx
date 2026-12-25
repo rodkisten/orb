@@ -1,3 +1,4 @@
+import type { OpenWorkflow } from "./contracts";
 import { useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { FileExplorer } from './files';
@@ -41,7 +42,7 @@ async function load(repo: string, tab: Tab, signal: AbortSignal) {
   }
   return { items, truncated: true };
 }
-export type OpenWorkflow = { repo: string; path: string; ref?: string };
+
 export function WorkspaceExplorer({ onOpen }: { onOpen: (file: OpenWorkflow) => void }) {
   const { repos, selection } = useWorkspace();
   const [tab, setTab] = useState<Tab>('Workflows');

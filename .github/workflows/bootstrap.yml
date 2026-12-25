@@ -52,4 +52,4 @@ jobs:
           ORB_GITHUB_APP_ID: ${{ vars.ORB_GITHUB_APP_ID }}
           ORB_GITHUB_APP_INSTALLATION_ID: ${{ vars.ORB_GITHUB_APP_INSTALLATION_ID }}
           ORB_GITHUB_APP_PRIVATE_KEY: ${{ secrets.ORB_GITHUB_APP_PRIVATE_KEY }}
-        run: node scripts/api-deploy.mjs
+        run: node tooling/scripts/api-deploy.mjs

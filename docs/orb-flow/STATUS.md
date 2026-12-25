@@ -192,7 +192,7 @@ Não executar operações reais de infraestrutura neste fluxo.
 
 - Validação independente informada do SHA `7ebde18`: typecheck PASS;
   618 testes aprovados, 1 falhou, 2 skipped. Falha em
-  `packages/host-agent/tests/prisma-packaging.test.mjs:20` (paridade dos
+  `apps/host-agent/tests/prisma-packaging.test.mjs:20` (paridade dos
   módulos canônicos e empacotados).
 - No HEAD posterior `65ef813`, o erro ainda existia: `session-client.mjs`
   já era idêntico, mas `session-protocol.mjs` e `session-host-bridge.mjs`
@@ -202,7 +202,7 @@ Não executar operações reais de infraestrutura neste fluxo.
 - Em uma cópia local dos blobs exatos do HEAD, executado
   `bash deploy/prisma/sync-transport.sh`, seguido de
   `bash deploy/prisma/sync-transport.sh --check` (PASS) e
-  `node --test packages/host-agent/tests/prisma-packaging.test.mjs`
+  `node --test apps/host-agent/tests/prisma-packaging.test.mjs`
   (2/2 PASS, incluindo resolução do release standalone). Paridade revalidada
   no remoto: os três pares têm os mesmos Git blob SHAs.
 - Dependências: nenhuma nova; somente cópias geradas foram alteradas.
