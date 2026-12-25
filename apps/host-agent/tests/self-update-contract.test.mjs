@@ -36,6 +36,21 @@ test('relocated source is validated after synchronization', async () => {
 
   assert.ok(merge >= 0);
   assert.ok(sourceGuard > merge);
-  assert.ok(script.includes('apps/host-agent/src apps/host-agent/package.json'));
+  assert.ok(script.includes('apps/host-agent packages/host-agent'));
+  assert.ok(script.includes('"$source_path/src" "$source_path/package.json"'));
+  assert.ok(script.includes('layouts+=("$candidate")'));
+  assert.ok(script.includes('${#layouts[@]} -eq 1'));
   assert.ok(script.includes('--strip-components=2'));
+});
+
+test('scheduled updater uses a stable private copy', async () => {
+  const script = await readFile(
+    new URL('../../../deploy/host-agent/self-update.sh', import.meta.url),
+    'utf8',
+  );
+
+  assert.ok(script.includes('.scheduled-update-XXXXXXXX'));
+  assert.ok(script.includes('chmod 0700 "$scheduled_helper"'));
+  assert.ok(script.includes('cp -- "${BASH_SOURCE[0]}"'));
+  assert.ok(script.includes('/usr/bin/bash "$1" --apply'));
 });

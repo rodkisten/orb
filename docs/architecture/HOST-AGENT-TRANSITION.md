@@ -37,3 +37,37 @@ their service modules imported successfully.
 
 No live service, installed updater, or production
 release was modified by this validation.
+
+## Compatibility bridge
+
+The updater selects exactly one complete Host Agent source
+layout from the synchronized Git tree.
+
+Both legacy and relocated archives preserve the installed
+runtime layout.
+
+Scheduled updates use a private stable helper copy. The
+scheduled child removes that copy on normal completion or
+failure.
+
+Before merging Architecture V2:
+
+1. Verify the actual installed helper and active runtime.
+2. Confirm no legacy update is running or queued.
+3. Acquire the existing updater lock.
+4. Back up the installed helper.
+5. Install the reviewed compatibility bridge atomically.
+6. Verify the installed helper identity.
+7. Review automatic deployment triggers.
+
+Do not execute the updater merely to install the bridge.
+
+The bridge installation does not require restarting the
+Host Agent.
+
+The installed helper, repository helper and automatic
+deployment entrypoints must all be considered during the
+transition.
+
+Live installation and end-to-end activation remain separate
+operational gates.

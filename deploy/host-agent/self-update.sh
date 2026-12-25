@@ -2,7 +2,6 @@
 set -euo pipefail
 
 repo="${ORB_HOST_REPOSITORY_DIR:-$HOME/code/orb}"
-source_dir="$repo/apps/host-agent"
 runtime_root="$HOME/.local/share/orb-host-agent/runtime"
 helper_source="$repo/deploy/host-agent/self-update.sh"
 helper_target="$HOME/.local/bin/orb-host-agent-refresh"
@@ -20,10 +19,24 @@ update_id="${ORB_HOST_UPDATE_ID:-}"
 # reiniciar orb-host-agent e não é morta junto com o processo que a agendou.
 if [[ ${1:-} != --apply ]]; then
   unit="orb-host-update-$(date +%s)-$$"
-  systemd-run --user --quiet --collect --unit="$unit" \
+  mkdir -p -m 0700 "$runtime_root"
+  scheduled_helper=$(mktemp "$runtime_root/.scheduled-update-XXXXXXXX")
+  cp -- "${BASH_SOURCE[0]}" "$scheduled_helper"
+  chmod 0700 "$scheduled_helper"
+
+  if ! systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" \
     --setenv="ORB_HOST_REPOSITORY_DIR=$repo" \
     --setenv="ORB_HOST_UPDATE_ID=$update_id" \
-    /usr/bin/bash -c 'sleep 2; exec /usr/bin/bash "$1" --apply' _ "$helper_source"
+    /usr/bin/bash -c '
+      scheduled_file="$1"
+      cleanup() { rm -f -- "$scheduled_file"; }
+      trap cleanup EXIT
+      sleep 2
+      /usr/bin/bash "$1" --apply
+    ' _ "$scheduled_helper"; then
+    rm -f -- "$scheduled_helper"
+    exit 1
+  fi
   echo "Host Agent update scheduled: $unit"
   exit 0
 fi
@@ -52,10 +65,23 @@ remote=$(git -C "$repo" rev-parse origin/main)
   exit 1
 }
 
-[[ -d "$source_dir/src" && -f "$source_dir/package.json" ]] || {
-  echo "Host Agent source is missing" >&2
+# Resolve the synchronized immutable Git tree.
+layouts=()
+for candidate in apps/host-agent packages/host-agent; do
+  if git -C "$repo" cat-file -e "$head:$candidate/src/service.mjs" 2>/dev/null &&
+    git -C "$repo" cat-file -e "$head:$candidate/src/main.mjs" 2>/dev/null &&
+    git -C "$repo" cat-file -e "$head:$candidate/package.json" 2>/dev/null; then
+    layouts+=("$candidate")
+  fi
+done
+
+[[ ${#layouts[@]} -eq 1 ]] || {
+  echo "Host Agent source is missing or ambiguous" >&2
   exit 1
 }
+
+source_path="${layouts[0]}"
+echo "Host Agent source layout: $source_path"
 
 release="$runtime_root/$head"
 next="$runtime_root/.next-$head-$$"
@@ -65,7 +91,7 @@ trap 'rm -rf -- "$next"; rm -f -- "${link:-$next.link}"' EXIT
 # Preserva releases existentes e publica sem aninhar diretórios.
 if [[ ! -e "$release" && ! -L "$release" ]]; then
   mkdir -m 0700 "$next"
-  git -C "$repo" archive "$head" apps/host-agent/src apps/host-agent/package.json | tar -xf - -C "$next" --strip-components=2
+  git -C "$repo" archive "$head" "$source_path/src" "$source_path/package.json" | tar -xf - -C "$next" --strip-components=2
   /opt/orb/runtime/bin/node --input-type=module -e 'await import(process.argv[1])' "$next/src/service.mjs"
   chmod -R u=rwX,go= "$next"
   mv -T "$next" "$release"

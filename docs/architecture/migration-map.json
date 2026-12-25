@@ -67,7 +67,13 @@
       "archiveLayoutCompatibilityValidated": true,
       "differentialLintIntroduced": 0,
       "productionActivationBlocked": true,
-      "transitionRunbook": "docs/architecture/HOST-AGENT-TRANSITION.md"
+      "transitionRunbook": "docs/architecture/HOST-AGENT-TRANSITION.md",
+      "dualLayoutUpdaterImplemented": true,
+      "immutableLayoutResolution": true,
+      "stableScheduledHelper": true,
+      "isolatedLayoutFixturesPassed": true,
+      "scheduledChildExecutionValidated": true,
+      "liveBridgeInstallationPending": true
     },
     {
       "from": "apps/media/api",
@@ -139,5 +145,11 @@
     "comparisonMode": "relocation-aware-oxlint"
   },
   "physicalRelocationComplete": true,
-  "nextPhase": "toolchain-resolution"
+  "nextPhase": "final-release",
+  "deferredPhases": [
+    "toolchain-resolution",
+    "advanced-intelligent-validation",
+    "shared-task-cache",
+    "context-engine"
+  ]
 }
