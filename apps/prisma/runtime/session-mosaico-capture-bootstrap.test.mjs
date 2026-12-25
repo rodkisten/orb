@@ -65,7 +65,7 @@ test('bootstraps only the owned blank tab', async () => {
     {
       url: 'https://x.com/home',
       settings: {
-        waitUntil: 'load',
+        waitUntil: 'domcontentloaded',
         timeout: 15000,
       },
     },

@@ -27,7 +27,7 @@ export function inspectCaptureDocument() {
     allowedOrigin: allowed.includes(location.origin),
     pathname: location.pathname,
     selectedTab: labels.length === 1 ? labels[0] : '',
-    ready: document.readyState === 'complete',
+    ready: document.readyState === 'interactive' || document.readyState === 'complete',
     blocked: Boolean(
       document.querySelector('input[type="password"], a[href="/login"]') ||
       /^\/(?:login|i\/flow\/login|account\/access)/.test(location.pathname),

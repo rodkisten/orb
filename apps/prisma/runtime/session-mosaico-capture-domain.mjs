@@ -1,3 +1,4 @@
+import { createCaptureTrace, captureRemainingMs } from './session-mosaico-capture-trace.mjs';
 import { waitForCaptureReadiness } from './session-mosaico-capture-readiness.mjs';
 import { bootstrapCaptureTarget } from './session-mosaico-capture-bootstrap.mjs';
 import { connectPage } from './x3-cdp.mjs';
@@ -175,10 +176,12 @@ async function runDomCapture({
   createAdapter,
   createExecutor,
   onAdapter,
+  deadline,
+  trace,
 }) {
   signal.throwIfAborted();
 
-  const remaining = input.leaseUntil - Date.now() - 15000;
+  const remaining = captureRemainingMs(deadline, input.leaseUntil);
 
   if (remaining < 10000) {
     return {
@@ -189,7 +192,7 @@ async function runDomCapture({
     };
   }
 
-  await cdp.send('Network.enable', {});
+  await trace.phase('network-enable', () => cdp.send('Network.enable', {}));
 
   const adapter = createAdapter({
     cdp,
@@ -201,22 +204,26 @@ async function runDomCapture({
 
   onAdapter(adapter);
 
-  await page.goto(captureSourceUrl(input.sourceId), {
-    waitUntil: 'load',
-    timeout: 15000,
-  });
+  await trace.phase('navigation', () =>
+    page.goto(captureSourceUrl(input.sourceId), {
+      waitUntil: 'domcontentloaded',
+      timeout: Math.min(15000, captureRemainingMs(deadline, input.leaseUntil)),
+    }),
+  );
 
   signal.throwIfAborted();
 
-  const readinessDeadline = Math.min(Date.now() + 8000, input.leaseUntil - 15000);
+  const readinessDeadline = Math.min(deadline - 5000, input.leaseUntil - 15000);
 
-  const readiness = await waitForCaptureReadiness({
-    adapter,
-    signal,
-    deadline: readinessDeadline,
-    timeoutMs: 8000,
-    intervalMs: 400,
-  });
+  const readiness = await trace.phase('readiness', () =>
+    waitForCaptureReadiness({
+      adapter,
+      signal,
+      deadline: readinessDeadline,
+      timeoutMs: 15000,
+      intervalMs: 400,
+    }),
+  );
 
   if (!readiness.ready) {
     return {
@@ -229,7 +236,7 @@ async function runDomCapture({
 
   signal.throwIfAborted();
 
-  const captureRemaining = input.leaseUntil - Date.now() - 15000;
+  const captureRemaining = captureRemainingMs(deadline, input.leaseUntil);
 
   if (captureRemaining < 10000) {
     return {
@@ -244,18 +251,20 @@ async function runDomCapture({
     adapter,
   });
 
-  return executor.run({
-    filters: input.filters,
-    signal,
-    leaseUntil: input.leaseUntil,
-    budget: {
-      maxPosts: 100,
-      maxScrolls: 8,
-      maxIdleRounds: 3,
-      maxDurationMs: Math.min(45000, captureRemaining - 5000),
-      scrollDistance: 1200,
-    },
-  });
+  return trace.phase('dom-execution', () =>
+    executor.run({
+      filters: input.filters,
+      signal,
+      leaseUntil: input.leaseUntil,
+      budget: {
+        maxPosts: 100,
+        maxScrolls: 8,
+        maxIdleRounds: 3,
+        maxDurationMs: Math.min(45000, captureRemaining - 5000),
+        scrollDistance: 1200,
+      },
+    }),
+  );
 }
 
 export function createMosaicoCaptureDomain({
@@ -296,7 +305,13 @@ export function createMosaicoCaptureDomain({
       const tabId = await daemon.tabId(params.sessionId);
 
       return await daemon.run(params.sessionId, async (page, sessionSignal) => {
-        const signals = [sessionSignal, requestSignal, AbortSignal.timeout(85000)].filter(Boolean);
+        const deadline = Date.now() + 85000;
+        const trace = createCaptureTrace();
+        const signals = [
+          sessionSignal,
+          requestSignal,
+          AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+        ].filter(Boolean);
 
         const signal = AbortSignal.any(signals);
 
@@ -306,12 +321,14 @@ export function createMosaicoCaptureDomain({
           return { code: 'PROVIDER_UNAVAILABLE' };
         }
 
-        const bootstrapped = await bootstrapCaptureTarget({
-          page,
-          tabId,
-          fetchTargets,
-          signal,
-        });
+        const bootstrapped = await trace.phase('bootstrap', () =>
+          bootstrapCaptureTarget({
+            page,
+            tabId,
+            fetchTargets,
+            signal,
+          }),
+        );
 
         const target = bootstrapped ? selectTarget([bootstrapped], tabId) : null;
 
@@ -319,10 +336,12 @@ export function createMosaicoCaptureDomain({
           return { code: 'ORIGIN_MISMATCH' };
         }
 
-        const cdp = await connect(target, {
-          connectTimeoutMs: 5000,
-          commandTimeoutMs: 5000,
-        });
+        const cdp = await trace.phase('cdp-connect', () =>
+          connect(target, {
+            connectTimeoutMs: 5000,
+            commandTimeoutMs: 5000,
+          }),
+        );
 
         let adapter;
 
@@ -346,6 +365,8 @@ export function createMosaicoCaptureDomain({
                 onAdapter(value) {
                   adapter = value;
                 },
+                deadline,
+                trace,
               });
             },
           };
@@ -356,11 +377,14 @@ export function createMosaicoCaptureDomain({
             capture: authorize.capture,
             router,
             verifyIdentity,
+            trace,
           });
 
-          return await coordinator.run(params, {
-            signal,
-          });
+          return await trace.phase('coordinator', () =>
+            coordinator.run(params, {
+              signal,
+            }),
+          );
         } finally {
           adapter?.close();
 
