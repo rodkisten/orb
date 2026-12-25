@@ -1,3 +1,4 @@
+import { createReadinessReporter } from './session-mosaico-capture-diagnostics.mjs';
 import { classifyTimelineContent } from './session-mosaico-capture-content.mjs';
 import {
   canonicalPostIdentity,
@@ -9,7 +10,14 @@ import { captureSelectors } from './session-mosaico-capture-selectors.mjs';
 
 import { createAuthorObserver } from './session-mosaico-capture-author-observer.mjs';
 
-export function inspectCaptureDocument() {
+export function inspectCaptureDocument(
+  selectors = {
+    article: 'article, [role="article"], [data-testid="tweet"]',
+    main: '[data-testid="primaryColumn"], main, [role="main"]',
+    permalink: 'a[href*="/status/"]',
+    extension: '#x3-root',
+  },
+) {
   const allowed = ['https://x.com', 'https://twitter.com'];
 
   const labels = [
@@ -25,16 +33,14 @@ export function inspectCaptureDocument() {
   function inspectContent() {
     const main =
       document.querySelector('[data-testid="primaryColumn"]') ??
-      document.querySelector('main, [role="main"]');
+      document.querySelector(selectors.main);
 
-    const articles = main
-      ? [...main.querySelectorAll('article, [data-testid="tweet"]')].filter(
-          (node) => !node.closest('#x3-root'),
-        )
-      : [];
+    const articles = [...(main ?? document).querySelectorAll(selectors.article)].filter(
+      (node) => !node.closest(selectors.extension),
+    );
 
     const permalinkCount = articles.filter((article) =>
-      article.querySelector('a[href*="/status/"]'),
+      article.querySelector(selectors.permalink),
     ).length;
 
     const loading = Boolean(main?.querySelector('[role="progressbar"], [aria-busy="true"]'));
@@ -254,8 +260,13 @@ function createCaptureOperations({
   const { guard, send, evaluate } = transport;
 
   function documentState(context) {
-    return evaluate(`(${inspectCaptureDocument.toString()})()`, context);
+    return evaluate(
+      `(${inspectCaptureDocument.toString()})(${JSON.stringify(captureSelectors)})`,
+      context,
+    );
   }
+
+  const reportReadiness = createReadinessReporter(sourceId);
 
   async function inspect(context = {}) {
     const document = await documentState(context);
@@ -269,13 +280,17 @@ function createCaptureOperations({
 
     guard(context);
 
-    return {
+    const observed = {
       blocked: state.blocked || document.blocked,
       rateLimited: state.rateLimited,
       identityVerified,
       routeVerified: verifyCaptureRoute(document, sourceId, profilePath),
       contentState: classifyTimelineContent(document),
     };
+
+    reportReadiness(document, observed);
+
+    return observed;
   }
 
   async function snapshot(context = {}) {

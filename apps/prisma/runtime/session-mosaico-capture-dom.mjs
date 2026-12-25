@@ -18,7 +18,11 @@ export function classifyCaptureRoute(pathname, selectedTab = '') {
     return { kind: 'profile-likes', confirmed: false };
   }
 
-  if (/^\/i\/(?:history|bookmarks)$/.test(path)) {
+  if (path === '/i/bookmarks') {
+    return { kind: 'bookmarks', confirmed: true };
+  }
+
+  if (path === '/i/history') {
     if (/^(likes|curtidas|liked posts|me gusta)$/.test(tab)) {
       return { kind: 'likes', confirmed: true };
     }
