@@ -36,7 +36,14 @@ function classifyReadiness(state, signal, now, expiresAt) {
   }
 
   if (state?.routeVerified === true) {
-    return 'OK';
+    if (
+      state.contentState === undefined ||
+      state.contentState === 'content' ||
+      state.contentState === 'empty'
+    ) {
+      return 'OK';
+    }
+    return null;
   }
 
   return null;

@@ -18,7 +18,11 @@ export function classifyCaptureRoute(pathname, selectedTab = '') {
     return { kind: 'profile-likes', confirmed: false };
   }
 
-  if (/^\/i\/(?:history|bookmarks)$/.test(path)) {
+  if (path === '/i/bookmarks') {
+    return { kind: 'bookmarks', confirmed: true };
+  }
+
+  if (path === '/i/history') {
     if (/^(likes|curtidas|liked posts|me gusta)$/.test(tab)) {
       return { kind: 'likes', confirmed: true };
     }
@@ -363,6 +367,39 @@ export function createDomAccumulator({
     };
   }
 
+  function enrich(observations) {
+    if (!Array.isArray(observations) || observations.length > 2000) {
+      throw new Error('INVALID_SEMANTIC_EVIDENCE');
+    }
+
+    let applied = 0;
+    let ignored = 0;
+
+    for (const row of observations) {
+      if (!identities.has(row.id)) {
+        ignored++;
+        continue;
+      }
+
+      const result = evidence.ingest({
+        id: row.id,
+        source: 'authorized-metadata',
+        observedAt: row.observedAt,
+        metadata: row.metadata,
+      });
+
+      if (!result.accepted) {
+        saturated.add(row.id);
+        observationDrops++;
+        continue;
+      }
+
+      applied++;
+    }
+
+    return { applied, ignored };
+  }
+
   function result(filters = {}) {
     return resolveDomEvidence({
       filters,
@@ -378,7 +415,7 @@ export function createDomAccumulator({
     });
   }
 
-  return { ingest, result };
+  return { ingest, enrich, result };
 }
 
 export {

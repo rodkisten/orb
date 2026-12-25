@@ -336,7 +336,17 @@ async function releaseCaptureLease({
   }
 }
 
-async function runCaptureJob({ job, signal, capture, router, verifyIdentity, now, active, key }) {
+async function runCaptureJob({
+  job,
+  signal,
+  capture,
+  router,
+  verifyIdentity,
+  now,
+  active,
+  key,
+  trace,
+}) {
   let claim;
   let persistenceStarted = false;
   let releaseReason = 'TRANSPORT_UNAVAILABLE';
@@ -365,13 +375,15 @@ async function runCaptureJob({ job, signal, capture, router, verifyIdentity, now
   }
 
   try {
-    const acquired = await acquireCapture({
-      job,
-      signal,
-      capture,
-      verifyIdentity,
-      stopReason,
-    });
+    const acquired = await trace.phase('acquire', () =>
+      acquireCapture({
+        job,
+        signal,
+        capture,
+        verifyIdentity,
+        stopReason,
+      }),
+    );
 
     if (acquired.code !== 'OK') {
       return fail(acquired.code);
@@ -379,30 +391,34 @@ async function runCaptureJob({ job, signal, capture, router, verifyIdentity, now
 
     claim = acquired.claim;
 
-    const execution = await executeCapture({
-      job,
-      claim,
-      router,
-      signal,
-      stopReason,
-    });
+    const execution = await trace.phase('execute', () =>
+      executeCapture({
+        job,
+        claim,
+        router,
+        signal,
+        stopReason,
+      }),
+    );
 
     if (execution.code !== 'OK') {
       return fail(execution.code, execution.until);
     }
 
-    const persistence = await persistCapture({
-      job,
-      claim,
-      execution,
-      capture,
-      signal,
-      verifyIdentity,
-      stopReason,
-      onPersistenceStarted() {
-        persistenceStarted = true;
-      },
-    });
+    const persistence = await trace.phase('persist', () =>
+      persistCapture({
+        job,
+        claim,
+        execution,
+        capture,
+        signal,
+        verifyIdentity,
+        stopReason,
+        onPersistenceStarted() {
+          persistenceStarted = true;
+        },
+      }),
+    );
 
     if (persistence.code === 'PERSISTENCE_UNCERTAIN') {
       return { code: 'PERSISTENCE_UNCERTAIN' };
@@ -421,22 +437,30 @@ async function runCaptureJob({ job, signal, capture, router, verifyIdentity, now
     return fail(stopReason() ?? error?.message);
   } finally {
     try {
-      await releaseCaptureLease({
-        claim,
-        persistenceStarted,
-        capture,
-        now,
-        job,
-        releaseReason,
-        releaseUntil,
-      });
+      await trace.phase('release', () =>
+        releaseCaptureLease({
+          claim,
+          persistenceStarted,
+          capture,
+          now,
+          job,
+          releaseReason,
+          releaseUntil,
+        }),
+      );
     } finally {
       active.delete(key);
     }
   }
 }
 
-export function createCaptureCoordinator({ capture, router, verifyIdentity, now = Date.now } = {}) {
+export function createCaptureCoordinator({
+  capture,
+  router,
+  verifyIdentity,
+  now = Date.now,
+  trace = { phase: (_name, operation) => operation() },
+} = {}) {
   if (
     typeof capture?.claim !== 'function' ||
     typeof capture?.page !== 'function' ||
@@ -470,6 +494,7 @@ export function createCaptureCoordinator({ capture, router, verifyIdentity, now 
       now,
       active,
       key,
+      trace,
     });
   }
 

@@ -1,12 +1,15 @@
+import {
+  createDiscoveryReporter,
+  describeNetworkResponse,
+} from './session-mosaico-capture-discovery.mjs';
 import { matchesAuthorScope } from './session-mosaico-capture-author-scope.mjs';
 import { createAuthorIdentityCache } from './session-mosaico-capture-author-cache.mjs';
-import { parseCaptureTimeline } from './session-mosaico-capture-parser.mjs';
+import {
+  parseCaptureTimeline,
+  parseCaptureSemanticEvidence,
+} from './session-mosaico-capture-parser.mjs';
 
-const operations = {
-  likes: new Set(['Likes']),
-  bookmarks: new Set(['Bookmarks']),
-  list: new Set(['ListLatestTweetsTimeline']),
-};
+import { captureKind, matchesCaptureOperation } from './session-mosaico-capture-operations.mjs';
 
 const allowedHosts = new Set([
   'x.com',
@@ -27,7 +30,7 @@ function responseOperation(url) {
   return match?.[1] ?? null;
 }
 
-function parseResponse(response, kind) {
+function parseResponse(response, kind, state) {
   if (
     response?.base64Encoded ||
     typeof response?.body !== 'string' ||
@@ -41,6 +44,8 @@ function parseResponse(response, kind) {
   if (payload?.errors?.length || !payload?.data) return null;
 
   const parsed = parseCaptureTimeline(payload?.data, kind);
+
+  recordSemanticResponse(state, payload.data, kind);
 
   if (parsed.authorEvidenceIncomplete) {
     return null;
@@ -57,9 +62,14 @@ function parseResponse(response, kind) {
 
 function createObservationState(options) {
   return {
+    reportDiscovery: createDiscoveryReporter('network-response'),
     ...options,
-    kind: options.sourceId.startsWith('list:') ? 'list' : options.sourceId,
+    kind: captureKind(options.sourceId),
     cache: createAuthorIdentityCache(),
+    semantic: [],
+    semanticIncomplete: false,
+    semanticResponses: 0,
+    semanticRejected: 0,
     responses: new Map(),
     reads: new Set(),
     closed: false,
@@ -76,6 +86,7 @@ function observeResponse(state, params, url) {
   if (!observationActive(state)) return;
 
   const operation = responseOperation(url);
+  reportNetworkDiscovery(state, params, url, operation);
 
   if (
     !matchesAuthorScope({
@@ -88,7 +99,7 @@ function observeResponse(state, params, url) {
     return;
   }
 
-  if (!operations[state.kind]?.has(operation)) {
+  if (!matchesCaptureOperation(state.sourceId, operation)) {
     return;
   }
 
@@ -120,7 +131,7 @@ async function readResponse(state, requestId, kind) {
 
     if (!observationActive(state)) return;
 
-    const tweets = parseResponse(response, kind);
+    const tweets = parseResponse(response, kind, state);
 
     if (tweets === null) {
       state.incomplete = true;
@@ -186,6 +197,7 @@ function finalizeObservation(state, rows) {
 }
 
 function closeObservation(state) {
+  state.semantic.length = 0;
   state.closed = true;
   state.responses.clear();
   state.cache.clear();
@@ -203,6 +215,81 @@ export function createAuthorObserver(options) {
         ? omitAuthorIdentity(row)
         : state.cache.enrich(row),
     finalize: (rows) => finalizeObservation(state, rows),
+    semanticEvidence: () => collectSemanticEvidence(state),
     close: () => closeObservation(state),
   };
+}
+
+function recordSemanticResponse(state, data, kind) {
+  if (state.semanticIncomplete) return;
+
+  try {
+    const rows = parseCaptureSemanticEvidence(data, kind);
+
+    if (!rows || state.semantic.length + rows.length > 2000) {
+      state.semanticIncomplete = true;
+      state.semanticRejected++;
+      state.semantic.length = 0;
+      return;
+    }
+
+    const observedAt = Date.now();
+
+    for (const row of rows) {
+      state.semantic.push({
+        ...row,
+        observedAt,
+      });
+    }
+
+    state.semanticResponses++;
+  } catch {
+    state.semanticIncomplete = true;
+    state.semanticRejected++;
+    state.semantic.length = 0;
+  }
+}
+
+function collectSemanticEvidence(state) {
+  const incomplete =
+    state.semanticIncomplete ||
+    state.incomplete ||
+    state.closed ||
+    !state.isActive() ||
+    state.responses.size > 0 ||
+    state.reads.size > 0;
+
+  const rows = incomplete ? [] : state.semantic.slice();
+
+  return {
+    rows,
+    metrics: {
+      responses: state.semanticResponses,
+      rejected: state.semanticRejected,
+      observations: rows.length,
+      incomplete,
+    },
+  };
+}
+
+function reportNetworkDiscovery(state, params, url, operation) {
+  const description = describeNetworkResponse(url, params.response.status);
+
+  if (!description) return;
+
+  const operationKnown = matchesCaptureOperation(state.sourceId, operation) === true;
+
+  const scopeMatched = matchesAuthorScope({
+    url,
+    operation,
+    sourceId: state.sourceId,
+    accountId: state.accountId,
+  });
+
+  state.reportDiscovery({
+    sourceKind: state.kind,
+    ...description,
+    operationKnown,
+    scopeMatched,
+  });
 }

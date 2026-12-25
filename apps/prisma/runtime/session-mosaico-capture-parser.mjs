@@ -1,3 +1,4 @@
+import { semanticObservation } from './session-mosaico-capture-semantic.mjs';
 function validId(value) {
   return typeof value === 'string' && /^\d{1,30}$/.test(value);
 }
@@ -254,4 +255,38 @@ export function serializeCaptureParser() {
     ${declarations}
     return (${parseCaptureTimeline.toString()});
   })()`;
+}
+
+export function parseCaptureSemanticEvidence(data, kind) {
+  const { entries, truncated } = collectEntries(selectTimeline(data, kind));
+
+  if (truncated) return null;
+
+  const observations = [];
+
+  for (const entry of entries) {
+    const content = entry?.content;
+
+    if (Array.isArray(content?.items) && content.items.length > 50) {
+      return null;
+    }
+
+    for (const item of collectItems(content)) {
+      const tweet = normalizeTweet(item);
+
+      if (!tweet) continue;
+
+      const observation = semanticObservation(tweet);
+
+      if (!observation) continue;
+
+      if (observations.length >= 500) {
+        return null;
+      }
+
+      observations.push(observation);
+    }
+  }
+
+  return observations;
 }

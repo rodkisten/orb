@@ -1,3 +1,11 @@
+import { resolveHistoryTab } from './session-mosaico-capture-history.mjs';
+import { createTransportCoverage, isCaptureHost } from './session-mosaico-capture-coverage.mjs';
+import {
+  createDiscoveryReporter,
+  describeCapturePath,
+} from './session-mosaico-capture-discovery.mjs';
+import { createReadinessReporter } from './session-mosaico-capture-diagnostics.mjs';
+import { classifyTimelineContent } from './session-mosaico-capture-content.mjs';
 import {
   canonicalPostIdentity,
   classifyCaptureRoute,
@@ -8,26 +16,100 @@ import { captureSelectors } from './session-mosaico-capture-selectors.mjs';
 
 import { createAuthorObserver } from './session-mosaico-capture-author-observer.mjs';
 
-export function inspectCaptureDocument() {
+export function inspectCaptureDocument(
+  selectors = {
+    article: 'article, [role="article"], [data-testid="tweet"]',
+    main: '[data-testid="primaryColumn"], main, [role="main"]',
+    permalink: 'a[href*="/status/"]',
+    extension: '#x3-root',
+  },
+) {
   const allowed = ['https://x.com', 'https://twitter.com'];
 
-  const labels = [
-    ...document.querySelectorAll('[role="tab"][aria-selected="true"], a[aria-current="page"]'),
-  ]
-    .map((element) => element.textContent?.trim() ?? '')
-    .filter((label) =>
-      /^(likes|curtidas|liked posts|me gusta|bookmarks|salvos|itens salvos|favoritos)$/i.test(
-        label,
+  const selectedTab = resolveHistoryTab(document, location.origin);
+
+  function inspectContent() {
+    const main =
+      document.querySelector('[data-testid="primaryColumn"]') ??
+      document.querySelector(selectors.main);
+
+    const articles = [...(main ?? document).querySelectorAll(selectors.article)].filter(
+      (node) => !node.closest(selectors.extension),
+    );
+
+    const permalinkCount = articles.filter((article) =>
+      article.querySelector(selectors.permalink),
+    ).length;
+
+    const loading = Boolean(main?.querySelector('[role="progressbar"], [aria-busy="true"]'));
+
+    const emptyText = [...(main?.querySelectorAll('[data-testid="emptyState"]') ?? [])].map(
+      (node) => node.textContent?.trim() ?? '',
+    );
+
+    const explicitEmpty = emptyText.some((text) =>
+      /^(?:you haven.t liked any posts yet|save posts for later|you haven.t added any bookmarks yet|nenhum post curtido|nenhum item salvo)/i.test(
+        text,
       ),
     );
 
-  const root = document.scrollingElement;
+    return {
+      main,
+      articles,
+      permalinkCount,
+      loading,
+      explicitEmpty,
+    };
+  }
+
+  function inspectScroll(main, articles) {
+    let root = document.scrollingElement;
+    let candidate = articles[0] ?? main;
+
+    while (candidate && candidate !== document.body) {
+      const style = getComputedStyle(candidate);
+
+      if (
+        /auto|scroll/.test(style.overflowY) &&
+        candidate.scrollHeight > candidate.clientHeight + 8
+      ) {
+        root = candidate;
+        break;
+      }
+
+      candidate = candidate.parentElement;
+    }
+
+    const bounds = root?.getBoundingClientRect();
+
+    const scrollX =
+      root === document.scrollingElement
+        ? innerWidth * 0.48
+        : Math.max(1, Math.min(innerWidth - 1, (bounds?.left ?? 0) + (bounds?.width ?? 0) / 2));
+
+    const scrollY =
+      root === document.scrollingElement
+        ? innerHeight * 0.65
+        : Math.max(1, Math.min(innerHeight - 1, (bounds?.top ?? 0) + (bounds?.height ?? 0) / 2));
+
+    return { root, scrollX, scrollY };
+  }
+
+  const { main, articles, permalinkCount, loading, explicitEmpty } = inspectContent();
+
+  const { root, scrollX, scrollY } = inspectScroll(main, articles);
 
   return {
+    articleCount: articles.length,
+    permalinkCount,
+    loading,
+    explicitEmpty,
+    scrollX: Math.floor(scrollX),
+    scrollY: Math.floor(scrollY),
     allowedOrigin: allowed.includes(location.origin),
     pathname: location.pathname,
-    selectedTab: labels.length === 1 ? labels[0] : '',
-    ready: document.readyState === 'complete',
+    selectedTab,
+    ready: document.readyState === 'interactive' || document.readyState === 'complete',
     blocked: Boolean(
       document.querySelector('input[type="password"], a[href="/login"]') ||
       /^\/(?:login|i\/flow\/login|account\/access)/.test(location.pathname),
@@ -114,9 +196,11 @@ function createCaptureTransport({ cdp, now, isClosed }) {
   return { guard, send, evaluate };
 }
 
-function subscribeCaptureNetwork({ cdp, state, authorObserver }) {
+function subscribeCaptureNetwork({ cdp, state, authorObserver, coverage }) {
   const unsubscribe = cdp.subscribe?.((method, params) => {
     if (state.closed) return;
+
+    coverage.observe(method, params);
 
     if (method === 'Network.loadingFailed') {
       authorObserver.discard(params);
@@ -135,7 +219,7 @@ function subscribeCaptureNetwork({ cdp, state, authorObserver }) {
     try {
       const url = new URL(params.response.url);
 
-      if (!['x.com', 'api.x.com', 'twitter.com', 'api.twitter.com'].includes(url.hostname)) {
+      if (!isCaptureHost(url.hostname)) {
         return;
       }
 
@@ -174,13 +258,25 @@ function createCaptureOperations({
   authorObserver,
 }) {
   const { guard, send, evaluate } = transport;
+  const reportRoute = createDiscoveryReporter('capture-route');
 
   function documentState(context) {
-    return evaluate(`(${inspectCaptureDocument.toString()})()`, context);
+    return evaluate(serializeCaptureDocument(captureSelectors), context);
   }
+
+  const reportReadiness = createReadinessReporter(sourceId);
 
   async function inspect(context = {}) {
     const document = await documentState(context);
+
+    reportRoute({
+      sourceKind: sourceId.startsWith('list:') ? 'list' : sourceId,
+      route: describeCapturePath(document.pathname),
+      classifiedKind: classifyCaptureRoute(document.pathname, document.selectedTab).kind,
+      allowedOrigin: document.allowedOrigin === true,
+      documentReady: document.ready === true,
+      routeVerified: verifyCaptureRoute(document, sourceId, profilePath),
+    });
 
     const identityVerified =
       document.allowedOrigin &&
@@ -191,12 +287,17 @@ function createCaptureOperations({
 
     guard(context);
 
-    return {
+    const observed = {
       blocked: state.blocked || document.blocked,
       rateLimited: state.rateLimited,
       identityVerified,
       routeVerified: verifyCaptureRoute(document, sourceId, profilePath),
+      contentState: classifyTimelineContent(document),
     };
+
+    reportReadiness(document, observed);
+
+    return observed;
   }
 
   async function snapshot(context = {}) {
@@ -242,8 +343,8 @@ function createCaptureOperations({
       'Input.dispatchMouseEvent',
       {
         type: 'mouseWheel',
-        x: Math.floor(before.viewportWidth * 0.48),
-        y: Math.floor(before.viewportHeight * 0.65),
+        x: before.scrollX,
+        y: before.scrollY,
         deltaX: 0,
         deltaY: distance,
       },
@@ -270,6 +371,7 @@ function createCaptureOperations({
     snapshot,
     scroll,
     finalizeAuthors: authorObserver.finalize,
+    semanticEvidence: authorObserver.semanticEvidence,
   };
 }
 
@@ -306,10 +408,13 @@ export function createCdpCaptureAdapter({
     isActive: () => !state.closed && !state.blocked && !state.rateLimited,
   });
 
+  const coverage = createTransportCoverage();
+
   const unsubscribe = subscribeCaptureNetwork({
     cdp,
     state,
     authorObserver,
+    coverage,
   });
 
   const transport = createCaptureTransport({
@@ -333,6 +438,19 @@ export function createCdpCaptureAdapter({
 
     state.closed = true;
 
+    try {
+      console.log(
+        JSON.stringify({
+          service: 'prisma-capture-discovery',
+          event: 'transport-coverage',
+          sourceKind: sourceId.startsWith('list:') ? 'list' : sourceId,
+          ...coverage.snapshot(),
+        }),
+      );
+    } catch {
+      // Diagnostic output must not prevent cleanup.
+    }
+
     authorObserver.close();
 
     unsubscribe?.();
@@ -342,4 +460,12 @@ export function createCdpCaptureAdapter({
     ...operations,
     close,
   };
+}
+
+export function serializeCaptureDocumentExpression() {
+  return `((resolveHistoryTab) => (${inspectCaptureDocument.toString()}))(${resolveHistoryTab.toString()})(selectors)`;
+}
+
+export function serializeCaptureDocument(selectors) {
+  return `((selectors) => ${serializeCaptureDocumentExpression()})(${JSON.stringify(selectors)})`;
 }

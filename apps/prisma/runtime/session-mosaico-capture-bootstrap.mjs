@@ -36,7 +36,7 @@ export async function bootstrapCaptureTarget({ page, tabId, fetchTargets, signal
   signal?.throwIfAborted();
 
   await page.goto(home, {
-    waitUntil: 'load',
+    waitUntil: 'domcontentloaded',
     timeout: 15000,
   });
 
