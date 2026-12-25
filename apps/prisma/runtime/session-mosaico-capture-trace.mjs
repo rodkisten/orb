@@ -17,7 +17,6 @@ const phases = new Set([
   "persist",
   "release",
 ]);
-
 const reasons = new Set([
   "OK",
   "TIME_LIMIT",
@@ -46,17 +45,21 @@ export function createCaptureTrace({
     if (!phases.has(name)) throw new Error("INVALID_CAPTURE_PHASE");
 
     const started = now();
+
     let outcome = "OK";
 
     try {
       const result = await operation();
       const reason = result?.reason ?? result?.code;
+
       if (typeof reason === "string") {
         outcome = reasons.has(reason) ? reason : "OTHER";
       }
+
       return result;
     } catch (error) {
       outcome = error?.name === "TimeoutError" ? "TIME_LIMIT" : "ERROR";
+
       throw error;
     } finally {
       try {

@@ -5,7 +5,6 @@ export function summarizeReadiness(sourceId, document, state) {
       : sourceId === "bookmarks"
         ? "bookmarks"
         : "list";
-
   const count = (value) =>
     Number.isSafeInteger(value) && value >= 0 ? value : null;
 
@@ -40,7 +39,6 @@ export function createReadinessReporter(
   return (document, state) => {
     try {
       const event = summarizeReadiness(sourceId, document, state);
-
       const signature = JSON.stringify(event);
 
       if (signature === previous || emitted >= 32) return;

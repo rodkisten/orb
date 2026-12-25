@@ -1,12 +1,16 @@
 export function classifyTimelineContent(state) {
   if (!state || state.blocked) return "unavailable";
+
   if (state.articleCount > 0 && state.permalinkCount > 0) {
     return "content";
   }
+
   if (state.loading) return "loading";
+
   if (state.explicitEmpty && state.articleCount === 0) {
     return "empty";
   }
+
   return "pending";
 }
 
@@ -31,7 +35,6 @@ export function summarizeCaptureResult(result) {
 
 function countUnknownFields(rows) {
   const counts = {};
-
   const allowed = new Set([
     "retweet",
     "reply",
@@ -47,6 +50,7 @@ function countUnknownFields(rows) {
   for (const row of rows ?? []) {
     for (const field of new Set(row.fields ?? [])) {
       if (!allowed.has(field)) continue;
+
       counts[field] = (counts[field] ?? 0) + 1;
     }
   }

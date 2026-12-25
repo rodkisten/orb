@@ -1,17 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-
 import {
   captureKind,
   captureOperations,
   matchesCaptureOperation,
 } from "./session-mosaico-capture-operations.mjs";
-
 import {
   captureOperations as resolverOperations,
   captureKind as resolverKind,
 } from "./session-mosaico-capture-contract.mjs";
-
 import { matchesAuthorScope } from "./session-mosaico-capture-author-scope.mjs";
 
 const sources = [

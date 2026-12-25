@@ -1,12 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-
 import { semanticObservation } from "./session-mosaico-capture-semantic.mjs";
-
 import { createDomAccumulator } from "./session-mosaico-capture-dom.mjs";
-
 import { parseCaptureSemanticEvidence } from "./session-mosaico-capture-parser.mjs";
-
 import { createDomCaptureExecutor } from "./session-mosaico-capture-executor.mjs";
 
 function tweet(overrides = {}) {
@@ -76,7 +72,6 @@ test("native video and animated gif remain distinct", () => {
       media: [{ type: "video" }],
     },
   });
-
   const gif = observation({
     extended_entities: {
       media: [{ type: "animated_gif" }],
@@ -160,7 +155,6 @@ test("semantic parser returns only bounded metadata", () => {
       },
     },
   };
-
   const rows = parseCaptureSemanticEvidence(data, "bookmarks");
 
   assert.equal(rows.length, 1);
@@ -193,7 +187,6 @@ test("executor reconciles semantics before final filters", async () => {
       },
     },
   });
-
   const result = await executor.run({
     filters,
     budget: {

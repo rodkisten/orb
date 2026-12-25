@@ -1,5 +1,4 @@
 const operationPattern = /^[A-Za-z][A-Za-z0-9_]{0,79}$/;
-
 const allowedHosts = new Set([
   "x.com",
   "www.x.com",
@@ -8,7 +7,6 @@ const allowedHosts = new Set([
   "api.x.com",
   "api.twitter.com",
 ]);
-
 const knownVariables = [
   "userId",
   "listId",
@@ -78,7 +76,6 @@ export function describeCapturePath(pathname) {
   const path = String(pathname ?? "")
     .toLowerCase()
     .replace(/\/+$/, "");
-
   const routes = {
     "/i/bookmarks": "bookmarks",
     "/i/bookmarks/all": "bookmarks-all",
@@ -93,7 +90,9 @@ export function describeCapturePath(pathname) {
   if (Object.hasOwn(routes, path)) return routes[path];
 
   if (/^\/i\/lists\/\d{1,30}$/.test(path)) return "list";
+
   if (/^\/i\/bookmarks\/\d{1,30}$/.test(path)) return "bookmark-folder";
+
   if (/^\/[a-z0-9_]{1,15}\/likes$/.test(path)) return "profile-likes";
 
   return "unknown";

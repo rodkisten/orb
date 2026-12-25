@@ -1,15 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-
 import {
   summarizeReadiness,
   createReadinessReporter,
 } from "./session-mosaico-capture-diagnostics.mjs";
-
 import { classifyCaptureRoute } from "./session-mosaico-capture-dom.mjs";
-
 import { serializeCaptureDocumentExpression } from "./session-mosaico-capture-adapter.mjs";
-
 import { captureSelectors } from "./session-mosaico-capture-selectors.mjs";
 
 test("dedicated bookmarks route does not require selected tab", () => {
@@ -52,11 +48,9 @@ test("diagnostics do not expose account identifiers or page text", () => {
 
 test("reporter suppresses duplicate observations", () => {
   const events = [];
-
   const report = createReadinessReporter("likes", (event) =>
     events.push(event),
   );
-
   const state = {
     identityVerified: true,
     routeVerified: true,
@@ -83,7 +77,6 @@ test("serialized browser inspection uses shared article vocabulary", () => {
     closest: () => null,
     querySelector: () => ({}),
   };
-
   const root = {
     scrollTop: 0,
     scrollHeight: 1000,
@@ -94,13 +87,11 @@ test("serialized browser inspection uses shared article vocabulary", () => {
       height: 600,
     }),
   };
-
   const main = {
     querySelectorAll: (selector) =>
       selector === captureSelectors.article ? [article] : [],
     querySelector: () => null,
   };
-
   const document = {
     scrollingElement: root,
     body: article,
@@ -109,7 +100,6 @@ test("serialized browser inspection uses shared article vocabulary", () => {
       selector === '[data-testid="primaryColumn"]' ? main : null,
     querySelectorAll: () => [],
   };
-
   const execute = new Function(
     "document",
     "location",
@@ -119,7 +109,6 @@ test("serialized browser inspection uses shared article vocabulary", () => {
     "selectors",
     "return " + serializeCaptureDocumentExpression() + ";",
   );
-
   const result = execute(
     document,
     {

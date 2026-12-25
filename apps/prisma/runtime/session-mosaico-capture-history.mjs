@@ -5,7 +5,6 @@ export function resolveHistoryTab(root, origin) {
       'a[aria-current="page"], ' +
       'a[aria-current="true"]',
   );
-
   const kinds = new Set();
 
   function classify(value) {
@@ -31,6 +30,7 @@ export function resolveHistoryTab(root, origin) {
 
   for (const element of selected) {
     if (element.closest("#x3-root")) continue;
+
     if (element.closest('[hidden], [aria-hidden="true"]')) continue;
 
     const labels = [
@@ -41,6 +41,7 @@ export function resolveHistoryTab(root, origin) {
 
     for (const label of labels) {
       const kind = classify(label);
+
       if (kind) kinds.add(kind);
     }
 

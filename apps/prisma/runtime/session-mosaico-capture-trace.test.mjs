@@ -21,6 +21,7 @@ test("trace preserves result and excludes private fields", async () => {
   const events = [];
   const trace = createCaptureTrace({ emit: (e) => events.push(e) });
   const value = { code: "OK", secret: "private-fixture" };
+
   assert.equal(await trace.phase("persist", async () => value), value);
   assert.equal(events.length, 1);
   assert.equal(events[0].outcome, "OK");
@@ -31,6 +32,7 @@ test("trace preserves errors and redacts messages", async () => {
   const events = [];
   const trace = createCaptureTrace({ emit: (e) => events.push(e) });
   const error = new Error("private-fixture");
+
   await assert.rejects(
     trace.phase("navigation", async () => {
       throw error;
@@ -47,5 +49,6 @@ test("telemetry failure does not alter result", async () => {
       throw new Error("unavailable");
     },
   });
+
   assert.equal(await trace.phase("persist", async () => 42), 42);
 });

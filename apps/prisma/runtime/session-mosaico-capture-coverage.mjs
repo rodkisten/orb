@@ -6,7 +6,6 @@ const captureHosts = new Set([
   "www.twitter.com",
   "api.twitter.com",
 ]);
-
 const resourceTypes = new Set([
   "Document",
   "XHR",
@@ -17,7 +16,6 @@ const resourceTypes = new Set([
   "EventSource",
   "Preflight",
 ]);
-
 const eventTypes = new Set([
   "Network.requestWillBeSent",
   "Network.responseReceived",
@@ -59,9 +57,13 @@ function mimeCategory(value) {
   const mime = value.toLowerCase();
 
   if (mime.includes("json")) return "json";
+
   if (mime.includes("html")) return "html";
+
   if (mime.includes("javascript")) return "javascript";
+
   if (mime.includes("event-stream")) return "event-stream";
+
   if (mime.includes("protobuf")) return "protobuf";
 
   return "other";
@@ -85,6 +87,7 @@ function responseCategories(params) {
 export function createTransportCoverage() {
   const events = {};
   const responses = {};
+
   let total = 0;
   let saturated = false;
 
@@ -93,6 +96,7 @@ export function createTransportCoverage() {
 
     if (total >= 20000) {
       saturated = true;
+
       return;
     }
 

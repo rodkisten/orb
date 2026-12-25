@@ -106,7 +106,6 @@ function classifyMedia(legacy, complete) {
   }
 
   const knownTypes = new Set(["video", "photo", "animated_gif"]);
-
   const known = media.every((part) => knownTypes.has(part?.type));
 
   function contains(type) {
