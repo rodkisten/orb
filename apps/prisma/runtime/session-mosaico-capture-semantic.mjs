@@ -22,30 +22,59 @@ function completeLegacy(tweet) {
   );
 }
 
-function classifyRetweet(tweet, complete) {
-  const legacy = tweet.legacy;
+function optionalReference(value) {
+  if (value === undefined || value === null) {
+    return 'absent';
+  }
 
-  if (
-    legacy.retweeted_status_result ||
-    legacy.retweeted_status_id_str ||
-    tweet.retweeted_status_result
-  ) {
+  return validId(value) ? 'present' : 'invalid';
+}
+
+function optionalResult(value) {
+  if (value === undefined || value === null) {
+    return 'absent';
+  }
+
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    return 'invalid';
+  }
+
+  return 'present';
+}
+
+function classifyReferences(references, complete) {
+  if (references.includes('present')) {
     return true;
   }
 
-  if (!complete) return null;
+  if (references.includes('invalid') || !complete) {
+    return null;
+  }
 
   return false;
 }
 
+function classifyRetweet(tweet, complete) {
+  const legacy = tweet.legacy;
+
+  return classifyReferences(
+    [
+      optionalResult(legacy.retweeted_status_result),
+      optionalReference(legacy.retweeted_status_id_str),
+      optionalResult(tweet.retweeted_status_result),
+    ],
+    complete,
+  );
+}
+
 function classifyReply(legacy, complete) {
-  if (validId(legacy.in_reply_to_status_id_str) || validId(legacy.in_reply_to_user_id_str)) {
-    return true;
-  }
-
-  if (!complete) return null;
-
-  return false;
+  return classifyReferences(
+    [
+      optionalReference(legacy.in_reply_to_status_id_str),
+      optionalReference(legacy.in_reply_to_user_id_str),
+    ],
+    complete,
+  );
 }
 
 function classifyQuote(tweet, complete) {
@@ -66,9 +95,12 @@ function classifyMedia(legacy, complete) {
   const media = legacy.extended_entities?.media ?? legacy.entities?.media;
 
   if (!Array.isArray(media)) {
+    const absent = media === undefined || media === null;
+    const negative = complete && absent ? false : null;
+
     return {
-      video: complete ? false : null,
-      photo: complete ? false : null,
+      video: negative,
+      photo: negative,
     };
   }
 
